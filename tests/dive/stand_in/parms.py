@@ -309,6 +309,11 @@ class Parm(S.Strict):
         """What the last updateParmStates() found, however long ago that was."""
         return self._state.shown_disabled
 
+    def isPending(self):
+        """A value typed over an animation and not keyed, on the frame it was typed at."""
+        typed = self._state.typed
+        return typed is not None and typed[0] == self._node._scene.frame
+
     def isSpare(self):
         return bool(self._state.spec.get("spare"))
 

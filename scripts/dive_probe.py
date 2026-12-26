@@ -146,6 +146,13 @@ def ids_pass_through(hou, kit):
     return {"same [P, Cd] as the input": seen}, bool(measured) and all(all(v) for v in measured)
 
 
+IN_PLACE = {
+    "python": {"python": "geo = hou.pwd().geometry()\nvalues = geo.pointFloatAttribValues('Cd')\n"
+                         "geo.setPointFloatAttribValues('Cd', [v * 0.5 for v in values])\n"},
+    "opencl": {"usecode": 1, "atbinding": 1,
+               "kernelcode": "#bind point &Cd float3\n\n@KERNEL\n{\n    @Cd.set(@Cd * 0.5f);\n}\n"}}
+
+
 @check("A02-ids-change", "an edited attribute gets a new data id; an untouched one keeps its id")
 def ids_change(hou, kit):
     net = kit.geo()
@@ -161,9 +168,20 @@ def ids_change(hou, kit):
     kit.set(edit, "snippet", "@Cd *= 0.25;")
     cooked(edit)
     seen["same node recooked with new values: Cd id changed"] = data_id(edit, "Cd") != ids
+    others = []
+    for kind, parms in IN_PLACE.items():        # these two write into the geometry they were handed
+        try:
+            node = cooked(kit.node(net, kind, base, **parms))
+            if colors_of(node) == colors_of(base):
+                seen[kind] = "not measured: it changed no values"
+                continue
+            others.append(data_id(node, "Cd") != data_id(base, "Cd"))
+            seen[kind] = {"Cd id changed": others[-1], "P id changed": data_id(node, "P") != data_id(base, "P")}
+        except Exception as error:  # noqa: BLE001 -- no OpenCL device, say
+            seen[kind] = f"not measured: {error}"
     return seen, (seen["wrangle edits Cd: Cd id changed"] and seen["transform: P id changed"]
                   and seen["same node recooked with new values: Cd id changed"]
-                  and not seen["wrangle edits Cd: P id changed"])
+                  and not seen["wrangle edits Cd: P id changed"] and all(others))
 
 
 # == cooking ======================================================================================
@@ -1585,6 +1603,28 @@ def asked_again(hou, kit):
         seen[label] = [far.cookCount() - before[0], node.cookCount() - before[1]]
         kit.set(far, "sizex", 3.0)
     return seen, not any(seen["cooks when it is up to date"]) and not seen["needsToCook, cooks when it is up to date"]
+
+
+@check("W31-pending", "isPending() is True for a value typed over keys without a key, and only until the frame changes")
+@careful
+def pending(hou, kit):
+    parm, now = kit.node(kit.geo(), "box").parm("sizex"), hou.frame()
+    seen = {"typed, no animation": [parm.isPending(), parm.set(3.0), parm.isPending()][::2]}
+    for frame, value in ((1.0, 1.0), (10.0, 2.0)):
+        key = hou.Keyframe()
+        key.setFrame(frame), key.setValue(value)
+        parm.setKeyframe(key)
+    try:
+        hou.setFrame(5.0)
+        seen["between keys"] = parm.isPending()
+        parm.set(7.0)
+        seen["typed over it"], seen["the value then"] = parm.isPending(), parm.eval()
+        hou.setFrame(6.0)
+        seen["after a change of frame"] = parm.isPending()
+    finally:
+        hou.setFrame(now)
+    return seen, seen == {"typed, no animation": [False, False], "between keys": False, "typed over it": True,
+                          "the value then": 7.0, "after a change of frame": False}
 
 
 def saved(hou):

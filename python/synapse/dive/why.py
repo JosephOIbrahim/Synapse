@@ -416,9 +416,13 @@ class _Question:
         if any(abs(f - frame) < 1e-3 for f in frames):
             return ruled_out("driven", f"{path} is animated and has a key on this frame, so its value here is that "
                              f"key.{now}", path, "The keyframes were read.")
-        return found("driven", f"{path} is animated and has no key on frame {frame:g}. A value typed without "
-                     f"setting a key is dropped.{now}", path, f"It has {len(frames)} keys, none on this frame.",
-                     f"Set a key on frame {frame:g}, or go to one of its keys.")
+        proof, fix = f"It has {len(frames)} keys, none on this frame.", f"Set a key on frame {frame:g}, or go to one of its keys."
+        if ask(parm, "isPending", False):       # Houdini's own word for a value typed over the animation and not keyed
+            return lead("driven", f"{path} is animated and holds a value that has no key.{now} Without a key on frame "
+                        f"{frame:g} it is gone when the frame changes, so a render or a playback doesn't have it.", path,
+                        f"Houdini calls the value pending. {proof}", f"Set a key on frame {frame:g} to keep it.")
+        return found("driven", f"{path} is animated and has no key on frame {frame:g}, so its value comes from the keys "
+                     f"around it. A value typed without setting a key is gone when the frame changes.{now}", path, proof, fix)
 
     # -- what the ways say ------------------------------------------------------------------------------
 

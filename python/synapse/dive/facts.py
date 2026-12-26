@@ -13,7 +13,7 @@ from typing import Any, Optional, Tuple
 CREATED = "created"        # on its output, on none of its inputs
 CHANGED = "changed"        # values compared with the input they came from, and they differ
 REBUILT = "rebuilt"        # the elements no longer line up, so values can't be compared one to one
-PASSED = "passed"          # compared, or Houdini's own data id says so: the same data
+PASSED = "passed"          # compared, and it is the same data
 OPAQUE = "opaque"          # a loop, compiled block, simulation or solver, taken as one step
 CANNOT_TELL = "cannot_tell"
 DID = (CREATED, CHANGED, REBUILT, PASSED, OPAQUE, CANNOT_TELL)

@@ -5,7 +5,7 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 
 ## The stand-in's switches (tests/dive/stand_in/world.py)
 - [A01-ids-pass] a node that passes an attribute through keeps its data id (switch data_ids: shared / fresh / stale) | trace PASSED; stand-in | compare dataId() across null, color, wrangle, merge, switch, object_merge, subnet, output, compile
-- [A02-ids-change] an attribute whose values changed gets a new data id (data_ids=stale is the other setting) | trace CHANGED/PASSED; stand-in | wrangle that edits Cd: compare dataId() before and after
+- [A02-ids-change] an attribute whose values changed gets a new data id (data_ids=stale is the other setting) | trace_values.Reader._sample: a large attribute with an equal id is compared on 2,000 elements and the answer says so, so a wrong guess can miss a change to a few elements but never passes on an id alone; stand-in | a wrangle, a Python SOP and an OpenCL SOP that edit Cd: compare dataId() before and after
 - [A03-stage-rewinds] asking an upstream LOP for stage() moves the downstream stage already in hand (switch stage_rewinds) | trace_lop, reach; stand-in | hold A.stage(), call B.stage() upstream, read the held one (measured once; confirm)
 - [A04-upstream-recook] geometry() on a clean, not displayed upstream SOP does not cook it again (switch upstream_recooks: both) | budgets, "nothing cooks"; stand-in | cookCount() before and after geometry()
 - [A05-needs-cook-time] needsToCook() is False on a clean time-dependent node (switch time_dependent_needs_cook) | NEEDS_COOK; stand-in | cook a $F node, ask needsToCook()
@@ -88,6 +88,7 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W28-added-slider] a slider added to an object does nothing unless something reads it. A renderer's own settings are added sliders too, so the answer stays unproven | why._nobody_reads; isSpare() is P02 | list the spare parameters of a new geometry object
 - [W29-states-asked] updateParmStates() marks nothing as changed, adds no undo step and cooks nothing by itself; where a rule names a setting whose expression could cook, it isn't called | walk.refresh: why disabled, reach, the slider list | save, count cooks and undo steps, call it on a Color SOP, look again
 - [W30-asked-again] on a node that doesn't need to cook, working out a setting's expression cooks nothing, whatever nodes it asks | walk.readable: every setting that is read | npoints() of a box on a cooked sphere: cookCount() of both before and after eval()
+- [W31-pending] Parm.isPending() is True for a value typed over keys without a key, until the frame changes; if it isn't, the answer says a typed value is gone when the frame changes, which holds either way (W09) | why driven | type between two keys, ask, leave the frame, ask again
 
 ## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1

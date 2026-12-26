@@ -168,12 +168,14 @@ def _sop(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
         if again:
             notes.append(f"Houdini worked out {again[0]}" + (f" and {len(again) - 1} more" if
                          len(again) > 1 else "") + " again to read it, though it had called it current.")
-    if reader.by_id:
-        notes.append("Some large attributes were taken as unchanged by Houdini's own data ids, not "
-                     "by comparing every number.")
+    if reader.sampled:
+        (name, some, every), where = next(iter(reader.sampled.values())), list(reader.sampled)
+        notes.append(f"{name} is large, so on {where[0]}" + (f" and {len(where) - 1} more" if len(where) > 1 else "") +
+                     f" only {some:,} of its {every:,} values were compared, spread over all of it. They are the same. "
+                     "A change to a few others would be missed.")
     steps, more = way_down(trail.steps, engine.through, node)
     told = [s for s in trail.steps if s.did != CANNOT_TELL]
-    state = PROVEN if trail.whole and told else PARTLY if told else UNKNOWN
+    state = PROVEN if trail.whole and told and not reader.sampled else PARTLY if told else UNKNOWN
     return _answer(meter, hou, asked, node.path(), state, steps, trail.passed - more, notes)
 
 

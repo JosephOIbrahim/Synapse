@@ -79,6 +79,29 @@ def test_keyframes(scene, tint):
     cleared(ask_why(scene, RED))
 
 
+def test_a_value_typed_over_keys_is_the_value_now_and_no_reason_yet(scene, tint):
+    """Houdini uses it until the frame changes, so "it isn't used" would be wrong on this frame."""
+    key(scene, tint.parm("colorr"), 0, 9)
+    scene.set(tint, colorr=.4)
+    scene.cook_all()
+    a = ask_why(scene, RED)
+    said = next(c for c in a.checks if c.name == "driven")
+    assert said.state == facts.NOT_CHECKED and said not in a.found
+    assert "holds a value that has no key" in said.says and "gone when the frame changes" in said.says
+    scene.set_frame(2)
+    scene.cook_all()
+    assert "comes from the keys around it" in cleared(ask_why(scene, RED), "driven").found[0].says
+
+
+def test_a_houdini_that_can_not_say_pending_gets_words_that_hold(scene, tint, monkeypatch):
+    key(scene, tint.parm("colorr"), 0, 9)
+    scene.set(tint, colorr=.4)
+    scene.cook_all()
+    monkeypatch.setattr(Parm, "isPending", lambda self: 1 / 0)
+    said = ask_why(scene, RED).found[0].says
+    assert "A value typed without setting a key is gone when the frame changes" in said
+
+
 def test_keyframes_that_can_not_be_read(scene, tint, monkeypatch):
     monkeypatch.setattr(Parm, "keyframes", lambda self: 1 / 0)
     assert state(cleared(ask_why(scene, RED)), "driven") == facts.NOT_CHECKED

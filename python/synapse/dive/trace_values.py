@@ -81,9 +81,11 @@ class Out:
         return {"point": self.totals[0], "prim": self.totals[1], "vertex": self.totals[2]}.get(cls, 1)
 
 
-# From this many numbers on, an attribute with the same data id as one already read counts as the
-# same data and isn't read again. Off for a question as soon as one id is seen on two values.
-TRUST_IDS_FROM = 2_000_000
+# From this many numbers on, an attribute with the same data id as one already read is compared with it on
+# SAMPLE elements spread over it, not on every one, and the answer says so. An equal id alone shows nothing:
+# a node may change values in place. Off for a question as soon as one id is seen on two values.
+SAMPLE_FROM = 2_000_000
+SAMPLE = 2_000
 
 
 # A group's members come from Houdini one object each and in one go, with no look at the clock between.
@@ -103,7 +105,7 @@ class Reader:
         self._counts: Dict[str, Tuple[Any, int]] = {}
         self._by_id: Dict[tuple, Values] = {}
         self.ids_hold = True            # no data id has been seen on two different values
-        self.by_id = 0                  # attributes taken as the same by their data id alone
+        self.sampled: Dict[str, Tuple[str, int, int]] = {}  # node -> (attribute, elements compared, elements there)
 
     # -- getting at it -----------------------------------------------------------------------
     def out(self, node: Any, output: int, want: Want) -> Out:
@@ -153,8 +155,7 @@ class Reader:
             return self._members(out, want, found, data_id)
         size = int(ask(found, "size", 1) or 1)
         known = self._by_id.get((want, count, size, data_id)) if data_id is not None else None
-        if known is not None and self.ids_hold and count * size >= TRUST_IDS_FROM:
-            self.by_id += 1
+        if known is not None and self.ids_hold and count * size >= SAMPLE_FROM and self._sample(out, want, known):
             return known
         self.meter.values(count * size)
         kind = _enum(ask(found, "dataType"))
@@ -172,6 +173,25 @@ class Reader:
         elif data_id is not None:
             self._by_id[(want, count, size, data_id)] = got
         return got
+
+    def _sample(self, out: Out, want: Want, known: Values) -> bool:
+        """Whether elements spread over the whole attribute have the values already read. False also when they
+        can't be had one by one, and then every value is read."""
+        one, count = {"point": "point", "prim": "prim"}.get(want.cls), len(known)
+        if one is None or known.text:
+            return False
+        picked = np.unique(np.linspace(0, count - 1, min(SAMPLE, count)).astype(np.int64))
+        self.meter.values(len(picked) * known.rows.shape[1])
+        rows = []
+        for i in self.meter.each(picked.tolist()):
+            value = ask(ask(out.geo, one, None, i), "attribValue", None, want.name)
+            if value is None:
+                return False
+            rows.append(value if isinstance(value, (tuple, list)) else (value,))
+        if not equal_rows(np.asarray(rows).astype(known.rows.dtype), known.rows[picked]).all():
+            return False
+        self.sampled[out.node.path()] = (want.name, len(picked), count)
+        return True
 
     def _bulk(self, geo: Any, want: Want, kind: str, count: int, size: int) -> Any:
         stem = f"{want.cls}{kind}AttribValues"
