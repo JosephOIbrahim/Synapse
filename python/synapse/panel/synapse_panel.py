@@ -4606,16 +4606,13 @@ class SynapsePanel(QtWidgets.QWidget):
         except (RuntimeError, AttributeError, TypeError) as exc:  # the notice is cosmetic
             logger.debug("reattach notice skipped: %s", exc)
 
-    def _answer_on_its_way(self):
-        """Whether something that isn't a model request will still answer in this chat."""
-        return any(getattr(self, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running"))
-
     def _new_conversation(self):
         """Start an empty conversation in this scene. The one on screen is saved, then
         parked where Restore last session finds it. If either step fails, it stays."""
         # The worker is let go only once its reply is in the chat: before that, the reply
         # of the old conversation would land in the new one.
-        if getattr(self, "_worker", None) is not None or self._answer_on_its_way():
+        from synapse.panel import prompt_drive
+        if getattr(self, "_worker", None) is not None or prompt_drive.answer_on_its_way(self):
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return
         parked = False
@@ -4639,7 +4636,6 @@ class SynapsePanel(QtWidgets.QWidget):
         self._render_check_latest = None        # its answer belongs to the conversation before
         if parked:
             self._parked_exposure_hold = getattr(self, "_exposure_deferred", False) is True
-        from synapse.panel import prompt_drive
         prompt_drive.start_over(self)
         self._hide_turn_receipt()
         self._chat.clear()
@@ -4653,7 +4649,8 @@ class SynapsePanel(QtWidgets.QWidget):
         the live context, and draw it in the view (_replay_history), so the
         artist sees what the model holds."""
         worker = getattr(self, "_worker", None)
-        if (worker is not None and worker.isRunning()) or self._answer_on_its_way():
+        from synapse.panel import prompt_drive
+        if (worker is not None and worker.isRunning()) or prompt_drive.answer_on_its_way(self):
             self._chat.append_system_message("Still working on the last task. Stop it first, or wait.")
             return
         swapped = bool(getattr(self, "_messages", None))
@@ -4681,7 +4678,6 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._messages = restored
                 self._parked_previous = swapped
                 # "State the exposure value" belongs to its conversation, so it swaps along.
-                from synapse.panel import prompt_drive
                 held, parked_hold = (getattr(self, name, False) is True
                                      for name in ("_exposure_deferred", "_parked_exposure_hold"))
                 prompt_drive.start_over(self)
@@ -4789,6 +4785,9 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.sight.last import remember as _remember_look
         _remember_look(None)        # it was about the other scene's picture
         self._render_check_latest, self._lines_to_keep = None, []       # and so is a check still running
+        self._parked_exposure_hold = False
+        if getattr(self, "_prompt_render", None) is not None:
+            self._prompt_render.chat_changed()      # a yes in this scene's chat must not start it
         messages, scope = _session_store.load_conversation_scoped(path=new)
         from synapse.core.tool_results import cap_history as _cap_history
         self._messages = _cap_history(messages)

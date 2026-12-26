@@ -155,8 +155,13 @@ def test_restore_waits_for_what_is_running_too(chat, busy):
     assert chat._messages == CHAT
 
 
-@pytest.mark.parametrize("swap", ["_new_conversation", "_restore_previous_session"])
-def test_a_render_prepared_for_another_chat_asks_nothing_here(chat, farm, swap):  # noqa: F811
+def _another_scene(chat, tmp_path, monkeypatch):
+    monkeypatch.setattr(ss, "conversation_path", lambda *a, **k: str(tmp_path / "other" / "conversation.json"))
+    chat._rebind_conversation()
+
+
+@pytest.mark.parametrize("swap", ["new", "restore", "scene", "new, then status"])
+def test_a_render_prepared_for_another_chat_asks_nothing_here(chat, farm, swap, tmp_path, monkeypatch):  # noqa: F811
     """The service answers "preparing" and is done later. A yes in this chat must not start it."""
     chat._new_conversation()                        # so there is one to restore
     chat._messages = [{"role": "user", "content": "render it"}]
@@ -170,7 +175,12 @@ def test_a_render_prepared_for_another_chat_asks_nothing_here(chat, farm, swap):
     farm.answer = answer
     chat._send("render this")
     chat._send("yes")
-    getattr(chat, swap)()
+    if swap == "scene":
+        _another_scene(chat, tmp_path, monkeypatch)
+    else:
+        chat._restore_previous_session() if swap == "restore" else chat._new_conversation()
+    if "," in swap:
+        chat._send("render status")
     farm.job = record(farm.job["request_id"], "prepared", 3)
     chat._prompt_render._look()
     chat._prompt_render._look()

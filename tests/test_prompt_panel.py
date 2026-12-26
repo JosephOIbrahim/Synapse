@@ -259,6 +259,25 @@ def test_a_start_or_a_stop_that_cannot_be_sent_says_why_and_leaves_the_next_line
     assert "still being answered" not in panel.said[-1]
 
 
+def test_a_yes_to_start_never_prepares_again(panel, farm):
+    """The plan stops matching while what the PC can render is read again."""
+    farm.job = record("abc123def", "prepared", 3)
+    for line in ("render status", "start the render"):
+        panel._send(line)
+    window, real = panel._render_workspace_dialog, farm.answer
+
+    def answer(kind, given):
+        if kind == "capabilities":
+            window._unsaved = False
+            window._model.edit({"samples": 99})
+        return real(kind, given)
+    farm.answer = answer
+    panel._send("yes")
+    assert ran(farm) == [] and panel.said[-1].startswith("The render was not started.")
+    panel._send("render status")
+    assert "still being answered" not in panel.said[-1]
+
+
 def test_no_to_the_second_question_starts_nothing(panel, farm):
     for line in ("render this", "yes", "no", "yes"):
         panel._send(line)
