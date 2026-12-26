@@ -71,6 +71,11 @@ def start_over(panel) -> None:
         panel._prompt_render.chat_changed()
 
 
+def answer_on_its_way(panel):
+    """Whether something that isn't a model request will still answer in this chat."""
+    return any(getattr(panel, name, False) for name in ("_spatial_running", "_recipe_running", "_report_running"))
+
+
 def say(panel, words: str) -> None:
     panel._chat.append_system_message(words)
 

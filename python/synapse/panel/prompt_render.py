@@ -30,7 +30,7 @@ class PromptedRender(QtCore.QObject):
     def __init__(self, panel):
         super().__init__(panel if isinstance(panel, QtCore.QObject) else None)
         self._panel, self._need, self._then, self._following = panel, set(), None, None
-        self._chat_changed = False
+        self._chat, self._asked_in = object(), None     # the conversation on screen, and the render's
         self._timer = QtCore.QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._look)
@@ -54,14 +54,14 @@ class PromptedRender(QtCore.QObject):
         """A question that arrives by itself never lands under a line being typed, nor in
         another chat than the request: a yes there would start the render."""
         from synapse.panel import prompt_drive
-        if self._chat_changed or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
+        if self._asked_in is not self._chat or prompt_drive.talk(self._panel).waiting is not None or self._panel._input.toPlainText().strip():
             self._say("%s\n\nType \u201cstart the render\u201d when you want it." % plan)
         else:
             prompt_drive.ask(self._panel, question, plan)
 
     def chat_changed(self):
         """Another conversation is on screen now. What is still on its way is told there, not asked."""
-        self._chat_changed = True
+        self._chat = object()
 
     def _unsent(self, what) -> bool:
         """The Render window refused before anything was sent, so no answer will come."""
@@ -100,7 +100,7 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
-        self._chat_changed = False
+        self._asked_in = self._chat
         window._new_render() if window._model.job else None
         self._say("Checking the saved scene.")
         self._after(("capabilities", "inspect"), lambda: self._prepare(values))
@@ -166,9 +166,13 @@ class PromptedRender(QtCore.QObject):
         if (job.get("request_id"), job.get("digest")) != (values.get("request_id"), values.get("digest")):
             self._say("That render changed after you were asked, so it was not started. Ask for the render again.")
             return
-        self._after(("submit",), self._started)
-        self._window._primary_action()
-        self._unsent("The render was not started.")
+        if self._window._model.can_submit:          # the button would prepare again otherwise
+            self._after(("submit",), self._started)
+            self._window._primary_action()
+            self._unsent("The render was not started.")
+        else:
+            self._say("The render was not started. %s" % (
+                self._window._model.observation_note or "Its settings changed. Ask for the render again."))
 
     def _started(self):
         self._tell()
@@ -205,7 +209,6 @@ class PromptedRender(QtCore.QObject):
         if window._model.pending or self._then is not None:
             self._say(WAIT)
             return True
-        self._chat_changed = False
         self._after(("jobs",), then)
         window._call("jobs", "synapse_farm_jobs", {"limit": 20})
         return True
@@ -241,12 +244,14 @@ class PromptedRender(QtCore.QObject):
     # -- cancel ---------------------------------------------------------------------------
     def cancel(self, values) -> bool:
         """The only render that has not ended stops at once. With more, it asks which."""
+        chat = self._chat
+
         def chosen():
             from synapse.panel import prompt_drive
             live = self._live()
             if values.get("job") in live or len(live) == 1:
                 self._select(live.get(values.get("job")) or next(iter(live.values())), self._stop)
-            elif live and self._chat_changed:
+            elif live and self._chat is not chat:
                 self._say("More than one render has not ended, so none was cancelled. Ask again to choose one.")
             elif live:
                 prompt_drive.ask(self._panel, Question("render_cancel", {}, "job", tuple(live)))
