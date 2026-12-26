@@ -20,13 +20,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .mark import Look
-from .same import stem
+from .same import VERSIONED, stem
 
 logger = logging.getLogger(__name__)
 
 FOLDER = "synapse_marks"
-FORMAT, VERSION = "synapse mark", 1         # a reader takes every version up to its own
+FORMAT, VERSION = "synapse mark", 2         # a reader takes its own alone: what is kept differs between them
 NEWER = "The mark \"%s\" was made by a newer SYNAPSE, so this one can't read it."
+OLDER = "The mark \"%s\" was made by an older SYNAPSE, which kept less, so this one can't compare it. Mark the look again."
 BROKEN = "The mark file %s can't be read."
 _WINDOWS = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)")
 
@@ -129,13 +130,13 @@ def shot(scene: str) -> str:
     """shot_v011.hip and shot_v012_light.hip are one shot. sh010.hip and sh020.hip aren't, so only
     a version that says it is one is taken off."""
     name = stem(scene).casefold()
-    return re.sub(r"[._ -]?(?<![a-z])v\d+(?!.*(?<![a-z])v\d).*$", "", name)
+    return re.sub(r"[._ -]?%s(?!.*%s).*$" % (VERSIONED, VERSIONED), "", name)
 
 
 def load(head: Head) -> Tuple[Optional[Look], str]:
     """``(the look, "")`` or ``(None, why)``."""
-    if head.version > VERSION:
-        return None, NEWER % head.name
+    if head.version != VERSION:
+        return None, (NEWER if head.version > VERSION else OLDER) % head.name
     try:
         look = json.loads(head.file.read_text(encoding="utf-8"))["look"]
         return Look(frame=head.frame, prims=dict(look["prims"]), shaders=dict(look["shaders"]), finished=True), ""

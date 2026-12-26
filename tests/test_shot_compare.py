@@ -250,12 +250,27 @@ def test_the_scenes_own_name_in_a_path_is_no_change():
     assert len(lines(old, new, names)) == 1
 
 
-def test_the_scenes_own_name_in_a_text_setting_is_no_change():
+def test_only_a_file_leaves_the_scenes_name_out():
     def note(text):
         stage = scene()
         at(stage, "/Render/settings").CreateAttribute("karma:global:note", T.String).Set(text)
         return stage
-    assert lines(note("from shot_v011"), note("from shot_v012"), ("shot_v011.hip", "shot_v012.hip")) == {}
+    assert lines(note("from shot_v011"), note("from shot_v012"), ("shot_v011.hip", "shot_v012.hip")) == {
+        ("value", "/Render/settings", "note"): ("from shot_v011", "from shot_v012")}
+
+
+@pytest.mark.parametrize("one, two, folders", [
+    ("a.hip", "b.hip", ("a", "b")),                             # no version: the name may be a folder of its own
+    ("v1.hip", "v2.hip", ("v1", "v2")),                         # nothing but a version: so may an asset's
+    ("v001.hiplc", "v002.hiplc", ("v001", "v002")),
+    ("shot.hip", "shot_v002.hip", ("shot", "shot_v002")),       # one of them says no version
+    ("shot_v011.hip", "shot_v012.hip", ("v011", "v012")),       # the version alone isn't the scene's name
+])
+def test_a_texture_that_moved_is_told(one, two, folders):
+    old, new = scene(), scene()
+    put(old, "/lights/sky.inputs:texture:file", "/job/%s/sky.exr" % folders[0])
+    put(new, "/lights/sky.inputs:texture:file", "/job/%s/sky.exr" % folders[1])
+    assert list(lines(old, new, (one, two))) == [("value", "/lights/sky", "texture file")]
 
 
 def test_names_that_houdini_makes_for_its_own_geometry_are_no_change():
@@ -485,3 +500,102 @@ def test_a_change_on_hundreds_of_objects_is_told_for_each():
     began = time.perf_counter()
     assert len(lines(old, stage)) == 600
     assert time.perf_counter() - began < 10
+
+
+# -- what the renderer is told about an object, copies, light filters ------------------------
+
+def karma(name, value):
+    return lambda s: UsdGeom.PrimvarsAPI(at(s, "/set/crate/shape")).CreatePrimvar(
+        "karma:object:" + name, T.String).Set(value)
+
+
+def test_an_objects_karma_settings_and_how_it_is_subdivided():
+    def change(stage):
+        karma("rendervisibility", "-primary")(stage)
+        mesh = UsdGeom.Mesh(at(stage, "/set/crate/shape"))
+        mesh.CreateSubdivisionSchemeAttr("none")
+        mesh.CreateDoubleSidedAttr(True)
+    assert after(change) == {
+        ("value", "/set/crate/shape", "rendervisibility"): (None, "-primary"),
+        ("value", "/set/crate/shape", "subdivision scheme"): ("catmullClark", "none"),
+        ("value", "/set/crate/shape", "double sided"): (False, True)}
+
+
+def test_a_karma_setting_on_a_group_is_one_line_at_the_group():
+    def change(stage):
+        UsdGeom.PrimvarsAPI(at(stage, "/set")).CreatePrimvar("karma:object:holdoutmode", T.Int).Set(1)
+    assert after(change) == {("value", "/set", "holdoutmode"): (None, 1)}
+
+
+def scattered(indices, files=("rock", "tree"), hidden=()):
+    stage = scene()
+    copies = UsdGeom.PointInstancer.Define(stage, "/scatter")
+    for name in ("rock", "tree"):
+        UsdGeom.Mesh.Define(stage, "/scatter/prototypes/" + name)
+    copies.CreatePrototypesRel().SetTargets(["/scatter/prototypes/" + name for name in files])
+    copies.CreateProtoIndicesAttr(indices)
+    if hidden:
+        copies.CreateInvisibleIdsAttr(list(hidden))
+    return stage
+
+
+def test_which_copies_an_instancer_places():
+    base = scattered([0, 0, 1])
+    assert lines(base, scattered([0, 0, 1])) == {}
+    assert lines(base, scattered([0, 0, 1, 1, 1])) == {("value", "/scatter", "copies"): (3, 5)}
+    for other in (scattered([1, 1, 1]), scattered([0, 0, 1], files=("tree", "rock")), scattered([0, 0, 1], hidden=[1])):
+        assert lines(base, other) == {("value", "/scatter", "which copies"): (None, None)}
+    many = [0] * 3000
+    assert lines(scattered(many), scattered(many[:1500] + [1] + many[1501:])) == {
+        ("value", "/scatter", "which copies"): (None, None)}
+
+
+def test_a_light_filters_settings_and_whether_it_is_there():
+    def filtered(width):
+        stage = scene()
+        barn = UsdLux.LightFilter.Define(stage, "/lights/barn")
+        barn.GetPrim().CreateAttribute("inputs:barn:width", T.Float).Set(width)
+        UsdLux.LightAPI(at(stage, "/lights/key")).GetFiltersRel().AddTarget("/lights/barn")
+        return stage
+    assert lines(filtered(1.0), filtered(5.0)) == {("value", "/lights/barn", "barn width"): (1, 5)}
+    gone = lines(filtered(1.0), scene())
+    assert gone[("gone", "/lights/barn", "")] == ("light filter", None)
+
+
+# -- far from the origin ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("out, move", [(1e4, .01), (1e6, .5), (1e6, .9)])
+def test_a_small_move_far_out_is_told(out, move):
+    old, new = scene(), scene()
+    put(old, "/lights/key.xformOp:translate", Gf.Vec3d(out, 3, 4))
+    put(new, "/lights/key.xformOp:translate", Gf.Vec3d(out + move, 3, 4))
+    told = lines(old, new)
+    assert list(told) == [("moved", "/lights/key", "position")]
+    before, after_ = told[("moved", "/lights/key", "position")]
+    assert before != after_                                     # and the line shows it
+
+
+@pytest.mark.parametrize("out", [1e2, 1e4, 1e6, 1e8])
+def test_floats_and_doubles_far_out_are_one_place(out):
+    def put_at(precision):
+        stage = Usd.Stage.CreateInMemory()
+        where = (out * 1.0000001234, out / 3, -out / 7)
+        made = UsdGeom.Xform.Define(stage, "/x").AddTranslateOp(precision)
+        made.Set(Gf.Vec3d(*where) if precision == UsdGeom.XformOp.PrecisionDouble else Gf.Vec3f(*where))
+        UsdGeom.Mesh.Define(stage, "/x/shape")
+        return stage
+    assert lines(put_at(UsdGeom.XformOp.PrecisionDouble), put_at(UsdGeom.XformOp.PrecisionFloat)) == {}
+
+
+def test_quiet_for_what_was_added_to_the_list(tmp_path):
+    def build():
+        stage = scattered([0, 1, 1], hidden=[2])
+        at(stage, "/scatter").SetMetadata("inactiveIds", Sdf.Int64ListOp.Create(prependedItems=[1]))
+        karma("rendervisibility", "-primary")(stage)
+        UsdGeom.Mesh(at(stage, "/set/crate/shape")).CreateSubdivisionSchemeAttr("catmullClark")   # its default
+        UsdGeom.Mesh(at(stage, "/set/crate/trim")).CreateDoubleSidedAttr(False)
+        UsdLux.LightFilter.Define(stage, "/lights/barn")
+        UsdLux.LightAPI(at(stage, "/lights/key")).GetFiltersRel().AddTarget("/lights/barn")
+        return stage
+    for other in (build(), saved(build(), tmp_path), Usd.Stage.Open(build().Flatten())):
+        assert lines(build(), other) == {} and lines(other, build()) == {}

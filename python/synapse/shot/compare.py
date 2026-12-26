@@ -12,9 +12,9 @@ from typing import Dict, List, NamedTuple, Tuple
 from . import mark as M
 from .compare_shaders import Materials
 from .report import ADDED, BOUND_TO, GONE, MOVED, VALUE, Change
-from .same import Scene, place, shown, words
+from .same import Scene, apart, place, shown, words
 
-COUNTS = (M.OBJECT, M.LIGHT, M.CAMERA, M.MATERIAL, M.RENDER, M.PASS)        # a new empty group is no change
+COUNTS = (M.OBJECT, M.LIGHT, M.FILTER, M.CAMERA, M.MATERIAL, M.RENDER, M.PASS)        # a new empty group is no change
 STILL = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
 LENS = ("focalLength", "horizontalAperture", "verticalAperture", "horizontalApertureOffset", "verticalApertureOffset")
 # Settings that every kind of light has. The others go with the kind: a sphere has no width.
@@ -110,6 +110,12 @@ class _Compare:
             if old.get("links") and old["links"].get(name) != text:
                 self.say(VALUE, path, name, old["links"].get(name), text)
         self._files(path, old, now)
+        a, b = old.get("copies"), now.get("copies")
+        if a and b and a != b:                          # [how many, the fingerprint of which]
+            if a[0] != b[0]:
+                self.say(VALUE, path, "copies", a[0], b[0])
+            else:
+                self.say(VALUE, path, "which copies")
         if "material" in old and "material" in now:
             self._bind(path, now if now["material"] else old, old["material"], now["material"])
         if "out" in old and "out" in now and not (old.get("off") or now.get("off")):
@@ -196,13 +202,17 @@ def _moved(old, now):
     if a is None or b is None:
         return "transform", tuple(shown(old)), tuple(shown(now))
     size = max(1e-6, *(abs(v) for v in (*a["position"], *b["position"])))
-    far = {"position": 1e-6 * size, "rotation": 1e-3, "scale": 1e-5}
+    far = {"position": apart(size), "rotation": 1e-3, "scale": 1e-5}
     parts = [p for p in a if any(abs(x - y) > far[p] for x, y in zip(a[p], b[p]))]
     if not parts:
         return "transform", tuple(shown(old)), tuple(shown(now))
+    was, does = [shown(a[p]) for p in parts], [shown(b[p]) for p in parts]
+    for n, part in enumerate(parts):
+        if was[n] == does[n]:                           # a small move far out: six figures don't show it
+            was[n], does[n] = (tuple(float("%.10g" % v) for v in side[part]) for side in (a, b))
     if len(parts) == 1:
-        return parts[0], shown(a[parts[0]]), shown(b[parts[0]])
-    return ", ".join(parts), tuple(shown(a[p]) for p in parts), tuple(shown(b[p]) for p in parts)
+        return parts[0], was[0], does[0]
+    return ", ".join(parts), tuple(was), tuple(does)
 
 
 def _parts(m):

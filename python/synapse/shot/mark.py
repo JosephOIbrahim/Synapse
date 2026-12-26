@@ -23,6 +23,7 @@ CUT = "reading stopped before it"
 
 # What a prim is to an artist. GROUP holds others, and PART is a few faces of a shape.
 OBJECT, LIGHT, CAMERA, MATERIAL, GROUP, PART = "object", "light", "camera", "material", "group", "part"
+FILTER = "light filter"
 RENDER, PASS, FILES = "render settings", "pass", "file"
 
 # Not a setting: its place and whether it shows are kept apart, the rest is for the viewport.
@@ -38,7 +39,8 @@ _OUTPUT = re.compile(r"(^outputs:|productName$|file_?name$)", re.IGNORECASE)
 class Look:
     """``prims``: {path: what is known of it}. Keys that say nothing special are left out:
     kind, type, off (deactivated), hidden, purpose, place, set, links, targets, files, variants,
-    material, by (the prim the material was given to), out (a material's shaders).
+    material, by (the prim the material was given to), out (a material's shaders),
+    copies (of an instancer: how many, and a fingerprint of which).
     ``shaders``: {path: {"id": which shader, "in": {input: value or wire}}}."""
     frame: float = 0.0
     prims: Dict[str, dict] = field(default_factory=dict)
@@ -130,6 +132,8 @@ class _Reader:
         Geom, Render, Shade, Skel = self.Geom, self.Render, self.Shade, ("SkelRoot", "Skeleton")
         if prim.HasAPI(self.Lux.LightAPI):
             return LIGHT
+        if prim.IsA(self.Lux.LightFilter):
+            return FILTER
         if prim.IsA(Geom.Camera):
             return CAMERA
         if prim.IsA(Shade.Material):
@@ -170,7 +174,9 @@ class _Reader:
             entry["hidden"] = 1
         if purpose and purpose != "default":
             entry["purpose"] = purpose
-        if kind in (LIGHT, CAMERA, RENDER, PASS, FILES):
+        if kind in (OBJECT, GROUP):
+            self._of_object(prim, entry)
+        if kind in (LIGHT, FILTER, CAMERA, RENDER, PASS, FILES):
             self._settings(prim, entry, kind)
         elif kind == MATERIAL:
             self._terminals(prim, entry)
@@ -185,6 +191,29 @@ class _Reader:
                 sets = prim.GetVariantSets()
                 entry["variants"] = {name: sets.GetVariantSelection(name) for name in sorted(sets.GetNames())}
         return entry
+
+    def _of_object(self, prim, entry):
+        """What an object, or a group for all in it, says to the renderer about itself, and which
+        copies an instancer places. Only what is written is asked for: most shapes say nothing."""
+        kept, written = {}, prim.GetAuthoredPropertyNames()
+        for name in written:
+            if name.startswith("primvars:karma:") or name in ("subdivisionScheme", "doubleSided"):
+                attr = prim.GetAttribute(name)          # nothing for a relationship
+                value = self._value(attr) if attr else None
+                if value is None:
+                    continue
+                fallback = plain(prim.GetPrimDefinition().GetAttributeFallbackValue(name))
+                if value != fallback:
+                    kept[name] = [value] if fallback is None else [value, fallback]
+        if kept:
+            entry["set"] = kept
+        if "protoIndices" in written and prim.IsA(self.Geom.PointInstancer):
+            copies = self.Geom.PointInstancer(prim)
+            which = copies.GetProtoIndicesAttr().Get(self.when)
+            off = prim.GetMetadata("inactiveIds")
+            entry["copies"] = [len(which or ()), _print("\n".join((
+                str([str(p) for p in copies.GetPrototypesRel().GetForwardedTargets()]), str(which),
+                str(copies.GetInvisibleIdsAttr().Get(self.when) or []), str(sorted(off.ApplyOperations([])) if off else []))))]
 
     def _place(self, prim, entry):
         moves = self.Geom.Xformable(prim)
@@ -230,6 +259,9 @@ class _Reader:
             api = self.Lux.LightAPI(prim)
             entry["links"] = {"light link": self._links(api.GetLightLinkCollectionAPI()),
                               "shadow link": self._links(api.GetShadowLinkCollectionAPI())}
+        if kind == FILTER:
+            api = self.Lux.LightFilter(prim)
+            entry["links"] = {"filter link": self._links(api.GetFilterLinkCollectionAPI())}
         if kind == CAMERA:
             entry["mm"] = self._millimetres(prim)
 
@@ -383,6 +415,11 @@ def _over(path, rules) -> str:
     return "exclude"
 
 
+def _print(text) -> str:
+    """The fingerprint that stands for a long list."""
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
 def plain(value):
     """A USD value as JSON has it. None stays None: there is no value."""
     if value is None or isinstance(value, (bool, int, float, str)):
@@ -397,5 +434,5 @@ def plain(value):
     except TypeError:
         return float(value) if hasattr(value, "__float__") else str(value)
     if count > LONG:
-        return {"count": count, "print": hashlib.sha1(str(value).encode("utf-8")).hexdigest()[:16]}
+        return {"count": count, "print": _print(str(value))}
     return [plain(v) for v in value]
