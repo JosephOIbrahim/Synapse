@@ -107,7 +107,7 @@ def first(checks):
      "Give OUT 500 points before onnx1, or export the model with an open first size."),
     ([1, 1500], (1, 1500), points(480, 3), "The model wants 1 × 1,500, which is 1,500 numbers. 1,440 arrive.",
      "Change Data 1 on onnx1, or the points that arrive, so the amount matches."),
-    ([1, "N", 3], (-1, 3), points(480, 3), "The model wants 1 × N × 3. The node is set to any × 3.",
+    ([1, "N", 3], (-1, 3), points(480, 3), "The model wants 1 × any × 3. The node is set to any × 3.",
      "Set Input Tensor Shape 1 on onnx1 to 1, -1, 3."),
     ([1, 1500], (-1, 3), points(500, 3), "The model wants 1 × 1,500. The node is set to any × 3.",
      "Set Input Tensor Shape 1 on onnx1 to 1, 1500."),

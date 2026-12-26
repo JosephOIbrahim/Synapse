@@ -23,8 +23,10 @@ from .world import World
 TRACE, WHY, REACH, LEARN = "dive_trace", "dive_why", "dive_reach", "dive_learn"
 #: A yes to a cook, and a yes to building the learned copy. Asked by the panel, never typed first.
 COOK, BUILD = "dive_cook", "dive_build"
+#: About a .onnx file and the node that uses it: ``what`` is "expects", "scene", or "" for why it fails.
+MODEL = "dive_model"
 QUESTIONS = (TRACE, WHY, REACH)
-ACTIONS = (*QUESTIONS, LEARN, COOK, BUILD)
+ACTIONS = (*QUESTIONS, MODEL, LEARN, COOK, BUILD)
 _LONGEST = 200
 
 
@@ -175,9 +177,58 @@ _LEARNS = tuple((re.compile(says, re.I), mode) for says, mode in (
     (r"learn %s" % _node(), "learn"),
     (r"(?:make|build|create|train|give me) a (?:fast|faster|quick|learned|real[- ]?time) (?:copy|version|stand-?in|approximation) of %s" % _node(), "learn"),
 ))
+#: "Model" alone is a character, or the language model. The line has to say ONNX or machine learning,
+#: name a node called that, or use the one wording nobody says of a character: what it expects.
+_ML = r"(?:onnx|ml|machine[- ]learning|neural)"
+_MY = r"(?:this|that|the|my)"
+_ONNX = (r"(?:%s (?:(?:onnx|ml|neural|regression|onnx runtime|ml regression)(?: inference)?|inference) (?:node|sop|cop|model|file)(?: (?:on |in |called )?(?P<at>%s|%s))?|"
+         r"(?:the node )?(?P<at2>/[\w./-]*onnx[\w.-]*|(?=\w*onnx)(?!onnx\b)[A-Za-z_]\w*)|(?:the|my|this) (?:onnx )?model (?:on|in) (?:the node )?(?P<at3>%s|%s))"
+         % (_MY, _PATH, _NAME, _PATH, _NAME))
+_WANT = r"(?:expect|want|take|need|require)s?"
+_INPUTS = r"(?:(?:input |tensor )?(?:shapes?|size|data|values?|attributes?)|inputs?(?: and outputs?)?|tensors?|kind of (?:data|input))"
+_BROKEN = r"(?:fail(?:s|ed|ing)?|error(?:s|ed|ing)?(?: out)?|break(?:s|ing)?|broken|red|not work(?:ing)?|not cook(?:ing)?|not run(?:ning)?|not load(?:ing)?|(?:giv(?:e|es|ing)|throw(?:s|ing)?)(?: me)? (?:an |this )?errors?)"
+_MODELS = tuple((re.compile(says, re.I), mode) for says, mode in (
+    (r"%s?(?:what|how many)(?: %s)? (?:does|do|did) %s model expects?(?: as (?:an )?input)?" % (_LEAD, _INPUTS, _MY), "expects"),
+    (r"%swhat %s model expects" % (_LEAD, _MY), "expects"),
+    (r"%s?(?:what|how many)(?: %s)? (?:does|do|did) %s %s(?: as (?:an )?input)?" % (_LEAD, _INPUTS, _ONNX, _WANT), "expects"),
+    (r"%swhat %s %s(?: as (?:an )?input)?" % (_LEAD, _ONNX, _WANT), "expects"),
+    (r"%s?what(?:'s| is| are) the (?:inputs?|outputs?|input shapes?|inputs? and outputs?) (?:of|to|for|on) %s" % (_LEAD, _ONNX), "expects"),
+    (r"(?:so )?why (?:doesn'?t|won'?t|didn'?t|does not|isn'?t|can'?t) %s (?:work(?:ing)?|run(?:ning)?|cook(?:ing)?|load(?:ing)?)" % _ONNX, ""),
+    (r"(?:so )?why (?:does|did|is|do) %s (?:always |still )?%s" % (_ONNX, _BROKEN), ""),
+    (r"%s (?:doesn'?t work|does not work|won'?t cook|fails|is broken|is red),? why" % _ONNX, ""),
+    (r"what(?:'s| is) wrong with %s" % _ONNX, ""),
+    (r"check %s" % _ONNX, ""),
+    (r"does (?:this|the|my) (?:onnx )?model fit (?:this|the|my) (?:onnx )?node", ""),
+    (r"%s?(?:what|which)(?: %s)? models (?:does|do) %s scene (?:use|depend on)" % (_LEAD, _ML, _MY), "scene"),
+    (r"%s?(?:what|which) onnx (?:models?|files?) (?:does|do) %s scene (?:use|load|reference|need|depend on)" % (_LEAD, _MY), "scene"),
+    (r"%s?(?:what|which) %s (?:models?|files?|nodes?) are (?:there |used |loaded )?in %s scene" % (_LEAD, _ML, _MY), "scene"),
+    (r"(?:list|show(?: me)?|find) (?:all |every |all the |all of the |the )(?:onnx|ml) (?:models?|files?|nodes?)(?: (?:used )?in %s scene)?" % _MY, "scene"),
+    (r"%s?(?:what|which) nodes? (?:use|uses|run|runs|load|loads) (?:an? |the |any )?(?:%s (?:models?|files?)|neural networks?)" % (_LEAD, _ML), "scene"),
+    (r"%s?where (?:are|is) (?:the |any |an )?onnx (?:models?|files?) used(?: in %s scene)?" % (_LEAD, _MY), "scene"),
+    (r"(?:does %s scene use|are there|is there) (?:any|an) onnx (?:models?|files?|nodes?)(?: in %s scene)?" % (_MY, _MY), "scene"),
+))
+
+
+def _model(text: str) -> Form | None:
+    for says, mode in _MODELS:
+        found = says.fullmatch(text)
+        if not found:
+            continue
+        got = found.groupdict()
+        at = next((got[tag] for tag in ("at", "at2", "at3") if got.get(tag)), "")
+        if mode == "scene":
+            return Form(MODEL, mode)
+        if at.lower() in ("this", "it", "here"):
+            at = ""
+        if at and (not _names_a_node(at) or _is_plain_word(at)):
+            continue
+        return Form(MODEL, mode, at)
+    return None
+
+
 #: Cheap, and errs to yes. The panel reads the scene only for a line this finds.
 MIGHT = re.compile(
-    r"\b(?:where|how did|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
+    r"onnx|model fit|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
     r"(?:fast|faster|quick|learned|real[- ]?time) (?:copy|version|stand-?in|approximation)|does nothing|sliders?)\b", re.I)
 
 
@@ -361,7 +412,7 @@ def form(line: str) -> Form | None:
     text = plain(line)
     if not text or re.search(r"[\"`{};]", text):
         return None
-    got = _trace(text) or _why(text) or _reach(text)
+    got = _model(text) or _trace(text) or _why(text) or _reach(text)
     return got or (_learn(text) if learning() else None)
 
 
@@ -395,6 +446,8 @@ def _values(got: Form) -> dict:
 
 def place(got: Form, world: World) -> Found | None:
     values = _values(got)
+    if got.action == MODEL and not got.at and (got.what == "scene" or not world.selection):
+        return Found(got.action, {**values, "node": "/"})       # there are never many: the read finds them all
     if not got.at:
         if len(world.selection) == 1:
             return Found(got.action, {**values, "node": world.selection[0]})
@@ -483,5 +536,5 @@ def slash(line: str, world: World) -> Found | None:
     return found
 
 
-__all__ = ["ACTIONS", "BUILD", "COOK", "LEARN", "MIGHT", "QUESTIONS", "REACH", "TRACE", "WHY",
+__all__ = ["ACTIONS", "BUILD", "COOK", "LEARN", "MIGHT", "MODEL", "QUESTIONS", "REACH", "TRACE", "WHY",
            "Form", "Found", "answer", "form", "learning", "named", "place", "plain", "read", "slash"]

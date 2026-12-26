@@ -80,7 +80,7 @@ def question(q: Question, plan: str = "") -> str:
     if q.asks == "what" and not q.options:
         lines.append(_ATTRIBUTE)
     elif q.asks:
-        prims = q.options and all(not o.startswith(("/obj", "/stage")) for o in q.options)
+        prims = q.action != dive.MODEL and q.options and all(not o.startswith(("/obj", "/stage")) for o in q.options)
         lines.append("Which setting?" if q.asks == "what" else "Which one on the stage?" if prims else "Which node?")
         if q.options:
             lines.append("\n".join("%d. %s" % (i, o) for i, o in enumerate(q.options, 1)))

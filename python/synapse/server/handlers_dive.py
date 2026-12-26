@@ -1,4 +1,5 @@
-"""houdini_dive -- where a value comes from, why a change did not show, what a node reaches.
+"""houdini_dive -- where a value comes from, why a change did not show, what a node reaches, and
+whether a .onnx model fits the node that uses it.
 
 Reads on Houdini's main thread through :mod:`synapse.server.dive_read`, the same reader the
 panel's typed questions use. This tool never cooks: when an answer needs a cook, the reply names
@@ -8,7 +9,7 @@ from __future__ import annotations
 
 from typing import Dict
 
-from ..core.aliases import resolve_param
+from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.errors import HoudiniUnavailableError, SynapseUserError
 
 try:
@@ -25,10 +26,14 @@ class DiveHandlerMixin:
         from . import dive_read
 
         ask = str(resolve_param(payload, "ask") or "").strip().lower()
-        node = str(resolve_param(payload, "node") or "").strip()
+        node = str(resolve_param_with_default(payload, "node", "") or "").strip()
         what = str(payload.get("what") or "").strip()
         if ask not in dive_read.KINDS:
             raise SynapseUserError(f"ask must be one of {', '.join(dive_read.KINDS)}, not {ask!r}")
+        if ask == "model" and not node:
+            node, what = "/", what or "scene"
+        if ask == "model" and what not in ("", "expects", "scene"):
+            raise SynapseUserError("For a model, what is expects, scene, or left out to check whether it fits")
         if not node:
             raise SynapseUserError("node must be the path of a node, a setting or a primitive")
         if ask == "trace" and not what:

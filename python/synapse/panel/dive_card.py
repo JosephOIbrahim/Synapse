@@ -450,6 +450,9 @@ class DiveCard(QtWidgets.QWidget):
         if view.more:
             lay.addSpacing(t.scaled(6, s))
             lay.addWidget(_text(view.more, 13, s, t.TEXT_SECONDARY))
+        if view.kind == "model":
+            from synapse.panel import dive_model_card
+            dive_model_card.add(self, view)
         if view.move:
             lay.addSpacing(t.scaled(t.SPACE_MD, s))
             move = _Move(view.move, s)

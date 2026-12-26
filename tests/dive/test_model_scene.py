@@ -79,7 +79,7 @@ BROKEN = {
     "shape of an older model": (lambda s: _plant(s, m.linear(6, 2), [X("P Cd", (-1, 3))]),
                                 "The model wants rows of 6. Input Tensor Shape 1 on the node says 3."),
     "batch size left out": (lambda s: _plant(s, m.same([1, "N", 3]), [X()], [dict(Y, shape=(1, -1, 3))]),
-                            "The model wants 1 × N × 3. The node is set to any × 3."),
+                            "The model wants 1 × any × 3. The node is set to any × 3."),
     "exported for a fixed count": (lambda s: _plant(s, m.same([500, 3]), [X()], [dict(Y, shape=(-1, 3))]), "The model wants exactly 500 points. 100 arrive."),
     "exported for one row": (lambda s: _plant(s, m.same([1, 3]), [X()], [dict(Y, shape=(-1, 3))]), "The model wants exactly 1 point. 100 arrive."),
     "flattened cloud": (lambda s: _plant(s, m.same([1, 150]), [X(shape=(1, -1))], [dict(Y, shape=(1, -1))]),
@@ -97,7 +97,7 @@ BROKEN = {
                        "Input 1 on the node is called rest, but the model's input 1 is positions."),
     "an output too many": (lambda s: _plant(s, m.linear(3, 2), [X()], [Y, Y]), "The model gives 1 output. The node has 2."),
     "output type": (lambda s: _plant(s, m.linear(3, 2), [X()], [dict(Y, dtype="int32")]), "The model gives float32. The node expects int32."),
-    "output shape": (lambda s: _plant(s, m.linear(3, 2), [X()], [dict(Y, shape=(1, 3))]), "The model gives N × 2. The node expects 1 × 3."),
+    "output shape": (lambda s: _plant(s, m.linear(3, 2), [X()], [dict(Y, shape=(1, 3))]), "The model gives any × 2. The node expects 1 × 3."),
     "a list, not a tensor": (lambda s: _plant(s, m.lists(), [X()]), "The model wants a list, and the node can only send a tensor."),
     "volume missing": (lambda s: _plant(s, m.same([1, 1, 8, 8, 8]), [X("density", (1, 1, 8, 8, 8), "volume")], [dict(Y, shape=(1, 1, 8, 8, 8))], s.volumes(vel=(8, 8, 8))),
                        "There is no volume called density on volumes1."),
@@ -198,7 +198,7 @@ def test_what_it_expects(studio):
     node = _plant(studio, m.linear(3, 2), [X()])
     answer = studio.ask(M.check, node, wants=True)
     assert answer.state == PROVEN and answer.headline == "The model wants 3 numbers in each row, as float32."
-    assert answer.expects == "It takes x (N × 3 float32) and gives y (N × 2 float32)."
+    assert answer.expects == "It takes x (any × 3 float32) and gives y (any × 2 float32)."
 
 
 def test_another_node(studio):

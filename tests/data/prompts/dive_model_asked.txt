@@ -1,0 +1,73 @@
+# mode | line | node. "*" is the selected node, "-" the whole scene. Written before the reader.
+expects | what does this model expect | *
+expects | What does this model expect? | *
+expects | what does the model expect | *
+expects | what does my model expect | *
+expects | what does this onnx model expect | *
+expects | what does the onnx model want | *
+expects | what does this onnx model take as input | *
+expects | what does this onnx node expect | *
+expects | what does onnx1 expect | /obj/geo1/onnx1
+expects | what does the model on onnx1 expect | /obj/geo1/onnx1
+expects | what does the model on face_infer want | /obj/geo1/face_infer
+expects | tell me what this model expects | *
+expects | show me what this onnx model expects | *
+expects | what inputs does this model expect | *
+expects | what inputs does this onnx model need | *
+expects | what input shape does this model expect | *
+expects | what shape does the onnx model on onnx1 want | /obj/geo1/onnx1
+expects | what are the inputs of this onnx model | *
+expects | what are the inputs and outputs of this onnx model | *
+expects | what data does this model expect | *
+expects | hey, what does this model expect please | *
+expects | how many inputs does this onnx model take | *
+expects | what does the model on /obj/geo1/face_infer expect | /obj/geo1/face_infer
+why | why doesn't this onnx node work | *
+why | Why doesn't this ONNX node work? | *
+why | why does my onnx node fail | *
+why | why is my onnx node failing | *
+why | why is this onnx node broken | *
+why | why won't this onnx node cook | *
+why | why won't my onnx model load | *
+why | why doesn't onnx1 work | /obj/geo1/onnx1
+why | why does onnx1 fail | /obj/geo1/onnx1
+why | why is onnx1 red | /obj/geo1/onnx1
+why | why isn't the onnx node working | *
+why | why is my onnx node not working | *
+why | what's wrong with my onnx node | *
+why | what is wrong with onnx1 | /obj/geo1/onnx1
+why | why did my onnx node fail | *
+why | why does the onnx sop error | *
+why | why does this onnx node give an error | *
+why | why is my onnx cop throwing an error | *
+why | why does the inference node fail | *
+why | why does my ml inference node fail | *
+why | why doesn't the model on face_infer work | /obj/geo1/face_infer
+why | why does the model on face_infer fail | /obj/geo1/face_infer
+why | does this model fit this node | *
+why | does the onnx model fit this node | *
+why | check this onnx node | *
+why | check my onnx model | *
+why | check onnx1 | /obj/geo1/onnx1
+why | my onnx node doesn't work, why | *
+why | why doesn't the onnx node onnx1 work | /obj/geo1/onnx1
+why | why doesnt this onnx node work | *
+scene | what models does this scene use | -
+scene | What models does this scene use? | -
+scene | which models does this scene use | -
+scene | which onnx models does this scene use | -
+scene | what onnx models are in this scene | -
+scene | which onnx files does this scene load | -
+scene | list the onnx models in this scene | -
+scene | list all onnx models | -
+scene | show me the onnx models in the scene | -
+scene | which nodes use an onnx model | -
+scene | what nodes use onnx models | -
+scene | which nodes use a neural network | -
+scene | where are onnx models used | -
+scene | what ml models does my scene use | -
+scene | what machine learning models are used in this scene | -
+scene | does this scene use any onnx models | -
+scene | are there any onnx models in this scene | -
+scene | find every onnx node | -
+scene | what models does the scene depend on | -

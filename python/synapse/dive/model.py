@@ -2,7 +2,7 @@
 
     check(node, budget=None, hou=None) -> ModelAnswer       one node that uses .onnx files
     scene(root, budget=None, hou=None) -> SceneAnswer       every such node under ``root``
-    users(root, meter, hou) -> [node, ...]                  the same nodes, without opening a file
+    users(root, meter, hou) -> nodes                        the same nodes, without opening a file
 
 Nothing runs the model and nothing cooks. The file is opened by ``model_file``, the node's settings
 are read, and what arrives is read only where Houdini already holds it. A thing is FOUND only when
@@ -18,7 +18,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, replace
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from . import model_file, walk
 from .facts import FOUND, NOT_CHECKED, NOT_FOUND, PROVEN, RULED_OUT, UNKNOWN, Budget, Check, Unread
@@ -38,10 +38,12 @@ class Pair:
     side: str                           # "input" or "output"
     index: int                          # from 1, as the node counts
     name: str                           # what the model calls it
-    model: str = ""                     # "any x 3 float32", "" when the model has no such tensor
-    node: str = ""                      # what the node is set to, "" when it has none there
-    arrives: str = ""                   # "2,500 points x 4, from P and pscale"
-    wrong: Tuple[str, ...] = ()         # which of "model", "node", "arrives" don't fit
+    model: str = ""                     # "any x 3", "" when the model has no such tensor
+    model_type: str = ""                # "float32"
+    node: str = ""                      # the shape the node is set to, "" when it has none there
+    node_type: str = ""
+    arrives: str = ""                   # "2,500 points x 4: P and pscale"
+    wrong: Tuple[str, ...] = ()         # what doesn't fit: "node" (not there), "shape", "type", "arrives"
 
 
 @dataclass(frozen=True)
@@ -161,7 +163,7 @@ def _listed(words: Sequence[str]) -> str:
 
 
 #: Names an exporter makes up for a size it leaves open. They tell an artist nothing.
-_NO_NAME = re.compile(r"unk_|dynamic|dyn_|s\d+$|\?|.{15}", re.I)
+_NO_NAME = re.compile(r"[A-Za-z]$|unk_|dynamic|dyn_|s\d+$|\?|.{15}", re.I)
 
 
 def sizes(shape: Optional[Sequence[Any]]) -> str:
@@ -340,7 +342,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
     called = "Input %d%s" % (slot.index, " (%s)" % want.name if want.name else "")
     who = "The model" if only else called
     feed, wrong, out = slot.feed, ["arrives"] if slot.feed.bad else [], []
-    cell = lambda *bad: Pair("input", slot.index, want.name, tensor_words(want), _slot_words(slot), feed.why if feed.bad else feed.says,
+    cell = lambda *bad: Pair("input", slot.index, want.name, *_shape_type(want), *_slot_words(slot), feed.why if feed.bad else feed.says,
                              tuple(dict.fromkeys([*wrong, *bad])))
     if want.kind != "tensor":
         out.append(_found("kind", "%s wants a %s, and the node can only send a tensor." % (who, want.kind if want.kind != "unknown" else "kind of value it doesn't describe"),
@@ -350,7 +352,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
         if want.type == slot.type:
             out.append(_fits("type", "%s is %s on both sides." % (called, want.type), at))
         else:
-            wrong.append("node")
+            wrong.append("type")
             can = want.type in _TOKENS
             out.append(_found("type", "%s wants %s. The node sends %s." % (who, want.type, slot.type), at, "ONNX Runtime doesn't convert one into the other.",
                               "Set Input Tensor Element Data Type %d on %s to %s." % (slot.index, node, _TOKENS[want.type]) if can
@@ -359,7 +361,7 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
         out.append(_open("type", "The type of %s" % called, at, "The model doesn't say it." if not want.type else "The node's setting could not be read."))
     if not want.shape:                          # ONNX Runtime can't tell "one value" from "not said"
         if not filled(slot.shape, feed.total)[1]:
-            wrong.append("node")
+            wrong.append("shape")
             out.append(_found("shape", _holds(slot, node), at, feed.says,
                               "Set Input Tensor Shape %d on %s to %s." % (slot.index, node, "-1, %d" % feed.per if feed.unit and feed.per else "-1")))
         out.append(_open("shape", "The shape of %s" % called, at,
@@ -373,11 +375,11 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
     needs_set = slot.shape is None or tuple(-1 if _is_open(s) else s for s in want.shape) != tuple(slot.shape)
     if refused:
         if row is not None and feed.per != row:
-            wrong += ["arrives"] + (["node"] if slot.shape is not None and _clash(want.shape, filled(slot.shape, None)[0]) else [])
+            wrong += ["arrives"] + (["shape"] if slot.shape is not None and _clash(want.shape, filled(slot.shape, None)[0]) else [])
             fix = " ".join([_drop(feed, row, slot, node), *([set_it] if needs_set else [])])
             out.append(_found("shape", "%s wants %s per %s. The node sends %d." % (who, count(row, "number"), feed.unit, feed.per), at, _sum(feed), fix))
         elif suits:
-            wrong.append("node")
+            wrong.append("shape")
             says = "%s wants %s. The node is set to %s." % (who, sizes(want.shape), sizes(slot.shape))
             if slot.shape is not None and len(want.shape) == len(slot.shape) and any(map(_is_open, want.shape[:-1])) and want.shape[-1] != slot.shape[-1] \
                     and not _is_open(want.shape[-1]) and not _is_open(slot.shape[-1]) and not _clash(want.shape[:-1], filled(slot.shape, None)[0][:-1]):
@@ -391,6 +393,8 @@ def compare_input(want: Tensor, slot: Slot, node: str, at: str = "", only: bool 
         return out, cell(*wrong)
     if have is None:
         out.append(_open("shape", "Whether the shape set for %s fits" % called, at, "The node's setting could not be read."))
+    elif feed.bad:
+        pass                                    # said already, as a finding of its own
     elif feed.total is None or None in have:
         out.append(_open("data", "Whether the right amount arrives for %s" % called, at,
                          feed.why and feed.why + "." or "More than one size is open, so ONNX Runtime can only tell when it runs."))
@@ -459,23 +463,25 @@ _TOKENS = {"float32": "Float32", "float16": "Float16", "int32": "Int32", "int8":
            "int64": "Int64", "float64": "Float64", "bool": "Bool"}
 
 
-def _slot_words(slot: Slot) -> str:
-    if slot.shape is None and not slot.type:
-        return "not read"
-    return " ".join(p for p in (sizes(slot.shape) if slot.shape is not None else "", slot.type) if p)
+def _slot_words(slot: Slot) -> Tuple[str, str]:
+    return ("not read" if slot.shape is None else sizes(slot.shape)), slot.type
+
+
+def _shape_type(t: Tensor) -> Tuple[str, str]:
+    return (sizes(t.shape), t.type) if t.kind == "tensor" else (tensor_words(t), "")
 
 
 def compare_output(gives: Tensor, slot: Slot, node: str, at: str = "", only: bool = True) -> Tuple[List[Check], Pair]:
     called = "Output %d%s" % (slot.index, " (%s)" % gives.name if gives.name else "")
     who = "The model" if only else called
     wrong, out = [], []
-    cell = lambda: Pair("output", slot.index, gives.name, tensor_words(gives), _slot_words(slot), "", tuple(wrong))
+    cell = lambda: Pair("output", slot.index, gives.name, *_shape_type(gives), *_slot_words(slot), "", tuple(wrong))
     if gives.kind != "tensor":
         out.append(_found("kind", "%s gives a %s, and the node can only take a tensor." % (who, gives.kind if gives.kind != "unknown" else "kind of value it doesn't describe"), at, "", "Export the model again with tensors as outputs."))
         wrong.append("node")
         return out, cell()
     if gives.type and slot.type and gives.type != slot.type:
-        wrong.append("node")
+        wrong.append("type")
         out.append(_found("type", "%s gives %s. The node expects %s." % (who, gives.type, slot.type), at, "",
                           "Set Output Tensor Element Data Type %d on %s to %s." % (slot.index, node, _TOKENS[gives.type]) if gives.type in _TOKENS
                           else "The node can't take %s. Export the model again with float32 outputs." % gives.type))
@@ -487,7 +493,7 @@ def compare_output(gives: Tensor, slot: Slot, node: str, at: str = "", only: boo
     if not _clash(gives.shape, filled(slot.shape, None)[0]):
         out.append(_fits("shape", "The shape set for %s is one the model can give." % called, at))
         return out, cell()
-    wrong.append("node")
+    wrong.append("shape")
     says = "%s gives %s. The node expects %s." % (who, sizes(gives.shape), sizes(slot.shape))
     fix = "Set Output Tensor Shape %d on %s to %s." % (slot.index, node, _typed(gives.shape))
     if _never(gives.shape, slot.shape):
@@ -540,8 +546,8 @@ def compare(model: ModelFile, inputs: Sequence[Slot], outputs: Sequence[Slot], n
                 out += checks
                 pairs.append(pair)
             else:
-                pairs.append(Pair(side, i + 1, want.name, tensor_words(want), "", "", ("node",) if side == "input" else ()))
-        pairs += [Pair(side, s.index, "", "", _slot_words(s), s.feed.says, ("node",)) for s in slots[len(wants):]]
+                pairs.append(Pair(side, i + 1, want.name, *_shape_type(want), wrong=("node",) if side == "input" else ()))
+        pairs += [Pair(side, s.index, "", "", "", *_slot_words(s), s.feed.says, ("node",)) for s in slots[len(wants):]]
         order = _order(side, wants, slots, node, at, any(c.state == FOUND and c.name in ("type", "shape", "amount") for c in out))
         if order:
             out.append(order)
@@ -804,7 +810,7 @@ def _regression(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], 
     pairs = []
     if len(model.inputs) != 1 or model.inputs[0].kind != "tensor" or not model.inputs[0].shape:
         out.append(_open("shape", "Whether what arrives fits the model's %s" % count(len(model.inputs), "input"), at, "SYNAPSE knows this only for models with one input of a known shape."))
-        pairs += [Pair("input", i + 1, t.name, tensor_words(t)) for i, t in enumerate(model.inputs)]
+        pairs += [Pair("input", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.inputs)]
     else:
         want = model.inputs[0]
         # The first size counts examples, when there is more than one size.
@@ -827,7 +833,7 @@ def _regression(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], 
                               else "Make Point Attribute, Volume Name and the number of points the same as when the examples were written."))
         else:
             out.append(_fits("amount", "%s arrive, as the model wants." % count(total, "number"), at, says))
-        pairs.append(Pair("input", 1, want.name, tensor_words(want), "one row", says, wrong))
+        pairs.append(Pair("input", 1, want.name, *_shape_type(want), "one row", "", says, wrong))
     more, made = _regression_outputs(node, model, at)
     return out + more, pairs + made
 
@@ -843,7 +849,7 @@ def _regression_outputs(node: Any, model: ModelFile, at: str) -> Tuple[List[Chec
         else:
             per_point.append(size)
             words.append("%s per point" % count(size, "number"))
-    pairs = [Pair("output", i + 1, t.name, tensor_words(t), " + ".join(words) if not i else "") for i, t in enumerate(model.outputs)]
+    pairs = [Pair("output", i + 1, t.name, *_shape_type(t), " + ".join(words) if not i else "") for i, t in enumerate(model.outputs)]
     if len(model.outputs) != 1 or not model.outputs[0].shape or any(map(_is_open, model.outputs[0].shape[1:] or model.outputs[0].shape)):
         return [_open("output", "Whether the outputs set on the node add up to what the model gives", at, "The model leaves the size open, or gives more than one output.")], pairs
     shape = model.outputs[0].shape
@@ -852,7 +858,7 @@ def _regression_outputs(node: Any, model: ModelFile, at: str) -> Tuple[List[Chec
     if len(per_point) > 1 and left > 0:
         return [_open("output", "Whether the outputs set on the node add up to %s" % count(gives, "number"), at, "More than one of them is a point attribute.")], pairs
     if left < 0 or (not per_point and left) or (per_point and (left <= 0 or left % max(per_point[0], 1))):
-        pairs[0] = replace(pairs[0], wrong=("node",))
+        pairs[0] = replace(pairs[0], wrong=("shape",))
         said = "%s don't add up to that" % " + ".join(words)
         return [_found("output", "The model gives %s, and %s." % (count(gives, "number"), said), at, "",
                        "Set Tuple Size and Volume Resolution on %s to what the targets had when the examples were written." % node.name())], pairs
@@ -866,14 +872,14 @@ def _tiles(node: Any, model: ModelFile, _data: _Data) -> Tuple[List[Check], List
     sends = fields * side ** 3
     words = "%s \u00d7 %s voxels" % (count(fields, "field"), sizes((side,) * 3))
     want = model.inputs[0] if len(model.inputs) == 1 else None
-    pairs = [Pair("input", i + 1, t.name, tensor_words(t), words if not i else "") for i, t in enumerate(model.inputs)]
-    pairs += [Pair("output", i + 1, t.name, tensor_words(t)) for i, t in enumerate(model.outputs)]
+    pairs = [Pair("input", i + 1, t.name, *_shape_type(t), words if not i else "") for i, t in enumerate(model.inputs)]
+    pairs += [Pair("output", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.outputs)]
     if want is None or not want.shape or len(want.shape) < 4 or any(map(_is_open, want.shape[1:])):
         return [_open("shape", "Whether the tile fits the model", at, "The model leaves the size of a tile open, or takes more than one input.")], pairs
     wants = _product(want.shape[1:])
     if wants == sends:
         return [_fits("shape", "A tile holds as many numbers as the model wants, %s." % format(wants, ","), at, words)], pairs
-    pairs[0] = replace(pairs[0], wrong=("node",))
+    pairs[0] = replace(pairs[0], wrong=("shape",))
     cube = want.shape[-1] if len(set(want.shape[-3:])) == 1 else 0
     fix = "Change Tile Size, Input Padding or Input Fields on %s until they do." % node.name()
     if cube > 2 * pad and _product(want.shape[1:-3]) == fields:
@@ -889,8 +895,8 @@ def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List
     if custom:
         size, why = tuple(int(v) for v in node.parmTuple("customresolution").eval()), ""
     words = "%d \u00d7 %d pixels" % size[:2] if size else ""
-    pairs = [Pair("input", i + 1, t.name, tensor_words(t), words if not i else "") for i, t in enumerate(model.inputs)]
-    pairs += [Pair("output", i + 1, t.name, tensor_words(t)) for i, t in enumerate(model.outputs)]
+    pairs = [Pair("input", i + 1, t.name, *_shape_type(t), words if not i else "") for i, t in enumerate(model.inputs)]
+    pairs += [Pair("output", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.outputs)]
     want = _across(model.inputs[0].shape) if len(model.inputs) == 1 and model.inputs[0].shape else None
     if want is None or size is None:
         return [_open("shape", "Whether the picture has the size the model wants", at, why + "." if why else "The model leaves it open, or it can be read in two ways.")], pairs
@@ -898,7 +904,7 @@ def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List
         return [_fits("shape", "The picture has the size the model wants, %d \u00d7 %d." % want, at)], pairs
     if sorted(want) == sorted(size[:2]):
         return [_open("shape", "Whether width and height are the right way round", at, "The model doesn't say which is which.")], pairs
-    pairs[0] = replace(pairs[0], wrong=("node",))
+    pairs[0] = replace(pairs[0], wrong=("shape",))
     return [_found("shape", "The model wants a picture of %d \u00d7 %d. It gets %d \u00d7 %d." % (*want, *size[:2]), at, "",
                    "Set Inference Resolution on %s to Custom Resolution, %d x %d." % (node.name(), *want))], pairs
 
@@ -982,8 +988,8 @@ def _one_file(node, kind, file, meter, hou, read, checks, pairs, files, notes, a
             _who_writes(path, node, meter, hou, checks)
         return
     if not kind.how:
-        pairs += [Pair("input", i + 1, t.name, tensor_words(t)) for i, t in enumerate(model.inputs)]
-        pairs += [Pair("output", i + 1, t.name, tensor_words(t)) for i, t in enumerate(model.outputs)]
+        pairs += [Pair("input", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.inputs)]
+        pairs += [Pair("output", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.outputs)]
         checks.append(_open("shape", "Whether %s sends what the model wants" % node.name(), at, "The node decides that inside, and SideFX doesn't describe it."))
         return
     data = _Data(node, meter, hou)
@@ -1066,8 +1072,8 @@ def _uses(node: Any) -> bool:
         return True
 
 
-def users(root: Any, meter: walk.Meter, hou: Any) -> List[Any]:
-    return [n for n in _each(root, meter, hou) if _uses(n)]
+def users(root: Any, meter: walk.Meter, hou: Any) -> Iterator[Any]:
+    return (n for n in _each(root, meter, hou) if _uses(n))
 
 
 def _path(text: str) -> str:

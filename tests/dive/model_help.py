@@ -82,27 +82,28 @@ class CopNode(N.OpNodeBase):
         return self._bypass
 
 
+# As they were before the first Studio, so a test can make two.
+_REAL_CLASS, _EXISTS, _COPY = scenes._node_class, N.NodeBase._instance_exists, geometry.Geo.copy
+_PRIMS, _INTRINSIC, _FIND = geometry.Geometry.prims, geometry.Geometry.intrinsicValue, geometry.Geometry.findPrimAttrib
+
+
 class Studio:
     def __init__(self, scene, folder, monkeypatch):
         self.scene, self.folder = scene, folder
         for counter in _COUNTED:
             monkeypatch.setitem(parms.COUNTERS, counter, _templates(counter))
-        real_class = scenes._node_class
-        monkeypatch.setattr(scenes, "_node_class", lambda c, t: CopNode if c == "Cop" else real_class(c, t))
-        exists = N.NodeBase._instance_exists
+        monkeypatch.setattr(scenes, "_node_class", lambda c, t: CopNode if c == "Cop" else _REAL_CLASS(c, t))
 
         def nine(node, state, name):            # "input_shape12" is the second size of input 1, not input 12
-            return exists(node, state, name[:-1] if state.spec.get("num_components") == 9 else name)
+            return _EXISTS(node, state, name[:-1] if state.spec.get("num_components") == 9 else name)
         monkeypatch.setattr(N.NodeBase, "_instance_exists", nine)
-        prims, intrinsic, find = geometry.Geometry.prims, geometry.Geometry.intrinsicValue, geometry.Geometry.findPrimAttrib
         held = lambda g: getattr(g._geo, "_volumes", ())
-        monkeypatch.setattr(geometry.Geometry, "prims", lambda g: held(g) or prims(g))
-        monkeypatch.setattr(geometry.Geometry, "intrinsicValue", lambda g, n: len(held(g)) if held(g) and n == "primitivecount" else intrinsic(g, n))
-        monkeypatch.setattr(geometry.Geometry, "findPrimAttrib", lambda g, n: object() if held(g) and n == "name" else find(g, n))
-        copy = geometry.Geo.copy
+        monkeypatch.setattr(geometry.Geometry, "prims", lambda g: held(g) or _PRIMS(g))
+        monkeypatch.setattr(geometry.Geometry, "intrinsicValue", lambda g, n: len(held(g)) if held(g) and n == "primitivecount" else _INTRINSIC(g, n))
+        monkeypatch.setattr(geometry.Geometry, "findPrimAttrib", lambda g, n: object() if held(g) and n == "name" else _FIND(g, n))
 
         def with_volumes(geo):
-            new = copy(geo)
+            new = _COPY(geo)
             new._volumes = getattr(geo, "_volumes", ())
             return new
         monkeypatch.setattr(geometry.Geo, "copy", with_volumes)
@@ -163,6 +164,7 @@ class Studio:
                     values["%s_%s%d" % (side, key, i + 1)] = value
         node = self.scene.node(parent or self.geo, "onnx", name, source)
         self.scene.set(node, **values)
+        self.scene.set_python(node, lambda _geo, _cook: None)       # it cooks without a word
         return node
 
     def cook(self):

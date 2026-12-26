@@ -1442,13 +1442,15 @@ TOOL_DEFS: list[tuple] = [
      "Follow one value or one node through the scene, with proof for each step. "
      "trace: which node set a value, such as Cd on a SOP or exposure on a light, inside nested networks. "
      "why: what keeps a node or setting from showing in the result. "
-     "reach: what a node or setting affects. Reads only and never cooks: state needs_cook "
+     "reach: what a node or setting affects. "
+     "model: whether a .onnx file fits the node that uses it and the data that arrives, tensor by tensor. "
+     "Reads only and never cooks: state needs_cook "
      "lists what would cook, state choose lists the names that fit.",
      {"type": "object", "properties": {
-         "ask": {"type": "string", "enum": ["trace", "why", "reach"]},
-         "node": {"type": "string", "description": "Path of a node, a setting (why, reach) or a USD primitive (trace)"},
-         "what": {"type": "string", "description": "The value to follow (required for trace), or a setting on the node"},
-     }, "required": ["ask", "node"]},
+         "ask": {"type": "string", "enum": ["trace", "why", "reach", "model"]},
+         "node": {"type": "string", "description": "Path of a node, a setting (why, reach) or a USD primitive (trace). Leave out with ask model to list every model in the scene"},
+         "what": {"type": "string", "description": "The value to follow (required for trace), or a setting on the node. With ask model: expects, scene, or nothing to check the fit"},
+     }, "required": ["ask"]},
      True, False, True),
 
     # -- Memory --

@@ -56,7 +56,7 @@ class Section:
 
 @dataclass(frozen=True)
 class View:
-    kind: str                               # "trace", "why" or "reach"
+    kind: str                               # "trace", "why", "reach" or "model"
     asked: str
     headline: str
     more: str = ""                          # one more sentence, in plain sight
@@ -393,6 +393,9 @@ _KINDS = {"trace": trace, "why": why}
 
 
 def story(kind: str, answer: Any, stage: bool = False, setting_of: str = "") -> View:
+    if kind == "model":
+        from synapse.panel import dive_model_words
+        return dive_model_words.story(answer)
     return reach(answer, stage, setting_of) if kind == "reach" else _KINDS[kind](answer, stage)
 
 
@@ -417,6 +420,9 @@ def text(view: View) -> str:
     out = [view.headline]
     if view.more:
         out.append(view.more)
+    if view.kind == "model":
+        from synapse.panel import dive_model_words
+        out += dive_model_words.table_text(view)
     if view.move:
         out.append("Next: %s%s" % (view.move.text, " (%s)" % view.move.path if view.move.path else ""))
     if view.rows:

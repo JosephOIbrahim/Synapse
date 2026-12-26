@@ -12,7 +12,7 @@ from typing import Any, Callable, Optional, Tuple
 
 from synapse.dive.facts import NEEDS_COOK, NOT_FOUND, UNKNOWN, Budget
 
-KINDS = ("trace", "why", "reach")
+KINDS = ("trace", "why", "reach", "model")
 _MOST = 9
 
 
@@ -131,10 +131,12 @@ def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Bud
          slider: bool = False) -> Reply:
     """``path``: a node, a setting, or for a trace a primitive on the stage."""
     if kind not in KINDS:
-        raise ValueError("ask must be trace, why or reach")
+        raise ValueError("ask must be trace, why, reach or model")
     budget = budget if budget is not None else Budget()
     path = path.strip().rstrip("/") if path.strip() != "/" else "/"
     node = _call(hou, "node", path)
+    if kind == "model":
+        return _model(hou, node, path, what, budget)
     if node is None:
         parm = _call(hou, "parm", path) or _call(hou, "parmTuple", path)
         if parm is not None:
@@ -242,6 +244,49 @@ def _reach(hou: Any, node: Any, what: str, budget: Budget, _network: str, slider
                 node.name(), len(rows) or "no", node.name())
     answer = _engine("reach")(parm if parm is not None else node, budget=budget, hou=hou)
     return _done("reach", answer, _is_lop(node), node.path() if parm is not None else "", note)
+
+
+# -- models ---------------------------------------------------------------------------------
+
+def _model(hou: Any, node: Any, path: str, what: str, budget: Budget) -> Reply:
+    """``what``: "scene" for every node that uses a model, "expects" for what the file wants, "" for
+    whether it fits. A node that uses none is looked into, and then the scene around it."""
+    from synapse.dive import model
+    if node is None:
+        parm = _call(hou, "parm", path)
+        node = parm.node() if parm is not None else None
+    if node is None:
+        return Reply("model", says="There is no node at %s." % path, choose="node")
+    if what == "scene":
+        return _done("model", model.scene(node, budget, hou), False)
+    note = ""
+    if model.kind_of(node) is None:
+        found, whole = _users(node, budget, hou)
+        if not found and path != "/":
+            note = "%s uses no model file." % node.name()
+            found, whole = _users(_call(hou, "node", "/"), budget, hou)
+        if len(found) != 1:
+            seen = "" if whole else " The search stopped at its limit, so there may be one further down."
+            return Reply("model", says=" ".join(p for p in (note, "" if found else "No node in this scene uses a model file.%s" % seen) if p),
+                         choose="node" if found else "", options=tuple(n.path() for n in found[:_MOST]))
+        node = found[0]
+        if not whole:
+            note = "The search stopped at its limit, so other nodes may use a model too."
+        elif note:
+            note = "%s The only node in the scene that does is %s." % (note, node.path())
+        budget.used_nodes = 0                       # the search is done, and the check is a few nodes
+    return _done("model", model.check(node, budget, hou, what == "expects"), False, note=note)
+
+
+def _users(root: Any, budget: Budget, hou: Any) -> Tuple[list, bool]:
+    from synapse.dive import model, walk
+    found: list = []
+    try:
+        for node in model.users(root, walk.Meter(budget), hou):
+            found.append(node)
+    except walk.OverBudget:
+        return found, False
+    return found, True
 
 
 __all__ = ["KINDS", "Limit", "Reply", "read", "settings", "sliders"]

@@ -55,6 +55,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("dive_trace", "Where it comes from", LOOK, ("node", "what")),
     Action("dive_why", "Why nothing changed", LOOK, ("node", "what")),
     Action("dive_reach", "What it reaches", LOOK, ("node", "what")),
+    Action("dive_model", "What a model file expects", LOOK, ("node", "what")),
     Action("dive_cook", "This needs a cook", CONSENT, ("ask",)),
     Action("dive_learn", "Learn this node", CONSENT, ("node", "mode")),
     Action("dive_build", "Add the fast copy", CONSENT, ("node", "folder")),
