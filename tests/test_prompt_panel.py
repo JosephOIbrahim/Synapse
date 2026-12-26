@@ -701,10 +701,12 @@ def test_a_render_started_in_the_window_is_not_called_not_started(panel, farm, n
     panel._send("render this")
     panel._send("yes")
     model = panel._render_workspace_dialog._model
-    model.job = dict(model.job, state="rendering")
+    model.job = dict(model.job, state="rendering")      # what the closed window last heard
     model.observation_note = note
+    farm.job = record(model.job["request_id"], "failed", model.job["revision"] + 1)
     panel._send("yes")
-    assert "not started" not in panel.said[-1] and note in panel.said[-1]
+    assert ran(farm) == ["prepare"] and "not started" not in panel.said[-1]
+    assert "Rendering" not in panel.said[-1] and "needs attention" in panel.said[-1]
 
 
 def test_a_scene_never_saved_is_told_to_save_not_to_try_again(panel, farm):

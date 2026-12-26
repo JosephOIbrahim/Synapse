@@ -552,7 +552,7 @@ def load_conversation_scoped(path: Optional[str] = None,
 
 
 def has_previous_conversation(path: Optional[str] = None) -> bool:
-    """True when a parked previous-boot conversation exists."""
+    """True when a parked conversation exists."""
     return os.path.exists(previous_path(path))
 
 

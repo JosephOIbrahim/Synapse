@@ -269,9 +269,8 @@ DROPPED_COMMANDS: dict[str, str] = {
     "/login": "shot login / context setup was never implemented anywhere -- "
               "a dead row, not a prompt",
     "/apex": "bare overview, superseded by the 'How APEX rigging works' row",
-    "/apex recipes": "the APEX rig rows in RECIPES are the browse surface",
-    "/apex build": "the per-recipe '/apex build <name>' rows are the real "
-                   "thing",
+    "/apex recipes": "the APEX rig rows it listed are hidden too",
+    "/apex build": "no APEX rig recipe is offered to build",
     "/search": "searching is what the palette's own search field does",
 }
 

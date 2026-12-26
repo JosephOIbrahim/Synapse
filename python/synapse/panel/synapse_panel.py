@@ -4641,11 +4641,11 @@ class SynapsePanel(QtWidgets.QWidget):
         self._chat.clear()
         self._rest_hints()
         self._chat.append_system_message(
-            "New conversation. The one before is kept: 'Restore last session' brings it back, until you start another."
+            "New conversation. The one before is kept: 'Restore last session' brings it back, until you start another or restart Houdini."
             if parked else "New conversation.")
 
     def _restore_previous_session(self):
-        """W7-SESSCOPE: swap the parked previous-boot conversation back in as
+        """W7-SESSCOPE: swap the parked conversation (the last Houdini session's, or the one before New conversation) back in as
         the live context, and draw it in the view (_replay_history), so the
         artist sees what the model holds."""
         worker = getattr(self, "_worker", None)
@@ -4690,8 +4690,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 except (RuntimeError, AttributeError, TypeError) as exc:
                     logger.debug("restored history not drawn: %s", exc)
                 self._chat.append_system_message(
-                    "Restored %d messages from the previous session - context "
-                    "is live; new replies continue from that history." % len(restored)
+                    "Restored the conversation before this one (%d messages). New replies "
+                    "continue from it." % len(restored)
                     + (" The conversation you were in is parked: 'Restore last "
                        "session' brings it back." if swapped else ""))
             elif had_parked:
