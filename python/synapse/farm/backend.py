@@ -14,9 +14,10 @@ from .package import (QUALIFIED_BUILD, atomic_json, isolated_environment,
 
 
 _WINDOWS = os.name == "nt"
-# Measured on Windows (2026-12-26): a process whose working folder is 246 or 247 characters fails,
-# and from 248 starting one never returns. 245 worked. This leaves ten characters of room.
-MAX_OPERATION_PATH = 235
+# Measured on Windows (2026-12-26). The job's TEMP folder: up to 246 characters renders were good, at 248
+# and 250 husk wrote a broken picture and reported success, at 262 it hung. The worker's own folder, which
+# is shorter: 246 fails, and from 248 starting the worker never returns. This leaves eleven of room.
+MAX_JOB_PATH = 235
 
 
 def _file_version(path):
@@ -106,12 +107,12 @@ class NativeTopsBackend:
 
     @staticmethod
     def folder_refusal(job_dir):
-        """Why this render's own folder is too long for Windows, or None. Measures the real folder a
-        worker process would run in, so a mapped drive counts with the path behind it."""
+        """Why this render's own folders are too long for Windows, or None. Measures the real TEMP folder
+        the job would get, so a mapped drive counts with the path behind it."""
         if not _WINDOWS:
             return None
-        operation = str(Path(job_dir).resolve() / "native" / ("0" * 32))
-        over = len(operation.encode("utf-16-le", "surrogatepass")) // 2 - MAX_OPERATION_PATH
+        temp = str(Path(job_dir).resolve() / "native" / ("0" * 32) / "runtime" / "temp")
+        over = len(temp.encode("utf-16-le", "surrogatepass")) // 2 - MAX_JOB_PATH
         if over <= 0:
             return None
         return ("The destination folder's path is too long for Windows once SYNAPSE adds its own folders. "

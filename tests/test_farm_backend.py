@@ -410,8 +410,8 @@ def test_a_folder_too_long_for_windows_is_refused_before_anything_starts(tmp_pat
     monkeypatch.setattr(module.subprocess, "Popen", lambda *a, **k: started.append(a))
     source = tmp_path / "shot.hiplc"
     source.write_bytes(b"scene")
-    tail = len("/synapse_renders/") + len("req") + len("/native/") + 32
-    length = module.MAX_OPERATION_PATH + room - tail - len(str(tmp_path)) - 1
+    tail = len("/synapse_renders/") + len("req") + len("/native/") + 32 + len("/runtime/temp")
+    length = module.MAX_JOB_PATH + room - tail - len(str(tmp_path)) - 1
     folder = tmp_path / ("d" * (length // 2) + "/" + "d" * (length - length // 2 - 1))
     service = FarmService(tmp_path / "journal", NativeTopsBackend(tmp_path / "hfs"))
     payload = {"request_id": "req", "source_hip": str(source), "source_node": "/stage/OUT",
@@ -426,6 +426,11 @@ def test_a_folder_too_long_for_windows_is_refused_before_anything_starts(tmp_pat
     kept = NativeTopsBackend(tmp_path / "hfs").submit(
         canonical_plan(payload), folder / "synapse_renders" / "req", {"metadata": {"package_digest": "x"}})
     assert kept["state"] == "failed" and "too long" in kept["note"] and not started
+
+
+def test_the_measured_folder_is_the_one_the_job_gets(tmp_path):
+    env = package.isolated_environment(tmp_path / "hfs", tmp_path / "runtime")
+    assert env["TEMP"] == env["TMP"] == str(tmp_path / "runtime" / "temp")
 
 
 def test_only_windows_has_that_limit(tmp_path):
