@@ -77,12 +77,12 @@ def test_what_the_artist_is_looking_at_is_listed_inside_a_locked_asset(scene, mo
     assert inside in _paths(_gather(scene, monkeypatch, pick=(inside,)))
 
 
-def test_400_assets_of_one_type_open_nothing(scene, monkeypatch):
-    for n in range(400):
+def test_many_assets_of_one_type_open_nothing(scene, monkeypatch):
+    for n in range(120):      # the stand-in takes 45 s to build 400
         _sop_create(scene, "sc%d" % n, delayed=True)
     scene.reset_counts()
     world = _gather(scene, monkeypatch)
-    assert scene.syncs == [] and len(_paths(world)) >= 400
+    assert scene.syncs == [] and len(_paths(world)) >= 120
 
 
 # -- which namesake ------------------------------------------------------------------------
