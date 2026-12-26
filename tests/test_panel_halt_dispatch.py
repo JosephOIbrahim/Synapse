@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.join(_ROOT, "python"))
 
 _SRC = os.path.join(_ROOT, "python", "synapse", "panel", "synapse_panel.py")
 
-_WANT = {"_run_direct_tool", "_on_emergency_halt", "_on_cancel_cook"}
+_WANT = {"_run_direct_tool", "_on_emergency_halt", "_on_cancel_cook", "_node_to_cancel"}
 
 
 def _shipped():
@@ -95,6 +95,7 @@ class _Panel:
         self._direct_call = None
         self._direct_calls = {}
         self._last_tool_node = "/obj/geo1/topnet1"
+        self._was_busy = True
         self._chat = types.SimpleNamespace(
             append_system_message=lambda m: self.said.append(m))
 

@@ -138,12 +138,12 @@ except Exception:  # pragma: no cover
 try:
     # H3b — off-UI-thread single-tool dispatch for the cancel/halt controls.
     from synapse.panel.direct_tool import (
-        DirectToolCall, extract_node_path, is_cookish_tool,
+        DirectToolCall, extract_node_path, is_cooking, is_cookish_tool, own_networks, task_paths,
     )
 except Exception:  # pragma: no cover
     DirectToolCall = None
     extract_node_path = None
-    is_cookish_tool = None
+    is_cookish_tool = is_cooking = own_networks = task_paths = None
 try:
     from synapse.panel.health_infographic import HealthInfographic
     from synapse.panel import agent_health
@@ -293,6 +293,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
         # tests/panel/test_bc_wave.py::test_composer_telling_reads_whole_at_340
         # (the no-wrap predicate is unchanged) and by audit_panel.py's
         # "⌘K folded into input" check, which requires the '/' to ride HERE.
+        self.chat_hidden = False        # a dock too low for the chat; the prompt says so
         self.setPlaceholderText("Ask SYNAPSE · / commands")
         # L5-22: no constant first-run height (the v9 132 landed the divider
         # above centre in every tall pane — Joe re-dragged it each session).
@@ -454,6 +455,8 @@ class _GrowingInput(QtWidgets.QTextEdit):
         available = max(0, self.viewport().width() - 2 * self.document().documentMargin() - 2)
         metrics = QtGui.QFontMetrics(self.font())
         candidates = ("Ask SYNAPSE · / commands", "Ask SYNAPSE · /", "Ask · /", "/")
+        if self.chat_hidden:
+            candidates = ("Chat is hidden: make the panel taller", "Chat is hidden") + candidates
         self.setPlaceholderText(next((text for text in candidates
                                      if metrics.horizontalAdvance(text) <= available), "/"))
 
@@ -870,6 +873,10 @@ class SynapsePanel(QtWidgets.QWidget):
         # already carried it and was discarded during "running"; a cook-cancel
         # needs a target, and this is the only place the panel ever sees one.
         self._last_tool_node = None
+        self._cooks = {}        # node or network -> looks in a row that found it not cooking
+        self._cook_timer = QTimer(self)
+        self._cook_timer.setInterval(1000)
+        self._cook_timer.timeout.connect(self._forget_ended_cooks)
         # tool_name -> its live DirectToolCall. Keyed, not a single slot:
         # server/handlers.py excludes emergency_halt from the C5 mutation
         # lock because "a mutating-classified stop or halt would queue
@@ -2296,7 +2303,7 @@ class SynapsePanel(QtWidgets.QWidget):
             part.show()
         self._no_room_for = []
         try:
-            if inp._height_settled and not inp.parentWidget().isHidden():
+            if inp._height_settled and inp.parentWidget().isVisibleTo(self):
                 self._fit_composer(inp, gone)
         finally:
             if gone:
@@ -2309,7 +2316,7 @@ class SynapsePanel(QtWidgets.QWidget):
         grip = composer.findChild(QtWidgets.QWidget, "DsGrip")
         for part in (getattr(self, "_composer_hints", None), self._converse_stack, grip,
                      getattr(self, "_inset_footer", None), self._region_cache.get("_build_context_ribbon"),
-                     self._region_cache.get("_build_rail")):
+                     self._mark, self._wordmark, self._author_lbl, self._region_cache.get("_build_rail")):
             if overflow() <= 0:
                 return
             if part is self._converse_stack and part.currentWidget() is not self._chat:
@@ -2381,7 +2388,18 @@ class SynapsePanel(QtWidgets.QWidget):
         if footer is not None:
             _yield(footer, 0)       # the footer keeps one row itself
         _yield(inp, one_line)
-        self._make_room(lambda: composer.mapTo(self, QtCore.QPoint(0, composer.height())).y() - self.height(), _reserve)
+        slot = getattr(self, "_consent_slot", None)
+        def _short():       # what Send lacks, or Approve and Reject when a card is waiting
+            below = composer.mapTo(self, QtCore.QPoint(0, composer.height())).y() - self.height()
+            if slot is None or slot.isHidden():
+                return below
+            return max(below, slot.minimumSizeHint().height() - slot.height())
+        self._make_room(_short, _reserve)
+        inp.chat_hidden = self._converse_stack in self._no_room_for
+        inp._fit_placeholder()
+        focused = QtWidgets.QApplication.focusWidget()
+        if focused is not None and self.isAncestorOf(focused) and not focused.isVisibleTo(self):
+            inp.setFocus()              # Space must not press a button that is out of sight
         # Nested layouts converge over event-loop turns, not in one call: a
         # pass that moved the cap schedules one more, until the cap is stable
         # (bounded - never a loop that outlives the resize).
@@ -3738,17 +3756,36 @@ class SynapsePanel(QtWidgets.QWidget):
             pass
         self._set_header("done", "Not cancelled")
 
+    def _watch_cook(self, name, phase, detail):
+        """Remember where SYNAPSE may have set TOPs cooking: that can outlast the answer."""
+        if not is_cookish_tool(name) or phase not in ("running", "done", "warn", "error"):
+            return
+        paths = task_paths(detail)
+        if phase != "running" and not any(is_cooking(path) for path in paths):
+            paths = own_networks()              # no path given: the tool chose or made the network
+        for path in paths:
+            self._cooks.pop(path, None)
+            self._cooks[path] = 0               # the newest last
+        if self._cooks:
+            self._cook_timer.start()
+
+    def _forget_ended_cooks(self):
+        """A cook that ended is not SYNAPSE's any more: the next one there may be the artist's own."""
+        if self._was_busy:
+            return                              # its tool may not have started it yet
+        for path in list(self._cooks):
+            self._cooks[path] = 0 if is_cooking(path) else self._cooks[path] + 1
+            if self._cooks[path] > 1:
+                del self._cooks[path]
+        if not self._cooks:
+            self._cook_timer.stop()
+
     def _node_to_cancel(self):
-        """The node "Cancel cook" would stop, or None: a TOP cook that SYNAPSE started and that
-        Houdini says is still going, also after the answer; else the node the request is on."""
-        node = getattr(self, "_cook_node", None)
-        try:
-            import hou
-            context = hou.node(node).getPDGGraphContext() if node else None
-            if context is not None and context.cooking:
-                return node
-        except Exception:
-            pass                            # no Houdini, a deleted node, or no TOP network
+        """What "Cancel cook" would stop, or None: the last cook SYNAPSE started that Houdini says
+        is still going, also after the answer; else the node the request is on."""
+        for path in reversed(list(getattr(self, "_cooks", ()))):
+            if is_cooking(path):
+                return path
         return getattr(self, "_last_tool_node", None) if self._was_busy else None
 
     def _on_cancel_cook(self):
@@ -5365,6 +5402,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 logger.warning("Conversation did not follow the scene change: %s", exc)
 
     def _on_tool_status(self, name, phase, _detail):
+        if is_cookish_tool is not None:
+            self._watch_cook(name, phase, _detail)
         if phase == "running":
             self._last_tool = name          # C8: remember what's in flight for Stop
             # H3b: also remember WHERE. _detail is json.dumps(tool_input)[:120]
@@ -5374,8 +5413,6 @@ class SynapsePanel(QtWidgets.QWidget):
                     self._last_tool_node = extract_node_path(_detail)
                 except Exception:
                     self._last_tool_node = None
-                if is_cookish_tool(name) and self._last_tool_node:
-                    self._cook_node = self._last_tool_node      # its cook can outlast the answer
         # TT-2: "warn" is a tool that ran but reported misses (cook_error,
         # parms_missed, ...). It gets the HOT_SOFT dot and no DECISION credit.
         verb = {"running": "running", "done": "ok", "warn": "warn",
@@ -5425,6 +5462,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._send_btn.setEnabled(not busy)
         self._stop_btn.setEnabled(busy)
         self._stop_btn.setVisible(busy)   # Stop is state-gated to working only
+        QTimer.singleShot(0, self, self._fit_composer_to_pane)      # it makes the prompt taller
         self._connect_btn.setVisible(True)
         self._connect_btn.setEnabled(not busy)
         # state→Work-sub-state edges. Quiet state never moves the visible face

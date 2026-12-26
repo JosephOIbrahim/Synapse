@@ -1046,6 +1046,7 @@ def test_a_question_that_lands_while_the_model_answers_cannot_take_the_models_ye
     panel._send("render this")
     panel._send("yes")
     worker = panel._worker = Worker()
+    worker.isRunning = lambda: False                # it has ended, but its last words are not on screen yet
     monkeypatch.setattr(synapse_panel, "_ACTIVE_PANEL_WORKERS", {worker})
     farm.job = record(panel._render_workspace_dialog._model.job["request_id"], "prepared", 2)
     panel._prompt_render._look()

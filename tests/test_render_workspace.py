@@ -424,6 +424,13 @@ def test_only_an_answered_no_is_read_as_a_refusal():
     assert read_failure(failure_text(nobody.value))[1]
 
 
+def test_paths_are_turned_once_more_when_a_prepare_is_sent():
+    view = model()
+    view.form.update(source_hip="E:\\shot\\a.hip", output_root="E:\\shot\\renders")
+    sent = view.begin_prepare()
+    assert (sent["source_hip"], sent["output_root"]) == ("E:/shot/a.hip", "E:/shot/renders")
+
+
 @pytest.mark.parametrize("path,plain", [
     ("E:\\shows\\my shot\\renders", "E:/shows/my shot/renders"), ("E:/shows/shot\\renders", "E:/shows/shot/renders"),
     ("\\\\server\\share\\shot", "//server/share/shot"), ("//server/share/shot", "//server/share/shot"),
