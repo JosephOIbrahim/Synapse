@@ -64,7 +64,7 @@ def test_a_bypassed_merge_drops_the_second_input_unless_there_is_another_way(sce
         both.bypass(True)
     scene.cook_all()
     a = cleared(ask_why(scene, tint), "bypass")
-    assert a.found[0].path == "/obj/geo1/both" and "input 2" in a.found[0].says
+    assert a.found[0].path == "/obj/geo1/both" and "its second input" in a.found[0].says
     # the same node again by name, past the bypass
     again = scene.node(g, "object_merge", "again", objpath1="/obj/geo1/tint")
     last = scene.node(g, "merge", "last", both, again)
@@ -222,7 +222,7 @@ def switched(scene, pick, twice=False):
 def test_a_switch_picks_another_input(worlds):
     tint, _sw = switched(worlds, 0)
     a = cleared(ask_why(worlds, tint), "switch")
-    assert a.found[0].path == "/obj/geo1/pick" and "input 1" in a.found[0].says and "input 2" in a.found[0].says
+    assert a.found[0].path == "/obj/geo1/pick" and "its first input" in a.found[0].says and "its second input" in a.found[0].says
     assert a.way == ("/obj/geo1/tint", "/obj/geo1/pick")
 
 
@@ -299,7 +299,7 @@ def subnet(scene, uses, **asset):
 @pytest.mark.parametrize("asset", [{}, {"delayed": True}, {"delayed": False}])
 def test_a_subnet_that_ignores_its_input(scene, asset):
     a = cleared(ask_why(scene, subnet(scene, False, **asset)), "unused_input")
-    assert a.found[0].path == "/obj/geo1/deep" and "input 1" in a.found[0].says
+    assert a.found[0].path == "/obj/geo1/deep" and "first input" in a.found[0].says
 
 
 @pytest.mark.parametrize("asset", [{}, {"delayed": True}])

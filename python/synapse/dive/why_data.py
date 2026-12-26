@@ -9,7 +9,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import walk
+from . import code_refs, walk
+from .facts import FOUND, NOT_CHECKED, Check
 from .walk import ask
 from .why_checks import Reasons, found, not_checked, ruled_out
 
@@ -281,11 +282,15 @@ def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
     """How ``node`` replaces the attribute whatever it was before, or "". Only for nodes whose
     settings leave no room for the old value."""
     cls, name = key
+    if walk.bypassed(node):
+        return ""
     gone = ask(after, {"point": "findPointAttrib", "prim": "findPrimAttrib", "vertex": "findVertexAttrib",
                        "global": "findGlobalAttrib"}[cls], None, name) is None
     kind = walk.type_name(node)
     if kind == "attribdelete" and gone:
         return f"deletes {name}"
+    if kind == "attribwrangle" and not gone and _wrangle_replaces(node, cls, name):
+        return f"sets {name} anew on everything"
     if kind != "color" or name != "Cd" or gone:
         return ""
     works_on = {"detail": "global", "primitive": "prim"}.get(str(ask(node.parm("class"), "evalAsString", "")),
@@ -309,65 +314,164 @@ def _covered(geo: Any, keys: Any) -> Optional[Tuple[str, str]]:
     return hit
 
 
-def check_later(node: Any, way: Tuple[Any, ...], difference: Optional[Difference], only_way: bool,
+# Attributes that nodes use without naming them in a setting. Any other one shows up in the settings.
+_USED_UNNAMED = {"P", "Pw", "N", "v", "w", "up", "orient", "rot", "trans", "pivot", "pscale", "scale", "transform",
+                 "instance", "rest", "uv", "id", "name", "width", "density"}
+# SOPs that use no other attribute than those and the ones their settings name.
+_READS_WHAT_IT_NAMES = {
+    "attribcreate", "attribdelete", "attribnoise", "attribpromote", "attribrandomize", "attribute", "bend", "blast",
+    "color", "connectivity", "enumerate", "facet", "groupcreate", "groupdelete", "grouprename", "matchaxis",
+    "matchsize", "measure", "merge", "mountain", "name", "normal", "null", "object_merge", "output", "peak",
+    "polyextrude", "rest", "reverse", "smooth", "sort", "subdivide", "switch", "twist", "uvproject", "uvtransform",
+    "uvunwrap", "xform"}
+_VARIABLE = re.compile(r"\$(?!(?:F|FF|T|OS|HIP|HIPNAME|JOB)\b|F\d)\w")
+# With none of these in the code, every attribute name it uses stands there as a plain text.
+_MAKES_TEXT = {"string", "dict", "chs", "chsraw", "chdict", "sprintf", "strcat", "concat", "join", "itoa", "chr",
+               "tolower", "toupper", "re_replace", "replace", "detailintrinsic"}
+_ASKS_BY_NAME = {a + b for a in ("point", "prim", "vertex", "detail") for b in ("", "attrib")}
+
+
+def leaves_alone(node: Any, name: str) -> bool:
+    """Whether the node surely makes no use of the attribute: nothing it does can depend on it."""
+    kind = walk.type_name(node)
+    if walk.category(node) == "Sop" and walk.bypassed(node):
+        return True
+    if walk.category(node) != "Sop" or name in _USED_UNNAMED:
+        return False
+    if walk.is_container(node) or kind not in _READS_WHAT_IT_NAMES | {"attribwrangle"}:
+        return False
+    return all(_silent_on(parm, name, kind) for parm in ask(node, "parms", ()) or ())
+
+
+def _silent_on(parm: Any, name: str, kind: str) -> bool:
+    code = parm.name() == "snippet"
+    if code and kind == "attribwrangle":
+        words = _words(str(ask(parm, "unexpandedString", "") or "#include"))
+        return words is not None and not any(name in text for _kind, text, _a, _b in words)
+    for text in code_refs.written(parm):            # $CR in an expression is Cd without its name
+        if name in text.text or _VARIABLE.search(text.text):
+            return False
+    text = ask(parm, "unexpandedString")
+    if not isinstance(text, str) or ask(parm, "isDisabled", False) or parm.name() in ("exportlist", "vex_exportlist"):
+        return True
+    pattern = any(c in text for c in "*?@`[") and not ask(parm, "isAtDefault", False)
+    return not pattern and not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
+
+
+def _spelled_out(words: list, at: int) -> bool:
+    """Whether the attribute a call asks for stands there as a plain text: point(0, "Cd", @ptnum)."""
+    if words[at:at + 1] and words[at][1] != "(":
+        return True                                     # not a call
+    depth = 0
+    for i in range(at, len(words)):
+        depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(words[i][1], 0)
+        if depth == 1 and words[i][1] == ",":
+            return [w[0] for w in words[i + 1:i + 2]] == ["text"] and words[i + 2:i + 3] != [] and words[i + 2][1] in ",)"
+        if not depth:
+            break
+    return False
+
+
+def _words(snippet: str) -> Optional[list]:
+    """The code's words without comments, or None when it can name an attribute without spelling it."""
+    words, _plain = code_refs._tokens(snippet, code_refs.VEX)
+    for i, (kind, text, _start, _end) in enumerate(words):
+        if kind == "line" or "`" in text or kind == "name" and text in _MAKES_TEXT:
+            return None
+        beside = [w for w in (words[i - 1] if i else None, *words[i + 1:i + 2]) if w]
+        if kind == "text" and ("\\" in text or any(w[1] == "+" or w[0] == "text" for w in beside)):
+            return None
+        if kind == "name" and text in ("s", "d") and [w[1] for w in words[i + 1:i + 2]] == ["@"]:
+            return None                                 # a text or dictionary attribute
+        if kind == "name" and text in _ASKS_BY_NAME and not _spelled_out(words, i + 1):
+            return None
+    return words
+
+
+def _wrangle_replaces(node: Any, cls: str, name: str) -> bool:
+    """A wrangle on everything that names the attribute once, to set it: "v@Cd = {1, 0, 0};", at a place
+    that always runs."""
+    over = str(ask(node.parm("class"), "evalAsString", ""))
+    works_on = {"primitive": "prim", "detail": "global"}.get(over, over)
+    words = _words(str(ask(node.parm("snippet"), "unexpandedString", "") or ""))
+    if works_on != cls or words is None or str(ask(node.parm("group"), "evalAsString", "x") or "").strip():
+        return False
+    exports = node.parm("vex_exportlist") or node.parm("exportlist")
+    if exports is not None and str(ask(exports, "evalAsString", "")) != "*":
+        return False
+    place, hits = code_refs._Place(), []
+    for i, (kind, text, _start, _end) in enumerate(words):
+        if name in text:
+            after = [w[1] for w in words[i + 1:i + 3]]
+            hits.append(kind == "name" and text == name and i > 0 and words[i - 1][1] == "@" and place.runs
+                        and after[:1] == ["="] and after[1:] != ["="])
+        place.token(kind, text)
+    return hits == [True]
+
+
+def check_later(node: Any, ways: Optional[List[Tuple[Any, ...]]], difference: Optional[Difference],
                 meter: walk.Meter, reasons: Reasons) -> None:
-    """Whether something further down the way replaces all that the node changed. ``way`` holds the
-    nodes after it, in order. Said only when nothing in between made use of the old values."""
+    """Whether something further down replaces all that the node changed. ``ways`` holds the nodes
+    after it, in order, for every way to the output; None when a way isn't only nodes. The change is
+    gone only when it is gone on each of them."""
     path = node.path()
     if difference is None or difference.shape or difference.unsure or not difference.changed:
         reasons.default("overwritten", not_checked(
             "overwritten", f"What {path} changes could not be reduced to attributes that can be followed."))
         return
     keys = [k for k in difference.changed if k[0] in _CLASSES]
-    if len(keys) != len(difference.changed) or not only_way:
+    if len(keys) != len(difference.changed) or not ways:
         reasons.default("overwritten", not_checked(
-            "overwritten", "The change goes on by more than one way." if not only_way else
+            "overwritten", "The change goes on by ways that were not followed." if not ways else
             f"{path} changes groups, and those were not followed."))
         return
-    left, stops, before = set(keys), [], held_geometry(node)
-    for later in way:
+    said = [_gone_on(node, way, keys, meter) for way in ways]
+    left = [c for c in said if c.state != FOUND]
+    if left:
+        reasons.default("overwritten", next((c for c in left if c.state == NOT_CHECKED), left[0]))
+        return
+    for check in dict.fromkeys(said):
+        reasons.add(check)
+
+
+def _gone_on(node: Any, way: Tuple[Any, ...], keys: list, meter: walk.Meter) -> Check:
+    """What one way does with the change. FOUND only when nothing on it made use of the old values."""
+    path, left, before = node.path(), set(keys), held_geometry(node)
+    for i, later in enumerate(way):
         after = held_geometry(later)
         if walk.category(later) != "Sop" or before is None or after is None:
-            reasons.default("overwritten", not_checked(
-                "overwritten", f"{later.path()} is not up to date or not geometry, so nothing after it was compared.",
-                later.path()))
-            return
-        step = compare(before, after, meter)
-        if step.shape or step.unsure:
-            return reasons.default("overwritten", not_checked(
-                "overwritten", f"{later.path()} rebuilds the geometry, so values can't be followed past it.",
-                later.path()))
-        used = [k for k in step.changed if k not in left]
-        touched = [k for k in step.changed if k in left]
+            return not_checked("overwritten", f"{later.path()} is not up to date or not geometry, so nothing after it "
+                               "was compared.", later.path())
         wiped = {k: _replaces(later, k, before, after) for k in left}
+        if not all(wiped[k] or leaves_alone(later, k[1]) for k in left):
+            step = compare(before, after, meter)
+            if step.shape or step.unsure:
+                return not_checked("overwritten", f"{later.path()} rebuilds the geometry, so values can't be followed "
+                                   "past it.", later.path())
+            if [k for k in step.changed if not wiped.get(k)]:
+                what = ", ".join(n for _c, n in step.changed[:3])
+                return not_checked("overwritten", f"{later.path()} also changes {what}. Whether it uses or replaces the "
+                                   "old values can't be told by looking.", later.path())
         # A color node may give out the very values that came in: still a full replacement.
-        done = [k for k in left if wiped[k]]
-        if used or [k for k in touched if k not in done]:
-            what = ", ".join(n for _c, n in (used + touched)[:3])
-            return reasons.default("overwritten", not_checked(
-                "overwritten", f"{later.path()} also changes {what}. Whether it uses or replaces the old values "
-                "can't be told by looking.", later.path()))
-        for k in done:
-            left.discard(k)
-            stops.append((later, k[1], wiped[k]))
+        done = sorted(k for k in left if wiped[k])
+        left -= set(done)
         if not left:
-            last, name, how = stops[-1]
-            same = compare(held_geometry(node), after, meter)
-            if not same.changed:
-                return reasons.default("overwritten", ruled_out(
-                    "overwritten", f"{last.path()} {how}, but the values come out the same.", last.path()))
-            reasons.add(found("overwritten", f"{last.path()} comes after {path} and {how}, so the change is gone there.",
-                              last.path(), f"{name} was compared before and after {last.path()}, and nothing between "
-                              "the two uses it.", f"Change {last.path()} instead, or move {path} after it."))
-            return
+            return _replaced(node, later, done[-1][1], wiped[done[-1]], after, meter)
         before = after
     covered = _covered(before, left)
     if covered:
         name, cls = covered
-        reasons.default("overwritten", found(
-            "overwritten", f"{path} changes {name}, but the geometry that is shown has {name} on its {cls} too, and "
-            "that one is used.", (way[-1] if way else node).path(), "Read from the attributes of the output.",
-            f"Set {name} on the {cls}, or delete it there."))
-        return
-    reasons.default("overwritten", ruled_out("overwritten", "What it changes is still there at the output.", path,
-                                             "Followed node by node, values compared."))
+        return found("overwritten", f"{path} changes {name}, but the geometry that is shown has {name} on its {cls} too, "
+                     "and that one is used.", (way[-1] if way else node).path(), "Read from the attributes of the output.",
+                     f"Set {name} on the {cls}, or delete it there.")
+    return ruled_out("overwritten", "What it changes is still there at the output.", path,
+                     "Followed node by node, values compared.")
+
+
+def _replaced(node, last, name: str, how: str, after: Any, meter) -> Check:
+    same = compare(held_geometry(node), after, meter)
+    if not same.changed and not same.shape:
+        return ruled_out("overwritten", f"{last.path()} {how}, but the values come out the same.", last.path())
+    return found("overwritten", f"{last.path()} comes after {node.path()} and {how}, so the change is gone there.",
+                 last.path(), f"Nothing between {node.path()} and {last.path()} uses {name}.",
+                 f"Change {last.path()} instead, or move {node.path()} after it.")

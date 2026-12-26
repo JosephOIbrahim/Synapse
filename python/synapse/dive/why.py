@@ -25,6 +25,7 @@ from .why_graph import Reader
 from .why_ways import BLOCKED, OPEN, UNSURE, Verdict, judge
 
 _log = logging.getLogger(__name__)
+_WAYS = 12                      # ways followed to see whether a change is replaced on each
 _SEEN = "#seen"                 # the picture itself, below the output node
 _READ = ("bypass", "frozen", "switch", "merge_off", "unused_input", "disk")   # read along the ways
 
@@ -351,8 +352,7 @@ class _Question:
         else:
             difference = why_data.check_node(node, self.meter, reasons)
             why_data.check_group(node, self.meter, reasons, difference)
-            after = [reader.nodes[p] for p in v.way if p in reader.nodes and p != node.path()]
-            why_data.check_later(node, tuple(after), difference, self._one_way(node, reader), self.meter, reasons)
+            why_data.check_later(node, self._ways_on(node, reader), difference, self.meter, reasons)
         for name in ("opinion", "prim", "toggle", "light"):
             reasons.default(name, not_checked(name, "Geometry is not followed by value onto the stage."))
         reasons.default("material", not_checked("material", "Materials on geometry were not looked at."))
@@ -364,12 +364,22 @@ class _Question:
         return all(h.down in (path, *[p.path() for p in self.parms]) or h.down.startswith(path + "/")
                    for k in keys for h in reader.ways.out.get(k, ()))
 
-    def _one_way(self, node: Any, reader: Reader) -> bool:
-        """Whether every node from here to the output is fed by the change over one hop only."""
-        ways = reader.ways
-        touched = ways.down_from([node.path()], (OPEN, UNSURE)) & ways.up_from(_SEEN, (OPEN, UNSURE))
-        return all(sum(h.down in touched and h.state != BLOCKED for h in ways.out.get(p, ())) == 1
-                   for p in touched if p != _SEEN)
+    @staticmethod
+    def _ways_on(node: Any, reader: Reader) -> Optional[List[Tuple[Any, ...]]]:
+        """The nodes after this one, for each way to the output. None when a way goes through a setting,
+        or when there are too many to follow."""
+        ways, found, todo = reader.ways, [], [(node.path(),)]
+        alive = ways.up_from(_SEEN, (OPEN, UNSURE))
+        while todo:
+            way = todo.pop()
+            on = {h.down for h in ways.out.get(way[-1], ()) if h.state != BLOCKED and h.down in alive}
+            if _SEEN in on:
+                found.append(tuple(reader.nodes[p] for p in way[1:]))
+            on.discard(_SEEN)
+            if len(found) + len(todo) + len(on) > _WAYS or any(p not in reader.nodes or p in way for p in on):
+                return None
+            todo += [(*way, p) for p in sorted(on)]
+        return found
 
     def _material_name(self, reader: Reader) -> Optional[Tuple[Any, str]]:
         """(the Material Library, the material's name) when the change is on a shader in one."""

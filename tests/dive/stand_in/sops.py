@@ -221,6 +221,11 @@ def _switch(c):
     return c.geo(wired[index]).copy()
 
 
+def _switchif(c):
+    """Its tests are not worked out here: the scene's cook of the node returns the number of the input."""
+    return c.geo(c.node._python(None, c)).copy()
+
+
 def _object_merge(c):
     found = []
     number = 1
@@ -400,7 +405,8 @@ COOKS = {
     "compile_begin": _pass, "compile_end": _pass, "block_end": _loop_end, "color": _color,
     "attribwrangle": _wrangle, "attribcreate": _attribcreate, "attribpromote": _promote,
     "attribdelete": _attribdelete, "attribute": _attribrename, "normal": _normal,
-    "merge": _merge, "switch": _switch, "object_merge": _object_merge, "blast": _blast,
+    "merge": _merge, "switch": _switch, "switchif": _switchif, "object_merge": _object_merge,
+    "blast": _blast,
     "sort": _sort, "scatter": _scatter, "copytopoints": _copytopoints, "xform": _xform,
     "groupcreate": _groupcreate, "subnet": _subnet, "dopimport": _dopimport, "file": _file,
     "filecache": _filecache,
@@ -411,7 +417,7 @@ def cook(node):
     base = node._type.split("::")[0]
     if node._locked_asset or base == "subnet":
         return _subnet(Cook(node))
-    if node._python is not None and base != "dopimport" and base != "attribwrangle":
+    if node._python is not None and base not in ("dopimport", "attribwrangle", "switchif"):
         geo = _pass(Cook(node))
         node._python(geo, Cook(node))
         return geo

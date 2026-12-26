@@ -15,6 +15,7 @@ from . import code_refs, walk
 from .facts import NOT_CHECKED, Check
 from .walk import ask
 from .why_checks import found
+from .why_data import compare, held_geometry
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
 _PY_NODE = re.compile(r"\.node\s*\(\s*([\"'])([^\"']*)\1\s*\)")
@@ -136,8 +137,8 @@ class Reader:
             if first != 0:
                 return UNSURE, None
             return BLOCKED, found(
-                "bypass", f"{path} is bypassed and passes on its first input only. This comes in on input "
-                f"{index + 1}.", path, f"The bypass flag is on at {path}.", f"Turn the bypass flag off on {path}.")
+                "bypass", f"{path} is bypassed and passes on its first input only. This comes in on its "
+                f"{walk.nth(index)} input.", path, f"The bypass flag is on at {path}.", f"Turn the bypass flag off on {path}.")
         if state == "maybe":
             return UNSURE, stop
         if walk.type_name(node) == "stash" and walk.category(node) == "Sop":
@@ -161,16 +162,43 @@ class Reader:
         wired = {f.index for f in walk.inputs(node)}
         if choice.index is None or choice.index not in wired:
             why = choice.why or "its number points at an input with nothing wired in"
+            seen = self._shown_by(node, index)
+            if seen is not None:
+                return BLOCKED, found(
+                    "switch", f"{path} shows its {walk.nth(seen)} input{self._when(True)}. This comes in on its "
+                    f"{walk.nth(index)} input.", path, f"What comes out is what comes in on the {walk.nth(seen)} input, "
+                    "and not what comes in here.", f"{path} decides which input is used. Change its settings to see "
+                    "this branch.")
             return UNSURE, Check("switch", NOT_CHECKED, f"{path} chooses between inputs, but {why}.", path, why)
         if choice.index == index:
             return OPEN, None
         held = walk.holder(node.parm("input"))
-        when = f" on frame {self._frame()}" if held.driven else ""
         return BLOCKED, found(
-            "switch", f"{path} picks input {choice.index + 1}{when}. This comes in on input {index + 1}.", path,
-            f"{choice.parm} is {choice.index}, and inputs are counted from 0.",
-            f"Set {held.parm.path()} to {index} to see this branch."
+            "switch", f"{path} shows its {walk.nth(choice.index)} input{self._when(held.driven)}. This comes in on its "
+            f"{walk.nth(index)} input.", path, f"{choice.parm} is {choice.index}, and 0 is the first input.",
+            f"Set {walk.titled(held.parm)} on {held.parm.node().path()} to {index} to see this branch. "
+            f"{index} picks the {walk.nth(index)} input."
             if not held.driven else f"{held.parm.path()} decides, by {held.driven}.")
+
+    def _when(self, driven: Any) -> str:
+        return f" on frame {self._frame()}" if driven else ""
+
+    def _shown_by(self, node: Any, index: int) -> Optional[int]:
+        """The other input a SOP switch gives out, told from the held geometry alone: the output is equal
+        to that one and differs from this one. None when that can't be told."""
+        out = held_geometry(node) if walk.category(node) == "Sop" else None
+        feeds = {f.index: f for f in walk.inputs(node) if f.node is not None and not f.output}
+        mine = held_geometry(feeds[index].node) if index in feeds else None
+        if out is None or mine is None:
+            return None
+        differs = compare(mine, out, self.meter)
+        if not (differs.changed or differs.shape):
+            return None
+        for other, feed in sorted(feeds.items()):
+            held = held_geometry(feed.node) if other != index else None
+            if held is not None and compare(held, out, self.meter).none:
+                return other
+        return None
 
     @staticmethod
     def _from_disk(node, disk: walk.Disk) -> Check:
@@ -235,9 +263,10 @@ class Reader:
                 self.ways.add(up, box, UNSURE)
                 continue
             self.ways.add(up, box, BLOCKED, found(
-                "unused_input", f"It is wired into input {index + 1} of {box}, but nothing inside that makes the "
-                f"result uses that input.", box, f"No node on the way to the result of {box} is wired to its input "
-                f"{index + 1}.", f"Wire input {index + 1} into the branch that makes the result, inside {box}."))
+                "unused_input", f"It is wired into the {walk.nth(index)} input of {box}, but nothing inside that makes "
+                "the result uses that input.", box, f"No node on the way to the result of {box} is wired to its "
+                f"{walk.nth(index)} input.", f"Wire the {walk.nth(index)} input into the branch that makes the result, "
+                f"inside {box}."))
 
     # -- nodes named by parameters ------------------------------------------------------------------
 
@@ -355,6 +384,7 @@ class Reader:
                 nodes.append(target)
 
         def expression(text: str, python: bool) -> None:
+            text = code_refs.read(text, code_refs.PYTHON if python else code_refs.HSCRIPT).plain    # no comments
             finder = S._PY_PARM if python else S._CH_LITERAL
             for m in finder.finditer(text):
                 parm_at(m.group(2))

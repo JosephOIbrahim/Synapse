@@ -584,6 +584,19 @@ class Choice:
     why: str = ""
 
 
+_NTH = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+
+
+def nth(index: int) -> str:
+    """The input with this number in words. Houdini counts from 0 and people from 1, so a bare number misleads."""
+    return _NTH[index] if 0 <= index < len(_NTH) else f"number {index + 1}, counted from 1,"
+
+
+def titled(parm: Any) -> str:
+    """The name a setting shows in the parameter pane."""
+    return str(ask(ask(parm, "parmTemplate"), "label", "") or ask(parm, "name", ""))
+
+
 def chosen_input(node: Any) -> Optional[Choice]:
     """For a switch, the input its parameter picks; None for any other node. A parameter driven
     by an expression is worked out only when the switch is already cooked, because the

@@ -421,7 +421,7 @@ class SopTrace:
         if choice is not None and choice.index is not None:
             pick = next((f for f in like if f.index == choice.index), None)
             if pick is None:
-                return self._stop(node, f"its setting picks input {choice.index + 1}, and the "
+                return self._stop(node, f"its setting picks its {walk.nth(choice.index)} input, and the "
                                         "result is not what that input holds", CANNOT_TELL)
             return Move(to=((pick.node, pick.output, want),))
         if like and not unread and (len(like) == 1 or self._one_source([(f, None) for f in like])):
