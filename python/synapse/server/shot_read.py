@@ -12,6 +12,7 @@ from dataclasses import replace
 from ..shot import made_by, source
 from ..shot import check as shot_check
 from ..shot.report import STANDS_IN, UNSURE, WILL_BITE, Report
+from .shot_marks import compare, mark  # noqa: F401 -- the other two questions, asked by the same name
 
 logger = logging.getLogger(__name__)
 UNREADABLE = "Reading the shot stopped because of a problem."
