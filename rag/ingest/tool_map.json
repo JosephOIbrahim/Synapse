@@ -1380,8 +1380,14 @@
     "kind": "symbol"
   },
   "pause_top_cook": {
-    "synapse": "tops_pause_cook",
-    "doc": "pause a PDG cook",
+    "synapse": null,
+    "drop": true,
+    "reason": "withheld: in Houdini 22 a pause cancels the running work (core/withheld_tools.py)",
+    "kind": "tool"
+  },
+  "pause_top_cook` and `cancel_top_cook` exist; use them": {
+    "synapse": "tops_cancel_cook exists; use it",
+    "doc": "cancel a PDG cook",
     "kind": "tool"
   },
   "props/alembic": {

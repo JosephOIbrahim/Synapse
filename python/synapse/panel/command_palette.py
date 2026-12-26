@@ -359,7 +359,6 @@ DROPPED_RECIPES: dict[str, str] = {
     "copernicus_batch_process": _NO_COP_COOK,
     "camera_match_real": "it promises a list of real cameras that the model doesn't have",
     "resume_failed_tops_cook": _NO_RUN,
-    "tops_monitored_render": _NO_RUN,
     "verify_installation": "a check of SYNAPSE's own files, which Setup does",
 }
 #: The same for panel/recipe_book.py, by "category/name". The recipe data stays there.

@@ -37,6 +37,8 @@ try:
 except ImportError:
     from PySide2 import QtCore
 
+from synapse.core.withheld_tools import WITHHELD
+
 from .tool_bridge import get_tool_dispatch
 
 logger = logging.getLogger(__name__)
@@ -694,7 +696,7 @@ class ToolExecutor(QtCore.QObject):
             # 1. Resolve tool name to (command_type, payload_builder)
             dispatch = get_tool_dispatch(request.tool_name)
             if dispatch is None:
-                request.error = f"Unknown tool: {request.tool_name}"
+                request.error = WITHHELD.get(request.tool_name) or f"Unknown tool: {request.tool_name}"
                 logger.warning("No dispatch for tool %r", request.tool_name)
                 return
 

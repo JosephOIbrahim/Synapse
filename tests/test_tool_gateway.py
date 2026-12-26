@@ -636,7 +636,6 @@ KEPT_FOR_THE_PANEL = {
     "houdini_render_settings": "reads or sets ROP parameters; renders nothing",
     "tops_get_cook_stats": "read",
     "tops_cancel_cook": "stops a cook; starts none",
-    "tops_pause_cook": "pauses a cook; starts none",
     "synapse_assess_render_ready": "read",
     "synapse_memory_write": "SYNAPSE's own memory files (claude/ beside the scene)",
     "houdini_hda_list": "read",

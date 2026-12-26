@@ -142,8 +142,7 @@ def test_importing_the_package_registers_nothing():
         fresh_all = list(fresh.__all__)
         fresh_submodules = sorted(n for n in sys.modules if n.startswith(name + "."))
     assert snapshot() == before
-    assert registry.PENDING_TOOL_DEFS == [] == registry.PENDING_TOOL_NAMES
-    assert registry.PENDING_TOOL_REASONS == {}
+    assert not [n for n in registry.PENDING_TOOL_NAMES if "hd1" in n.lower() or "physical" in n.lower()]
     assert not [n for n in registry.TOOL_NAMES if "hd1" in n.lower() or "physical" in n.lower()]
     assert fresh_all == list(hd1_physical.__all__)
     assert fresh_submodules == sorted(name + "." + m for m in ("cloud", "depth", "level", "scale"))

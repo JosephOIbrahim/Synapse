@@ -175,7 +175,7 @@ address is the one the model wrote. Local only blocks it. Nothing opens by itsel
 
 | Lane | What is sent, per turn |
 |---|---|
-| **Panel worker** (`claude_worker`) | The system prompt (identity + TONE.md + current network path + **selected node paths** + frame + hip basename); the full chat history including drag-and-dropped node paths; the schemas of the tools the panel offers its model (90 of the 142 in 5.111 by default, fewer for a small local model): names, descriptions and inputs; and **every tool result serialized in full** — scene inspection output, parameter values, memory recall/search/context content, render metadata. |
+| **Panel worker** (`claude_worker`) | The system prompt (identity + TONE.md + current network path + **selected node paths** + frame + hip basename); the full chat history including drag-and-dropped node paths; the schemas of the tools the panel offers its model (89 of the 139 in 5.111 by default, fewer for a small local model): names, descriptions and inputs; and **every tool result serialized in full** — scene inspection output, parameter values, memory recall/search/context content, render metadata. |
 | **JEV shadow routing** (`jev/adapter.py`) | Latest bounded plain-text request and bounded context plus fixed typed questions; separately permitted, without history or attachments. |
 | **Daemon agent loop** (`agent_loop` / daemon) | The user prompt + registered cognitive tool results (today: `synapse_inspect_stage` stage summaries). |
 | **Routing tiers 2/3** (`router`) | The user query + tier-1 RAG knowledge + up to 3 project-memory search results embedded in the user message. |

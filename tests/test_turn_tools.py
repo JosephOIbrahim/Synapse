@@ -130,5 +130,5 @@ def test_a_refused_tool_is_never_shown_by_naming_it(full):
 
 
 def test_a_tool_name_in_a_follow_up_gives_way_to_the_newer_line(full):
-    names = shown(full, "Use the `tops_pause_cook` tool.", "keyframe the lamp at frame 10")
-    assert "houdini_set_keyframe" in names and "tops_pause_cook" not in names
+    names = shown(full, "Use the `tops_dirty_node` tool.", "keyframe the lamp at frame 10")
+    assert "houdini_set_keyframe" in names and "tops_dirty_node" not in names

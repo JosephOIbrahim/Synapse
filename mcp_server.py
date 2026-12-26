@@ -691,6 +691,7 @@ import sys as _sys
 _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "python"))
 from synapse.mcp._tool_registry import (
     TOOL_DEFS as _REGISTRY_TOOL_DEFS,
+    PENDING_TOOL_REASONS,
     TOOL_DISPATCH,
 )
 # C7: the per-command timeout table, single-sourced so the panel client budgets
@@ -1412,6 +1413,9 @@ async def call_tool(name: str, arguments: dict):
     # execution primitive (PORT_WAVE_MANIFEST OD-2(a)).
     if name in _PORTED_WAVE_TOOLS:
         return await _ported_call_tool(name, arguments)
+
+    if name in PENDING_TOOL_REASONS:
+        return _failure(_outcome_dict("tool.withheld", PENDING_TOOL_REASONS[name]))
 
     if name not in TOOL_DISPATCH:
         return _failure(_outcome_dict("request.unknown_tool", f"I don't recognize the tool '{name}'"))

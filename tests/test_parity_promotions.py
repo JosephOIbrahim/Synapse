@@ -1,5 +1,6 @@
 """Parity-audit promotions (F1 + F2, 2026-08-14): the Solaris compose trio
-and the TOPS pause/resume pair moved from WS-only handlers into TOOL_DEFS.
+moved from WS-only handlers into TOOL_DEFS. (TOPS pause/resume, promoted with
+them, are withheld since 5.111: tests/test_withheld_tools.py.)
 
 Pinned here so a future registry edit cannot silently un-promote them:
 the panel's bridge_adapter aliases (promotion-staged in the parity-audit
@@ -12,8 +13,6 @@ _PROMOTED = {
     "synapse_solaris_shotsetup_karma_xpu": "solaris_shotsetup_karma_xpu",
     "synapse_matlib_bind": "matlib_bind",
     "synapse_assess_render_ready": "assess_render_ready",
-    "tops_pause_cook": "tops_pause_cook",
-    "tops_resume_cook": "tops_resume_cook",
 }
 
 

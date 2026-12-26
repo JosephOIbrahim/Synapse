@@ -120,7 +120,7 @@ SSE_HEALTH_UPDATE = "synapse/health_update"
 
 # Read-only tools: bypass resilience/rate-limiting in future fast-path.
 # Derived from registry annotations instead of hardcoded list.
-from ._tool_registry import TOOL_JSON as _TOOL_JSON_REGISTRY
+from ._tool_registry import PENDING_TOOL_REASONS, TOOL_JSON as _TOOL_JSON_REGISTRY
 
 _READ_ONLY_TOOLS: frozenset = frozenset(
     name for name, defn in _TOOL_JSON_REGISTRY.items()
@@ -684,6 +684,9 @@ class MCPServer:
         if not tool_name:
             raise JsonRpcInvalidParams("Missing 'name' in tools/call params")
         if not has_tool(tool_name):
+            if tool_name in PENDING_TOOL_REASONS:   # known, and not offered in this version
+                refused = _outcome("tool.withheld", PENDING_TOOL_REASONS[tool_name]).to_dict()
+                return dict(_tool_result(refused), structuredContent={"outcome": refused})
             # An unknown tool is a protocol error, as MCP specifies. Nothing ran.
             unknown = _outcome("request.unknown_tool", f"Unknown tool: {tool_name}").to_dict()
             raise JsonRpcError(INVALID_PARAMS, f"Unknown tool: {tool_name}", {"outcome": unknown})
@@ -968,7 +971,7 @@ class MCPServer:
         if session_id is not None and tool_name in (
             "houdini_render", "synapse_safe_render",
             "synapse_autonomous_render", "synapse_render_progressively",
-            "synapse_render_sequence", "tops_render_sequence",
+            "synapse_render_sequence",
         ):
             self._events.emit(session_id, SSE_RENDER_PROGRESS, {
                 "latency_ms": round(elapsed * 1000),

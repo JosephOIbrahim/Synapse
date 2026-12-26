@@ -17,6 +17,8 @@ Only json and orjson (optional).
 import json
 from typing import Any
 
+from ..core.withheld_tools import WITHHELD
+
 def _json_default(obj):
     """Encode a host value that a tool returned as-is.
 
@@ -590,21 +592,6 @@ TOOL_DEFS: list[tuple] = [
      }, "required": []},
      False, True, False),
 
-    ("tops_pause_cook", "tops_pause_cook", _identity,
-     "Pause an active cook on a TOP network (in-flight items finish; no new "
-     "items start). Use tops_resume_cook to continue.",
-     {"type": "object", "properties": {
-         "node": {"type": "string", "description": "TOP network path (TopNet, not a single TOP node)"},
-     }, "required": ["node"]},
-     False, False, True),
-
-    ("tops_resume_cook", "tops_resume_cook", _identity,
-     "Resume a paused cook on a TOP network.",
-     {"type": "object", "properties": {
-         "node": {"type": "string", "description": "TOP network path (TopNet, not a single TOP node)"},
-     }, "required": ["node"]},
-     False, False, True),
-
     ("tops_dirty_node", "tops_dirty_node", _identity,
      "Dirty a TOP node to clear cached results. Optionally dirty upstream nodes too.",
      {"type": "object", "properties": {
@@ -682,26 +669,6 @@ TOOL_DEFS: list[tuple] = [
          "monitor_id": {"type": "string", "description": "Monitor ID (required for stop/status, returned by start)"},
      }, "required": ["node"]},
      False, False, False),
-
-    ("tops_render_sequence", "tops_render_sequence", _identity,
-     "Render a frame sequence via TOPS/PDG. Single-call interface for 'render frames 1-48'. "
-     "Validates stage, creates/reuses TOPS network, sets frame range, generates work items, "
-     "starts cook. Idempotent -- reuses existing network if one matches.",
-     {"type": "object", "properties": {
-         "start_frame": {"type": "integer", "description": "First frame to render"},
-         "end_frame": {"type": "integer", "description": "Last frame to render (inclusive)"},
-         "step": {"type": "integer", "description": "Frame step (default: 1)"},
-         "camera": {"type": "string", "description": "Camera USD prim path"},
-         "output_dir": {"type": "string", "description": "Output directory for rendered frames"},
-         "output_prefix": {"type": "string", "description": "Filename prefix (default: render)"},
-         "rop_node": {"type": "string", "description": "ROP node path (auto-discovers if omitted)"},
-         "topnet_path": {"type": "string", "description": "Existing TOP network to reuse"},
-         "pixel_samples": {"type": "integer", "description": "Override pixel samples"},
-         "resolution": {"type": "array", "items": {"type": "integer"},
-                        "description": "Override resolution [width, height]"},
-         "blocking": {"type": "boolean", "description": "Wait for cook to complete (default: false)"},
-     }, "required": ["start_frame", "end_frame"]},
-     False, True, False),
 
     ("tops_multi_shot", "tops_multi_shot", _identity,
      "Create a TOPS network for multi-shot rendering. Accepts a list of shot definitions "
@@ -2061,16 +2028,49 @@ TOOL_DEFS: list[tuple] = [
 # can advertise or invoke them. A later mile promotes an entry by MOVING the
 # tuple into TOOL_DEFS -- not by copying it, and not by relaxing the gate.
 #
-# SR1 M5: the list is EMPTY. `synapse_solaris_import_megascans` -- the only
-# entry it ever held (CTO Ruling 13 / L2 F9) -- was PROMOTED by moving its
-# tuple into TOOL_DEFS after F9 + F3 were repaired and live-proven on
-# 22.0.368. The mechanism stays for the next gated tool.
+# Held back in 5.111: TOP pause, resume and frame sequence. What Houdini showed is in
+# core/withheld_tools.py, which also holds the line an artist or a client gets when one is
+# asked for anyway.
 
-PENDING_TOOL_DEFS: list[tuple] = []
+PENDING_TOOL_DEFS: list[tuple] = [
+    ("tops_pause_cook", "tops_pause_cook", _identity,
+     "Pause an active cook on a TOP network (in-flight items finish; no new "
+     "items start). Use tops_resume_cook to continue.",
+     {"type": "object", "properties": {
+         "node": {"type": "string", "description": "TOP network path (TopNet, not a single TOP node)"},
+     }, "required": ["node"]},
+     False, False, True),
 
-# tool_name -> the ruling/finding that holds it back. Machine-readable so a
-# check can assert WHY a name is gated, not merely that it is.
-PENDING_TOOL_REASONS: dict[str, str] = {}
+    ("tops_resume_cook", "tops_resume_cook", _identity,
+     "Resume a paused cook on a TOP network.",
+     {"type": "object", "properties": {
+         "node": {"type": "string", "description": "TOP network path (TopNet, not a single TOP node)"},
+     }, "required": ["node"]},
+     False, False, True),
+
+    ("tops_render_sequence", "tops_render_sequence", _identity,
+     "Render a frame sequence via TOPS/PDG. Single-call interface for 'render frames 1-48'. "
+     "Validates stage, creates/reuses TOPS network, sets frame range, generates work items, "
+     "starts cook. Idempotent -- reuses existing network if one matches.",
+     {"type": "object", "properties": {
+         "start_frame": {"type": "integer", "description": "First frame to render"},
+         "end_frame": {"type": "integer", "description": "Last frame to render (inclusive)"},
+         "step": {"type": "integer", "description": "Frame step (default: 1)"},
+         "camera": {"type": "string", "description": "Camera USD prim path"},
+         "output_dir": {"type": "string", "description": "Output directory for rendered frames"},
+         "output_prefix": {"type": "string", "description": "Filename prefix (default: render)"},
+         "rop_node": {"type": "string", "description": "ROP node path (auto-discovers if omitted)"},
+         "topnet_path": {"type": "string", "description": "Existing TOP network to reuse"},
+         "pixel_samples": {"type": "integer", "description": "Override pixel samples"},
+         "resolution": {"type": "array", "items": {"type": "integer"},
+                        "description": "Override resolution [width, height]"},
+         "blocking": {"type": "boolean", "description": "Wait for cook to complete (default: false)"},
+     }, "required": ["start_frame", "end_frame"]},
+     False, True, False),
+]
+
+# tool_name -> why it is held back, in the words the caller reads.
+PENDING_TOOL_REASONS: dict[str, str] = {d[0]: WITHHELD[d[1]] for d in PENDING_TOOL_DEFS}
 
 PENDING_TOOL_NAMES: list[str] = sorted(d[0] for d in PENDING_TOOL_DEFS)
 
