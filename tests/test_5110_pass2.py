@@ -92,3 +92,51 @@ def test_a_save_as_to_a_shorter_scene_name_is_said(smart):
     hou.text.expandString = lambda raw: raw.replace("$HIPNAME", "shot").replace("$HIP", hou.folder)
     hou.expand = hou.text.expandString
     assert "saved under a new name" in _said(hou)
+
+
+# -- only the files SYNAPSE wrote are called its cache -------------------------------------------
+
+def test_another_nodes_files_are_not_called_synapses_when_ours_were_deleted(smart):
+    hou, cache, _up = smart
+    _explicit(hou, cache)
+    for file in _cache(hou, Path(hou.folder, "geo"), "chair"):
+        file.unlink()
+    _put(Path(hou.folder, "geo"), "crate", data=b"z" * 7)
+    said = _said(hou)
+    assert "a cache SYNAPSE wrote" not in said and "not on disk any more" in said
+
+
+def test_a_job_that_wrote_nothing_claims_no_files(smart):
+    hou, cache, _up = smart
+    _explicit(hou, cache)
+    _cache(hou, Path(hou.folder, "geo"), "chair", state="CookedFail", data=None)
+    _put(Path(hou.folder, "geo"), "crate", data=b"z" * 7)
+    cache.parms["file"].value = "$HIP/geo/table.$F4.bgeo.sc"
+    assert "a cache SYNAPSE wrote" not in _said(hou)
+
+
+def test_pointing_at_other_files_is_not_called_replaced(smart):
+    hou, cache, _up = smart
+    _explicit(hou, cache)
+    _cache(hou, Path(hou.folder, "geo"), "chair")
+    _put(Path(hou.folder, "geo"), "table", data=b"z" * 7)
+    cache.parms["file"].value = "$HIP/geo/table.$F4.bgeo.sc"
+    said = _said(hou)
+    assert "replaced" not in said and "10 of 10 frames were not written by it" in said
+
+
+def test_overwritten_files_are_still_called_replaced(smart):
+    hou, cache, _up = smart
+    _explicit(hou, cache)
+    _cache(hou, Path(hou.folder, "geo"), "chair")
+    _put(Path(hou.folder, "geo"), "chair", data=b"z" * 7)
+    assert "10 cache files were replaced" in _said(hou)
+
+
+def test_our_files_are_found_after_their_times_change(smart):
+    hou, cache, _up = smart
+    for file in _cache(hou, Path(hou.folder, "geo", "shot.fall_cache", "v1"), "shot.fall_cache_v1"):
+        os.utime(file, (1, 1))
+    cache.parms["version"].value = 2
+    said = _said(hou)
+    assert "a cache SYNAPSE wrote for it (version 1, 10 files)" in said

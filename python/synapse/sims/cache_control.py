@@ -263,6 +263,7 @@ def _finish_record(job: J.CacheJob, state: str, fc: Optional[Dict[str, Any]]) ->
     before, ours = getattr(job, "before_stamps", {}), set(p.frames)
     rec["files"] = {str(f): S._file_stamp(files[f]) for f in want if f in files
                     and (f not in ours or before.get(f) != S._file_stamp(files[f]))}
+    rec["names"] = {f: os.path.basename(files[int(f)]) for f in rec["files"]}
     measured = fc["measured"] if fc else []
     rec["ended_frame"] = measured[-1]["frame"] if measured else None
     rec["startup_seconds"] = measured[0]["seconds"] if measured and measured[0].get("startup") else None
@@ -628,7 +629,7 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
     if not files(version):
         # Nothing at the path it points to now: if SYNAPSE's last cache for it is elsewhere
         # (another version, or a $HIPNAME path after Save As), say so first.
-        out = _moved_cache(node, frames, version, hou)
+        out = _moved_cache(node, version, hou)
     if out is None:
         out = S.state(node, hou, frames=frames, current_version=version, folder_files=files)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
@@ -677,19 +678,29 @@ def check_each(node_paths, *, hou_module=None, clock=time.monotonic) -> Dict[str
     return _reply("checked", "\n".join(lines), caches=replies, not_checked=left or None)
 
 
-def _own_files(rec, frames) -> list:
-    """The files of ``rec`` that are still in its folder, whatever they are called now."""
+def _own_files(rec) -> list:
+    """The files SYNAPSE wrote for ``rec`` that are still in its folder: by their stamp, or by
+    name and size when only the time changed (a copy). Never just any file in that folder."""
     folder = rec.get("folder") or ""
-    stamps = [st for st in (rec.get("files") or {}).values() if st]
+    stamps = {f: tuple(st) for f, st in (rec.get("files") or {}).items() if st}
+    if not stamps:
+        return []
     try:
-        names = [os.path.join(folder, n) for n in os.listdir(folder)] if stamps else []
+        names = os.listdir(folder)
     except OSError:
-        names = []
-    own = [n for n in names if S._file_stamp(n) in stamps]
-    return own or list(_frames_on_disk(folder, frames=frames).values())
+        return []
+    written = set(stamps.values())
+    sizes = {(n, stamps[f][1]) for f, n in (rec.get("names") or {}).items() if f in stamps}
+    own = []
+    for n in names:
+        path = os.path.join(folder, n)
+        stamp = S._file_stamp(path)
+        if stamp and (tuple(stamp) in written or (n, stamp[1]) in sizes):
+            own.append(path)
+    return own
 
 
-def _moved_cache(node, frames, version, hou) -> Optional[Dict[str, Any]]:
+def _moved_cache(node, version, hou) -> Optional[Dict[str, Any]]:
     """The node's path finds nothing, but SYNAPSE wrote a cache for it elsewhere: under another
     version, or a path built from $HIPNAME before the scene was saved under a new name."""
     try:
@@ -698,7 +709,7 @@ def _moved_cache(node, frames, version, hou) -> Optional[Dict[str, Any]]:
         _log.debug("cache_control: records unread", exc_info=True)
         return None
     for rec in reversed(recs):
-        found = _own_files(rec, frames)
+        found = _own_files(rec)
         if found:
             why, way = _why_moved(node, rec, found, version, hou)
             return {"state": "moved", "reasons": [why], "folder": rec["folder"],
