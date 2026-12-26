@@ -410,11 +410,20 @@ def _drop(owner):
             owner.store.retire()
 
 
+def _never_installed(module, owner) -> bool:
+    """Moneta isn't on this machine, so every project here is kept in the plain store, the first
+    one too. A Moneta that is here and failed is still refused."""
+    fell_back = module.backend_fallback() or {}
+    return (str(fell_back.get("reason") or "").startswith(module.NOT_IMPORTABLE)
+            and fell_back.get("storage_dir") == str(owner.storage_dir)
+            and not (Path(owner.storage_dir) / ".moneta").exists())     # its records would seem to be gone
+
+
 def _open(base):
     from synapse.memory import store as module
     owner = module.SynapseMemory(project_path=str(base))
     requested = os.environ.get("SYNAPSE_MEMORY_BACKEND", "jsonl").strip().lower()
-    if requested == "moneta" and not hasattr(owner.store, "_require_durable"):
+    if requested == "moneta" and not hasattr(owner.store, "_require_durable") and not _never_installed(module, owner):
         _release(owner)
         raise RuntimeError("Project memory replacement did not open the requested Moneta backend")
     return owner

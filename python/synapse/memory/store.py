@@ -1787,6 +1787,7 @@ class MemoryStore:
 # THIS seat. The flag reflects the most recent ``_make_store()`` call.
 
 _BACKEND_FALLBACK: Optional[Dict[str, Any]] = None
+NOT_IMPORTABLE = "Moneta not importable"       # how the reason opens when it isn't installed
 
 
 def _record_backend_fallback(requested: str, storage_dir: Any, reason: str) -> None:
@@ -2175,7 +2176,7 @@ class SynapseMemory:
                     "set $MONETA_SRC.", why,
                 )
                 _record_backend_fallback(
-                    "moneta", storage_dir, f"Moneta not importable: {why}",
+                    "moneta", storage_dir, f"{NOT_IMPORTABLE}: {why}",
                 )
                 return MemoryStore(storage_dir)
             try:

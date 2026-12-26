@@ -399,8 +399,8 @@ ASK_ABOVE, DOUBT_BELOW = 0.6, 0.3
 _SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|always|never|signed)\b" % _POLITE)
 
 
-#: A question that isn't put as one: "gain at ctrl, any idea whose business that is".
-_ASKS_INSIDE = re.compile(r"\b(?:any idea|any clue|no clue|confused|curious|wonder\w*|whose|why|how come|(?:any(?:one|body)|who) knows?)\b")
+#: A question or an order that isn't put as one: "gain at ctrl, any idea whose business that is".
+_ASKS_INSIDE = re.compile(r"\b(?:any idea|any clue|no clue|confused|curious|wonder\w*|whose|why|how come|(?:any(?:one|body)|who) knows?|(?:dont|do not) (?:\w+ ){1,5}anything)\b")
 
 
 def is_statement(line: str) -> bool:

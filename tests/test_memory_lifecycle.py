@@ -505,3 +505,30 @@ def test_a_legacy_store_past_the_bound_is_not_adopted(seat, monkeypatch):
     seat.hip.current = str(hip)
     with pytest.raises(RuntimeError, match="bounded record/byte budget"):
         lifecycle.ensure_current_memory()
+
+
+@pytest.mark.parametrize("there_already", [False, True])
+def test_without_moneta_installed_another_project_still_opens(tmp_path, monkeypatch, there_already):
+    """The package asks for Moneta. A source install lacks it, and every project then uses the plain store."""
+    from synapse.host import memory_lifecycle
+    from synapse.memory import moneta_runtime
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", "moneta")
+    monkeypatch.setattr(moneta_runtime, "moneta_available", lambda: False)
+    monkeypatch.setattr(moneta_runtime, "import_error", lambda: "No module named 'moneta'")
+    monkeypatch.setattr(memory_lifecycle, "_require_main", lambda: None)
+    monkeypatch.setattr(memory_lifecycle, "_refresh_bridge", lambda owner: None)
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    if there_already:                               # its records are Moneta's, so an empty store would hide them
+        (tmp_path / "b" / ".synapse" / ".moneta").mkdir(parents=True)
+    first = module.SynapseMemory(project_path=str(tmp_path / "a"))
+    monkeypatch.setattr(module, "_global_synapse", first)
+    if there_already:
+        with pytest.raises(RuntimeError, match="did not open the requested Moneta"):
+            memory_lifecycle.rebind_owner(tmp_path / "b")
+        assert module._global_synapse is first
+    else:
+        assert memory_lifecycle.rebind_owner(tmp_path / "b")["status"] == "REBOUND"
+        module._global_synapse.decision("The key stays at 5.5", "")
+        assert module._global_synapse.standing_decisions()
+    module._global_synapse.store.retire()
