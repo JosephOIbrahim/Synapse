@@ -24,6 +24,9 @@ _loading = False
 _unsaved_base = None
 _MAX_RECORDS = 2000
 _MAX_BYTES = 8 * 1024 * 1024
+#: User data on /obj that names a scene whatever its file is called. A random id, nothing else.
+SCENE_ID_KEY = "synapse_scene_id"
+_SCENE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 @dataclass(frozen=True)
@@ -440,19 +443,48 @@ def _copy_records(destination, records):
         raise RuntimeError("Migrated memory readback differs")
 
 
-def _lineage(owner):
+def _read_lineage(owner):
+    """``scene_lineage.json`` as (hip -> inherited hips, scene id -> hips that carry it)."""
     path = Path(owner.storage_dir) / "scene_lineage.json"
     if not path.exists():
-        return {}
+        return {}, {}
     if path.stat().st_size > 1024 * 1024:
         raise RuntimeError("Scene memory lineage exceeds the read budget")
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict) or value.get("schema") != 1 or not isinstance(value.get("scenes"), dict):
         raise RuntimeError("Invalid scene memory lineage")
-    for hip, sources in value["scenes"].items():
-        if not isinstance(hip, str) or not isinstance(sources, list) or any(not isinstance(p, str) for p in sources):
-            raise RuntimeError("Invalid scene memory lineage entry")
-    return value["scenes"]
+    ids = value.get("ids", {})
+    if not isinstance(ids, dict) or any(not _SCENE_ID.fullmatch(key) for key in ids):
+        raise RuntimeError("Invalid scene memory lineage identities")
+    for table in (value["scenes"], ids):
+        for key, hips in table.items():
+            if not isinstance(key, str) or not isinstance(hips, list) or any(not isinstance(p, str) for p in hips):
+                raise RuntimeError("Invalid scene memory lineage entry")
+    return value["scenes"], ids
+
+
+def _lineage(owner):
+    return _read_lineage(owner)[0]
+
+
+def _write_lineage(owner, scenes, ids):
+    from synapse.cognitive.tools.write_report import write_report
+    for table in (scenes, ids):
+        if len(table) > 4096 or any(len(hips) > 256 for hips in table.values()):
+            raise RuntimeError("Scene memory lineage exceeds the supported bound")
+    value = {"schema": 1, "scenes": scenes}
+    if ids:
+        value["ids"] = ids
+    serialized = json.dumps(value, sort_keys=True)
+    if len(serialized.encode("utf-8")) > 1024 * 1024:
+        raise RuntimeError("Scene memory lineage exceeds the byte budget")
+    write_report("scene_lineage.json", serialized,
+                 base_dir=str(owner.storage_dir), backups=1)
+
+
+def _locked_lineage(owner):
+    from synapse.core.file_lock import locked
+    return locked(os.path.join(str(owner.storage_dir), "scene_lineage.json"))
 
 
 def scene_hip_paths(owner, hip_path=None):
@@ -466,26 +498,89 @@ def scene_hip_paths(owner, hip_path=None):
 
 
 def _save_lineage(owner, hip_path, sources):
-    from synapse.core.file_lock import locked
-    with locked(os.path.join(str(owner.storage_dir), "scene_lineage.json")):
+    with _locked_lineage(owner):
         _add_lineage(owner, hip_path, sources)
 
 
 def _add_lineage(owner, hip_path, sources):
-    from synapse.cognitive.tools.write_report import write_report
-    value = _lineage(owner)
+    scenes, ids = _lineage(owner), _read_lineage(owner)[1]
     key = _key(hip_path)
-    updated = sorted({_key(p) for p in sources} | {_key(p) for p in value.get(key, [])} | {key})
-    if value.get(key) == updated:
+    updated = sorted({_key(p) for p in sources} | {_key(p) for p in scenes.get(key, [])} | {key})
+    if scenes.get(key) == updated:
         return
-    value[key] = updated
-    if len(value) > 4096 or len(updated) > 256:
-        raise RuntimeError("Scene memory lineage exceeds the supported bound")
-    serialized = json.dumps({"schema": 1, "scenes": value}, sort_keys=True)
-    if len(serialized.encode("utf-8")) > 1024 * 1024:
-        raise RuntimeError("Scene memory lineage exceeds the byte budget")
-    write_report("scene_lineage.json", serialized,
-                 base_dir=str(owner.storage_dir), backups=1)
+    scenes[key] = updated
+    _write_lineage(owner, scenes, ids)
+
+
+def _scene_id(hou):
+    """The id this scene carries, or None. Reading user data cooks nothing."""
+    value = hou.node("/obj").userData(SCENE_ID_KEY)
+    return value if isinstance(value, str) and _SCENE_ID.fullmatch(value) else None
+
+
+def _register_scene(owner, hip_path, scene_id, *, unknown):
+    """List a saved HIP under its scene id. One that is new to the id, with no lineage
+    of its own (copied, moved, or saved without SYNAPSE), first inherits what the listed
+    HIPs see. ``unknown`` also starts the list for an id this store has not met.
+    True when something was inherited."""
+    key = _key(hip_path)
+    ids = _read_lineage(owner)[1]
+    if key in ids.get(scene_id, []) or not (unknown or scene_id in ids):
+        return False
+    with _locked_lineage(owner):
+        scenes, ids = _read_lineage(owner)
+        listed = ids.get(scene_id, [])
+        if key in listed:
+            return False
+        inherits = bool(listed) and key not in scenes
+        if inherits:
+            scenes[key] = sorted({_key(p) for hip in listed
+                                  for p in [hip, *scenes.get(_key(hip), [])]} | {key})
+        ids[scene_id] = listed + [key]
+        _write_lineage(owner, scenes, ids)
+    return inherits
+
+
+def _follow_scene(owner, binding, cause):
+    """Match a newly bound HIP with the scene it carries. Never blocks the binding."""
+    if cause == "clear" or binding.unsaved:
+        return False
+    if cause not in ("load", "save") and getattr(owner, "_memory_identity_hip", None) == binding.hip_path:
+        return False
+    owner._memory_identity_hip = binding.hip_path
+    try:
+        from synapse.memory import store as module
+        scene_id = _scene_id(module.hou)
+        return bool(scene_id) and _register_scene(
+            owner, binding.hip_path, scene_id, unknown=cause == "save")
+    except Exception as exc:  # noqa: BLE001 -- the scene binds with or without its id
+        _LOG.warning("This scene's saved decisions could not be matched by its id: %s", exc)
+        return False
+
+
+def remember_scene(hou, owner):
+    """Name this scene, so its decisions are found if the file is copied or renamed.
+
+    Called on the main thread once a scene decision is saved. Writes the id on /obj
+    if there is none (no undo step) and lists a saved HIP under it; an untitled
+    scene is listed by its first save. Returns the id, or None. Never raises."""
+    from synapse.memory import store as module
+    scene_id = None
+    try:
+        _require_main()
+        scene_id = _scene_id(hou)
+        if scene_id is None:
+            from synapse.server.main_thread import quiet_history
+            fresh = uuid.uuid4().hex
+            with quiet_history(hou):
+                hou.node("/obj").setUserData(SCENE_ID_KEY, fresh)
+            scene_id = fresh
+        hip_path = str(hou.hipFile.path())
+        if not module.hip_is_unsaved(hip_path, hou):
+            _register_scene(owner, hip_path, scene_id, unknown=True)
+    except Exception as exc:  # noqa: BLE001 -- the decision is saved
+        _LOG.warning("The decision will not be found if this scene file is copied or renamed: %s", exc)
+    return scene_id
 
 
 def _refresh_bridge(owner):
@@ -622,7 +717,8 @@ def ensure_current_memory(*, cause=None):
             raise
         _clear_pending_failure(owner)
         register_owner(owner)
-        if previous != binding:
+        inherited_by_id = _follow_scene(owner, binding, effective_cause)
+        if inherited_by_id or previous != binding:
             _refresh_bridge(owner)
         return owner
     return _on_main(sync)

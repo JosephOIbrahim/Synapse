@@ -3022,6 +3022,10 @@ def get_synapse_memory() -> SynapseMemory:
                     built = SynapseMemory()
                     if _global_synapse is None:
                         _global_synapse = built
+                        if getattr(built, "_memory_binding", None) is not None:
+                            # The scene was open before SYNAPSE was: no load event will match it.
+                            from ..host.memory_lifecycle import _follow_scene
+                            _follow_scene(built, built._memory_binding, None)
                     else:
                         # Re-entrant construction published a handle underneath us.
                         _close_memory_quietly(built, "superseded")

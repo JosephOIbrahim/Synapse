@@ -617,6 +617,14 @@ class SynapseBridge:
             except Exception as exc:  # noqa: BLE001 -- the decision is saved
                 logger.warning("The decision's nodes can't be followed through a rename: %s", exc)
 
+        if scope == "scene" and HOU_AVAILABLE:
+            from ..memory.store import _read_on_main
+            from ..host.memory_lifecycle import remember_scene
+            try:
+                _read_on_main(lambda: remember_scene(hou, self._synapse), label="memory:scene_id")
+            except Exception as exc:  # noqa: BLE001 -- the decision is saved
+                logger.warning("This scene could not be named for its decisions: %s", exc)
+
         # Sync to markdown
         if self._markdown_sync:
             try:
