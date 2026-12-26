@@ -175,6 +175,7 @@ def _detect_network_type(path: str) -> str:
                     mapping = {
                         "Sop": "SOP",
                         "Lop": "LOP",
+                        "Vop": "VOP",
                         "Dop": "DOP",
                         "Top": "TOP",
                         "apex": "APEX",
@@ -185,6 +186,8 @@ def _detect_network_type(path: str) -> str:
                     for key, value in mapping.items():
                         if key.lower() in cat_name.lower():
                             return value
+                    if isinstance(cat_name, str):
+                        return cat_name.upper()     # the real kind, not a guess from the path
         except Exception:
             pass
 
