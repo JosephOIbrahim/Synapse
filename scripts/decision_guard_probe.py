@@ -35,7 +35,7 @@ def check(name, expected, measure):
 def new_node(parent, kind, name, **values):
     node = parent.createNode(kind, name)
     for said, value in values.items():
-        parm = decided_nodes.real_parm(node, said)
+        parm = node.parm(decided_nodes.real_parm(node, said))      # it answers with a name
         if parm is None:
             raise ValueError("%s has no %s" % (node.type().name(), said))
         parm.set(value)
@@ -59,22 +59,25 @@ def build():
     hou.hipFile.clear(suppress_save_prompt=True)
     stage, obj = hou.node("/stage"), hou.node("/obj")
     made = {}
+
+    def make(parent, kind, name, values):
+        try:
+            made[name] = new_node(parent, kind, name, **values)
+        except Exception as exc:  # noqa: BLE001 -- said, and the others are still built
+            RESULTS.append(False)
+            print(json.dumps({"check": "build " + name, "ok": False, "measured": str(exc)}), flush=True)
     for parent, kind, name, values in (
             (stage, "light", "key", {"exposure": 5.5}), (stage, "light", "fill", {"exposure": 2.0}),
             (stage, "domelight", "sky", {"exposure": 0.5}), (stage, "distantlight", "sun", {"exposure": 1.5}),
             (stage, "camera", "shotcam", {"focalLength": 35.0, "fStop": 2.8}),
             (stage, "karmarendersettings", "karma", {"samplesperpixel": 128}),
             (stage, "materiallibrary", "mats", {}), (obj, "geo", "cloth", {})):
-        try:
-            made[name] = new_node(parent, kind, name, **values)
-        except Exception as exc:  # noqa: BLE001 -- said, and the others are still built
-            RESULTS.append(False)
-            print(json.dumps({"check": "build " + name, "ok": False, "measured": str(exc)}), flush=True)
-    if "mats" in made:
-        new_node(made["mats"], "mtlxstandard_surface", "hero_metal", specular_roughness=0.3)
-    if "cloth" in made:
-        new_node(made["cloth"], "vellumsolver", "vellumsolver1", substeps=5)
-        new_node(made["cloth"], "filecache", "cache")
+        make(parent, kind, name, values)
+    for parent, kind, name, values in (
+            ("mats", "mtlxstandard_surface", "hero_metal", {"specular_roughness": 0.3}),
+            ("cloth", "vellumsolver", "vellumsolver1", {"substeps": 5}), ("cloth", "filecache", "cache", {})):
+        if parent in made:
+            make(made[parent], kind, name, values)
     return made
 
 
@@ -95,7 +98,7 @@ def main():
                 ("the hero metal roughness stays at 0.3", [["hero_metal", 0.3]]),
                 ("the cloth stays at 5 substeps", [["vellumsolver1", 5]]),
                 ("the camera is locked", [["shotcam", "whole"]]),
-                ("never set the key to 9 again", "note: value"),
+                ("never set the key to 9 again", "note: rule"),
                 ("nobody publishes before the sup signs off", "note: rule")):
             check(line, expected, lambda line=line: guarded(line))
         check("xpu is read as this node's own menu value", True, lambda: [
