@@ -10,11 +10,11 @@ The judgement never leans on the settings the model was shaped on:
 
 * ``sealed`` settings are fixed before fitting and only used for the final error;
 * ``choose`` settings pick the model's width and smoothing, and can only veto;
-* a refusal carries its reasons; an accept says how much was measured and what that
-  could still have missed.
+* a refusal carries its reasons; an accept says what was measured and that other
+  settings can be worse.
 
-Arithmetic when the model is evaluated is 32-bit, as the stored numbers are, so rounding
-is inside the reported error. numpy only. Rows are read in slices of columns, so a
+The model's numbers are stored in 32-bit and summed in 64-bit, as the wrangle does, so
+rounding is inside the reported error. numpy only. Rows are read in slices of columns, so a
 memory-mapped file of a million points by a few hundred settings stays on disk.
 """
 from __future__ import annotations
@@ -191,14 +191,14 @@ class Model:
                 if v < a - s or v > b + s]
 
     def strengths(self, x) -> np.ndarray:
-        """(settings, modes), in 32-bit, the same sum the wrangle does."""
-        z = self.z(x)
-        out = _terms(z, self.powers) @ self.poly
+        """(settings, modes): the wrangle's sum, done as it does it, in 64-bit on the stored
+        32-bit numbers. Large weights cancelling each other make 32-bit sums drift."""
+        z = self.z(x).astype(np.float64)
+        out = _terms(z, self.powers) @ self.poly.astype(np.float64)
         if self.kind != "poly":
-            r2 = ((z[:, None] - self.centres[None]) ** 2).sum(-1, dtype=np.float32)
-            phi = _kernel(self.kind, r2, np.float32(self.gamma)).astype(np.float32)
-            out = out + phi @ self.weights
-        return out.astype(np.float32)
+            r2 = ((z[:, None] - self.centres[None].astype(np.float64)) ** 2).sum(-1)
+            out = out + _kernel(self.kind, r2, np.float64(self.gamma)) @ self.weights
+        return out
 
     def predict(self, x: Sequence[float]) -> np.ndarray:
         """How far each point moves from the rest shape at one setting: (points, 3)."""
@@ -338,7 +338,6 @@ class Verdict:
     fitted_worst: float = float("nan")     # on settings used to build it
     surprise: float = float("nan")         # see surprise(): one setting left out
     nearest_worst: float = float("nan")    # reusing the nearest measured setting instead
-    missable: float = 1.0                  # see sampling.missable_fraction
     kind: str = ""
     modes: int = 0
     notes: List[str] = field(default_factory=list)
@@ -348,14 +347,13 @@ class Verdict:
         return 100.0 * self.worst / self.diagonal if self.diagonal > 0 else float("nan")
 
     def claim(self) -> str:
-        """The one sentence an artist is shown. Never says the model is right everywhere."""
+        """What an artist is shown. Never says the model is right everywhere."""
         if not self.accept:
             return "No fast copy was built: " + " ".join(self.reasons)
-        total = sum(self.samples.values())
         return (f"On {self.samples['sealed']} settings it never saw, the worst point was off by "
-                f"{self.worst:.3g} units ({self.percent:.2g}% of the model's size). An effect "
-                f"confined to less than about {100 * self.missable:.1g}% of the slider range "
-                f"could have been missed by all {total} measured settings.")
+                f"{self.worst:.3g} units ({self.percent:.2g}% of the model's size). Other "
+                f"settings can be further off, and something that only happens in a narrow "
+                f"part of a slider can be missed altogether.")
 
     def as_dict(self) -> dict:
         return dict(asdict(self), percent=self.percent, claim=self.claim())
@@ -440,7 +438,6 @@ def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
     worst = float(got["worst"][at])
     fitted = float(errors(final, x_train, train)["worst"].max())
     nearest = _nearest_worst(x_train, train, x_sealed, test, lo, hi)
-    total = sum(counts.values())
 
     reasons = []
     if not worst <= limit:
@@ -463,6 +460,5 @@ def learn(names: Sequence[str], lo, hi, cook: Cook, rest: np.ndarray,
         not reasons, reasons, limit, diagonal, moved, counts, worst=worst,
         typical=float(np.median(got["mean"])),
         worst_at={n: float(v) for n, v in zip(names, x_sealed[at])},
-        worst_point=int(got["point"][at]), fitted_worst=fitted, surprise=jumpy, nearest_worst=nearest,
-        missable=sampling.missable_fraction(total), kind=final.kind, modes=final.modes)
+        worst_point=int(got["point"][at]), fitted_worst=fitted, surprise=jumpy, nearest_worst=nearest, kind=final.kind, modes=final.modes)
     return verdict, (final if verdict.accept else None)

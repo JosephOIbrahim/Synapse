@@ -1,6 +1,6 @@
 """The model as an ONNX file, written by hand: Houdini does not ship the ``onnx`` package.
 
-Input ``controls`` (the sliders, in their own units), output ``offset`` (points x 3, added to
+The sum is done in 64-bit, as the wrangle does it. Input ``controls`` (the sliders, in their own units), output ``offset`` (points x 3, added to
 the rest shape). Only ONNX's default operators, opset 17.
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ import os
 import numpy as np
 
 OPSET = 17
-_TYPES = {"float32": 1, "int64": 7}
+_TYPES = {"float64": 11, "int64": 7}
 
 
 def _varint(n: int) -> bytes:
@@ -58,17 +58,18 @@ def _value_info(name: str, shape) -> bytes:
 
 
 def export(model, path: str) -> None:
-    f32 = lambda a: np.asarray(a, np.float32)
+    f64 = lambda a: np.asarray(a, np.float64)
     axis = lambda a: np.array([a], np.int64)
     d, points = len(model.names), model.points
     constants = {
-        "lo": f32(model.lo), "span": f32(model.hi - model.lo), "two": f32(2), "one": f32(1),
-        "powers": f32(model.powers), "poly": f32(model.poly), "mean": f32(model.mean)[None],
-        "basis": f32(model.basis), "shape": np.array([points, 3], np.int64), "ax0": axis(0),
+        "lo": f64(model.lo), "span": f64(model.hi - model.lo), "two": f64(2), "one": f64(1),
+        "powers": f64(model.powers), "poly": f64(model.poly), "mean": f64(model.mean)[None],
+        "basis": f64(model.basis), "shape": np.array([points, 3], np.int64), "ax0": axis(0),
         "ax1": axis(1),
     }
     nodes = [
-        _node("Sub", ["controls", "lo"], "a"), _node("Mul", ["a", "two"], "b"),
+        _node("Cast", ["controls"], "x", to=11), _node("Sub", ["x", "lo"], "a"),
+        _node("Mul", ["a", "two"], "b"),
         _node("Div", ["b", "span"], "c"), _node("Sub", ["c", "one"], "z"),      # (sliders,)
         _node("Unsqueeze", ["z", "ax0"], "zr"),
         _node("Pow", ["zr", "powers"], "zp"),                                    # (terms, sliders)
@@ -77,11 +78,11 @@ def export(model, path: str) -> None:
     ]
     last = "wp"
     if model.kind != "poly":
-        constants["centres"] = f32(model.centres)
-        constants["weights"] = f32(model.weights)
-        constants["gamma"] = f32(model.gamma)
-        constants["half"] = f32(0.5)
-        constants["tiny"] = f32(1e-30)
+        constants["centres"] = f64(model.centres)
+        constants["weights"] = f64(model.weights)
+        constants["gamma"] = f64(model.gamma)
+        constants["half"] = f64(0.5)
+        constants["tiny"] = f64(1e-30)
         nodes += [_node("Sub", ["zr", "centres"], "gap"), _node("Mul", ["gap", "gap"], "gap2"),
                   _node("ReduceSum", ["gap2", "ax1"], "r2", keepdims=0)]
         if model.kind == "gauss":
@@ -99,7 +100,8 @@ def export(model, path: str) -> None:
                   _node("MatMul", ["pr", "weights"], "wk"), _node("Add", ["wp", "wk"], "w")]
         last = "w"
     nodes += [_node("MatMul", [last, "basis"], "m"), _node("Add", ["m", "mean"], "flat"),
-              _node("Reshape", ["flat", "shape"], "offset")]
+              _node("Reshape", ["flat", "shape"], "out"),
+              _node("Cast", ["out"], "offset", to=1)]
     graph = b"".join(_field(1, n) for n in nodes) + _field(2, "synapse_learn")
     graph += b"".join(_field(5, _tensor(k, v)) for k, v in constants.items())
     graph += _field(11, _value_info("controls", [d])) + _field(12, _value_info("offset", [points, 3]))

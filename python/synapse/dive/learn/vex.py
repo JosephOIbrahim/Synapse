@@ -28,7 +28,7 @@ float z[];
 resize(z, d);
 int outside = 0;
 for (int j = 0; j < d; j++) {{
-    float slack = 1e-6 * (hi[j] - lo[j]);
+    float slack = 1e-6 * (hi[j] - lo[j]) + 2e-7 * max(abs(lo[j]), abs(hi[j]));
     if (x[j] < lo[j] - slack || x[j] > hi[j] + slack) outside = 1;
     z[j] = 2.0 * (x[j] - lo[j]) / (hi[j] - lo[j]) - 1.0;
 }}

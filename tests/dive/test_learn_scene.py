@@ -337,7 +337,7 @@ static Attr detail(int, const char* name) { return Attr{DETAIL.at(name)}; }
 static double ch(const char* path) { return std::string(path) == "../s0" ? %r : %r; }
 template <class... A> vec make(A... a) { return vec{a...}; }
 static void resize(vec& v, int n) { v.resize(n); }
-using std::exp; using std::sqrt; using std::log;
+using std::exp; using std::sqrt; using std::log; using std::abs; using std::max;
 int main() {
   vec out_w; int out_outside = 0;
   %s
@@ -412,6 +412,29 @@ def test_the_built_copy_is_checked_against_the_real_branch(scene, builder, monke
     assert (tmp_path / "model.onnx").exists()
     if state == "done":
         assert result["speedup"] == pytest.approx(100, rel=0.01)
+
+
+def test_a_branch_that_writes_a_file_when_it_cooks_is_not_measured(scene, tmp_path):
+    node = deformer(scene)
+    with scene.building():
+        writer = node.parent().createNode("file", "cache_out")
+        writer.parm("filemode").set("write")
+        node.setInput(0, writer)
+    write_job(tmp_path, "xray")
+    result = worker.run_job(str(tmp_path), scene.hou)
+    assert result["state"] == "refused" and "writes a file" in result["message"], result
+
+
+def test_a_disk_that_fills_up_is_named(scene, tmp_path, monkeypatch):
+    deformer(scene)
+    write_job(tmp_path, "xray")
+
+    def full(path, sample):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(store, "write_sample", full)
+    result = worker.run_job(str(tmp_path), scene.hou)
+    assert result["state"] == "failed" and "No space left" in result["message"]
 
 
 def test_after_a_yes_the_copy_knows_when_the_original_moved_on(scene, builder, tmp_path):

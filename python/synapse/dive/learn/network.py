@@ -171,6 +171,11 @@ def note_text(result: dict, job: dict) -> str:
     lines = [result["claim"], f"Learned range: {ranges}. Outside it the copy warns.",
              f"Typical point error {v['typical']:.3g}. Worst at "
              + ", ".join(f"{k}={x:.4g}" for k, x in v["worst_at"].items()) + "."]
+    lines.append("Only point positions follow the sliders. Colors, UVs, groups and other data "
+                 "stay as they were when it was built.")
+    if result.get("normals"):
+        lines.append("Normals are recalculated, so hand-edited or hard-edge normals can differ "
+                     "from the original.")
     if result.get("speedup"):
         lines.append(f"Measured {result['speedup']:.0f} times faster than {job['node']}.")
     lines.append(f"Built {time.strftime('%Y-%m-%d')} from {job['node']}, frame "
@@ -200,6 +205,8 @@ def prove(cooker, model: fit.Model, verdict: fit.Verdict) -> dict:
     picks = np.linspace(0, count - 1, min(CHECK_SETTINGS, count)).round().astype(int)
     rest = store.read_sample(cooker.path(original)).points
     worst, apart, fast_times, slow_times = 0.0, 0.0, [], []
+    # Far from the origin, 32-bit positions round by more than the two sums differ.
+    round_off = 4.0 * float(np.spacing(np.float32(np.abs(rest).max())))
     for i in picks:
         values = lo + sealed[i] * (hi - lo)
         truth = store.read_sample(cooker.path(values), values)
@@ -228,7 +235,7 @@ def prove(cooker, model: fit.Model, verdict: fit.Verdict) -> dict:
                                                 axis=1).max()))
     if not fast_times:
         return {"state": "refused", "message": "The fast copy could not be checked."}
-    if not worst <= verdict.limit or not apart <= max(AGREE * verdict.diagonal, 1e-5):
+    if not worst <= verdict.limit or not apart <= max(AGREE * verdict.diagonal, 1e-5, round_off):
         return {"state": "refused", "message": f"The fast copy built in Houdini does not match "
                 f"the model: off by {worst:.3g} from the real branch and {apart:.3g} from the "
                 f"model. Nothing was built in your scene."}

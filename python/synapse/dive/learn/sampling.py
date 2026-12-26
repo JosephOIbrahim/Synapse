@@ -5,6 +5,8 @@ Three separate lists, all in the unit cube (0 is a slider's low end, 1 its high 
 * ``fit``    -- the model is shaped on these: the corners, the middle, then an even fill.
 * ``choose`` -- settings of the model (width, smoothing) are picked on these.
 * ``sealed`` -- only used to say how far off the finished model is. Fixed before fitting.
+  The last quarter of it goes where the others left the widest stretches of a slider
+  unmeasured, which is where something narrow is most likely to be hiding.
 
 Everything is computed here from integers and a hash, not from numpy's random generator,
 so the same question gives the same settings in any Python.
@@ -97,13 +99,32 @@ def _fit_points(n: int, d: int) -> np.ndarray:
     return np.array(rows)
 
 
+def _in_the_gaps(used: np.ndarray, n: int, seed: int) -> np.ndarray:
+    """``n`` settings, each slider's values taken from the widest stretches ``used`` left.
+    Not the exact middle, so none can land on a half way point of :func:`extra_points`."""
+    out = np.empty((n, used.shape[1]))
+    for j in range(used.shape[1]):
+        seen = sorted({0.0, 1.0, *map(float, used[:, j])})
+        new = []
+        for _ in range(n):
+            i = int(np.argmax(np.diff(seen)))
+            value = seen[i] + 0.53 * (seen[i + 1] - seen[i])
+            seen.insert(i + 1, value)
+            new.append(value)
+        order = sorted(range(n), key=lambda i: _hash01(seed, "gap", j, i))
+        out[:, j] = [new[i] for i in order]
+    return out
+
+
 def make_plan(sliders: int, counts=None, seed: int = 0) -> Plan:
     if not 1 <= sliders <= MAX_SLIDERS:
         raise ValueError("between 1 and %d sliders" % MAX_SLIDERS)
     n_fit, n_choose, n_sealed = counts or COUNTS.get(sliders, COUNTS[6])
-    return Plan(_fit_points(n_fit, sliders),
-                _kronecker(n_choose, sliders, _hash01(seed, "choose")),
-                _latin(n_sealed, sliders, seed + 1))
+    fit = _fit_points(n_fit, sliders)
+    choose = _kronecker(n_choose, sliders, _hash01(seed, "choose"))
+    sealed = _latin(n_sealed, sliders, seed + 1)
+    gaps = _in_the_gaps(np.vstack([fit, choose, sealed]), (n_fit + n_choose + n_sealed) // 3, seed)
+    return Plan(fit, choose, np.vstack([sealed, gaps]))
 
 
 def extra_points(worst: np.ndarray, known: np.ndarray, limit: int) -> np.ndarray:
@@ -123,8 +144,3 @@ def extra_points(worst: np.ndarray, known: np.ndarray, limit: int) -> np.ndarray
             break
     return np.array(out).reshape(-1, d)
 
-
-def missable_fraction(samples: int) -> float:
-    """The share of slider space an effect can be confined to and still be missed by every
-    one of ``samples`` evenly spread settings more than one time in twenty."""
-    return 1.0 - 0.05 ** (1.0 / max(samples, 1))

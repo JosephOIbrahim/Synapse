@@ -149,12 +149,12 @@ def test_good_ones_are_accepted_and_hold(maker):
         assert verdict.accept and over <= 1.0, (seed, over, verdict.reasons)
 
 
-def test_a_missed_narrow_event_stays_inside_what_the_claim_admits():
-    """A bump between samples can't be seen. The claim has to say how big it could be."""
+def test_narrow_events_are_still_missed_now_and_then_and_the_claim_says_so():
+    """A bump between samples can't be seen. That is the known hole; the sentence names it."""
     missed = 0
     for seed in range(24):
-        verdict, over, share = attack(narrow_bump, seed, dense=2000)
+        verdict, over, _ = attack(narrow_bump, seed, dense=2000)
         if over > 1.0:
             missed += 1
-            assert share <= verdict.missable, (seed, share, verdict.missable)
-    assert missed <= 6
+            assert "missed altogether" in verdict.claim()
+    assert missed <= 4

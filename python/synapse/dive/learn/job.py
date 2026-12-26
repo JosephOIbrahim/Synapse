@@ -30,6 +30,10 @@ def _slider(hou, spec: dict) -> dict:
     parm = hou.parm(spec["parm"])
     if parm is None:
         raise PlanRefusal(f"There is no parameter {spec['parm']}.")
+    owner = parm.node()
+    if owner.isInsideLockedHDA() and not owner.isEditableInsideLockedHDA():
+        raise PlanRefusal(f"{spec['parm']} is inside a locked asset. Use the slider on the "
+                          f"asset itself.")
     template = parm.parmTemplate()
     if template.type() != hou.parmTemplateType.Float:
         raise PlanRefusal(f"{spec['parm']} is not a decimal slider. Switches, menus and whole "
@@ -66,6 +70,9 @@ def plan(hou, node_path: str, sliders: List[dict], mode: str = "xray",
         raise PlanRefusal("Two sliders have the same name. Give them different names.")
     notes = []
     if mode == "learn":
+        if node.isInsideLockedHDA() and not node.isEditableInsideLockedHDA():
+            raise PlanRefusal(f"{node_path} is inside a locked asset, so a fast copy can't be "
+                              f"put beside it.")
         if len(found) > 3:
             notes.append("With more than three sliders expect the model to be refused.")
         if node.isTimeDependent():
@@ -161,6 +168,8 @@ def start(hou, planned: dict, yes: bool = False, max_seconds: Optional[float] = 
         old = store.read_json(os.path.join(resume, "job.json"))
         from ...sims import smart_cache
         if (not old or not old.get("fingerprint") or now_print is None
+                or old["node"] != planned["node"]
+                or [s["parm"] for s in old["sliders"]] != [s["parm"] for s in planned["sliders"]]
                 or smart_cache.compare(old["fingerprint"], now_print)["changed"]
                 or old["frame"] != planned["frame"]):
             raise PlanRefusal("The scene moved on since that run, so its measurements can't be "

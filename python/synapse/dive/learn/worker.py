@@ -68,7 +68,8 @@ def other_data(geo) -> dict:
             if owner == "point" and name == "P":
                 continue
             kind = attrib.dataType().name().lower()
-            if kind not in ("float", "int", "string"):
+            array = getattr(attrib, "isArrayType", None)
+            if kind not in ("float", "int", "string") or (array is not None and array()):
                 out[name] = "unread"
                 continue
             if kind == "string":
@@ -77,6 +78,24 @@ def other_data(geo) -> dict:
                 data = bytes(getattr(geo, f"{owner}{kind.title()}AttribValuesAsString")(name))
             out[name] = _hash(data)
     return out
+
+
+def writes_files(node) -> str:
+    """The first File SOP feeding ``node`` that would write when cooked, or "". Cooking it at
+    test slider values would put those shapes into the artist's file."""
+    todo, seen = [node], set()
+    while todo:
+        here = todo.pop()
+        if here is None or here.path() in seen:
+            continue
+        seen.add(here.path())
+        inputs = list(here.inputs())
+        todo += inputs + list(here.children())
+        if here.type().name() == "file":
+            mode = here.parm("filemode").evalAsString()
+            if mode == "write" or (mode == "auto" and any(inputs)):
+                return here.path()
+    return ""
 
 
 def _unsupported(geo, hou) -> str:
@@ -102,6 +121,10 @@ class Cooker:
         self.node = hou.node(job["node"])
         if self.node is None:
             raise Refuse(f"{job['node']} is not in the scene copy.")
+        writer = writes_files(self.node)
+        if writer:
+            raise Refuse(f"{writer} writes a file when it cooks, so measuring would write over "
+                         f"it. Set its File Mode to Read Files first.")
         self.parms = []
         self.held = []
         for s in job["sliders"]:
@@ -316,6 +339,8 @@ def run_job(folder: str, hou, build=None, clock=time.perf_counter) -> dict:
         result = {"state": "refused", "message": str(exc)}
     except NeedsYes as exc:
         result = {"state": "needs_yes", "message": str(exc)}
+    except OSError as exc:
+        result = {"state": "failed", "message": f"Could not read or write a file: {exc}"}
     except Stopped:
         result = {"state": "stopped", "message": "Stopped. Measured settings are kept."}
     finally:

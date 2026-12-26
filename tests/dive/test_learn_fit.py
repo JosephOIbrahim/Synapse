@@ -37,7 +37,8 @@ def test_a_smooth_branch_is_accepted_and_holds_on_fresh_settings():
     for x in np.random.default_rng(3).random((500, 2)):
         miss = np.linalg.norm(model.predict(x) - bend(x), axis=1).max()
         assert miss <= verdict.limit
-    assert "never saw" in verdict.claim() and "could have been missed" in verdict.claim()
+    assert "never saw" in verdict.claim() and "can be further off" in verdict.claim()
+    assert "missed altogether" in verdict.claim()
     assert "no problem" not in verdict.claim().lower()
 
 
@@ -70,8 +71,22 @@ def test_the_plan_is_the_same_every_time_and_fills_the_space():
         assert np.array_equal(getattr(a, name), getattr(b, name))
         assert ((getattr(a, name) >= 0) & (getattr(a, name) <= 1)).all()
     assert {(0.0, 0.0, 0.0), (1.0, 1.0, 1.0), (0.5, 0.5, 0.5)} <= {tuple(r) for r in a.fit}
+    spread = sampling.COUNTS[3][2]
     for j in range(3):                                  # one sealed setting in every slice
-        assert sorted((a.sealed[:, j] * len(a.sealed)).astype(int)) == list(range(len(a.sealed)))
+        assert sorted((a.sealed[:spread, j] * spread).astype(int)) == list(range(spread))
+
+
+@pytest.mark.parametrize("sliders", [1, 2, 3])
+def test_the_extra_sealed_settings_close_the_widest_gaps(sliders):
+    plan = sampling.make_plan(sliders)
+    spread = sampling.COUNTS[sliders][2]
+    used = np.vstack([plan.fit, plan.choose, plan.sealed[:spread]])
+    every = np.vstack([plan.fit, plan.choose, plan.sealed])
+    widest = lambda rows, j: np.diff(np.unique(np.r_[0.0, 1.0, rows[:, j]])).max()
+    for j in range(sliders):
+        assert widest(every, j) < 0.75 * widest(used, j)
+    for row in plan.sealed:                             # still nothing it was shaped on
+        assert np.abs(np.vstack([plan.fit, plan.choose]) - row).max(1).min() > 1e-6
 
 
 def refused(function, names=("a",)):
@@ -111,7 +126,7 @@ def test_blocks_of_columns_match_one_block(monkeypatch):
     whole = fit.learn(["a", "b"], [0, 0], [1, 1], cooking(bend), REST)[0]
     monkeypatch.setattr(fit, "_BLOCK", 600)
     sliced = fit.learn(["a", "b"], [0, 0], [1, 1], cooking(bend), REST)[0]
-    assert sliced.accept and sliced.worst == pytest.approx(whole.worst, rel=0.05)
+    assert sliced.accept and sliced.worst == pytest.approx(whole.worst, abs=1e-3 * whole.limit)
 
 
 def test_a_model_survives_saving(tmp_path):
