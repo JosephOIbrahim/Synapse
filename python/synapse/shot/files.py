@@ -15,6 +15,7 @@ _TILE = re.compile(r"<udim>|%\(udim\)d", re.I)
 _UV = re.compile(r"<uvtile>", re.I)
 _FRAME = re.compile(r"\$F{1,2}(\d?)(?![A-Za-z])|<F(\d?)>|%0?(\d?)d|(#+)")
 _FILLED_IN = re.compile(r"[$`<{*~]|%\d*d|#{2,}")        # a renderer or Houdini fills this in
+_ROOTED = re.compile(r"[\\/]|[A-Za-z]:")                  # a name that says where it starts
 _KARMA = ("mtlx", "kma", "karma")
 _MADE_FROM = (".rat", ".tx")                             # what a renderer may read in place of the file named
 
@@ -27,10 +28,12 @@ class Lost(NamedTuple):
 
 
 class Files:
-    """``there(name)`` says whether an ``op:`` name stands for something in the open scene, None when unknown."""
+    """``there(name)`` says whether an ``op:`` name stands for something in the open scene, None when unknown.
+    ``find(name)`` says whether Houdini finds a relative name on its search path."""
 
-    def __init__(self, stage: Any, when: Any, there: Optional[Callable] = None, tick: Callable = lambda: None):
-        self.stage, self.when, self.there, self.tick = stage, when, there, tick
+    def __init__(self, stage: Any, when: Any, there: Optional[Callable] = None, tick: Callable = lambda: None,
+                 find: Optional[Callable] = None):
+        self.stage, self.when, self.there, self.tick, self.find = stage, when, there, tick, find
         self._folders: Dict[str, Tuple[str, ...]] = {}
 
     # -- one file ----------------------------------------------------------------------------
@@ -42,19 +45,24 @@ class Files:
             return FOUND if self.there is not None and self.there(name) else MAYBE
         if _SCHEME.match(name):
             return MAYBE
+        # Nothing says where a relative name starts in a layer that was never saved.
+        lost = MAYBE if not _ROOTED.match(name) and not (layer and layer.realPath) else GONE
         tiles = _TILE.search(name) or _UV.search(name)
         rest = _UV.sub("", _TILE.sub("", name))
         if tiles and not _FILLED_IN.search(rest):
-            return FOUND if self._a_tile(name, layer) else GONE
-        if self._exists(name, layer):
+            return FOUND if self._a_tile(name, layer) else lost
+        if self._exists(name, layer) or self._searched(name):
             return FOUND
         if _FILLED_IN.search(rest):
             now = _FRAME.sub(self._at_this_frame, name)
-            return FOUND if now != name and self._exists(now, layer) else MAYBE
+            return FOUND if now != name and (self._exists(now, layer) or self._searched(now)) else MAYBE
         stem = os.path.splitext(name)[0]
         if any(self._exists(base + end, layer) for base in (name, stem) for end in _MADE_FROM):
             return MAYBE
-        return GONE
+        return lost
+
+    def _searched(self, name) -> bool:
+        return self.find is not None and not _ROOTED.match(name) and bool(self.find(name))
 
     def _at_this_frame(self, found) -> str:
         digits = next((g for g in found.groups() if g), "")

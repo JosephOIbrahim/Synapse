@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "dive"))
 pytest.importorskip("numpy")
 try:
-    from pxr import Sdf, Usd, UsdGeom, UsdLux, UsdRender, UsdShade, UsdSkel, UsdVol
+    from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdRender, UsdShade, UsdSkel, UsdVol
 except ImportError:
     pytest.skip("needs OpenUSD", allow_module_level=True)
 if not isinstance(getattr(Usd, "__file__", None), str):
@@ -561,3 +561,163 @@ def test_a_scene_that_breaks_the_reader_gives_a_why(houdini, monkeypatch):
     monkeypatch.setattr(check, "read", lambda *a, **k: 1 / 0)
     report = ask(houdini)
     assert report.why and report.node == "/stage/render" and not report.finished
+
+
+# -- what can't be told is never "will bite" --------------------------------------------------
+
+def test_a_light_that_shines_both_ways_has_no_aim(s):
+    light_misses(s)
+    assert lines(s, WILL_BITE) == [(LIGHT_MISSES, "/lights/top")]
+    one = s.lamp.GetPrim().CreateAttribute("inputs:karma:light:singlesided", Sdf.ValueTypeNames.Bool)
+    one.Set(True)
+    assert lines(s, WILL_BITE) == [(LIGHT_MISSES, "/lights/top")]
+    one.Set(False)
+    assert not lines(s) and read(s).no_aim == ("/lights/top",)
+
+
+@pytest.mark.parametrize("own, group", [(True, UNSURE), (False, WILL_BITE)])
+def test_bare_copies_of_an_instancer_with_a_material(s, own, group):
+    copies = UsdGeom.PointInstancer.Define(s.stage, "/set/trees")
+    UsdGeom.Imageable(UsdGeom.Xform.Define(s.stage, "/set/protos")).MakeInvisible()
+    s.box("/set/protos/tree", material=False)
+    copies.CreatePrototypesRel().SetTargets(["/set/protos/tree"])
+    copies.CreateProtoIndicesAttr([0])
+    copies.CreatePositionsAttr([(1, 0, 0)])
+    if own:
+        binding(copies).Bind(s.metal)
+    assert lines(s) == lines(s, group) == [(PART if own else BARE, "/set/trees")]
+
+
+def test_a_light_behind_which_something_unread_has_no_box(s):
+    light_misses(s)
+    smoke = UsdVol.Volume.Define(s.stage, "/fx/smoke")
+    assert lines(s, UNSURE) == [(LIGHT_MISSES, "/lights/top")] and not lines(s, WILL_BITE)
+    smoke.CreateExtentAttr([(-1, -1, -1), (1, 1, 1)])           # with a box, and behind the light
+    assert lines(s, WILL_BITE) == [(LIGHT_MISSES, "/lights/top")]
+
+
+def hair(s, points, extent):
+    s.stage.RemovePrim("/set/crate")
+    curves = UsdGeom.BasisCurves.Define(s.stage, "/set/hair")
+    curves.CreatePointsAttr(points)
+    curves.CreateCurveVertexCountsAttr([len(points)])
+    curves.CreateWidthsAttr([.01])
+    curves.CreateExtentAttr(extent)
+    binding(curves).Bind(s.metal)
+
+
+AWAY = [(500, 0, 0), (501, 1, 0)]
+
+
+def test_a_box_of_curves_that_is_out_of_date(s):
+    hair(s, [(0, 0, 0), (0, .5, 0)], AWAY)
+    assert not lines(s)                                          # the points are in the picture
+    hair(s, [(0, 0, 0), (0, 500, 0)], AWAY)                      # partly: it can't be told
+    assert lines(s) == lines(s, UNSURE) == [(SEES_NOTHING, "/cam/main")]
+    hair(s, AWAY, AWAY)
+    assert lines(s) == lines(s, WILL_BITE) == [(SEES_NOTHING, "/cam/main")]
+
+
+@pytest.mark.parametrize("scale", [(.01, .01, .01), (2, 1, 1), (1, 1, -1)])
+def test_what_a_scaled_camera_clips_is_not_known(s, scale):
+    cut_near(s)
+    assert [k for k, _ in lines(s, WILL_BITE)] == [CLIPPED]
+    UsdGeom.Xformable(s.camera).AddScaleOp().Set(Gf.Vec3f(*scale))
+    assert not lines(s, WILL_BITE)
+
+
+def past_the_end(mesh):
+    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 3, 99] * 6)
+
+
+def below_zero(mesh):
+    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 3, -2] * 6)
+
+
+def too_few(mesh):
+    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 3, 2])
+
+
+def not_numbers(mesh):
+    mesh.GetPointsAttr().Set([(float("nan"), 0, 0)] * 8)
+
+
+@pytest.mark.parametrize("break_", [past_the_end, below_zero, too_few, not_numbers], ids=lambda f: f.__name__)
+@pytest.mark.parametrize("smooth", ["none", "catmullClark"])
+def test_a_mesh_put_together_wrongly_is_named_and_the_rest_is_read(s, break_, smooth):
+    s.box("/set/bare", x=1, material=False)
+    broken = s.box("/set/broken", x=1.4, size=2)                 # across the edge, so its faces are asked
+    broken.CreateSubdivisionSchemeAttr(smooth)
+    break_(broken)
+    report = read(s)
+    assert [p for p, _ in report.unread] == ["/set/broken"] and "read" in report.unread[0][1]
+    assert (report.read, report.total, report.finished) == (2, 3, True)
+    assert [(x.kind, x.path) for x in report.lines] == [(BARE, "/set/bare")]
+
+
+def test_a_broken_mesh_whose_faces_are_only_asked_for_later(s):
+    s.stage.RemovePrim("/set/crate")
+    past_the_end(s.box("/set/broken", x=50))                     # out by its box, so nothing sees anything
+    report = read(s)
+    assert [p for p, _ in report.unread] == ["/set/broken"] and (report.read, report.total) == (0, 1)
+    assert not [x for x in report.lines if x.group == WILL_BITE]
+
+
+@pytest.mark.parametrize("kind, why", [("GolaemCrowdProcedural", "procedural"), ("RmanThing", "doesn't know (RmanThing)")])
+def test_a_type_nobody_knows_is_named_and_what_is_under_it_is_read(s, kind, why):
+    s.stage.DefinePrim("/fx/crowd", kind)
+    s.box("/fx/crowd/bare", x=1, material=False)
+    report = read(s)
+    assert why in dict(report.unread)["/fx/crowd"]
+    assert (report.read, report.total) == (2, 3)
+    assert [(x.kind, x.path) for x in report.lines] == [(BARE, "/fx/crowd/bare")]
+
+
+def test_a_copy_of_a_type_nobody_knows_is_not_read(s):
+    copies = UsdGeom.PointInstancer.Define(s.stage, "/set/trees")
+    s.stage.DefinePrim("/set/trees/protos/tree", "RmanThing")
+    copies.CreatePrototypesRel().SetTargets(["/set/trees/protos/tree"])
+    copies.CreateProtoIndicesAttr([0])
+    copies.CreatePositionsAttr([(1, 0, 0)])
+    assert "/set/trees" in dict(read(s).unread)
+
+
+def containers(s):
+    for i, kind in enumerate(("", "Scope", "Xform", "Material", "NodeGraph", "Shader", "RenderProduct", "RenderVar",
+                              "RenderPass", "PhysicsScene", "SkelAnimation", "GeomSubset")):
+        s.stage.DefinePrim("/other/p%d" % i, kind)
+    Usd.CollectionAPI.Apply(s.stage.DefinePrim("/other"), "all")
+
+
+def unknown_but_never_rendered(s):
+    s.stage.DefinePrim("/fx/off", "RmanThing").SetActive(False)
+    hidden = s.stage.DefinePrim("/fx/hidden", "RmanThing")
+    hidden.CreateAttribute("visibility", Sdf.ValueTypeNames.Token).Set("invisible")
+    guide = UsdGeom.Xform.Define(s.stage, "/fx/guides")
+    guide.CreatePurposeAttr("guide")
+    s.stage.DefinePrim("/fx/guides/x", "RmanThing")
+    s.stage.DefinePrim("/fx/proxy", "RmanThing").CreateAttribute("purpose", Sdf.ValueTypeNames.Token).Set("proxy")
+
+
+@pytest.mark.parametrize("make", [containers, unknown_but_never_rendered], ids=lambda f: f.__name__)
+def test_what_holds_nothing_to_draw_stays_quiet(s, make):
+    make(s)
+    report = read(s)
+    assert report.lines == () and report.unread == () and report.read == report.total == 1
+
+
+def test_a_relative_file_that_houdini_finds_is_not_missing(houdini):
+    scene = houdini
+
+    def bring(author, cook):
+        dome = author.define("/sky", "DomeLight")
+        dome.CreateAttribute("inputs:texture:file", Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath("pic/sky.exr"))
+    asset = scene.node("/stage", "pythonscript", "sky", "/stage/thing")
+    scene.set_python(asset, bring)
+    with scene.building():
+        scene.hou.node("/stage/cam").setInput(0, asset)
+    scene.cook_all()
+    missing = lambda: [x.group for x in ask(scene).lines if x.kind == FILE]  # noqa: E731
+    assert missing() == [UNSURE]                                 # its layer was never saved
+    scene.search_path["pic/sky.exr"] = "/houdini/pic/sky.exr"
+    assert missing() == []

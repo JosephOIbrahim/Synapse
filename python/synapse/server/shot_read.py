@@ -27,11 +27,12 @@ def check(hou, node="", *, stopped=None, cook=False) -> Report:
         told = dict(node=found.node, source=found.source, frame=found.frame)
         if found.choose or found.why or found.would_cook and not cook:
             return Report(choose=found.choose, why=found.why, would_cook=found.would_cook, **told)
-        stage, why = source.stage(hou, found)
+        stage, why = source.stage(hou, found, stopped=stopped)
         if stage is None:
             return Report(why=why, stopped=why == source.STOPPED, seconds=time.perf_counter() - began, **told)
         report = shot_check.read(stage, frame=found.frame, camera=found.camera, settings=found.settings,
-                                 stopped=stopped, there=lambda name: _in_scene(hou, name))
+                                 stopped=stopped, there=lambda name: _in_scene(hou, name),
+                                 find=lambda name: _on_path(hou, name))
         del stage                       # looking for the nodes moves Houdini's own
         report = _with_nodes(hou, found, report, stopped)
         return replace(report, seconds=time.perf_counter() - began, **told)
@@ -53,3 +54,11 @@ def _in_scene(hou, name):
     """Whether an ``op:`` name stands for a node of this scene."""
     path = re.match(r"op:([\w/.\-]+)", name)
     return bool(path and hou.node(path.group(1)) is not None)
+
+
+def _on_path(hou, name):
+    """Whether Houdini finds a file of this name on its search path."""
+    try:
+        return bool(hou.findFile(name))
+    except hou.OperationFailed:             # its way of saying no
+        return False

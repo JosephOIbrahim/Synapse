@@ -182,6 +182,10 @@ class _Reader:
         """For a reader that takes less in: True, and neither ``prim`` nor what is below it is read."""
         return False
 
+    def typed(self, prim) -> bool:
+        """A typed prim without a place. True: what is below it is read. A reader may look closer."""
+        return prim.IsA("Scope")
+
     def settled(self, mesh, points, counts, index):
         """For a reader that looks closer: where the surface of ``mesh`` lies."""
         return points
@@ -245,7 +249,7 @@ class _Reader:
                     walk.PruneChildren()
                     continue
             elif prim.GetTypeName():
-                if not prim.IsA("Scope"):
+                if not self.typed(prim):
                     walk.PruneChildren()   # shaders and other things without a place
                 continue
             if self.leave_out(prim):

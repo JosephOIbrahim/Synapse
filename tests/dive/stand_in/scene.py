@@ -47,6 +47,7 @@ class Scene:
         self.environment = {}
         self.disk = {}           # path -> Geo, what file and filecache nodes read
         self.disk_usd = {}       # path -> Sdf.Layer, what sublayer reads
+        self.search_path = {}    # name -> full path, what hou.findFile finds
         self.cooks = []          # path of every node cooked, in order
         self.syncs = []          # path of every delayed asset loaded
         self.violations = []
@@ -688,6 +689,11 @@ class FakeHou(S.Strict):
 
     def node(self, path):
         return self._scene.root.node(path) if path.startswith("/") else None
+
+    def findFile(self, name):
+        if name not in self._scene.search_path:
+            raise S.OperationFailed(f"Unable to find file {name}")
+        return self._scene.search_path[name]
 
     def root(self):
         return self._scene.root

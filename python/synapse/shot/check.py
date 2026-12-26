@@ -29,28 +29,40 @@ class _Stopped(Exception):
     pass
 
 
+class _Broken(ValueError):
+    pass
+
+
+# What a shape that was put together wrongly raises somewhere in its arrays.
+_BAD_SHAPE = (ArithmeticError, IndexError, RuntimeError, TypeError, ValueError)    # RuntimeError: pxr's own
+
+
 def read(stage: Any, *, frame: float, camera: str = "", settings: str = "",
-         stopped: Optional[Callable[[], bool]] = None, there: Optional[Callable] = None) -> Report:
-    """``camera`` and ``settings``: what the render node says over the stage. ``there``: see ``files.Files``."""
+         stopped: Optional[Callable[[], bool]] = None, there: Optional[Callable] = None,
+         find: Optional[Callable] = None) -> Report:
+    """``camera`` and ``settings``: what the render node says over the stage. ``there``, ``find``: see ``files.Files``."""
     # Python's clean-up walks every prim held here again and again: up to 0.8 s at a time on 200,000 shapes.
     cleaning = gc.isenabled()
     gc.disable()
     try:
-        return _Shot(stage, frame, settings, stopped, there).report(camera)
+        return _Shot(stage, frame, settings, stopped, there, find).report(camera)
     finally:
         if cleaning:
             gc.enable()
 
 
 class _Shot(sight._Reader):
-    def __init__(self, stage, frame, settings, stopped, there):
+    def __init__(self, stage, frame, settings, stopped, there, find):
         super().__init__(stage, frame, math.inf, None)
         self.named_settings, self.stopped, self._asked = settings, stopped, 0.0
-        self.files = Files(stage, self.when, there, self.tick)
+        self.files = Files(stage, self.when, there, self.tick, find)
         self.lines: List[Line] = []
         self.unread = {}                # path -> why
         self.faceless = False           # something in the shot has no place we know
         self.vague_camera = False
+        self.scaled_camera = False
+        self.unknown = []               # prims of a type this USD doesn't know, and procedurals without a place
+        self.late = 0                   # objects counted as read that turned out not to be
         self.smooth = False
         self.meshes_light = False
         self.everything, self.volumes = [], []
@@ -73,8 +85,9 @@ class _Shot(sight._Reader):
         steps, no_aim, lens_path = ["where the lights point", "missing files"], [], ""
         try:
             objects, lights, cameras, stand_ins, picture = self.walk()
-            objects = [o for o in objects if self.is_object(o)]
-            total, left, self.everything = len(objects), objects, objects
+            objects = [o for o in objects if self.safely(o, self.is_object, True)]
+            total = len(objects) + len(set(self.unknown) - {o.path for o in objects})
+            left, self.everything = objects, objects
             for path, how in stand_ins:
                 if how == sight.UNLOADED:
                     self.leave(path, "its file could not be loaded")
@@ -84,11 +97,12 @@ class _Shot(sight._Reader):
             things = []
             for start in range(0, len(objects), AT_ONCE):
                 some = objects[start:start + AT_ONCE]
-                shown = [thing for thing in some if self.has_size(thing)]
+                shown = [thing for thing in some if self.safely(thing, self.has_size, False)]
                 materials = self.materials([thing for thing in shown if not thing.boxed])
                 for thing in some:
                     self.tick()
-                    seen = self.look(thing, materials.get(thing.path, ("", "")), lens) if thing in shown else None
+                    seen = self.safely(thing, lambda o: self.look(o, materials.get(o.path, ("", "")), lens), None) \
+                        if thing in shown else None
                     left = objects[len(things) + 1:]
                     things.append(seen)
                     done += seen is not None
@@ -103,7 +117,7 @@ class _Shot(sight._Reader):
             stopped = True
         rank = (WILL_BITE, UNSURE, STANDS_IN).index
         return Report(lines=tuple(sorted(dict.fromkeys(self.lines), key=lambda x: rank(x.group))), frame=self.when.GetValue(),
-                      camera=lens_path, read=done, total=total, finished=not stopped,
+                      camera=lens_path, read=done - self.late, total=total, finished=not stopped,
                       unread=(*self.unread.items(), *((p, NOT_REACHED) for p in self.gaps(left if stopped else []))),
                       not_checked=(*NOT_CHECKED, *steps), no_aim=tuple(no_aim), stopped=stopped)
 
@@ -129,11 +143,47 @@ class _Shot(sight._Reader):
 
     # -- what there is ---------------------------------------------------------------------
 
+    def typed(self, prim) -> bool:
+        """A type nobody knows was not read, and neither was a procedural. What is under one still is."""
+        procedural = _procedural(prim)
+        if not procedural and not prim.GetPrimTypeInfo().GetSchemaType().isUnknown:
+            return super().typed(prim)
+        if not _helper(prim) and self.renders(prim):
+            why = "it is made while rendering, by a procedural" if procedural \
+                else "of a type this Houdini doesn't know (%s)" % prim.GetTypeName()
+            self.unknown.append(str(prim.GetPath()))
+            self.leave(prim.GetPath(), why)
+        return True
+
+    def renders(self, prim) -> bool:
+        """False when it is hidden at the frame, or set to a purpose that doesn't render."""
+        from pxr import UsdGeom
+
+        hidden = prim.GetAttribute("visibility")
+        if hidden and hidden.Get(self.when) == UsdGeom.Tokens.invisible:
+            return False
+        while prim and not prim.IsPseudoRoot():
+            purpose = prim.GetAttribute("purpose")
+            if purpose and purpose.HasAuthoredValue():
+                return purpose.Get() not in (UsdGeom.Tokens.proxy, UsdGeom.Tokens.guide)
+            prim = prim.GetParent()
+        return True
+
+    def safely(self, thing, ask, otherwise):
+        """``ask(thing)``. A shape that was put together wrongly is named, and the read goes on."""
+        try:
+            return ask(thing)
+        except _BAD_SHAPE as error:
+            why = str(error) if isinstance(error, _Broken) else "it is put together wrongly, so it couldn't be read"
+            self.leave(thing.path, why)
+            thing.parts, thing.corners = [], None
+            return otherwise
+
     def leave_out(self, prim) -> bool:
         from pxr import UsdGeom, UsdLux
 
-        if prim.GetName().startswith("__") and prim.GetParent().IsPseudoRoot():
-            return True                 # Houdini's and USD's own helpers
+        if _helper(prim):
+            return True
         if _procedural(prim):
             self.leave(prim.GetPath(), "it is made while rendering, by a procedural")
             return True
@@ -185,7 +235,8 @@ class _Shot(sight._Reader):
             for count, below in enumerate(Usd.PrimRange(root, Usd.TraverseInstanceProxies())):
                 if not count % 256:
                     self.tick()
-                if below.IsA("Volume") or _procedural(below):
+                if below.IsA("Volume") or _procedural(below) or \
+                        below.GetTypeName() and below.GetPrimTypeInfo().GetSchemaType().isUnknown:
                     return "copies of something that isn't read (%s)" % below.GetPath()
         return ""
 
@@ -201,6 +252,14 @@ class _Shot(sight._Reader):
             self.vague_camera = len({c for c in (self.camera_of(s)[0] for s in settings) if c}) > 1
         return super().render_camera(settings)
 
+    def late_faces(self, thing) -> tuple:
+        """The faces of an object that was already counted as read."""
+        found = self.safely(thing, self.faces, None)
+        if found is None:
+            self.late += 1
+            return self.np.zeros((0, 3, 3)), False
+        return found
+
     def lens(self, override, cameras, picture) -> Tuple[str, Any]:
         from pxr import UsdGeom
 
@@ -211,6 +270,10 @@ class _Shot(sight._Reader):
         if not prim or not prim.IsActive() or not prim.IsA(UsdGeom.Camera):
             self.line(UNSURE, NO_CAMERA, path)
             return "", None
+        m = self.np.array(UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(self.when), float)[:3, :3]
+        self.scaled_camera = not self.np.allclose(self.np.linalg.norm(m, axis=1), 1, atol=1e-4)
+        if self.np.linalg.det(m) < 0:   # mirrored: which way it looks isn't known either
+            self.vague_camera = True
         if any("lensshader" in a.GetName().lower().replace("_", "") and a.Get(self.when) for a in prim.GetAuthoredAttributes()):
             self.vague_camera = True    # it bends the picture in a way nobody here knows
         try:
@@ -227,7 +290,7 @@ class _Shot(sight._Reader):
         if not thing.boxed:
             self.shading(thing, *material)
         if seen.view == sight.CLIPPED and not self.off_camera(thing):
-            sure = seen.sure and not self.vague_camera and self.still_cut(thing, lens)
+            sure = seen.sure and not (self.vague_camera or self.scaled_camera) and self.still_cut(thing, lens)
             self.line(WILL_BITE if sure else UNSURE, CLIPPED, thing.path, seen.cut, whole=seen.whole)
         return seen
 
@@ -258,6 +321,26 @@ class _Shot(sight._Reader):
         thing.corners = None
         return False
 
+    def triangles(self, prim) -> tuple:
+        self.sound(prim)
+        return super().triangles(prim)
+
+    def sound(self, prim):
+        """Raises for a mesh whose numbers don't fit together. NumPy takes some of those without a word."""
+        from pxr import UsdGeom
+
+        if not prim.IsA(UsdGeom.Mesh):
+            return
+        np, mesh = self.np, UsdGeom.Mesh(prim)
+        points, counts, index = (np.asarray(a.Get(self.when) or ()) for a in (
+            mesh.GetPointsAttr(), mesh.GetFaceVertexCountsAttr(), mesh.GetFaceVertexIndicesAttr()))
+        if len(counts) and counts.min() < 0 or counts.sum() != len(index):
+            raise _Broken("its face counts don't add up, so it couldn't be read")
+        if len(index) and (index.min() < 0 or index.max() >= len(points)):
+            raise _Broken("a face of it uses a point it doesn't have, so it couldn't be read")
+        if not np.isfinite(points).all():
+            raise _Broken("some of its points aren't numbers, so it couldn't be read")
+
     def shading(self, thing, how, why):
         if how == sight.BROKEN:
             self.line(WILL_BITE, BROKEN, thing.path, why)
@@ -265,6 +348,20 @@ class _Shot(sight._Reader):
             self.line(UNSURE, PART, thing.path)
         elif how == sight.BARE and not self.needs_none(thing):
             self.line(WILL_BITE, BARE, thing.path)
+
+    def materials(self, objects) -> dict:
+        """As ``sight`` reads them. Bare copies of an instancer that has a material itself are not surely bare:
+        a renderer may give them that one."""
+        from pxr import UsdShade
+
+        out = super().materials(objects)
+        for thing in objects:
+            if out[thing.path][0] == sight.BARE and any(
+                    self.answer(p.prim, UsdShade.MaterialBindingAPI(p.prim).ComputeBoundMaterial(
+                        UsdShade.Tokens.full)[0])[0] in (sight.BOUND, sight.SOME)
+                    for p in thing.parts if p.prim.IsA("PointInstancer")):
+                out[thing.path] = sight.SOME, ""
+        return out
 
     def answer(self, prim, material) -> tuple:
         """As ``sight`` reads it, and two more ways to have a material that ends up on nothing: bound through a
@@ -357,15 +454,51 @@ class _Shot(sight._Reader):
             self.line(UNSURE, NO_OBJECTS, "")
         if lens is None or not there or any(sight._seen(t) for _, t in there):
             return
-        if any(self.faces(o)[1] and self.in_picture(o, lens) for o, t in there[:LOOK_AGAIN] if t.view == sight.OUT):
-            return                      # the box it carries is out of date
+        doubt = len(there) > LOOK_AGAIN and any(map(_loose, (o for o, _ in there[LOOK_AGAIN:])))
+        for o, t in there[:LOOK_AGAIN]:
+            if t.view != sight.OUT:
+                continue
+            faces, own = self.late_faces(o)
+            if own and self.in_picture(faces, lens):
+                return                  # the box it carries is out of date
+            for part in o.parts:        # so may the box of curves or points be: ask the points
+                if _loose(part):
+                    where = self.points_box(part.prim, lens)
+                    if where == sight.IN:
+                        return
+                    doubt = doubt or where != sight.OUT
         # Out by its box is out, unless a skeleton moves it. What wasn't read could be in the picture.
-        sure = not (self.unread or self.faceless or self.vague_camera) and all(
+        # What a scaled camera clips is not known.
+        sure = not (doubt or self.unread or self.faceless or self.vague_camera) \
+            and not (self.scaled_camera and any(t.view == sight.CLIPPED for _, t in there)) and all(
             t.sure or t.view == sight.OUT and not any(p.posed for p in o.parts) for o, t in there)
         self.line(WILL_BITE if sure else UNSURE, SEES_NOTHING, camera)
 
-    def in_picture(self, thing, lens) -> bool:
-        eye = self.to_camera(self.faces(thing)[0].reshape(-1, 3), lens).reshape(-1, 3, 3)
+    def points_box(self, prim, lens) -> str:
+        """Where the box of the points (with their widths) lies: ``IN`` or ``OUT`` of the picture, else ""."""
+        from pxr import UsdGeom
+
+        np = self.np
+        self.tick()
+        points = np.asarray(UsdGeom.PointBased(prim).GetPointsAttr().Get(self.when) or (), float)
+        if not len(points):
+            return ""
+        widths = next((w for w in (a.Get(self.when) for a in map(prim.GetAttribute, ("primvars:widths", "widths")) if a)
+                       if w), None)
+        pad = .5 * (max(widths) if widths else 1.0)     # without widths, as if each were one unit wide
+        low, high = points.min(axis=0) - pad, points.max(axis=0) + pad
+        m = np.array(self.places.GetLocalToWorldTransform(prim), float)
+        corners = np.array([[(low, high)[i >> axis & 1][axis] for axis in range(3)] for i in range(8)])
+        eye = self.to_camera(corners @ m[:3, :3] + m[3, :3], lens)
+        sides, depth = self.sides(eye, lens), eye[:, 2]
+        if not np.isfinite(eye).all():
+            return ""
+        if (sides < 0).all(axis=0).any() or depth.max() < lens.near or depth.min() > lens.far:
+            return sight.OUT
+        return sight.IN if (sides >= 0).all() and depth.min() >= lens.near and depth.max() <= lens.far else ""
+
+    def in_picture(self, faces, lens) -> bool:
+        eye = self.to_camera(faces.reshape(-1, 3), lens).reshape(-1, 3, 3)
         return self.touches(eye, lens, lens.near, lens.far)
 
     def lights(self, objects, lights) -> List[str]:
@@ -389,19 +522,26 @@ class _Shot(sight._Reader):
             if not boxed or any(((o.corners - way[0]) @ way[1]).max() > 0 for o in boxed):
                 continue
             if any(own and len(faces) and ((faces.reshape(-1, 3) - way[0]) @ way[1]).max() > 0
-                   for faces, own in map(self.faces, boxed[:LOOK_AGAIN])):
+                   for faces, own in map(self.late_faces, boxed[:LOOK_AGAIN])):
                 continue
-            sure = not (maybe or self.faceless) and not any(p.posed for o in boxed for p in o.parts)
+            sure = not (maybe or self.faceless or self.boxless()) and not any(p.posed for o in boxed for p in o.parts)
             self.line(WILL_BITE if sure else UNSURE, LIGHT_MISSES, path)
         if not count and not self.copied_lights:
             self.line(UNSURE, NO_LIGHT, "")
         return no_aim
+
+    def boxless(self) -> bool:
+        """Whether something unread has no box at all, so it could be anywhere."""
+        return any(self.boxes.ComputeWorldBound(p).ComputeAlignedRange().IsEmpty() for p in self.volumes)
 
     def aim(self, prim) -> Optional[tuple]:
         """``(where it stands, where it points)``; None for one without a side it leaves dark."""
         from pxr import UsdLux
 
         np = self.np
+        one = prim.GetAttribute("inputs:karma:light:singlesided")
+        if one and one.HasAuthoredValue() and one.Get(self.when) is False:
+            return None                 # it shines both ways
         cone = prim.GetAttribute("inputs:shaping:cone:angle")
         spot = bool(cone and cone.HasAuthoredValue() and cone.Get(self.when) < 90)
         if prim.IsA(UsdLux.DistantLight) or not (prim.IsA(UsdLux.RectLight) or prim.IsA(UsdLux.DiskLight) or spot) \
@@ -463,6 +603,19 @@ def _live():
 def _expression(links) -> bool:
     attr = getattr(links, "GetMembershipExpressionAttr", lambda: None)()
     return bool(attr and attr.HasAuthoredValue() and str(attr.Get() or ""))
+
+
+def _helper(prim) -> bool:
+    """Houdini's and USD's own."""
+    return prim.GetName().startswith("__") and prim.GetParent().IsPseudoRoot()
+
+
+def _loose(thing_or_part) -> bool:
+    """Curves, points and patches: built of points, with a box of their own that may be out of date."""
+    from pxr import UsdGeom
+
+    return any(p.prim.IsA(UsdGeom.PointBased) and not p.prim.IsA(UsdGeom.Mesh)
+               for p in getattr(thing_or_part, "parts", [thing_or_part]))
 
 
 def _procedural(prim) -> bool:

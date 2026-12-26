@@ -165,3 +165,29 @@ def test_a_reference_that_is_there_and_does_not_open_is_unsure(shot, tmp_path):
 def test_a_missing_library_of_materials_is_unsure_as_nothing_may_use_it(shot):
     UsdShade.Material.Define(shot.stage, "/mat/other").GetPrim().GetReferences().AddReference("/nowhere/lib.usd")
     assert [(g, p) for g, p, _, _ in files(shot)] == [(UNSURE, "/mat/other")]
+
+
+@pytest.mark.parametrize("name", ["./tex/gone.png", "tex/gone.png", "tex/gone.<UDIM>.exr"])
+def test_a_relative_name_in_a_layer_that_was_never_saved_is_unsure(name):
+    s = Scene()
+    texture(s, name)
+    assert files(s) == [(UNSURE, "/mat/metal/picture", name, "file")]
+
+
+def test_a_full_name_in_a_layer_that_was_never_saved_will_bite():
+    s = Scene()
+    texture(s, "/nowhere/gone.png")
+    assert files(s) == [(WILL_BITE, "/mat/metal/picture", "/nowhere/gone.png", "file")]
+
+
+@pytest.mark.parametrize("name", ["pic/a.pic", "./tex/gone.png"])
+def test_what_is_on_the_search_path_is_found(shot, name):
+    texture(shot, name)
+    asked = []
+    assert files(shot, find=lambda x: asked.append(x) or x == name) == [] and asked == [name]
+    assert files(shot, find=lambda x: False) == [(WILL_BITE, "/mat/metal/picture", name, "file")]
+
+
+def test_a_full_name_is_not_looked_for_on_the_search_path(shot):
+    texture(shot, "/nowhere/gone.png")
+    assert files(shot, find=lambda x: True) == [(WILL_BITE, "/mat/metal/picture", "/nowhere/gone.png", "file")]
