@@ -97,3 +97,21 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [P01-primpath] a light or edit LOP names the prim it writes in primpath or primpattern | server/dive_read._prim_of; else the trace starts at the node itself | read both on a light LOP and an edit properties LOP
 - [P02-is-spare] a slider an artist added answers True to isSpare() | server/dive_read.sliders; else every number setting on the node is offered | add a float to a null and print isSpare()
 - [P03-usd-setting-names] a USD light setting is spelled xn__inputs<name>_xxx and its menu has _control in the name | server/dive_read.settings; else the setting is not matched and the whole node is looked at | list the parm names on a light LOP
+
+## Model files (dive/model.py). `hython scripts/dive_probe_model.py --out model_probe.json` measures these
+- [M01-by-place] both ONNX nodes match tensors to the model by place and never by name (SideFX's page says so) | model._order: other names are not a fault | two inputs with the names swapped and the shapes right: it cooks
+- [M02-shape-end] a shape setting ends at its first 0, and -1 is worked out from how much arrives | model._slots, filled | read Input Tensor Shape after Set Up Shapes from Model; cook with -1, 3
+- [M03-refused] the node has an error when the shape set differs from the model's fixed sizes | model.compare_input FOUND | set -1, 4 on a model that wants -1, 3 and read errors()
+- [M04-type] the node sends the type set in Input Tensor Element Data Type and has an error when the model wants another | model.compare_input FOUND | set Int32 on a float32 model and read errors()
+- [M05-from-one] the settings of an entry count from 1: input_name1, input_shape1 | model._slots tries 1 and then 0 | read parm names on an ONNX SOP
+- [M06-newest] Houdini 22's ONNX Runtime loads operator set 21 and refuses 22 | model.file_checks | cook the same model saved with 21 and with 22
+- [M07-batch-limit] with Limit Batch Size on, only the first size is cut into batches | model.compare(batched): the first size is not compared | 8 points through a model fixed to 4, limit 4
+- [M08-batch-mode] Batch Mode, Uniform or Dynamic, changes how it runs and not which shapes fit | not looked at; if it does, some findings would be wrong in one of the two | cook the good and the bad setup in both modes
+- [M09-missing] an attribute named in Data that isn't there gives the node an error | model._Data.attributes FOUND | name one that isn't there and read errors()
+- [M10-current] errors() of a node that is up to date is about its settings now, and a node that failed to cook answers False to needsToCook() | the note with Houdini's own message | fail a cook, read both
+- [M11-regression-row] ML Regression Inference in Single mode sends all its inputs as one row, so the model's size without its first is the number of values | model._regression | a model of 1 x 24 with 8 points of P cooks, and with 9 points it has an error
+- [M12-tile] ML Volume Tile Inference sends Input Fields x (Tile Size + 2 x Input Padding) cubed | model._tiles | a model fixed to 1 x 8 x 8 x 8, tile 4 and padding 2
+- [M13-volume] a volume primitive answers resolution(), its type() ends in Volume, and its name is in the name attribute | model._Data.volumes | a volume SOP of 4 x 5 x 6
+- [M14-layer] CopNode.layer(output).bufferResolution() is width, height and channelCount() the channels, without a cook on a clean node | model._Data.image; else "can't be compared" | a constant COP, cooked, then layer()
+- [M15-own-operators] Houdini adds no operators of its own to ONNX Runtime | model.file_checks calls an unknown operator FOUND | the message on a model with an operator nobody defines names that operator
+- [M16-epoch-off] ML Train Regression writes Models Folder/Base Name.onnx and reads Data Set Folder/Base Name.raw | model._writes; only file names and dates are compared | needs a real training run: read the folder after one
