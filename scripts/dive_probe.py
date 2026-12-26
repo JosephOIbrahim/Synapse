@@ -114,15 +114,19 @@ class Report:
 
     def __init__(self, out: Path, build: str):
         self.out, self.started, self.lock = out, time.monotonic(), threading.Lock()
+        self.closed = False                 # the watchdog wrote the last word
         self.data = {"build": build, "seconds": 0.0, "ended": "still running", "items": []}
 
     @property
     def seconds(self) -> float:
         return time.monotonic() - self.started
 
-    def write(self, ended: str = "", wait: float = -1) -> None:
+    def write(self, ended: str = "", wait: float = -1, last: bool = False) -> None:
         held = self.lock.acquire(timeout=wait)
         try:
+            if self.closed:
+                return
+            self.closed = last
             data = self.data
             data["seconds"], data["ended"] = round(self.seconds, 2), ended or data["ended"]
             items = data["items"]
@@ -155,13 +159,15 @@ class Watchdog:
 
     def __exit__(self, *_error):
         self.done.set()
+        if self.report.closed:                  # the watchdog is about to end the process; nothing may overtake it
+            time.sleep(LAST_RESORT)
         faulthandler.cancel_dump_traceback_later()
 
     def _watch(self):
         if self.done.wait(HARD_LIMIT):
             return
         try:
-            self.report.write(f"stopped at the limit of {HARD_LIMIT:g} seconds", wait=5.0)
+            self.report.write(f"stopped at the limit of {HARD_LIMIT:g} seconds", wait=5.0, last=True)
             print(f"Stopped after {HARD_LIMIT:g} seconds. The answers so far are in {self.report.out}", flush=True)
             for process in list(RUNNING):
                 process.kill()
