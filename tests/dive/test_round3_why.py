@@ -1,7 +1,7 @@
 """Real stops that were left unproven, and stops that must not be claimed."""
 import pytest
 
-from synapse.dive import facts
+from synapse.dive import facts, walk
 from synapse.dive.why_data import leaves_alone
 from test_attack_sop import grid
 from why_help import ask_why, cleared, names, state
@@ -58,12 +58,12 @@ def test_a_wrangle_that_may_use_it_is_not_passed_over(net, code):
 def test_a_group_made_from_the_color_uses_it(net):
     s, g, tint = net
     mid = s.node(g, "xform", "mid", tint, t=(0, 1, 0), group="@Cd.r>0.5")
-    assert not leaves_alone(mid, "Cd") and not leaves_alone(mid, "P")
+    assert not leaves_alone(mid, "Cd", walk.Meter()) and not leaves_alone(mid, "P", walk.Meter())
     mid2 = s.node(g, "xform", "mid2", tint, t=(0, 1, 0))
-    assert leaves_alone(mid2, "Cd")
+    assert leaves_alone(mid2, "Cd", walk.Meter())
     with s.building():
         mid2.parm("tx").setExpression("$CR")
-    assert not leaves_alone(mid2, "Cd")
+    assert not leaves_alone(mid2, "Cd", walk.Meter())
 
 
 def test_a_merge_on_the_way(net):

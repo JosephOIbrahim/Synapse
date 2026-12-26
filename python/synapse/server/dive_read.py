@@ -90,11 +90,12 @@ def _one_parm(group: Any) -> Any:
 
 def sliders(node: Any) -> list:
     """The sliders an artist put on a node, or the plain number sliders it came with."""
-    own, all_ = [], []
+    from synapse.dive import walk
+    own, all_, fresh = [], [], set()
     for parm in _call(node, "parms", default=()) or ():
         template = _call(parm, "parmTemplate")
         kind = str(_call(template, "type", default="")).rpartition(".")[2].lower()
-        if kind not in ("float", "int") or _call(parm, "isHidden", default=False) is True:
+        if kind not in ("float", "int") or walk.hidden(parm, fresh):
             continue
         all_.append(parm)
         if _call(parm, "isSpare", default=False) is True:

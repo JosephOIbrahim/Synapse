@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSUMPTIONS = ROOT / "tests/dive/ASSUMPTIONS.md"
 TIME_LIMIT = 170.0          # seconds; items not started by then are reported as skipped
 CHECKS: list = []           # (id, expected, function)
+FOLDER = [""]               # the run's own temporary folder, "" outside of a run
 
 
 def check(ids, expected):
@@ -634,7 +635,7 @@ def disabled_unused(hou, kit):
     net = kit.geo()
     source = kit.node(net, "color", kit.node(net, "grid"))
     second = kit.node(net, "box")
-    tried, used, unread = 0, [], []
+    tried, used, unread, stale = 0, [], [], 0
     begun = time.monotonic()
     for kind in GREYED_NODES:
         if time.monotonic() - begun > 40.0:
@@ -645,7 +646,11 @@ def disabled_unused(hou, kit):
             for index, feed in enumerate((source, second)[:node.type().maxNumInputs()]):
                 node.setInput(index, feed)
             before = everything(cooked(node).geometry())
-            greyed = [p for p in node.parms() if p.isDisabled()][:8]
+            shown = {p.name() for p in node.parms() if p.isDisabled()}
+            node.updateParmStates()             # without a pane nobody has worked them out yet
+            greyed = [p for p in node.parms() if p.isDisabled()]
+            stale += len(shown ^ {p.name() for p in greyed})
+            greyed = greyed[:8]
             for parm in greyed:
                 value = other_value(hou, parm)
                 if value is None:
@@ -658,18 +663,29 @@ def disabled_unused(hou, kit):
                 tried += 1
         except Exception as error:  # noqa: BLE001
             unread.append(f"{kind}: {error}"[:120])
-    seen = {"greyed parameters changed": tried, "that changed the result": used, "not read": unread}
+    seen = {"greyed parameters changed": tried, "that changed the result": used, "not read": unread,
+            "isDisabled() answers that updateParmStates() changed": stale}
     return seen, False if used else (True if tried else None)
 
 
 @check("W04-conditionals", "parmTemplate().conditionals() has a DisableWhen key naming parameters")
 def conditionals(hou, kit):
-    color = kit.node(kit.geo(), "color")
-    parm = color.parm("colorr")
-    rules = parm.parmTemplate().conditionals()
-    seen = {"conditionals": {str(k): str(v) for k, v in rules.items()},
-            "isDisabled": parm.isDisabled()}
-    return seen, any("DisableWhen" in str(k) for k in rules)
+    net, rules, agree, unread = kit.geo(), {}, {}, []
+    for kind in GREYED_NODES:
+        try:
+            node = kit.node(net, kind)
+            node.updateParmStates()
+            for parm in node.parms():
+                for key, text in parm.parmTemplate().conditionals().items():
+                    rules.setdefault(str(key).rsplit(".", 1)[-1], {})[f"{kind}.{parm.name()}"] = str(text)
+                    if "DisableWhen" in str(key):
+                        agree[f"{kind}.{parm.name()}"] = parm.isDisabled()
+        except Exception as error:  # noqa: BLE001
+            unread.append(f"{kind}: {error}"[:120])
+    seen = {"settings with a rule": {key: len(found) for key, found in rules.items()},
+            "examples": {key: dict(list(found.items())[:6]) for key, found in rules.items()},
+            "greyed out now": dict(list(agree.items())[:12]), "not read": unread}
+    return seen, any("DisableWhen" in key for key in rules)
 
 
 @check("W05-control-tokens",
@@ -1534,6 +1550,49 @@ def null_control(hou, kit):
 @careful
 def added_slider(hou, kit):
     return [p.name() for p in kit.geo().parms() if p.isSpare()][:40], True
+
+
+@check("W29-states-asked", "updateParmStates() leaves the scene as it is: nothing cooks, no undo step, not marked as changed")
+@careful
+def states_asked(hou, kit):
+    net = kit.geo()
+    far, node = kit.node(net, "box"), kit.node(net, "color", kit.node(net, "grid"))
+    node.parm("colortype").setExpression(f'npoints("../{far.name()}") > 100')
+    before = {p.name(): (p.isDisabled(), p.isHidden()) for p in node.parms()}
+    kept = saved(hou)
+    cooks, undos, marked = [node.cookCount(), far.cookCount()], hou.undos.undoLabels(), hou.hipFile.hasUnsavedChanges()
+    node.updateParmStates()
+    seen = {"scene saved first": kept, "marked as changed": [marked, hou.hipFile.hasUnsavedChanges()],
+            "undo steps added": len(hou.undos.undoLabels()) - len(undos), "cooks of the node": node.cookCount() - cooks[0],
+            "cooks of the node a rule's expression asks (allowed for)": far.cookCount() - cooks[1],
+            "settings whose answer changed": sum(before[p.name()] != (p.isDisabled(), p.isHidden()) for p in node.parms())}
+    quiet = not seen["undo steps added"] and not seen["cooks of the node"]
+    return seen, False if not quiet or (not marked and seen["marked as changed"][1]) else None if marked else True
+
+
+@check("W30-asked-again", "on a node that is up to date, an expression that asks another node cooks nothing")
+@careful
+def asked_again(hou, kit):
+    net = kit.geo()
+    far, node = kit.node(net, "box"), kit.node(net, "sphere")
+    node.parm("tx").setExpression(f'npoints("../{far.name()}")')
+    cooked(node)
+    seen = {}
+    for label in ("cooks when it is up to date", "cooks after a change above (allowed for)"):
+        before = [far.cookCount(), node.cookCount()]
+        seen["needsToCook, " + label] = node.needsToCook()
+        node.parm("tx").eval()
+        seen[label] = [far.cookCount() - before[0], node.cookCount() - before[1]]
+        kit.set(far, "sizex", 3.0)
+    return seen, not any(seen["cooks when it is up to date"]) and not seen["needsToCook, cooks when it is up to date"]
+
+
+def saved(hou):
+    """Save the throwaway scene in the run's own folder, so that a later change can be told from an earlier one."""
+    if not FOLDER[0] or hou.isUIAvailable():
+        return False
+    hou.hipFile.save(os.path.join(FOLDER[0], "probe.hip").replace(os.sep, "/"))
+    return True
 
 
 def wrote(kit, node, path):

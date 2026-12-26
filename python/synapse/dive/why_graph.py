@@ -12,9 +12,9 @@ import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from . import code_refs, walk
-from .facts import NOT_CHECKED, Check
+from .facts import FOUND, NOT_CHECKED, Check
 from .walk import ask
-from .why_checks import found, lead
+from .why_checks import found, lead, not_checked
 from .why_data import compare, held_geometry
 from .why_ways import BLOCKED, OPEN, UNSURE, Ways
 
@@ -157,7 +157,7 @@ class Reader:
         choice = walk.chosen_input(node)
         if choice is not None:
             return self._switch(node, index, choice)
-        if walk.type_name(node) == "null" and ask(node.parm("copyinput"), "eval", 1) == 0:
+        if walk.type_name(node) == "null" and node.parm("copyinput") is not None and not ask(node.parm("copyinput"), "eval"):
             return UNSURE, None
         return OPEN, None
 
@@ -284,7 +284,10 @@ class Reader:
             rows += self._off_rows(node)
         if walk.type_name(node) in _ROPS:
             for name in ("loppath", "soppath", "source"):
-                target = self._node_at(node, ask(node.parm(name), "evalAsString", ""))
+                parm = node.parm(name)
+                if parm is not None and not walk.readable(parm):
+                    self._blind(node, f"an expression names its {name}, and working it out could cook")
+                target = self._node_at(node, ask(parm, "evalAsString", ""))
                 if target is not None:
                     rows.append((target, OPEN, None))
         for target, state, check in self.meter.each(rows):
@@ -364,9 +367,9 @@ class Reader:
         gate = gate if gate is not None else self._gate(*self._own(node))
         if gate[0] != OPEN:
             return gate
-        off = greyed_out(node, parm)
+        off = greyed_out(node, parm, self.meter)
         if off is not None:
-            return BLOCKED, off
+            return BLOCKED if off.state == FOUND else UNSURE, off
         toggle = walk.entry_off(parm)
         if toggle is None:
             return OPEN, None
@@ -491,16 +494,24 @@ def _control(node: Any, parm: Any) -> Any:
     return next((p for p in ask(node, "parms", ()) or () if rule.match(p.name())), None)
 
 
-def greyed_out(node: Any, parm: Any) -> Optional[Check]:
-    """The Check when ``parm`` isn't used by its node because another setting turns it off."""
+def greyed_out(node: Any, parm: Any, meter: walk.Meter) -> Optional[Check]:
+    """The Check when ``parm`` isn't used by its node because another setting turns it off, or when that
+    can't be told without cooking."""
     path = parm.path()
     control = _control(node, parm)
-    choice = str(ask(control, "evalAsString", "")) if control is not None else ""
+    choice = ask(control, "evalAsString") if control is not None else ""
+    if choice is None:
+        return not_checked("disabled", f"An expression sets {control.path()}, the menu beside {path}, and it was not "
+                           f"worked out because that could cook. {path} may not be used.", control.path())
     if choice in ("none", "block"):
         does = "leaves the value alone" if choice == "none" else "blocks the value"
         return found("disabled", f"{path} isn't written: the menu beside it {does}.", control.path(),
                      f"{control.path()} is \"{choice}\".", f"Set {control.path()} to \"set\".")
-    if not ask(parm, "isDisabled", False):
+    off = walk.greyed(parm, meter.refreshed)
+    if off is None:
+        return not_checked("disabled", f"Whether {path} is greyed out can't be told before {node.path()} has cooked.",
+                           path, "Cook the node, then ask again.") if _condition(parm) else None
+    if not off:
         return None
     blamed = _blamed(node, _condition(parm))
     by = " and ".join(f"{p.path()} ({ask(p, 'evalAsString', '?')})" for p in blamed)

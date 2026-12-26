@@ -43,6 +43,8 @@ State
     is_added(parm)              a slider somebody added to the node
     entry_off(parm)             the toggle that turns this parameter's entry off, or None
     works_alone(parm)           its value needs nothing but the frame, so reading it cooks nothing
+    readable(parm)              that, or its node is up to date. ``ask`` gives no value for any other
+    greyed(parm, done)          greyed out now, with ``Meter.refreshed`` as ``done``; hidden() the same
     disk(node)                  Disk: whether it plays a file and leaves what is wired in alone
     parms_at(node, path)        the setting, or the parts of it, that a path names
     holder(parm)                Held: the parameter that really holds the value, through channel
@@ -70,12 +72,14 @@ class OverBudget(Exception):
 
 
 class Meter:
-    """One question's clock and counters, on top of a facts.Budget."""
+    """One question's clock and counters, on top of a facts.Budget. ``refreshed``: the nodes whose greyed out
+    settings were brought up to date, once for the whole question."""
 
     def __init__(self, budget: Optional[Budget] = None, clock=time.perf_counter):
         self.budget = budget if budget is not None else Budget()
         self._clock = clock
         self._start = clock()
+        self.refreshed: set = set()
 
     @property
     def seconds(self) -> float:
@@ -129,9 +133,11 @@ def _hou(hou=None):
 
 
 def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
-    """``thing.method(*args)``, or ``default`` when it has no such method or Houdini refuses."""
+    """``thing.method(*args)``, or ``default`` when it has no such method or Houdini refuses. A setting's
+    value is only asked for when working it out can't cook anything: see ``readable``. Where ``default``
+    could be taken for a value, pass None and say it wasn't read."""
     fn = getattr(thing, method, None)
-    if not callable(fn):
+    if not callable(fn) or method.startswith("eval") and not readable(thing):
         return default
     try:
         return fn(*args)
@@ -332,17 +338,28 @@ _COUNT = {"objpath#": "numobj"}
 def _numbered(node: Any, pattern: str) -> List[str]:
     if "#" not in pattern:
         return [""]
-    count = ask(node.parm(_COUNT[pattern]), "eval", 0) or 0
-    return [str(i + 1) for i in range(int(count))]
+    return [str(i + 1) for i in range(int(ask(node.parm(_COUNT[pattern]), "eval") or 0))]
+
+
+def _as_written(parm: Any) -> str:
+    """The text of an expression that was not worked out, in the backquotes Houdini marks one with."""
+    return "`%s`" % str(ask(parm, "expression", "") or ask(parm, "unexpandedString", "") or "an expression").replace("`", "").strip()
 
 
 def named_by(node: Any, pattern: str, gate: Optional[str], via: str) -> Tuple[List[Link], List[str]]:
     """(the links a path parameter makes, the texts in it that lead to no node). The text is
-    taken as Houdini works it out: relative paths and expressions are resolved from the node."""
+    taken as Houdini works it out: relative paths and expressions are resolved from the node. An
+    expression that could cook is not worked out, and counts as a text that leads to no node."""
     found, missing = [], []
+    counter = node.parm(_COUNT[pattern]) if pattern in _COUNT else None
+    if counter is not None and not readable(counter):
+        missing.append(_as_written(counter))
     for n in _numbered(node, pattern):
         parm = node.parm(pattern.replace("#", n))
         if parm is None or (gate and not ask(node.parm(gate.replace("#", n)), "eval", 1)):
+            continue
+        if not readable(parm):
+            missing.append(_as_written(parm))
             continue
         text = str(ask(parm, "evalAsString", "") or "").strip()
         for token in text.split():
@@ -450,7 +467,10 @@ def result(node: Any, output: int = 0, hou=None) -> Result:
             return Result(shown, others=(rendered,),
                           why="the display flag and the render flag are on different nodes")
         return Result(shown)
-    hits = [k for k in outs if int(ask(k.parm("outputidx"), "eval", 0) or 0) == output]
+    numbers = [0 if k.parm("outputidx") is None else ask(k.parm("outputidx"), "eval") for k in outs]
+    if None in numbers:
+        return Result(None, why=f"the number of {outs[numbers.index(None)].path()} could not be read")
+    hits = [k for k, number in zip(outs, numbers) if int(number) == output]
     if len(hits) != 1:
         return Result(None, why=("no" if not hits else "more than one")
                       + f" Output node inside has number {output}")
@@ -464,7 +484,11 @@ def made_result(node: Any, hou=None) -> List[Tuple[Any, int]]:
     if home is None or category(home) not in ("Sop", "Lop", "Object") or \
             category(home) == "Object" and category(node) != "Sop":
         return []
-    output = int(ask(node.parm("outputidx"), "eval", 0) or 0) if type_name(node) == "output" else 0
+    numbered = node.parm("outputidx") if type_name(node) == "output" else None
+    output = 0 if numbered is None else ask(numbered, "eval")
+    if output is None:                          # which output it is can't be told, so neither where it goes on
+        return []
+    output = int(output)
     made = result(home, output if category(home) != "Object" else 0, hou)
     return [(home, output)] if made.node is not None and any(same(n, node) for n in (made.node, *made.others)) else []
 
@@ -685,6 +709,38 @@ def works_alone(parm: Any, follow: bool = True, deep: int = 8) -> bool:
     return True
 
 
+def readable(setting: Any) -> bool:
+    """Whether a parameter or a whole tuple can be worked out without cooking: nothing but the frame and
+    typed numbers is behind it, or its node is up to date. An expression such as npoints("../x") or a piece
+    of Python cooks what it asks, so on a node that has yet to cook it stays unread."""
+    parts = list(setting) if hasattr(setting, "__len__") else [setting]
+    node = ask(parts[0], "node") if parts else None
+    return all(works_alone(p) for p in parts) or node is not None and cooked(node)
+
+
+def refresh(node: Any, done: set) -> bool:
+    """Bring up to date what a node greys out and hides: Houdini works that out when a pane shows the node or
+    when it is asked to. Once for each node of a question; ``done`` remembers. False when that could cook,
+    because a rule may look at a setting with an expression."""
+    path = node.path()
+    if path not in done:
+        if not cooked(node) and not all(works_alone(p) for p in ask(node, "parms", ()) or ()):
+            return False
+        ask(node, "updateParmStates")
+        done.add(path)
+    return True
+
+
+def greyed(parm: Any, done: set) -> Optional[bool]:
+    """Whether the setting is greyed out now. None: that can't be told without cooking."""
+    return bool(ask(parm, "isDisabled", False)) if refresh(parm.node(), done) else None
+
+
+def hidden(parm: Any, done: set) -> Optional[bool]:
+    """Whether the pane leaves the setting out now. None: that can't be told without cooking."""
+    return bool(ask(parm, "isHidden", False)) if refresh(parm.node(), done) else None
+
+
 def chosen_input(node: Any) -> Optional[Choice]:
     """For a switch, the input its parameter picks; None for any other node. A parameter driven
     by an expression is worked out only when the switch is already cooked or the expression needs
@@ -695,15 +751,15 @@ def chosen_input(node: Any) -> Optional[Choice]:
         return None
     parm = node.parm("input")
     by_name = node.parm("chooseinputbyname")
-    if parm is None or (by_name is not None and str(ask(by_name, "evalAsString", "off")) not in ("off", "0")):
-        return Choice(None, why="it picks its input by name")
+    if parm is None or (by_name is not None and str(ask(by_name, "evalAsString")) not in ("off", "0")):
+        return Choice(None, why="it picks its input by name" if parm is None or readable(by_name) else
+                      "whether it picks its input by name could not be read")
     if holder(parm).driven and not cooked(node) and not works_alone(parm):
         return Choice(None, parm.path(), "an expression picks the input, and it has not cooked")
-    try:
-        index = int(parm.eval())
-    except Exception:  # noqa: BLE001
-        _log.debug("walk: switch parm unread", exc_info=True)
+    index = ask(parm, "eval")
+    if index is None:
         return Choice(None, parm.path(), "its input number could not be read")
+    index = int(index)
     wired = [f.index for f in inputs(node)]
     if category(node) == "Sop" and wired:   # past the last one, a SOP switch takes the last
         index = min(max(index, 0), max(wired))
@@ -771,7 +827,10 @@ def disk(node: Any) -> Disk:
     value = ask(gate, "eval")
     if value is not None and not value:
         return Disk(False, gate.path())
-    file, held = _named_file(node, str(ask(node.parm("filemethod"), "evalAsString", "")) in ("constructed", "0"))
+    method = node.parm("filemethod")
+    file, held = _named_file(node, str(ask(method, "evalAsString", "")) in ("constructed", "0"))
+    if method is not None and not readable(method):
+        file = ""                               # it names one of two settings, and which one can't be told
     if value is None:
         return Disk(None, gate.path(), file, held, "whether it loads from disk could not be read")
     if kind in _WHOLE_CACHES:

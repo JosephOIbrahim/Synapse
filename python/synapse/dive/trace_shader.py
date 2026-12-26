@@ -39,7 +39,10 @@ def holds_shaders(node: Any) -> bool:
 
 
 def _network(library: Any) -> Any:
-    text = str(walk.ask(library.parm("matnet"), "evalAsString", "") or "").strip()
+    held = library.parm("matnet")
+    if held is not None and not walk.readable(held):
+        return None
+    text = str(walk.ask(held, "evalAsString", "") or "").strip()
     return walk.ask(library, "node", None, text) if text else library
 
 
@@ -187,7 +190,8 @@ class ShaderTrace:
         if any(h.through for h in held):
             proof = f"Its {name} follows {_held_by(parms, parms)}, where the value is " + \
                 ("typed." if not driven else f"driven by {driven}.")
-        text = ", ".join(_say(v) for v in _values(parms))
+        values = _values(parms)
+        text = "" if None in values else ", ".join(_say(v) for v in values)
         return [self._step(node, did, proof, text, _held_by(parms, parms))]
 
     def _from(self, node: Any, output: str) -> List[Step]:
@@ -218,7 +222,8 @@ class ShaderTrace:
         if parm is not None and not any(into == parm.name() for into, _, _ in wired):
             text = str(walk.ask(parm, "evalAsString", "") or "")
             return [self._step(node, CREATED, f"It is read from the image {text}." if text else
-                               "It reads an image, and none is named.", text, walk.holder(parm).parm.path())]
+                               "It reads an image, and none is named." if walk.readable(parm) else
+                               "It reads an image that an expression names.", text, walk.holder(parm).parm.path())]
         if not wired:
             return [self._step(node, CREATED, "It is worked out in this node. Nothing is wired into it.")]
         return self._worked_out(node, wired)

@@ -173,7 +173,7 @@ class _Search:
             idle = f"{node.path()} {idle}, so it isn't used now"
         elif off:
             idle, sure = off, sure or certain
-        elif walk.ask(reader, "isDisabled", False):
+        elif walk.greyed(reader, self.meter.refreshed):
             idle = f"{reader.path()} is greyed out, so it may not be used now"
         elif not sure:
             idle = proof.replace("Its", f"{reader.path()}: its", 1).rstrip(".")

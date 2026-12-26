@@ -145,11 +145,18 @@ def picks_nothing(stage: Any, text: str, meter: walk.Meter) -> Optional[bool]:
 def check_pattern(node: Any, meter: walk.Meter, reasons: Reasons) -> None:
     path = node.path()
     names = ["primpattern"] + [f"primpattern{i}" for i in range(1, 33)]
-    parms = [p for p in (node.parm(n) for n in names) if p is not None and not ask(p, "isDisabled", False)]
-    if str(ask(node.parm("createprims"), "evalAsString", "off")) == "on":
+    parms = [p for p in (node.parm(n) for n in names) if p is not None and not walk.greyed(p, meter.refreshed)]
+    creates = node.parm("createprims")
+    if creates is not None and str(ask(creates, "evalAsString")) == "on":
         parms = []
-    parms = [p for p in parms if ask(node.parm(p.name().replace("primpattern", "enable")), "eval", 1)
-             or p.name() == "primpattern"]
+    gates = [(p, node.parm(p.name().replace("primpattern", "enable")) if p.name() != "primpattern" else None) for p in parms]
+    open_ = next((q for q in ([creates] if parms else []) + [q for pair in gates for q in pair]
+                  if q is not None and not walk.readable(q)), None)
+    if open_ is not None:
+        reasons.add(not_checked("pattern", f"An expression gives {open_.path()}, and it was not worked out because that "
+                                "could cook.", open_.path(), "Cook the node, then ask again."))
+        return
+    parms = [p for p, gate in gates if ask(gate, "eval", 1)]
     texts = [(p, str(ask(p, "evalAsString", "") or "").strip()) for p in parms]
     texts = [(p, t) for p, t in texts if t]
     if not texts:

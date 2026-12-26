@@ -232,9 +232,13 @@ def matches_nothing(geo: Any, text: str, meter: walk.Meter) -> Optional[bool]:
 
 def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[Difference]) -> None:
     parm = node.parm("group")
-    text = str(ask(parm, "evalAsString", "") or "") if parm is not None else ""
     path = node.path()
-    if parm is None or not text.strip() or ask(parm, "isDisabled", False):
+    if parm is not None and not walk.readable(parm):
+        reasons.add(not_checked("pattern", f"An expression gives the group on {path}, and it was not worked out because "
+                                "that could cook.", parm.path(), "Cook the node, then ask again."))
+        return
+    text = str(ask(parm, "evalAsString", "") or "") if parm is not None else ""
+    if parm is None or not text.strip() or walk.greyed(parm, meter.refreshed):
         reasons.default("pattern", ruled_out("pattern", f"{path} isn't limited to a group."))
         return
     feeds = [f for f in walk.inputs(node) if f.index == 0 and f.node is not None]
@@ -262,10 +266,11 @@ def check_group(node: Any, meter: walk.Meter, reasons: Reasons, same: Optional[D
 def _limits_itself(node: Any) -> bool:
     if walk.category(node) != "Sop" or walk.type_name(node) not in _ONLY_THE_GROUP:
         return False
-    if ask(node.parm("negate"), "eval", 0):
+    turned, over = node.parm("negate"), node.parm("class")
+    if turned is not None and ask(turned, "eval", 1):
         return False
-    over = str(ask(node.parm("class"), "evalAsString", ""))
-    return over not in ("detail", "number", "0", "4") if walk.type_name(node) == "attribwrangle" else True
+    return walk.type_name(node) != "attribwrangle" or \
+        str(ask(over, "evalAsString", "detail")) not in ("detail", "number", "0", "4")
 
 
 # ------------------------------------------------------------------ the node and what follows it
@@ -354,7 +359,7 @@ _MAKES_TEXT = {"string", "dict", "chs", "chsraw", "chdict", "sprintf", "strcat",
 _ASKS_BY_NAME = {a + b for a in ("point", "prim", "vertex", "detail") for b in ("", "attrib")}
 
 
-def leaves_alone(node: Any, name: str) -> bool:
+def leaves_alone(node: Any, name: str, meter: walk.Meter) -> bool:
     """Whether the node surely makes no use of the attribute: nothing it does can depend on it."""
     kind = walk.type_name(node)
     if walk.category(node) == "Sop" and walk.bypassed(node):
@@ -363,10 +368,10 @@ def leaves_alone(node: Any, name: str) -> bool:
         return False
     if walk.is_container(node) or kind not in _READS_WHAT_IT_NAMES | {"attribwrangle"}:
         return False
-    return all(_silent_on(parm, name, kind) for parm in ask(node, "parms", ()) or ())
+    return all(_silent_on(parm, name, kind, meter) for parm in ask(node, "parms", ()) or ())
 
 
-def _silent_on(parm: Any, name: str, kind: str) -> bool:
+def _silent_on(parm: Any, name: str, kind: str, meter: walk.Meter) -> bool:
     code = parm.name() == "snippet"
     if code and kind == "attribwrangle":
         words = _words(str(ask(parm, "unexpandedString", "") or "#include"))
@@ -375,7 +380,8 @@ def _silent_on(parm: Any, name: str, kind: str) -> bool:
         if name in text.text or _VARIABLE.search(text.text):
             return False
     text = ask(parm, "unexpandedString")
-    if not isinstance(text, str) or ask(parm, "isDisabled", False) or parm.name() in ("exportlist", "vex_exportlist"):
+    if not isinstance(text, str) or not text or parm.name() in ("exportlist", "vex_exportlist") or \
+            walk.greyed(parm, meter.refreshed):
         return True
     pattern = any(c in text for c in "*?@`[") and not ask(parm, "isAtDefault", False)
     return not pattern and not re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
@@ -466,7 +472,7 @@ def _gone_on(node: Any, way: Tuple[Any, ...], keys: list, meter: walk.Meter) -> 
             return not_checked("overwritten", f"{later.path()} is not up to date or not geometry, so nothing after it "
                                "was compared.", later.path())
         wiped = {k: _replaces(later, k, before, after) for k in left}
-        if not all(wiped[k] or leaves_alone(later, k[1]) for k in left):
+        if not all(wiped[k] or leaves_alone(later, k[1], meter) for k in left):
             step = compare(before, after, meter)
             if step.shape or step.unsure:
                 return not_checked("overwritten", f"{later.path()} rebuilds the geometry, so values can't be followed "

@@ -175,7 +175,9 @@ def take_gate(output: Any, parm: Any, hou: Any) -> Tuple[Check, str]:
     another take than the one on screen."""
     if not is_rop(output) or output.parm("take") is None:
         return ruled_out("take", "The view shows the current take, where the change was made."), OPEN
-    name = str(ask(output.parm("take"), "evalAsString", ""))
+    name = ask(output.parm("take"), "evalAsString")
+    if name is None:
+        return not_checked("take", f"Which take {output.path()} renders could not be read.", output.path()), UNSURE
     if name in ("", "_current_"):
         return ruled_out("take", f"{output.path()} renders the current take."), OPEN
     takes = getattr(hou, "takes", None)

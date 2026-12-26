@@ -146,6 +146,14 @@ def _setting(node: Any, name: str, text: bool = False) -> Any:
     return value
 
 
+def _parts(node: Any, name: str) -> Tuple[int, ...]:
+    """The numbers of a setting with more than one."""
+    values = walk.ask(node.parmTuple(name), "eval")
+    if values is None:
+        raise _Unset("%s on %s could not be read" % (name, node.name()))
+    return tuple(int(v) for v in values)
+
+
 def _is(node: Any, choice: Sequence[str]) -> bool:
     return not choice or str(_setting(node, choice[0], text=True)) == choice[1]
 
@@ -759,7 +767,7 @@ def _cop_feed(data: _Data):
         elif kind in _CHANNELS:
             channels = _CHANNELS[kind]
         if _setting(node, "resample_enable%d" % n):
-            to = tuple(int(v) for v in walk.ask(node.parmTuple("resample_size%d" % n), "eval") or (-1, -1))
+            to = _parts(node, "resample_size%d" % n)
             if min(to) < 1:
                 return None, "Resample Size %d leaves a side open" % n, path
             wide, tall = to
@@ -843,7 +851,7 @@ def _regression_outputs(node: Any, model: ModelFile, at: str) -> Tuple[List[Chec
     for i in range(int(_setting(node, "outputs"))):
         n, size = i + 1, int(_setting(node, "outputtuplesize%d" % (i + 1)))
         if str(_setting(node, "outputtype%d" % n, True)) == "volume":
-            res = tuple(int(v) for v in node.parmTuple("outputvolumeresolution%d" % n).eval())
+            res = _parts(node, "outputvolumeresolution%d" % n)
             taken += _product(res) * size
             words.append("%s voxels \u00d7 %d" % (sizes(res), size))
         else:
@@ -893,7 +901,7 @@ def _vision(node: Any, model: ModelFile, data: _Data) -> Tuple[List[Check], List
     size, why, path = data.image(0)
     custom = str(_setting(node, "resolution", True)) == "1"
     if custom:
-        size, why = tuple(int(v) for v in node.parmTuple("customresolution").eval()), ""
+        size, why = _parts(node, "customresolution"), ""
     words = "%d \u00d7 %d pixels" % size[:2] if size else ""
     pairs = [Pair("input", i + 1, t.name, *_shape_type(t), words if not i else "") for i, t in enumerate(model.inputs)]
     pairs += [Pair("output", i + 1, t.name, *_shape_type(t)) for i, t in enumerate(model.outputs)]

@@ -76,3 +76,38 @@ def test_it_only_names_real_houdini_calls():
 
 def test_the_script_for_the_second_houdini_is_python():
     compile(probe.CHILD, "child.py", "exec")
+
+
+@pytest.mark.parametrize("name", ["disabled_unused", "conditionals"])
+def test_greyed_out_settings_are_looked_at_after_houdini_was_asked_to_work_them_out(scene, name):
+    """Without a pane nobody has, and every answer would be the one from when the node was made."""
+    from stand_in.parms import Parm
+    asked = []
+
+    class Kit(probe.Kit):
+        def node(self, parent, kind, *inputs, **parms):
+            node = super().node(parent, kind, *inputs, **parms)
+            if kind == "color":
+                node._pstate("colorr").disabled = True
+                asked.append(node)
+            return node
+
+    kit = Kit(scene.hou)
+    seen, _matches = getattr(probe, name)(scene.hou, kit)
+    assert asked and asked[-1].parm("colorr").isDisabled() and isinstance(asked[-1].parm("colorr"), Parm)
+    assert seen.get("isDisabled() answers that updateParmStates() changed", 1) == 1
+
+
+def test_asking_for_the_states_is_measured_and_not_only_assumed(scene, tmp_path, monkeypatch):
+    """A Houdini where the call marks the scene as changed has to come out as a difference."""
+    from stand_in.node import OpNodeBase
+    monkeypatch.setattr(probe, "FOLDER", [str(tmp_path)])
+    look = {i: f for ids, _expected, f in probe.CHECKS for i in ids}["W29-states-asked"]
+    assert look(scene.hou, probe.Kit(scene.hou))[1] is True
+    asked = OpNodeBase.updateParmStates
+
+    def marks(node):
+        asked(node)
+        scene._unsaved = True
+    monkeypatch.setattr(OpNodeBase, "updateParmStates", marks)
+    assert look(scene.hou, probe.Kit(scene.hou))[1] is False

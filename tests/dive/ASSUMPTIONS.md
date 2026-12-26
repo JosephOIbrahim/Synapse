@@ -60,8 +60,8 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 ## Why a change doesn't show (dive/why)
 - [W01-bypass-first] a bypassed SOP or LOP passes on input 1 only, unchanged | why bypass | merge of box and sphere, bypass it: point count; same with two lights on a stage
 - [W02-hard-lock] isHardLocked() is True only when geometry() stays as it was after a change above | why frozen | lock a null, change the box above, compare points
-- [W03-disabled-unused] a parameter with isDisabled() True is not used by its node, for the nodes in rag/catalog | why disabled | on 30 nodes: change a greyed parameter, compare the result before and after
-- [W04-conditionals] ParmTemplate.conditionals() has a DisableWhen key whose text names the parameters | why disabled (names the culprit; without it the answer stays general) | print it for the Color SOP's colorr
+- [W03-disabled-unused] a parameter with isDisabled() True is not used by its node, for the nodes in rag/catalog | why disabled | on 30 nodes: call updateParmStates(), change a greyed parameter, compare the result before and after
+- [W04-conditionals] ParmTemplate.conditionals() has a DisableWhen key whose text names the parameters | why disabled (names the culprit; without it the answer stays general); walk.greyed asks nothing when a named setting could cook | print the rules of 30 nodes' settings after updateParmStates()
 - [W05-control-tokens] the menu beside a Solaris value holds set, setexisting, block, none, and with none nothing is written | why disabled | light LOP, set xn__inputsexposure_control_wcb to each, read the stage
 - [W06-object-displayed] ObjNode.isObjectDisplayed() is False when the flag is off here or on a parent | why object_off | subnet with its display flag off, ask the geo inside
 - [W07-manual] in Manual update mode a changed node says needsToCook() True until Update is pressed | why updates | set Manual, change a box, read it, triggerUpdate, read again
@@ -86,6 +86,8 @@ leans on something that isn't in the measured list. `scripts/dive_probe.py` meas
 - [W26-frame-only] reading a setting whose expression holds only numbers, the frame and simple functions cooks nothing | walk.works_alone, chosen_input, why_usd._typed | $F > 20 on a switch: cookCount() of its inputs before and after eval()
 - [W27-null-control] a null object shows nothing itself: its transform goes only to its children and to what names it, its sliders to what reads them | why_readers | parent a box to a null, move the null, read both world transforms
 - [W28-added-slider] a slider added to an object does nothing unless something reads it. A renderer's own settings are added sliders too, so the answer stays unproven | why._nobody_reads; isSpare() is P02 | list the spare parameters of a new geometry object
+- [W29-states-asked] updateParmStates() marks nothing as changed, adds no undo step and cooks nothing by itself; where a rule names a setting whose expression could cook, it isn't called | walk.refresh: why disabled, reach, the slider list | save, count cooks and undo steps, call it on a Color SOP, look again
+- [W30-asked-again] on a node that doesn't need to cook, working out a setting's expression cooks nothing, whatever nodes it asks | walk.readable: every setting that is read | npoints() of a box on a cooked sphere: cookCount() of both before and after eval()
 
 ## Tracing (dive/walk, trace*, reach). A wrong guess here gives "can't tell", unless the line says otherwise.
 - [T01-later-output] geometry(output_index) and stage(output_index=) read a node's later outputs | trace_values, trace_lop | two-output subnet, read output 1

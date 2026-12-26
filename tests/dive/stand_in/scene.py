@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import itertools
+import re
 import sys
 
 from . import _strict as S
@@ -13,6 +14,7 @@ from .world import World
 
 CookError = sops.CookError
 _UNSET = object()
+_COOKS = re.compile(r"\bnpoints\(|\bhou\.pwd\(|\bhou\.node\(|\.geometry\(")    # what an expression cooks by asking
 
 
 class ReadOnlyViolation(AssertionError):
@@ -280,6 +282,13 @@ class Scene:
         if self._guard is not None and not self._building:
             self.violations.append(f"changed the scene: {what}")
             raise ReadOnlyViolation(f"changed the scene while reading: {what}")
+
+    def _working_out(self, parm, text):
+        """Under ``read_only``, an expression that asks another node for its result may not be worked out on a
+        node that has yet to cook."""
+        if self._guard is False and not self._building and not self._cooking and _COOKS.search(text) \
+                and self._needs_cook(parm.node()):
+            self.violations.append(f"worked out the expression of {parm.path()}, which could cook")
 
     def _undo(self, what):
         if self._undo_enabled:

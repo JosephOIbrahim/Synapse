@@ -587,6 +587,13 @@ class OpNodeBase(NodeBase):
         seen = dict.fromkeys(s.template for s in self._parms.values() if "#" not in s.template)
         return tuple(self.parmTuple(n) for n in seen)
 
+    def updateParmStates(self):
+        """Work out what is greyed out and hidden. Nobody measured whether Houdini also marks the scene
+        as changed (ASSUMPTIONS W29), so it is counted here and changes nothing."""
+        self.__dict__["_refreshed"] = self.__dict__.get("_refreshed", 0) + 1
+        for state in self._parms.values():
+            state.shown_disabled, state.shown_hidden = state.disabled, state.hidden
+
     def evalParm(self, path):
         parm = self.parm(path)
         if parm is None:
@@ -683,7 +690,7 @@ class OpNodeBase(NodeBase):
 
 _OP = ("parm parms allParms parmTuple parmTuples evalParm setParms references dependents "
        "parmsReferencingThis isTimeDependent needsToCook cookCount cook childTypeCategory "
-       "isNetwork isSubNetwork isInsideLockedHDA isLockedHDA isEditableInsideLockedHDA "
+       "updateParmStates isNetwork isSubNetwork isInsideLockedHDA isLockedHDA isEditableInsideLockedHDA "
        "isEditable matchesCurrentDefinition isDelayedDefinition syncDelayedDefinition "
        "allowEditingOfContents matchCurrentDefinition").split()
 for _name in _OP:

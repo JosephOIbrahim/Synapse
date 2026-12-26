@@ -844,9 +844,11 @@ class _Question:
         stopped already."""
         if self.reasons.has("disabled"):
             return
-        off = next((c for c in (greyed_out(self.node, p) for p in self.parms) if c is not None), None)
+        off = next((c for c in (greyed_out(self.node, p, self.meter) for p in self.parms) if c is not None), None)
         if off is None:
             self.reasons.add(ruled_out("disabled", f"{self.name} isn't greyed out.", self.node.path()))
+        elif off.state == NOT_CHECKED:
+            self.reasons.add(off)
         else:
             self.reasons.add(lead("disabled", f"{off.says} Whether it is used all the same can't be told.", off.path,
                                   off.proof, off.fix))

@@ -24,6 +24,7 @@ COUNTERS = {
 }
 _CH = re.compile(r"""\bchs?f?i?\(\s*["']([^"']+)["']\s*\)""")
 _ONE_CH = re.compile(r"""^\s*(?:hou\.)?chs?\(\s*["']([^"']+)["']\s*\)\s*$""")
+_POINTS = re.compile(r"""\bnpoints\(\s*["']([^"']+)["']\s*\)""")
 _TIME = re.compile(r"\$F|\$T\b|\$T$|\$FF|hou\.frame\(|hou\.time\(|@Frame|@Time")
 
 
@@ -38,7 +39,8 @@ class State:
         self.language = S.exprLanguage.Hscript
         self.keys = []
         self.locked = False
-        self.disabled = False
+        self.disabled = self.hidden = False             # as the rules say now
+        self.shown_disabled = self.shown_hidden = False     # as Houdini last worked it out
         self.typed = None          # (frame, value) typed over an animation, gone at another frame
 
 
@@ -304,7 +306,8 @@ class Parm(S.Strict):
         return tuple(self._state.spec.get("menu_labels", ()))
 
     def isDisabled(self):
-        return self._state.disabled
+        """What the last updateParmStates() found, however long ago that was."""
+        return self._state.shown_disabled
 
     def isSpare(self):
         return bool(self._state.spec.get("spare"))
@@ -316,7 +319,7 @@ class Parm(S.Strict):
         return False
 
     def isHidden(self):
-        return False
+        return self._state.shown_hidden
 
     def isLocked(self):
         return self._state.locked
@@ -363,6 +366,7 @@ class Parm(S.Strict):
     def _referenced_nodes(self):
         """Nodes named by this parameter: channel references and node paths."""
         nodes = [p._node for p in self._referenced_parms()]
+        nodes += [n for n in map(self._node.node, _POINTS.findall(self._source_text())) if n is not None]
         state = self._state
         if state.spec["type"] == "String" and state.expression is None and state.value:
             text = state.value
@@ -469,6 +473,7 @@ class Parm(S.Strict):
         return re.sub(r"\$\{?(HIPNAME|HIP|OS|FF|F|T)(\d?)\}?", variable, text)
 
     def _expr(self, text, language, frame, seen):
+        self._node._scene._working_out(self, text)
         def channel(path, string=False):
             target = self._resolve(path)
             if target is None:
@@ -477,7 +482,8 @@ class Parm(S.Strict):
         names = {"ch": channel, "chs": lambda p: channel(p, True), "chf": channel,
                  "sin": lambda d: math.sin(math.radians(d)),
                  "cos": lambda d: math.cos(math.radians(d)),
-                 "abs": abs, "min": min, "max": max, "floor": math.floor, "fit": _fit}
+                 "abs": abs, "min": min, "max": max, "floor": math.floor, "fit": _fit,
+                 "npoints": self._npoints}
         if language == S.exprLanguage.Python:
             module = type("h", (), {"ch": staticmethod(channel), "frame": staticmethod(lambda: frame),
                                     "pwd": staticmethod(lambda: self._node)})
@@ -491,6 +497,11 @@ class Parm(S.Strict):
             raise
         except Exception as error:
             raise S.OperationFailed(f"cannot evaluate '{text}': {error}")
+
+    def _npoints(self, path):
+        """The number of points of another node, which cooks it."""
+        geo = self._node._scene._pull(self._node.node(path))
+        return 0 if geo is None else geo.count("point")
 
     # -- writing --------------------------------------------------------------------------------
     def _writable(self, what):
