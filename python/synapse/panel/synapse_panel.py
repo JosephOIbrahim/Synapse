@@ -5749,12 +5749,11 @@ class SynapsePanel(QtWidgets.QWidget):
 
     def _on_node_clicked(self, node_path):
         """Results-out / locate: a node link selects + frames the node in the
-        Network Editor (which is native C++ and can't be a Qt drop target)."""
-        try:
-            from synapse.panel import dnd
-            dnd.place_in_network(node_path)
-        except Exception:
-            pass
+        Network Editor. It never moves the node."""
+        from synapse.panel import dnd
+        if not dnd.show_node(node_path):
+            self._chat.append_system_message("%s can't be shown. It may be gone, or no network editor is open."
+                                             % node_path)
 
     def _copy_conversation(self):
         """Text-copy-out: copy the transcript as markdown for reports / LLMs."""

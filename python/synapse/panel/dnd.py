@@ -11,10 +11,14 @@ mimedatautils, and help/examples/python_panels/dragdrop.pypanel):
 Pure helpers here are headless-testable; the hou-touching ones are guarded.
 """
 
+import logging
+
 try:
     from PySide6 import QtCore  # noqa: F401  (binding parity with the panel)
 except ImportError:  # pragma: no cover - Houdini ships PySide6
     from PySide2 import QtCore  # noqa: F401
+
+logger = logging.getLogger(__name__)
 
 
 def node_mime_type():
@@ -66,36 +70,29 @@ def mime_is_acceptable(mime):
         return False
 
 
-def place_in_network(node_path):
-    """Results-OUT: locate/place a node in the active Network Editor.
+def show_node(node_path):
+    """A click on a node link: go to the node in the network editor.
 
-    The network editor is native C++ (no Qt drop), so placement is programmatic
-    via the verified hou.NetworkEditor API. Selects + frames the node, dropping
-    it at the editor's cursor when the contexts match. GUI-only; returns False
-    off-GUI or on any failure (never raises).
+    Opens the network the node is in, selects it and frames it. It never moves
+    the node: until 5.113 this put it under the mouse cursor. Uses an editor that
+    is on screen before one in a hidden tab. False when there is nothing to show
+    or no editor to show it in (never raises).
     """
     try:
         import hou
         node = hou.node(node_path)
         if node is None:
             return False
-        editor = None
-        for pane in hou.ui.paneTabs():
-            if pane.type() == hou.paneTabType.NetworkEditor:
-                editor = pane
-                break
-        if editor is not None:
-            try:
-                if editor.pwd() == node.parent():
-                    node.setPosition(editor.cursorPosition())
-                else:
-                    from synapse.server.node_placement import place_node
-                    place_node(node)
-            except Exception:
-                pass
+        editors = [pane for pane in hou.ui.paneTabs() if pane.type() == hou.paneTabType.NetworkEditor]
+        if not editors:
+            return False
+        editor = next((pane for pane in editors if pane.isCurrentTab()), editors[0])
+        editor.setPwd(node.parent())
         node.setSelected(True, clear_all_selected=True)
+        editor.homeToSelection()
         return True
     except Exception:
+        logger.debug("node link not shown: %s", node_path, exc_info=True)
         return False
 
 
