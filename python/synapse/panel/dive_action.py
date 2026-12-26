@@ -367,7 +367,7 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         drive.say(panel, error or (reply if isinstance(reply, str) else STOPPED))
         return
     said = _named_already(line, reply)
-    if said:                                        # "the rim is dim on OUT": of rim and spill, rim was named
+    if said and said != values.get("node"):                                        # "the rim is dim on OUT": of rim and spill, rim was named
         run(panel, action, {**values, "node": said}, line, cook=cook)
         return
     if reply.choose:
@@ -396,7 +396,7 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
 
 
 #: The line sets a name apart: "not the key", "besides fill", "the key is fine, the other one".
-_NOT_THAT_ONE = dive.re.compile(r"\b(?:not|isn['\u2019]?t|besides?|except|but|other|others|else|fine|ok|okay|instead|without|apart from|ignor\w+)\b", dive.re.I)
+_NOT_THAT_ONE = dive.re.compile(r"\b(?:not|isn['\u2019]?t|besides?|except|but|other|others|else|fine|ok|okay|instead|without|never|skip|leave|rather|no|nor|don['\u2019]?t|aren['\u2019]?t|apart from|ignor\w+)\b", dive.re.I)
 
 
 def _named_already(line: str, reply) -> str:

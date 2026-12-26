@@ -46,6 +46,11 @@ _ASKS = re.compile(r"\?|\b(?:what|whats|who|whos|whose|which|where|wheres|why|ho
 _NOT_THE_SCENE = re.compile(r"\b(?:(?:are|were|would|will) you|possible for you|do you (?!know|see)|what do you|your|yourself|hello|hi|hey there|thanks|thank|cheers|weather|houdini version|license|licence|error (?:message|code)|"
                             r"traceback|crash\w*|slow|speed|faster|minutes|hours|price|tutorial|docs?|plugin|update available|undo|save)\b")
 
+#: "Kill the noise on box1?", "why dont you delete wall3": an order, however it ends.
+_DO_IT = re.compile(r"(?:(?:please|now|then|ok|okay|and|just|hey|maybe|why (?:dont|not)(?: you| we)?) )*"
+                    r"(?:nuke|kill|delete|remove|drop|ditch|lose|clean|wipe|get rid of|dim|brighten|darken|lighten|soften|sharpen|smooth|boost)\b"
+                    r"|\S+ \w+er$")
+
 
 def enabled() -> bool:
     """Off until it has been measured in Houdini with the local model. ``SYNAPSE_DIVE_PICK=1`` switches it on."""
@@ -59,6 +64,8 @@ def worth(line: str) -> bool:
     if re.search(r"[{};`]", line) or re.match(r"\s*/\w+(?:\s|$)", line) or dive_plain._two_jobs(line):
         return False
     text = dive_plain.flat(line)
+    if _DO_IT.match(text) and not re.search(r"\b(?:what|whats|who|which|anything|something|break|breaks|safe)\b", text):
+        return False
     if dive_plain._ruled_out(text) or _NOT_THE_SCENE.search(dive_plain._INFORM.sub("", text)):
         return False
     return bool("?" in line or _ASKS.search(text) or dive_plain._NULL.search(text) or dive_plain._STILL.search(text))
@@ -75,6 +82,10 @@ def request(line: str) -> tuple[str, str, dict]:
 
 
 _POINTS = re.compile(r"(?:this|that|it|here|selected|the selected (?:node|one)|this (?:node|one|light|null|wrangle|shader|slider|setting))\Z", re.I)
+
+
+#: A word spelled like a node: a path, or a name that ends in a number.
+_NAMES_ONE = re.compile(r"(?:^|\s)/\w+/\w|\b[A-Za-z][A-Za-z_]{2,}\d+\b")
 
 
 def _copied(said: Any, line: str) -> "str | None":
@@ -101,7 +112,7 @@ def _nodes(said: str, line: str, world: World) -> tuple[str, ...]:
 
 def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     """The model's pick, as far as the line and the scene bear it out. None: for the chat."""
-    if not isinstance(answer, dict) or answer.get("question") not in PICKS:
+    if not isinstance(answer, dict) or not isinstance(answer.get("question"), str) or answer["question"] not in PICKS:
         return None
     action = PICKS[answer["question"]]
     at, what = _copied(answer.get("node"), line), _copied(answer.get("what"), line)
@@ -110,6 +121,8 @@ def reading(answer: Any, line: str, world: World) -> "dive.Found | None":
     fits = _nodes(at, line, world) if at else ()
     if at and not fits:
         return None
+    if not at and _NAMES_ONE.search(line) and not dive_plain.nodes_in(line, world):
+        return None                                 # "pyrosolver1", which isn't here: the selected node isn't meant
     if not at and any(not set(paths) & set(world.selection) for _a, _b, paths in dive_plain.nodes_in(line, world)):
         return None                                 # the line names another node than the selected one
     if at and what and (what.lower() in at.lower() or at.lower() in what.lower()):

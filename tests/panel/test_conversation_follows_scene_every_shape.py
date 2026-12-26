@@ -96,3 +96,13 @@ def test_every_follower_count_leaves_the_single_panel_outcome(
     assert _files(scenes.store("B")) == want_dst
     for panel in followers:
         assert panel._conversation_path == str(scenes.store("B"))
+
+
+def test_every_opened_or_new_scene_is_counted_and_a_save_is_not(scenes):
+    """What waits for the model tells by it that the scene it asked about is gone, also when the path is the same."""
+    scenes.open("A")
+    panel = _panel(CHAT_A)
+    panel._rebind_conversation = panel._follow_save_as = lambda: None
+    for event in (EVENTS.AfterLoad, EVENTS.AfterClear, EVENTS.AfterSave):
+        panel._on_hip_event(event)
+    assert panel._scenes_opened == 2

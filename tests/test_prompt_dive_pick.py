@@ -97,3 +97,20 @@ def test_the_question_as_it_was_understood():
     assert P.words(dive.WHY, {"node": "/stage/key"}) == "Why does /stage/key have no visible effect?"
     assert P.words(dive.TRACE, {"node": "/a/OUT", "what": "Cd"}) == "Where does Cd on /a/OUT come from?"
     assert P.words(dive.REACH, {"node": "/a/OUT", "what": "gain"}) == "What does gain on /a/OUT reach?"
+
+
+@pytest.mark.parametrize("line", ["nuke wall3?", "wall3 redder?", "kill the noise on wall3?", "get rid of wall3?", "why don't you delete wall3"])
+def test_an_order_that_ends_in_a_question_mark_does_not_wait(line):
+    assert not P.worth(line)
+    assert P.worth("would killing wall3 hurt anything") and P.worth("kill wall3, what breaks?")
+
+
+@pytest.mark.parametrize("answer", [{"question": ["why"]}, {"question": {}}, {"question": 3}])
+def test_an_odd_pick_is_no_pick(answer):
+    assert P.reading(answer, "why is this doing nothing", W) is None
+
+
+def test_a_name_that_is_not_here_is_not_answered_for_the_selected_node():
+    for line in ("why is pyrosolver1 doing nothing", "why is /obj/a/gone doing nothing"):
+        assert P.reading(pick("why"), line, W) is None
+    assert P.reading(pick("why"), "why is this doing nothing", W).values["node"] == "/obj/a/OUT"

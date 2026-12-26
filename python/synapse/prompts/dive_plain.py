@@ -266,8 +266,11 @@ def unplaced(text: str) -> str:
     """The word that names a setting the node hasn't got under that name, "" when there is none."""
     found = _UNPLACED.search(text)
     word = found.group(1) if found else ""
-    return "" if word in _SMALL or re.search(r"(?:ing|ed|s)$", word) and word not in ("res", "pixels", "samples", "points") else word
+    return "" if word in _SMALL or word in _MY_CHANGE or re.search(r"(?:ing|ed|s)$", word) and word not in ("res", "pixels", "samples", "points") else word
 
+
+#: What an artist calls the change itself: "my tweak on color1 did nothing".
+_MY_CHANGE = frozenset("tweak override fix adjustment setup knob dial".split())
 
 #: The line says "here" of its own change, while it names a node that isn't the selected one.
 _HERE_TOO = re.compile(r"\bi\b(?: \w+){0,4}? (?:%s)\b[^,.]*\bhere\b" % _TOUCHED, re.I)

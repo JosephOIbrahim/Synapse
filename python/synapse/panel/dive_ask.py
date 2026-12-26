@@ -11,6 +11,8 @@ from __future__ import annotations
 import http.client
 import json
 import logging
+import socket
+import threading
 import time
 from urllib.parse import urlsplit
 
@@ -43,15 +45,21 @@ def ask(endpoint: str, model: str, line: str, key: str = "", wait: float = WAIT)
     if not is_loopback(endpoint):
         raise ValueError("only a model on this machine is asked")
     at = urlsplit(endpoint)
+    if at.scheme != "http":
+        raise ValueError("only plain http is spoken to a model on this machine")
     path = at.path.rstrip("/")
     path = path if path.endswith("/chat/completions") else (path or "/v1") + "/chat/completions"
     headers = {"Content-Type": "application/json"}
     if key and key != "not-needed":
         headers["Authorization"] = "Bearer " + key
+    late = None
     conn, end = http.client.HTTPConnection(at.netloc, timeout=wait), time.monotonic() + wait
     try:
         conn.request("POST", path, json.dumps(_body(model, line)).encode("utf-8"), headers)
         conn.sock.settimeout(max(end - time.monotonic(), 0.05))
+        late = threading.Timer(max(end - time.monotonic(), 0.05), _hang_up, (conn.sock,))
+        late.daemon = True                          # the socket's own limit starts again with every byte
+        late.start()
         got = conn.getresponse()
         if got.status != 200:
             raise ValueError("the model server answered with HTTP %d" % got.status)
@@ -60,7 +68,22 @@ def ask(endpoint: str, model: str, line: str, key: str = "", wait: float = WAIT)
             raise TimeoutError("answered after the limit")
         return json.loads(said[said.index("{"):said.rindex("}") + 1])
     finally:
+        if late is not None:
+            late.cancel()
         conn.close()                                # a server that is still at it stops for the chat
+
+
+def _hang_up(sock) -> None:
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        logger.debug("the model server had already closed", exc_info=True)
+
+
+def _scene(panel) -> tuple:
+    """The open scene. File > New twice, or the same file again, keeps the path."""
+    from synapse.panel import prompt_drive
+    return prompt_drive._hip(), getattr(panel, "_scenes_opened", 0)
 
 
 def _local(panel):
@@ -96,7 +119,7 @@ def start(panel, line: str) -> bool:
     if server is None:
         return False
     launch, on_main = dive_action._seams(panel)
-    hip = prompt_drive._hip()
+    scene = _scene(panel)
     prompt_drive._heard(panel, line)
     panel._line_shown = line
     panel._dive_running, panel._dive_stop, panel._dive_asking = True, False, True
@@ -109,7 +132,7 @@ def start(panel, line: str) -> bool:
             logger.info("a question was not sorted: %s: %s", type(exc).__name__, exc)
         took = time.monotonic() - began
         try:
-            on_main(lambda: _done(panel, line, world, hip, answer, took), timeout=_UNTIL_FREE)
+            on_main(lambda: _done(panel, line, world, scene, answer, took), timeout=_UNTIL_FREE)
         except Exception:  # noqa: BLE001 -- the Qt thread never got it
             panel._dive_running = panel._dive_asking = False
             logger.exception("a sorted question could not be shown")
@@ -122,7 +145,7 @@ def start(panel, line: str) -> bool:
     return True
 
 
-def _done(panel, line, world, hip, answer, took) -> None:
+def _done(panel, line, world, scene, answer, took) -> None:
     """On the Qt thread: the scene's answer, or the chat."""
     from synapse.panel import dive_action, prompt_drive
     from synapse.prompts.conversation import Question
@@ -134,10 +157,14 @@ def _done(panel, line, world, hip, answer, took) -> None:
             prompt_drive.say(panel, dive_action.STOPPED)
             _give_back(panel, line)
             return
-        if prompt_drive._hip() != hip:              # neither the answer nor the chat of another scene is for this line
+        if _scene(panel) != scene:              # neither the answer nor the chat of another scene is for this line
             prompt_drive.say(panel, MOVED_ON + (" It is back in the prompt." if _give_back(panel, line) else " It was: " + line))
             return
-        found = dive_pick.reading(answer, line, world)
+        try:
+            found = dive_pick.reading(answer, line, world)
+        except Exception:  # noqa: BLE001 -- whatever the model said, the line isn't lost
+            logger.warning("the model's pick could not be read", exc_info=True)
+            found = None
         logger.info("a question was sorted in %.2f s: %s", took, found.action if found else "for the chat")
         if found is None:
             added, panel._pending_context = panel._pending_context, []      # attached since, for the next line

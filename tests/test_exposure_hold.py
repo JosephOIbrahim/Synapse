@@ -215,3 +215,19 @@ def test_an_order_that_holds_a_question_word_may_still_write(text):
     worker = Worker()
     hold.bind(worker, text, Panel())
     assert worker._exposure_value_turn
+
+
+@pytest.mark.parametrize("text", [
+    "why is exposure 12 set it to 10", "why is exposure on key 12 - set it to 10", "what i need is the key exposure set to 2",
+    "is it possible to set the key exposure to 3", "are you able to set key exposure to 3",
+    "have the key exposure at 3", "has to be exposure 3"])
+def test_an_order_with_its_value_is_an_order(text):
+    assert not hold._question(text) and hold._stated_value(text)
+
+
+@pytest.mark.parametrize("text", [
+    "just curious, why is exposure on key at 12", "quick question: why is exposure on key at 12", "hmm, who set exposure to 3",
+    "is exposure set to 3?", "did something set exposure to 3", "has someone set the key exposure to 3", "so is the key exposure at 3",
+    "who set exposure on key, who told you to set it to 3", "why did you set it to 10", "what happens if i set it to 10", "why does something set it to 10 every time"])
+def test_a_question_that_quotes_a_value_writes_nothing(text):
+    assert hold._question(text)

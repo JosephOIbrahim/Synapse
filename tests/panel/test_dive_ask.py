@@ -205,3 +205,55 @@ def test_a_cook_on_the_main_thread_only_delays_the_line(sorted_by, monkeypatch):
     sorted_by.picks.append({"question": "none"})
     sorted_by._send(LINE)
     assert waits and waits[0] >= 600
+
+
+def test_a_server_that_drips_is_hung_up_on():
+    import socket
+    listening = socket.create_server(("127.0.0.1", 0))
+
+    def drip():
+        conn, _ = listening.accept()
+        conn.recv(65536)
+        try:
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 500\r\n\r\n")
+            for _ in range(100):
+                conn.sendall(b" ")
+                time.sleep(0.1)
+        except OSError:
+            pass
+        conn.close()
+    threading.Thread(target=drip, daemon=True).start()
+    began = time.monotonic()
+    with pytest.raises(Exception):
+        dive_ask.ask("http://127.0.0.1:%d/v1" % listening.getsockname()[1], "m", LINE, wait=0.4)
+    assert time.monotonic() - began < 1.5
+    listening.close()
+
+
+def test_a_pick_that_cannot_be_read_does_not_lose_the_line(sorted_by, monkeypatch):
+    monkeypatch.setattr(dive_ask.dive_pick, "reading", lambda *a: 1 / 0)
+    sorted_by.picks.append({"question": "why"})
+    sorted_by._send(LINE)
+    assert sorted_by.said.count(TO_MODEL) == 1
+
+
+def test_a_new_scene_under_the_same_path_is_another_scene(sorted_by):
+    later = []
+    sorted_by._spatial_launch = later.append
+    sorted_by.picks.append({"question": "none"})
+    sorted_by._send(LINE)
+    sorted_by._scenes_opened = 1
+    later[0]()
+    assert TO_MODEL not in sorted_by.said and not sorted_by._dive_running
+
+
+@pytest.mark.parametrize("line", ["never mind rim, why is OUT dim", "leave rim alone, why is it dim", "dont touch rim, why is it dim"])
+def test_a_name_that_is_set_aside_is_not_picked(line):
+    from types import SimpleNamespace as N
+    from synapse.panel import dive_action
+    assert dive_action._named_already(line, N(choose="node", options=("/s/rim", "/s/spill"))) == ""
+
+
+def test_a_key_is_not_sent_in_plain_text_to_an_https_address():
+    with pytest.raises(ValueError):
+        dive_ask.ask("https://127.0.0.1:1/v1", "m", LINE)

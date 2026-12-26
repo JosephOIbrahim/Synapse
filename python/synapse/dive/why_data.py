@@ -338,8 +338,11 @@ def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
     cls, name = key
     if walk.bypassed(node):
         return ""
-    gone = ask(after, {"point": "findPointAttrib", "prim": "findPrimAttrib", "vertex": "findVertexAttrib",
-                       "global": "findGlobalAttrib"}[cls], None, name) is None
+    finder = {"point": "findPointAttrib", "prim": "findPrimAttrib", "vertex": "findVertexAttrib",
+              "global": "findGlobalAttrib"}[cls]
+    if ask(before, finder, None, name) is None:
+        return ""                               # it was gone before it got here
+    gone = ask(after, finder, None, name) is None
     kind = walk.type_name(node)
     if kind == "attribdelete" and gone:
         return f"deletes {name}"

@@ -99,8 +99,12 @@ def _related(panel, text):
 # "exposure on key, who's setting it" asks. The change words in it are somebody's, not an order.
 _ASKS = re.compile(r"\b(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come|anything|anyone|something|some node|from where)\b")
 # Said first, these make the whole line a question, also when it quotes a value: "so why is exposure on key 12".
-_OPENS_ASKING = re.compile(r"(?:(?:so|and|but|hey|ok|okay|well|um|now|do you know|any idea|(?:(?:can|could) you )?(?:tell|show) me)\W+)*"
+_OPENS_ASKING = re.compile(r"(?:(?:so|and|but|hey|hi|hello|yo|dude|hmm+|also|wait|right|ok|okay|well|um|now|just curious|quick question|"
+                           r"(?:(?:can|could) you )?(?:please )?explain|let me know|do you know|any idea|(?:(?:can|could) you )?(?:tell|show) me)\W+)*"
                            r"(?:who|whos|who's|what(?! (?:about|if)\b)|whats|what's|which|where|wheres|where's|why|how come)\b")
+# "Is exposure set to 3": asks how things are. "Is it possible to set it to 3" and "are you able to" ask for the edit.
+_ASKS_HOW_IT_IS = re.compile(r"(?:(?:so|and|but|hey|wait|ok|okay|hmm+)\W+)*(?:(?:is|are|was|were|did)\b(?! (?:it (?:ok|okay|possible|fine)|there|you able|we able|thinking|hoping|going)\b)"
+                              r"|(?:has|have) (?:you|we|i|any\w+|some\w+)\b)")
 _AMOUNT = re.compile(r"\bby\b (?!what|which|who|a (?:node|script|light)|some)|\b(?:half|one|two|three|a|\d[\d.]*)(?: a| an)?(?: more| less)? stops?\b|\b(?:a (?:bit|touch|little|lot|tad)|slightly|double|twice|halve|triple)\b"
                      r"|\btoo (?:bright|dark|dim|hot|low|high)\b(?!.*\b(?:who|what|which|where|why)\b)")
 _VERB = (r"(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|edit|add|reduce|apply|bump|boost|turn|push|pull|reset|write|keyframe|"
@@ -108,6 +112,7 @@ _VERB = (r"(?:set|adjust|change|raise|lower|increase|decrease|brighten|darken|ed
 _ORDERS = re.compile(r"\bwhy (?:not|don't|dont|can't|cant) (?:(?:we|you|i|just) )*%s\b|^(?:(?:please|pls|now|then|ok|okay|and|so|just|hey|lets|let's|go|maybe)\W+)*%s\b"
                      r"|\b(?:please|pls|can you|could you|would you|will you|you (?:should|can|could)|lets|let's|i(?:'d| would)? (?:want|need|like)(?: you)? to|"
                      r"don't you|and|then|so|just|how about|what about|what if (?:you|we|i))\W+(?:just |also |please |you |we )*%s\b(?! (?:\w+ )?(?:it|this|that)\b.*\b(?:nothing|no)\b)"
+                     r"|(?:\d|[-,.;:!?])\W*(?:set|put|make|bring|drop|lower|raise) (?:it|that|this) (?:back |down |up )?(?:to |at )?-?\.?\d|^what i (?:want|need)\b|\b(?:which|that)(?: is|'s) why i (?:want|need)\b"
                      r"|[,.;:!?]\s*(?:please |just |then |so |and |now )*%s\b" % (_VERB, _VERB, _VERB, _VERB))
 
 
@@ -117,6 +122,7 @@ def _asks_about_it(text):
 
 def _question(text):
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
+                (_ASKS_HOW_IT_IS.match(text) and not _ORDERS.search(text) and not _AMOUNT.search(text) and not _CHOOSE.search(text)) or
                 (text.startswith("if ") and text.endswith("?")) or
                 (_READ.match(text) and not _CHANGE.search(text)))
 

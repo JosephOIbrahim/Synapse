@@ -4751,6 +4751,8 @@ class SynapsePanel(QtWidgets.QWidget):
         try:
             import hou
             kinds = hou.hipFileEventType
+            if event in (getattr(kinds, "AfterLoad", None), getattr(kinds, "AfterClear", None)):
+                self._scenes_opened = getattr(self, "_scenes_opened", 0) + 1
             if event == getattr(kinds, "BeforeLoad", None):
                 self._hip_loading = True
             elif event == getattr(kinds, "AfterLoad", None):

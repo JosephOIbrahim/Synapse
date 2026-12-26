@@ -384,3 +384,17 @@ def test_a_look_at_its_own_input_is_followed_as_a_wire():
     from synapse.dive import why_graph
     assert why_graph._BY_INPUT.search('bbox(opinputpath("..", 0), D_XSIZE)')
     assert not why_graph._BY_INPUT.search('bbox(opinputpath( ".", 0), D_XSIZE)')
+
+
+def test_a_delete_that_finds_nothing_is_not_named_as_what_took_the_color(worlds):
+    s, g = worlds, worlds.geo()
+    tint = s.node(g, "color", "tint", s.node(g, "box", "box1"), color=(1, 0, 0))
+
+    def run(geo, _cook):
+        geo.remove("point", "Cd")
+    early = s.wrangle(g, "early", tint, run=run, snippet='removepointattrib(0, "Cd");')
+    late = s.node(g, "attribdelete", "late", early, ptdel="C*")
+    s.display(s.node(g, "null", "OUT", late))
+    s.cook_all()
+    a = ask_why(s, tint.parm("colorr"))
+    assert not any("late" in c.says and "deletes" in c.says for c in a.found), [c.says for c in a.found]

@@ -178,3 +178,9 @@ def test_plain_ones_beside_them_still_are(line, action):
 @pytest.mark.parametrize("line", ["hook seeds up downstream", "select everything that follows CTRL", "drop a null after OUT downstream", "wire tint into OUT downstream"])
 def test_a_job_with_a_wires_words_is_no_question(line):
     assert dive.read(line, RIG) is None
+
+
+@pytest.mark.parametrize("line", ["my tweak on seeds did nothing", "the fix on seeds did nothing"])
+def test_a_word_for_the_change_itself_is_no_setting(line):
+    got = dive.read(line, RIG)
+    assert got and got.action == dive.WHY, got
