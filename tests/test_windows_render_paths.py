@@ -222,6 +222,100 @@ def test_an_older_render_from_recent_can_be_prepared_again(rig):
     passed(rig, 3, "C:/first")
 
 
+# -- another scene is opened while the Render window is there -----------------
+
+OTHER = "C:/other/shotB.hiplc"
+
+
+def test_an_open_window_follows_file_open(rig):
+    window = rig.window
+    window.show()
+    assert "scene.hiplc" in window.scene_label.text()
+    rig.open_scene(OTHER)
+    window._poll()
+    assert "shotB.hiplc" in window.scene_label.text() and window.summary.text() == "Scene: shotB.hiplc"
+    assert window.destination.text() == "C:/other/renders/synapse"
+    window.primary.click()
+    assert [p["source_hip"] for p in rig.prepared] == [OTHER]
+    window.hide()
+
+
+def test_a_press_before_the_window_noticed_prepares_nothing(rig):
+    rig.window.refresh()
+    rig.open_scene(OTHER)
+    rig.window.primary.click()
+    assert not rig.prepared and "shotB.hiplc" in rig.window.scene_label.text()
+    rig.window.primary.click()
+    assert [p["source_hip"] for p in rig.prepared] == [OTHER]
+
+
+@pytest.mark.parametrize("reopened", [True, False])
+def test_a_render_prepared_in_the_scene_before_is_not_started_by_the_button(rig, reopened):
+    press(rig)
+    assert rig.window._model.can_submit and rig.window.primary.text().split() == ["Render", "3", "frames"]
+    before = rig.window._model.job["request_id"]
+    rig.open_scene(OTHER)
+    if reopened:
+        rig.window.refresh()
+        rig.window.show()
+    else:
+        rig.window.primary.click()
+    assert not rig.calls("submit") and rig.window._model.job is None
+    assert "shotB.hiplc" in rig.window.scene_label.text()
+    # Picked on purpose, it can be started, and the window says which scene it is.
+    rig.window.recent.setCurrentIndex(rig.window.recent.findData(before))
+    assert "of scene.hiplc" in " ".join(rig.window.primary.text().split())
+    assert rig.window.summary.text().startswith("Scene: scene.hiplc (another scene is open now)")
+    rig.window.primary.click()
+    assert [a["request_id"] for a in rig.calls("submit")] == [before]
+    rig.window.hide()
+
+
+def test_a_running_render_stays_on_screen_when_another_scene_is_opened(rig):
+    press(rig)
+    rig.window.primary.click()
+    job = rig.window._model.job
+    assert job["state"] == "rendering"
+    rig.open_scene(OTHER)
+    rig.window.refresh()
+    assert rig.window._model.job["request_id"] == job["request_id"]
+    assert "another scene is open" in rig.window.summary.text()
+
+
+def test_an_old_render_is_not_prepared_again_from_another_scene(rig):
+    press(rig)
+    before = rig.window._model.job["request_id"]
+    rig.open_scene(OTHER)
+    rig.window.refresh()
+    rig.window.recent.setCurrentIndex(rig.window.recent.findData(before))
+    rig.window.samples.setValue(16)
+    rig.window.primary.click()
+    assert len(rig.prepared) == 1
+    assert "scene.hiplc is not the scene that is open now. Press New render" in rig.window.note.text()
+
+
+def test_a_mapped_drive_is_the_same_scene(rig):
+    rig.drives["Z:"] = r"\\nas\jobs"
+    rig.open_scene("Z:/shots/scene.hiplc")
+    press(rig)
+    rig.window.refresh()
+    assert rig.window._model.can_submit and "another scene" not in rig.window.summary.text()
+    rig.window.samples.setValue(16)
+    rig.window.primary.click()
+    assert len(rig.prepared) == 2
+
+
+def test_an_answer_about_the_scene_before_is_asked_again(rig):
+    window = rig.window
+    window.refresh()
+    context = {"kind": "inspect", "request_id": None, "open_after": False,
+               "form_revision": window._model.form_revision, "scene": DRIVE}
+    late = rig.inspection()
+    rig.open_scene(OTHER)
+    window._on_response((context, True, late))
+    assert window._model.form["source_hip"] == OTHER
+
+
 # -- refusals -----------------------------------------------------------------
 
 BAD = "C:/shots/a`b/scene.hiplc"            # a folder the guard must refuse

@@ -21,7 +21,8 @@ class Silent(QtCore.QObject):
 
 @pytest.mark.parametrize("scale", [1.0, 1.5, 2.25])
 @pytest.mark.parametrize("width", [320, 520])
-def test_the_page_stays_as_wide_as_the_window(scale, width):
+def test_the_page_stays_as_wide_as_the_window(scale, width, monkeypatch):
+    monkeypatch.setattr(rw, "_open_scene", lambda: LONG + "\\shot.hip")
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     host = QtWidgets.QWidget()
     host._chrome_scale = scale
@@ -40,7 +41,7 @@ def test_the_page_stays_as_wide_as_the_window(scale, width):
         app.processEvents()
         assert view.width() == width
         assert view._page.width() == view._scroll.viewport().width() >= view.primary.width()
-        assert view.summary.text().splitlines()[2] == "Destination: " + LONG.replace("\\", "/") + "/job/outputs"
+        assert view.summary.text().splitlines()[3] == "Destination: " + LONG.replace("\\", "/") + "/job/outputs"
         assert "\u200b" not in view.scene_label.text() + view.note.text()
     finally:
         view.close()
