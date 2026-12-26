@@ -55,6 +55,8 @@ class Found:
 
 _PATH = r"/[\w./-]*\w"
 _NAME = r"(?:[A-Za-z_][\w.-]*\w|[A-Za-z_])"
+#: A name, or the end of a path as "sub3/tint".
+_TAILED = r"(?:(?:%s/)*%s)" % (_NAME, _NAME)
 #: Words that stand for the selected node. Never read as a name.
 _THIS = r"(?:this|it|that|here|(?:the |my )?(?:selected|current) (?:node|one|light|null|prim)|the selection|this (?:node|one|thing|light|null|wrangle|sop|lop|geo|geometry|object|control)|my selection)"
 #: Never a node's name, even if a node is called that: the line is then about something else.
@@ -71,7 +73,7 @@ def is_said(words: str) -> bool:
 
 def _node(tag: str = "at") -> str:
     return (r"(?:(?P<%s_this>%s)|(?P<%s_the>the )?(?:node |null |light |prim )?(?P<%s>%s|(?!(?:this|it|that|here|my|the)\b)%s)"
-            r"(?: node| null| light| sop| lop| prim)?)" % (tag, _THIS, tag, tag, _PATH, _NAME))
+            r"(?: node| null| light| sop| lop| prim)?)" % (tag, _THIS, tag, tag, _PATH, _TAILED))
 
 
 def _on(tag: str = "at") -> str:
@@ -447,17 +449,43 @@ def _name(path: str) -> str:
     return path.rstrip("/").rpartition("/")[2]
 
 
+def _called(path: str, at: str) -> bool:
+    """Whether ``at``, a name or the end of a path, is what ``path`` ends in. Whole parts only."""
+    return ("/" + path.lower().strip("/")).endswith("/" + at.lower())
+
+
 def named(at: str, world: World) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """``(nodes, prims)`` the typed name or path fits, in the letters of the scene."""
-    if "/" in at:
+    if at.startswith("/"):
         nodes = tuple(k.path for k in world.things if k.kind == NODE and k.path == at)
         prims = tuple(k.path for k in world.things if k.kind == PRIM and k.path == at)
         return nodes, prims
-    nodes = [k.path for k in world.things if k.kind == NODE and _name(k.path).lower() == at.lower()]
-    nodes = [p for p in nodes if _name(p) == at] or nodes
-    prims = [k.path for k in world.things if k.kind == PRIM and _name(k.path).lower() == at.lower()]
-    prims = [p for p in prims if _name(p) == at] or prims
+    nodes = [k.path for k in world.things if k.kind == NODE and _called(k.path, at)]
+    nodes = [p for p in nodes if p.endswith(at)] or nodes
+    prims = [k.path for k in world.things if k.kind == PRIM and _called(k.path, at)]
+    prims = [p for p in prims if p.endswith(at)] or prims
     return tuple(dict.fromkeys(nodes)), tuple(dict.fromkeys(prims))
+
+
+#: These work the node: it is cooked over and over, or something is added to the scene.
+_WRITES = (LEARN, BUILD)
+
+
+def _meant(nodes: tuple[str, ...], world: World, action: str) -> str:
+    """The one of the nodes so called that the line means, or "" to ask.
+
+    A selected one is meant. A sole one is, when nothing that could share its name is unread.
+    Of several, a question takes the one directly in the open network; work asks."""
+    picked = [p for p in nodes if p in world.selection]
+    if len(picked) == 1:
+        return picked[0]
+    writes = action in _WRITES
+    if len(nodes) == 1:
+        return nodes[0] if world.read and not (writes and world.unlisted) else ""
+    if writes or not world.read or not world.network_known:
+        return ""
+    here = [p for p in nodes if p.rpartition("/")[0] == world.network]
+    return here[0] if len(here) == 1 else ""
 
 
 def _values(got: Form) -> dict:
@@ -496,9 +524,10 @@ def place(got: Form, world: World) -> Found | None:
             return Found(got.action, {**values, "node": world.selection[0]})
         return Found(got.action, values, "node", world.selection[:9])
     nodes, prims = named(got.at, world)
-    if len(nodes) == 1:
-        return Found(got.action, {**values, "node": nodes[0]})
     if nodes:
+        node = _meant(nodes, world, got.action)
+        if node:
+            return Found(got.action, {**values, "node": node})
         return Found(got.action, values, "node", nodes[:9])
     if got.at.startswith("/"):
         # A node inside a locked asset, a setting, or a prim. Only the scene itself can tell.
@@ -517,7 +546,7 @@ def read(line: str, world: World) -> Found | None:
     return place(got, world) if got else None
 
 
-_ANSWER = re.compile(r"(?:(?:the|on|use|it's|its|i mean|i meant|node) )*(?P<at>%s|%s)(?: node| one)?" % (_PATH, _NAME), re.I)
+_ANSWER = re.compile(r"(?:(?:the|on|use|it's|its|i mean|i meant|node) )*(?P<at>%s|%s)(?: node| one)?" % (_PATH, _TAILED), re.I)
 
 
 def answer(line: str, values: Mapping[str, Any], options: tuple[str, ...], world: World) -> Found | dict | None:
@@ -529,7 +558,7 @@ def answer(line: str, values: Mapping[str, Any], options: tuple[str, ...], world
     if not said or not _names_a_node(said["at"]):
         return None
     at = said["at"]
-    near = tuple(p for p in options if _name(p).lower() == at.lower())
+    near = () if at.startswith("/") else tuple(p for p in options if _called(p, at))
     nodes, prims = named(at, world)
     fits = near or nodes or prims
     if len(fits) == 1:

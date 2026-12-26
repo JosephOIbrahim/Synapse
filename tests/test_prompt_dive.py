@@ -85,8 +85,8 @@ def test_a_name_on_several_nodes_is_asked_about_and_never_picked():
     found = got("where does Cd come from on OUT")
     assert found.route == reader.ASK and found.asks == "node" and found.options == ("/obj/geo1/OUT", "/obj/geo2/OUT")
     assert "node" not in found.values and found.values["what"] == "Cd"
-    # Not even when one of them is selected.
-    assert got("where does Cd come from on OUT", replace(SCENE, selection=("/obj/geo1/OUT",))).options == found.options
+    # Unless one of them is selected: then that one is meant.
+    assert got("where does Cd come from on OUT", replace(SCENE, selection=("/obj/geo1/OUT",))).values["node"] == "/obj/geo1/OUT"
 
 
 def test_nothing_or_several_selected_asks():
