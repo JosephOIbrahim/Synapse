@@ -191,6 +191,8 @@ def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
     if method == "keyframes" and not _keys_are_plain(thing):
         return _keys_as_text(thing, default)
     try:
+        if method == "isExpressionSet" and _BY_HAND.fullmatch(str(thing.expression())):
+            return False                    # Houdini holds a key set by hand as an expression too: "bezier()"
         return fn(*args)
     except Exception:  # noqa: BLE001 -- hou raises many kinds; the caller says "not read"
         _log.debug("walk: %s unread", method, exc_info=True)
@@ -222,15 +224,15 @@ def _keys_are_plain(parm: Any) -> bool:
     node = ask(parm, "node")
     if node is None or cooked(node) and not _composes(node):
         return True
-    text = ask(parm, "expression")
+    text = ask(parm, "expression")          # for one key alone: "Parameter must have exactly one keyframe"
     if isinstance(text, str):
-        # Keys set by hand read as "bezier()" and are worth reading whole. With any other text, another key can
-        # hold one that cooks, and nothing but keyframes() shows it.
         return _BY_HAND.fullmatch(text) is not None
-    # Without one there is nothing to work out. But it is refused as well where several keys hold different ones.
     if isinstance(ask(parm, "unexpandedString"), str):
-        return True
-    return re.fullmatch(r"[\w .+-]*", str(ask(parm, "rawValue", "("))) is not None     # a number, a menu's word, a button's nothing
+        return True                         # typed text
+    # A number, a menu's word, a button's nothing. Of several keys rawValue() gives the text of one: "bezier()" is a
+    # key set by hand. Another can still hold an expression that cooks, and nothing but keyframes() shows it.
+    raw = str(ask(parm, "rawValue", "("))
+    return re.fullmatch(r"[\w .+-]*", raw) is not None or _BY_HAND.fullmatch(raw) is not None
 
 
 def _keys_as_text(parm: Any, default: Any) -> Any:

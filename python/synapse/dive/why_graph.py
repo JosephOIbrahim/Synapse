@@ -431,7 +431,7 @@ class Reader:
 
         keys = ask(parm, "keyframes")
         if keys is None:
-            self._blind(node, f"its {parm.name()} has keys with different expressions, and reading them could cook")
+            self._blind(node, f"its {parm.name()} has several keys, one of them an expression, and reading them could cook")
             return parms, nodes
         for key in keys:
             if ask(key, "isExpressionSet", False):

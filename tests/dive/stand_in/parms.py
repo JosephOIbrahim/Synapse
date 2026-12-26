@@ -118,6 +118,10 @@ class Ramp(S.Strict):
         return hash((self._k, str(self._v)))
 
 
+#: What a key set by hand holds as its expression, seen in 22.0.508.
+BY_HAND = "bezier()"
+
+
 @S.hou_class("hou.BaseKeyframe")
 class Keyframe(S.Strict):
     """Stands for hou.Keyframe and hou.StringKeyframe."""
@@ -320,9 +324,10 @@ class Parm(S.Strict):
         state = self._state
         if state.expression is not None:
             return state.expression
-        texts = {key.expression() if key.isExpressionSet() else None for key in state.keys}
-        if len(texts) == 1 and None not in texts:           # refused when several keys hold different ones
-            return texts.pop()
+        if len(state.keys) > 1:                             # seen in 22.0.508, also with two that are alike
+            raise S.OperationFailed("Parameter must have exactly one keyframe")
+        if state.keys and state.keys[0].isExpressionSet():
+            return state.keys[0].expression()
         raise S.OperationFailed(f"{self.path()} has no expression")
 
     def expressionLanguage(self):
@@ -592,10 +597,11 @@ class Parm(S.Strict):
         elif kind == "String" and not isinstance(value, str):
             raise S.OperationFailed(f"{self.path()} takes a string")
         frame = self._node._scene.frame
-        if state.keys and not any(k.isExpressionSet() for k in state.keys):
+        if state.keys and not any(k.isExpressionSet() and k.expression() != BY_HAND for k in state.keys):
             if self._node._scene.world.set_adds_key:
                 key = Keyframe(value)
                 key.setFrame(frame)
+                key.setExpression(BY_HAND, S.exprLanguage.Hscript)
                 state.keys = [k for k in state.keys if k.frame() != frame] + [key]
             else:
                 state.typed = (frame, value)
@@ -613,6 +619,10 @@ class Parm(S.Strict):
     def setKeyframe(self, key):
         self._writable("setKeyframe")
         state = self._state
+        if not key.isExpressionSet() and state.spec["type"] in ("Float", "Int"):
+            by_hand, key = key, Keyframe(key.value())       # as Houdini does
+            key.setFrame(by_hand.frame())
+            key.setExpression(BY_HAND, S.exprLanguage.Hscript)
         state.keys = [k for k in state.keys if k.frame() != key.frame()] + [key]
         state.expression = None
         self._node._scene._changed(self._node, f"keyframe {self.path()}")
