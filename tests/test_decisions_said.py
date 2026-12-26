@@ -11,6 +11,7 @@ import pytest
 
 from synapse.memory import decision_links as links
 from synapse.panel import decision_action, decision_hold, prompt_world
+from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.server import decided_nodes, decision_guard, main_thread
 from test_prompt_panel import NO_MODEL, panel  # noqa: F401 -- fixture
@@ -548,3 +549,73 @@ def test_the_houdini_check_runs_through_on_the_strict_stand_in(capsys, monkeypat
         probe.main()
     rows = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [r for r in rows if r.get("ok") is False] == [] and rows[-1] == {"ok": 16, "of": 16}
+
+
+# -- a question about one decision, also in a new conversation ------------------------------
+
+@pytest.mark.parametrize("line, sure", [
+    ("what did we decide about the key?", True), ("what roughness did we agree on for the hero metal?", True), ("did we decide on a lens?", True),
+    ("is there a decision about the sky?", True), ("when did we decide to go with cpu", True), ("remind me what we settled on for the key exposure", True),
+    ("who decided the key stays at 5.5", True), ("have we locked the camera?", False), ("which lens did we pick", False), ("what's the rule for samples?", False)])
+def test_a_question_about_one_decision_is_known(line, sure):
+    assert D.read(line).kind == "" and Q.read(line)[1] is sure
+
+
+@pytest.mark.parametrize("line", [
+    "what should we decide about the key?", "what did we decide on the last show?", "why is the floor so dark?", "did you lock the camera?",
+    "what did we decide for the key, then set it back to that", "which node is locked?", "how do I lock a camera?", "do we have a light for the rim?",
+    "why does the camera keep moving?", "why did the sim settle on the ground"])
+def test_other_questions_go_on_to_the_model(line):
+    assert Q.read(line) is None
+
+
+@pytest.mark.parametrize("line, shown", [
+    ("what did we decide about the key?", ["1 saved decision about that", "The key stays at 5.5"]),
+    ("what brightness did we agree on for the key?", ["1 saved decision about that", "The key stays at 5.5"]),      # its guard names the setting
+    ("did we agree on the key color?", ["No saved decision names all of that. The closest:", "The key stays at 5.5"]),
+    ("what did we decide about the fog?", ["No saved decision names that", "The key stays at 5.5", "farm disk"]),
+    ("why did we decide on the key?", ["Why: the client signed it off"])])
+def test_a_new_conversation_finds_it_with_no_model(at_work, line, shown):
+    at_work._send("The key stays at 5.5 because the client signed it off")
+    at_work._send("from now on all caches go to the farm disk")
+    at_work._messages = []
+    assert at_work._send(line) is True and at_work.sent == []
+    assert all(words in at_work.said[-1] for words in shown), at_work.said[-1]
+
+
+@pytest.mark.parametrize("line", ["why did we decide on the red fog?", "which node did we pick for the fog", "have we locked the fog?"])
+def test_the_model_looks_when_the_answer_may_be_elsewhere(at_work, line):
+    at_work._send("The key stays at 5.5")
+    assert decision_action.about(at_work, line) is None
+
+
+def test_with_nothing_saved_it_says_so(at_work):
+    assert at_work._send("what did we decide about the key?") is True
+    assert at_work.said[-1] == decision_action.NONE_YET
+
+
+def test_a_new_conversation_still_holds_the_opposite_change(studio):
+    """The check reads the saved decisions itself, so it doesn't matter what the model looked at."""
+    studio._send("The key stays at 5.5")
+    studio._messages = []
+    change = {"node": "/stage/key", "parm": EXPOSURE, "value": 3}
+    assert len(decision_hold.conflicts("houdini_set_parm", change)) == 1
+    assert decision_hold.conflicts("houdini_set_parm", {**change, "value": 5.5}) == []
+
+
+def test_a_reply_that_says_there_are_none_is_checked(studio):
+    none = "There are no saved decisions in this scene."
+    assert decision_action.denied(none) == ""                       # true so far
+    studio._send("The key stays at 5.5")
+    assert "Not right" in decision_action.denied(none) and "The key stays at 5.5" in decision_action.denied(none)
+    for fine in ("There are no saved decisions about the rim.", "If there are no saved decisions, say so.", "No decision was needed."):
+        assert decision_action.denied(fine) == ""
+
+
+def test_the_check_after_a_reply_names_what_stands(studio):
+    from types import SimpleNamespace
+    from synapse.panel.claude_worker import ClaudeWorker
+    studio._send("The key stays at 5.5")
+    worker = SimpleNamespace(_messages=[{"role": "user", "content": "anything I should know before I touch the lights?"}])
+    said = [{"type": "text", "text": "There are no saved decisions in this scene."}]
+    assert "The key stays at 5.5" in ClaudeWorker._check_claimed_actions(worker, said, {})

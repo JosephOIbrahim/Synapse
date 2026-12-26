@@ -1956,6 +1956,10 @@ class ClaudeWorker(QThread):
             from .unread_facts import UNREAD_NOTE, states_unread_facts
             called = request_calls(self._messages)
             records = records_note(text, self._messages, getattr(self, "_records_empty", None) is True, bool(called))
+            from .decision_action import denied
+            stands = denied(text)
+            if stands:
+                records = stands        # what is saved says more than "nobody looked"
             if records:
                 ledger["unread_records"] = True
             kept = ""

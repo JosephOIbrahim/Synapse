@@ -13,6 +13,7 @@ import logging
 import re
 
 from synapse.panel import prompt_drive
+from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.prompts import reader, reply
 from synapse.prompts.conversation import Question
@@ -64,8 +65,10 @@ def take(panel, line: str):
         return None
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
     said = D.read(line)
-    if not said.kind or _answers_a_question(panel, line):
+    if _answers_a_question(panel, line):
         return None
+    if not said.kind:
+        return about(panel, line)
     if said.kind == D.LIST:
         return listed(panel, line)
     if said.kind == D.UNDO:
@@ -349,6 +352,48 @@ def listed(panel, line: str) -> bool:
         text = "\n\n".join(["**%d decision%s standing, newest first**" % (len(rows), "" if len(rows) == 1 else "s")] + [_row(d) for d in rows[:_SHOWN]])
         if len(rows) > _SHOWN:
             text += "\n\n%d older ones are in `%s`, in decisions.md." % (len(rows) - _SHOWN, found.get("storage_dir"))
+    _show(panel, line, text)
+    return True
+
+
+def denied(reply: str) -> str:
+    """The decisions that stand, when a reply says that there are none, else "". Runs on the
+    worker: the model can say it without having looked, or after a look for other words."""
+    if not Q.denies(reply):
+        return ""
+    rows = _asked(lambda bridge: bridge.handle_decisions_standing({})).get("decisions") or []
+    if not rows:
+        return ""
+    more = "\n- and %d more" % (len(rows) - 5) if len(rows) > 5 else ""
+    return "\n\nNot right: SYNAPSE looked in the saved decisions, and these stand:\n%s%s" % (
+        "\n".join("- \u201c%s\u201d" % spoken(d["decision"]) for d in rows[:5]), more)
+
+
+def about(panel, line: str):
+    """"What did we decide about the key?" Read from the saved decisions in code. A model that was
+    asked to look didn't always, and then said that there were none. None: not such a question."""
+    asked = Q.read(line)
+    if asked is None:
+        return None
+    words, sure = asked
+    found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
+    rows = found.get("decisions") or []
+    fits, all_of_it = Q.match(words, [(" ".join([d["decision"], d["decided_by"], *(
+        "%s %s" % (node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"]))]), d) for d in rows])
+    if (Q.why(line) or not sure) and not (fits and all_of_it):
+        return None                                 # the scene or a note can hold the answer: the model looks
+    if found.get("error"):
+        text = "The saved decisions could not be read: %s" % found["error"]
+    elif not rows:
+        text = NONE_YET
+    else:
+        head = ("**%d saved decision%s about that**" % (len(fits), "" if len(fits) == 1 else "s") if fits and all_of_it else
+                "**No saved decision names all of that. The closest:**" if fits else
+                "**No saved decision names that. What stands, newest first:**")
+        shown = fits or rows
+        text = "\n\n".join([head] + [_row(d) for d in shown[:_SHOWN]])
+        if len(shown) > _SHOWN:
+            text += "\n\n%d older ones are in `%s`, in decisions.md." % (len(shown) - _SHOWN, found.get("storage_dir"))
     _show(panel, line, text)
     return True
 
