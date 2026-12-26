@@ -1,0 +1,83 @@
+"""The selected groom, read with ``groom_check`` and put in chat words. Changes nothing.
+
+``hou`` is always passed in. Call it on Houdini's main thread.
+"""
+from __future__ import annotations
+
+from typing import Any, Optional, Tuple
+
+from . import groom_check
+
+#: Houdini took 52 s to read 100,000 hairs, so a bigger groom is read every k-th hair.
+HAIRS_READ = 20000
+#: The reader stops and says so past this. A guess until timed in Houdini.
+SECONDS = 10.0
+
+_HEADINGS = (("failed", "Failed"), ("unsure", "Unsure"), ("passed", "Passed"), ("not_checked", "Not checked"))
+
+
+def _built_fur(hou, node) -> Optional[Tuple[Any, Any, Any]]:
+    """``(FUR, skin_now, CONTROLS)`` when ``node`` is fur this package built and still wired
+    as built: the object, or its FUR, follow_mesh or CONTROLS node. Otherwise None."""
+    sop = node.type().category().name() == "Sop"
+    home = node.parent().path() if sop else node.path()
+    fur, follow, live, controls = (hou.node("%s/%s" % (home, name))
+                                   for name in ("FUR", "follow_mesh", "skin_now", "CONTROLS"))
+    if fur is None or follow is None or live is None or controls is None:
+        return None
+    inputs = follow.inputs()
+    if len(inputs) < 3 or inputs[2] is None or inputs[2].path() != live.path():
+        return None
+    if [n.path() for n in fur.inputs()] != [follow.path()]:
+        return None
+    if not sop:
+        shown = node.displayNode()
+        if shown is None or shown.path() != fur.path():
+            return None
+    elif node.path() not in (fur.path(), follow.path(), controls.path()):
+        return None
+    return fur, live, controls
+
+
+def _frames(frames) -> str:
+    said = ["%g" % f for f in frames]
+    return "frame " + said[0] if len(said) == 1 else "frames %s and %s" % (", ".join(said[:-1]), said[-1])
+
+
+def check_selected(hou) -> str:
+    picked = list(hou.selectedNodes())
+    if not picked:
+        return "There is no groom to check. Select one groom, then ask again."
+    if len(picked) > 1:
+        return "Several nodes are selected. Select just one groom, then ask again."
+    node, skin, frames, controls = picked[0], None, None, None
+    built = _built_fur(hou, node)
+    if built:
+        node, skin, controls = built
+        frames = sorted({float(controls.parm("restframe").eval()), float(hou.frame())})
+    rep = groom_check.read_houdini(hou, node, skin, frames=frames,
+                                   max_curves=HAIRS_READ, budget_s=SECONDS)
+    facts = rep["facts"]
+    head = "Groom check of %s" % node.path()
+    if skin is not None:
+        head += ", against its live mesh %s" % skin.path()
+    if facts.get("frames"):
+        head += ", on %s" % _frames(facts["frames"])
+    read, total = facts.get("curves_read", 0), facts.get("curves", 0)
+    if not read:
+        amount = "No hair was read."
+        if controls is None:
+            amount += " To check fur SYNAPSE built, select its fur object, not the mesh it grows on."
+    elif read < total:
+        amount = "Read %s of %s hairs. The rest weren't checked." % (format(read, ","), format(total, ","))
+    else:
+        amount = "Read all %s hairs." % format(read, ",")
+    parts = [head + ".", amount]
+    if controls is not None and controls.parm("preview").eval() < 1:
+        parts.append("Preview Fraction on CONTROLS is %g, so these are the thinned viewport hairs, "
+                     "not the full count you would render." % controls.parm("preview").eval())
+    for key, title in _HEADINGS:
+        if rep[key]:
+            parts.append("**%s**\n\n%s" % (title, "\n".join("- " + line for line in rep[key])))
+    parts.append("Nothing in the scene was changed.")
+    return "\n\n".join(parts)

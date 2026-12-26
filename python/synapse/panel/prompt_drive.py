@@ -708,6 +708,42 @@ def _coming_along(panel):
         raise
 
 
+def _groom_check(panel):
+    """Read the selected groom on Houdini's main thread and say what was found. It changes nothing."""
+    from synapse.panel import recipe_action
+    from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
+    if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
+        return recipe_action.BUSY
+    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+    panel._spatial_running = True                   # the one flag every panel action checks
+
+    def done(words):
+        panel._spatial_running = False
+        panel._chat.append_synapse_message(words, signed=T.SIGNED)
+
+    def work():
+        try:
+            try:
+                import hou
+                from synapse.groom import selected
+                from synapse.server.main_thread import run_on_main
+                words = run_on_main(lambda: selected.check_selected(hou), timeout=60.0, label="groom_check")
+            except Exception as exc:  # noqa: BLE001 -- shown in the chat
+                logger.exception("the groom check did not report back")
+                words = "The groom was not checked. %s Nothing in the scene was changed." % (
+                    "Houdini did not answer in time." if _timed_out(exc) else
+                    "%s: %s." % (type(exc).__name__, exc))
+            on_main(lambda: done(words))
+        except Exception:  # noqa: BLE001 -- the Qt thread never got it
+            panel._spatial_running = False
+            logger.exception("the groom check could not be shown")
+    try:
+        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+    except Exception:
+        panel._spatial_running = False
+        raise
+
+
 def _sight_shown(panel):
     """The footer's Sight button follows the typed switch."""
     refresh = getattr(panel, "_refresh_sight", None)
@@ -766,6 +802,7 @@ def _hda_form(panel):
 _DO = {
     **_WINDOWS,
     "network_progress": _coming_along,
+    "groom_check": _groom_check,
     "open_setup_list": _setups,
     "open_hda_form": _hda_form,
     "open_selected_network": lambda p: p._open_selection_inspector(),
@@ -848,6 +885,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return subnet(panel, values, line)
     if action == "sim_setup":
         return simulation(panel, values["which"], line)
+    if action == "fur_setup":
+        return fur(panel, line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
@@ -1016,6 +1055,31 @@ def simulation(panel, which: str, line: str) -> bool:
             return run_on_main(lambda: setups.make(which, hou), timeout=60.0, label="sim_setup:" + which), None
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
             logger.exception("the simulation %s did not report back", which)
+            return None, _timed_out(exc) or str(exc) or type(exc).__name__
+    return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
+
+
+def fur(panel, line: str) -> bool:
+    """Fur on the selected mesh, as one undo step. A refusal is said as the setup wrote it."""
+    from synapse.groom import setups
+    refused = []
+
+    def words(made, error):
+        if error:
+            return "", error if refused else "The fur was not built. %s" % error
+        return setups.words("fur_on_mesh", made), ""
+
+    def build():
+        import hou
+        from synapse.server.main_thread import run_on_main
+        try:
+            return run_on_main(lambda: setups.make("fur_on_mesh", hou), timeout=60.0, label="fur_setup"), None
+        except setups.Refused as exc:
+            logger.info("fur refused: %s", exc)
+            refused.append(True)
+            return None, str(exc)
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("the fur did not report back")
             return None, _timed_out(exc) or str(exc) or type(exc).__name__
     return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
 

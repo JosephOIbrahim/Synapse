@@ -662,6 +662,21 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="t-fur">
+    <div><h4>Fur on a mesh</h4><p class="where">No model &middot; one undo step</p></div>
+    <div>
+      <span class="well" data-does="fur_setup">add fur to this</span>
+      <p>Select one mesh first. SYNAPSE builds short fur in its own object under <code>/obj</code>.
+      The fur follows your mesh, and your own nodes are not changed.</p>
+      <p>The viewport shows one hair in ten. Raise Preview Fraction on CONTROLS to 1 before you
+      render.</p>
+      <span class="well" data-does="groom_check">check this fur</span>
+      <p>Select the fur object first. SYNAPSE reads the cooked hair and lists what failed, what it
+      is unsure of, what passed and what it didn&rsquo;t check. A large groom is read in part, and
+      the reply says how much. It changes nothing.</p>
+    </div>
+  </div>
+
   <h3 class="group">Write files</h3>
 
   <div class="row" id="t-sim">

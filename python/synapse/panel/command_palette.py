@@ -504,6 +504,10 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
         request = "make a %s" % title.lower()
         entries.append(PaletteEntry(label=title, command=request, category="recipe",
                                     description=says, request=request))
+    from synapse.prompts import groom
+    for title, request, says in groom.rows():
+        entries.append(PaletteEntry(label=title, command=request, category="recipe",
+                                    description=says, request=request))
 
     # -- c) APEX recipes from apex_recipes.APEX_RECIPES -------------------
     try:

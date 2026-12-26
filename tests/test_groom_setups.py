@@ -245,8 +245,8 @@ def _wired(node):
 # --------------------------------------------------------------------------- building
 
 
-def test_nothing_is_offered_yet():
-    assert PROVEN_IN_HOUDINI is False
+def test_it_is_offered_now_that_it_passed_in_houdini():
+    assert PROVEN_IN_HOUDINI is True
 
 
 def test_types_parms_and_wiring():

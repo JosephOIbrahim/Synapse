@@ -4,6 +4,15 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## Not released yet
+
+**Fur on your mesh, and a groom check.** No model is needed for either.
+
+- **Fur:** select a mesh and type `add fur to this`. SYNAPSE builds short fur in its own object, as one undo step.
+- **Check:** select the fur object and type `check this fur`. It reads the cooked hair and changes nothing.
+
+**Limits.** It suits short fur. A large groom is read in part, and the reply says how much. Nothing is rendered.
+
 ## 5.111.0
 
 **No dead ends.** What the panel offers does its job, or it isn't there.

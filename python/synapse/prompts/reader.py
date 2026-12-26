@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, commands, dive, dive_plain, evidence, loose, saved, seen, shot, simulation, subnet, words
+from . import cache_check, commands, dive, dive_plain, evidence, groom, loose, saved, seen, shot, simulation, subnet, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -917,6 +917,9 @@ def _read(line: str, world: World) -> Reading:
     which = simulation.read(line)
     if which:
         return Reading(ACT, "sim_setup", {"which": which})
+    fur = groom.read(line)
+    if fur:
+        return Reading(ACT, fur)
     if (world.running or world.cache_news) and _HOW_IS_IT.fullmatch(commands.plain(line)):
         return Reading(ACT, "cache_status")
     sight = seen.read(line)
@@ -1329,7 +1332,7 @@ def might(line: str, asked: bool = True) -> bool:
     the artist's own words about a node or a value doesn't count: only the scene can answer it, no second call to a model."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or
+        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or
         _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 

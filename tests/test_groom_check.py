@@ -72,8 +72,8 @@ def _only(lines, *words):
         assert word in lines[0], lines
 
 
-def test_package_is_not_proven():
-    assert groom.PROVEN_IN_HOUDINI is False
+def test_package_is_proven():
+    assert groom.PROVEN_IN_HOUDINI is True
 
 
 @pytest.mark.parametrize("r", [1e-4, 1.0, 1e5])

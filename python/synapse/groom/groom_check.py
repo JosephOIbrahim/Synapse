@@ -802,14 +802,14 @@ def _curves_at(geo, matrix, base: Curves) -> Curves:
     return replace(base, P=_positions(geo, matrix), rest=_floats(geo, "point", "rest", 3))
 
 
-def _read_groom(hou, geo, matrix, clock, rep) -> Optional[Curves]:
+def _read_groom(hou, geo, matrix, clock, rep, limit: int) -> Optional[Curves]:
     points = geo.intrinsicValue("pointcount")
     prims = geo.intrinsicValue("primitivecount")
     if points > MAX_POINTS:
         rep["not_checked"].append(f"The groom has {points:,} points, over the {MAX_POINTS:,} "
                                   "read limit. Nothing was read.")
         return None
-    walk = _read_prims(hou, geo, clock, MAX_CURVES)
+    walk = _read_prims(hou, geo, clock, limit)
     if walk["packed"]:
         rep["not_checked"].append(f"{walk['packed']:,} packed primitive(s) were not read. "
                                   "Unpack a copy to check them.")
@@ -871,8 +871,11 @@ def _read_skin(hou, geo, matrix, clock, rep, base: Optional[Skin] = None) -> Opt
 
 
 def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bool = False,
-                 budget_s: float = BUDGET_S) -> Dict[str, Any]:
-    """Read cooked geometry and check it. Writes nothing and leaves the playhead alone."""
+                 budget_s: float = BUDGET_S, max_curves: int = 0) -> Dict[str, Any]:
+    """Read cooked geometry and check it. Writes nothing and leaves the playhead alone.
+
+    ``max_curves``: read every k-th curve past this many (0 for ``MAX_CURVES``). ``budget_s``
+    starts once the groom has first cooked."""
     rep = _report()
     groom, skin = _sop(groom_node), _sop(skin_node)
     if groom is None:
@@ -880,7 +883,7 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
         return rep
     if skin_node is not None and skin is None:
         rep["not_checked"].append("The skin has no geometry node to read.")
-    clock = _Clock(budget_s)
+    limit, clock = max_curves or MAX_CURVES, None
     wanted = list(frames or [])
     if len(wanted) > MAX_FRAMES:
         rep["not_checked"].append(f"Frames past the first {MAX_FRAMES} weren't read: "
@@ -893,6 +896,7 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
             rep["not_checked"].append(f"Ran out of time: frame {_n(at)} wasn't read.")
             continue
         geo = _geometry(groom, frame)
+        clock = clock or _Clock(budget_s)
         if geo is None:
             rep["not_checked"].append(f"The groom gave no geometry on frame {_n(at)}.")
             if not data:
@@ -900,7 +904,7 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
             continue
         matrix = _world(hou, groom, at)
         curves = (_curves_at(geo, matrix, data[0][1]) if data
-                  else _read_groom(hou, geo, matrix, clock, rep))
+                  else _read_groom(hou, geo, matrix, clock, rep, limit))
         if curves is None:
             return rep
         mesh = None
@@ -912,7 +916,7 @@ def read_houdini(hou, groom_node, skin_node=None, frames=None, *, for_vellum: bo
                 mesh = _read_skin(hou, geo, _world(hou, skin, at), clock, rep,
                                   data[0][2] if data else None)
         data.append((at, curves, mesh))
-    found = check_groom(data, for_vellum=for_vellum)
+    found = check_groom(data, for_vellum=for_vellum, max_curves=limit)
     for key in ("passed", "failed", "unsure", "not_checked"):
         rep[key].extend(found[key])
     rep["facts"].update(found["facts"])

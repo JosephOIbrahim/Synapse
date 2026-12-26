@@ -2,7 +2,7 @@
 
 :func:`make` builds it as one undo step and never edits the artist's nodes. The skin is
 held on a rest frame, the fur is grown there, and Guide Deform carries it with the live
-mesh. Not run in Houdini yet. ``hou`` is always passed in.
+mesh. Passed in Houdini 22.0.508 on 26 December 2026. ``hou`` is always passed in.
 """
 from __future__ import annotations
 
@@ -453,8 +453,8 @@ def words(which: str, made: Dict[str, Any]) -> str:
                  "the length of your guides." % made["rest_frame"])
     lines += _follow_lines(made)
     lines.append("If the fur grows inward, turn on Flip Growth.")
-    lines.append("Unchecked: this setup hasn't been proven in Houdini yet. I haven't read the "
-                 "cooked hair and nothing has been rendered.")
+    lines.append("Unchecked: I haven't read the cooked hair on your mesh and nothing has been "
+                 'rendered. To read the hair, select %s and type "check this fur".' % made["home"])
     return "\n\n".join(lines)
 
 
