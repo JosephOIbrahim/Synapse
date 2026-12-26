@@ -448,7 +448,7 @@ def _show(panel, q: Question) -> bool:
     elif q.action == "render":
         ready = _render(panel).ready_question()
         if ready is not None and not q.values and (     # one is prepared, of this scene or asked for by name
-                re.search(r"\bstart (?:the|that) render\b", q.line, re.I) or not _render(panel).of_another_scene()):
+                re.search(r"\bstart the render\b", q.line, re.I) or not _render(panel).of_another_scene()):
             ask(panel, *ready)
             return True
         plan = _render(panel).plan(q.values)
