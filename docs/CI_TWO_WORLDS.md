@@ -18,6 +18,9 @@ hython -m pytest tests/
 
 Same tests, same asserts, same conftest. What differs is what's installed.
 
+A third, smaller job, `usd`, installs OpenUSD from pip and runs `tests/dive` and `tests/deep`, whose stand-in scenes
+need it. In the main job those tests skip. The `usd` job fails if more tests skip there than it allows.
+
 ## Measured, on Houdini 22.0.368 (Python 3.13.10)
 
 | | stock CI runner | hython |

@@ -29,3 +29,10 @@ def test_the_job_runs_on_the_matrix_os():
 
 def test_the_matrix_tests_more_than_one_python():
     assert len(_inline_list(CI.read_text(encoding="utf-8"), "python-version")) >= 2
+
+
+def test_one_job_has_openusd_and_counts_its_skips():
+    job = CI.read_text(encoding="utf-8").split("\n  usd:\n")[1]
+    assert re.search(r"usd-core==\d", job)
+    assert re.search(r"pytest [^\n]*tests/dive tests/deep", job)
+    assert re.search(r'SYNAPSE_MOST_SKIPS: "\d+"', job)

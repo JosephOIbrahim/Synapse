@@ -41,6 +41,7 @@ class Counted:
 
 
 def big_stage(count, **has):
+    pytest.importorskip("pxr", exc_type=ImportError)
     from pxr import Sdf, Usd
     stage = Usd.Stage.CreateInMemory()
     layer = stage.GetRootLayer()
@@ -87,6 +88,7 @@ def test_the_trace_says_it_did_not_look_everywhere(scene, monkeypatch):
 
 
 def test_a_shader_value_is_looked_for_below_its_material_only():
+    pytest.importorskip("pxr", exc_type=ImportError)
     from pxr import Sdf, UsdShade
     stage = big_stage(3000)
     UsdShade.Material.Define(stage, "/mats/red")
@@ -103,6 +105,7 @@ def test_esc_ends_the_look_at_bindings_below():
 
 
 def test_esc_ends_the_search_for_who_wears_a_material(scene, monkeypatch):
+    pytest.importorskip("pxr", exc_type=ImportError)
     from pxr import UsdShade
     stage = big_stage(3000)
     UsdShade.Material.Define(stage, "/materials/red")

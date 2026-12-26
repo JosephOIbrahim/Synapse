@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import fnmatch
 
+import pytest
+
 from . import _strict as S
 from . import node as N
 from .sops import CookError, Cook, later_output
 
 
 def _pxr():
+    # GitHub's test job has no OpenUSD. A stand-in stage can't exist there, so the test that asks for one is skipped.
+    pytest.importorskip("pxr", exc_type=ImportError)
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdRender, UsdShade, Vt
     return Gf, Sdf, Usd, UsdGeom, UsdLux, UsdRender, UsdShade, Vt
 
@@ -149,7 +153,9 @@ def _sopimport(c, author):
     if target._category == "Object":
         target = target.displayNode()
     geo = c.scene._output(target)
-    where = c.parm("primpath")
+    author.define(c.parm("primpath"), "Xform")
+    # Geometry without a path of its own lands under Import Path Prefix, not Primitive Path (measured, 22.0.508).
+    where = c.parm("pathprefix") if c.parm("enable_pathprefix") else c.parm("primpath")
     author.define(where, "Xform")
     mesh = UsdGeom.Mesh(author.define(where + "/mesh_0", "Mesh"))
     mesh.CreatePointsAttr(Vt.Vec3fArray([tuple(map(float, p))

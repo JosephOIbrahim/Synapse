@@ -124,6 +124,7 @@ def test_switch(worlds):
 
 
 def test_an_opinion_from_a_file(worlds, tmp_path):
+    pytest.importorskip("pxr", exc_type=ImportError)
     from pxr import Sdf
     s = worlds
     path = tmp_path / "shot.usda"

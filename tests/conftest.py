@@ -877,7 +877,20 @@ def pytest_runtest_logfinish(nodeid, location):
     _CURRENT_NODEID[0] = f"<after {nodeid}>"
 
 
+def _too_many_skips(session):
+    """The job that has OpenUSD says how many tests may skip there (SYNAPSE_MOST_SKIPS). More than that is a failure:
+    where the module is missing, the tests that need it skip, and a green run would say nothing about them."""
+    most = os.environ.get("SYNAPSE_MOST_SKIPS", "")
+    report = session.config.pluginmanager.get_plugin("terminalreporter")
+    skipped = len(report.stats.get("skipped", ())) if most and report else 0
+    if most and skipped > int(most):
+        report.write_line("")
+        report.write_line(f"{skipped} tests skipped, and at most {most} may (SYNAPSE_MOST_SKIPS). The reasons are below.", red=True)
+        session.exitstatus = session.exitstatus or 1
+
+
 def pytest_sessionfinish(session, exitstatus):
+    _too_many_skips(session)
     # (1) RUN-PHASE residency. pytest_collection_finish above is collection
     # scoped — it cannot see a swap that happens while tests are running, and
     # rt_full_before.json's transitions 3 and 4 were both run-phase. The only

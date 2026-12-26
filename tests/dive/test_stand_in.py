@@ -302,6 +302,7 @@ def test_real_usd_and_the_rewinding_stage(worlds):
 
 
 def test_merge_order_sublayer_edit_material_and_sop_import(worlds):
+    pytest.importorskip("pxr", exc_type=ImportError)
     s = worlds
     _, color, _, out = chain(s)
     imp = s.node("/stage", "sopimport", "imp", soppath=out.path())
