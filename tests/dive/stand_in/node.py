@@ -35,10 +35,14 @@ class NodeTypeCategory(S.Strict):
         return hash(self._name)
 
 
-@S.hou_class("hou.NodeType")
+@S.hou_class("hou.OpNodeType")
 class NodeType(S.Strict):
-    def __init__(self, category, name):
-        self._category, self._name = category, name
+    def __init__(self, category, name, library=""):
+        self._category, self._name, self._library = category, name, library
+
+    def definition(self):
+        """Only a digital asset made with scene.asset has one here."""
+        return HDADefinition(self) if self._library else None
 
     @property
     def _spec(self):
@@ -74,6 +78,18 @@ class NodeType(S.Strict):
         return hash((self._category, self._name))
 
 
+@S.hou_class("hou.HDADefinition")
+class HDADefinition(S.Strict):
+    def __init__(self, node_type):
+        self._type = node_type
+
+    def libraryFilePath(self):
+        return self._type._library
+
+    def nodeTypeName(self):
+        return self._type._name
+
+
 @S.hou_class("hou.NodeConnection")
 class NodeConnection(S.Strict):
     """One wire. "input" is the side data comes from, "output" the side it goes to."""
@@ -82,13 +98,18 @@ class NodeConnection(S.Strict):
         self._dest, self._in, self._source, self._out = dest, input_index, source, output_index
 
     def inputNode(self):
-        if isinstance(self._source, SubnetIndirectInput):
+        item = self._source
+        while isinstance(item, NetworkDot):
+            item = item._wires[0][0] if item._wires else None
+        if isinstance(item, SubnetIndirectInput):
             if self._dest._scene.world.indirect_input_node == "none":
                 return None
-            return self._source._parent._source(self._source._number)
-        return self._source
+            return item._parent._source(item._number)
+        return item
 
     def outputNode(self):
+        if isinstance(self._dest, NetworkDot):
+            return next((c.outputNode() for c in self._dest.outputConnections()), None)
         return self._dest
 
     def inputIndex(self):
@@ -106,14 +127,21 @@ class NodeConnection(S.Strict):
     def outputItem(self):
         return self._dest
 
+    def inputItemOutputIndex(self):
+        return self._out
+
     def inputName(self):
         # measured: the SOURCE's output name
+        if isinstance(self._source, NetworkDot):
+            return ""
         if isinstance(self._source, SubnetIndirectInput):
             return str(self._source._number + 1)
         return self._source._output_name(self._out)
 
     def outputName(self):
         # measured: the receiving input's name
+        if isinstance(self._dest, NetworkDot):
+            return ""
         return self._dest._input_name(self._in)
 
 
@@ -140,8 +168,8 @@ class SubnetIndirectInput(S.Strict):
         return str(self._number + 1)
 
     def outputConnections(self):
-        return tuple(NodeConnection(child, i, self, 0) for child in self._parent._children
-                     for i, (src, _) in sorted(child._wires.items()) if src == self)
+        return tuple(NodeConnection(item, i, self, 0) for item in self._parent._items()
+                     for i, (src, _) in sorted(item._wires.items()) if src == self)
 
     def __eq__(self, other):
         return isinstance(other, SubnetIndirectInput) and other._parent is self._parent \
@@ -151,13 +179,60 @@ class SubnetIndirectInput(S.Strict):
         return hash((id(self._parent), self._number))
 
 
+@S.hou_class("hou.NetworkDot")
+class NetworkDot(S.Strict):
+    """A dot on a wire: one way in, any number of ways out."""
+
+    def __init__(self, scene, parent, name):
+        self.__dict__.update(_scene=scene, _parent=parent, _name=name, _wires={}, _pos=(0.0, 0.0))
+
+    def name(self):
+        return self._name
+
+    def path(self):
+        return f"{self._parent.path()}/{self._name}"
+
+    def parent(self):
+        return self._parent
+
+    def position(self):
+        return self._pos
+
+    def isPinned(self):
+        return False
+
+    def inputItem(self):
+        return self._wires[0][0] if self._wires else None
+
+    def inputItemOutputIndex(self):
+        return self._wires[0][1] if self._wires else 0
+
+    def inputConnections(self):
+        return tuple(NodeConnection(self, 0, src, out) for src, out in self._wires.values())
+
+    def outputConnections(self):
+        return tuple(NodeConnection(item, i, self, 0) for item in self._parent._items()
+                     for i, (src, _) in sorted(item._wires.items()) if src is self)
+
+    def setInput(self, item_to_become_input, output_index=0):
+        self._scene._mutating(f"wire {self.path()}")
+        if item_to_become_input is None:
+            self._wires.pop(0, None)
+        else:
+            self._wires[0] = (item_to_become_input, output_index)
+        self._scene._undo(f"wire {self.path()}")
+        for wire in self.outputConnections():
+            if wire.outputNode() is not None:
+                self._scene._changed(wire.outputNode(), "wire", record=False)
+
+
 class NodeBase(S.Strict):
     def __init__(self, scene, parent, name, category, type_name):
         d = self.__dict__
         d.update(_scene=scene, _parent=parent, _name=name, _category=category, _type=type_name,
                  _spec=catalog.types(category).get(type_name, {}), _children=[], _wires={},
                  _pos=(0.0, 0.0), _selected=False, _user={}, _errors=[], _warnings=[],
-                 _display=False, _render=False, _bypass=False, _template=False,
+                 _dots=[], _hard=False, _library="", _display=category == "Object", _render=False, _bypass=False, _template=False,
                  _dirty=True, _cache=None, _cooks=0, _locked_asset=False, _unlocked=False,
                  _matches=True, _synced=True, _delayed=False, _python=None, _comment="",
                  _output_names=None, _input_names=None, _destroyed=False, _cooked_frame=None)
@@ -218,9 +293,25 @@ class NodeBase(S.Strict):
         if entry is None:
             return None
         source = entry[0]
+        while isinstance(source, NetworkDot):
+            source = source._wires[0][0] if source._wires else None
         if isinstance(source, SubnetIndirectInput):
             return source._parent._source(source._number)
         return source
+
+    def _items(self):
+        """Everything in this network a wire can end on."""
+        return [*self._children, *self._dots]
+
+    def createNetworkDot(self):
+        self._scene._mutating(f"createNetworkDot in {self.path()}")
+        dot = NetworkDot(self._scene, self, f"__netdot{len(self._dots) + 1}")
+        self._dots.append(dot)
+        self._scene._undo(f"dot in {self.path()}")
+        return dot
+
+    def networkDots(self):
+        return tuple(self._dots)
 
     def _input_entries(self):
         """(input index, source node or None, output index) for wired inputs, in order."""
@@ -259,7 +350,7 @@ class NodeBase(S.Strict):
         return self._scene._session_ids[id(self)]
 
     def type(self):
-        return NodeType(self._category, self._type)
+        return NodeType(self._category, self._type, self._library)
 
     def children(self):
         self._alive()
@@ -327,11 +418,19 @@ class NodeBase(S.Strict):
     def outputConnections(self):
         if self._parent is None:
             return ()
-        return tuple(NodeConnection(other, i, self, out) for other in self._parent._children
+        return tuple(NodeConnection(other, i, self, out) for other in self._parent._items()
                      for i, (src, out) in sorted(other._wires.items()) if src is self)
 
     def outputs(self):
-        return tuple(dict.fromkeys(c.outputNode() for c in self.outputConnections()))
+        found, todo = [], list(self.outputConnections())
+        while todo:
+            wire = todo.pop(0)
+            item = wire.outputItem()
+            if isinstance(item, NetworkDot):
+                todo += item.outputConnections()
+            elif item not in found:
+                found.append(item)
+        return tuple(found)
 
     def inputNames(self):
         count = self.type().maxNumInputs()
@@ -366,8 +465,7 @@ class NodeBase(S.Strict):
             self._wires.pop(input_index, None)
         else:
             source = item_to_become_input
-            parent = source._parent if not isinstance(source, SubnetIndirectInput) else source._parent
-            if parent is not (self._parent):
+            if source._parent is not self._parent:
                 raise S.OperationFailed("both ends of a wire must be in the same network")
             self._wires[input_index] = (source, output_index)
         self._scene._changed(self, f"wire {self.path()}")

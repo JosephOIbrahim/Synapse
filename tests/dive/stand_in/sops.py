@@ -430,5 +430,19 @@ class SopNode(N.OpNodeBase):
     def renderNode(self):
         return next((c for c in self.children() if c._render), None)
 
+    def isHardLocked(self):
+        return self._hard
+
+    def isSoftLocked(self):
+        return False
+
+    def setHardLocked(self, on):
+        """Freeze the geometry: the node keeps what it last gave, whatever is above."""
+        self._scene._mutating(f"lock {self.path()}")
+        if on:
+            self._scene._pull(self)
+        self.__dict__["_hard"] = bool(on)
+        self._scene._changed(self, f"lock {self.path()}")
+
     def managesAttribDataIds(self):
         return self._scene.world.data_ids == "shared"

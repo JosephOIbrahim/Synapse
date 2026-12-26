@@ -226,6 +226,29 @@ class Geo:
                                                    other.attribs[cls][name].id)
 
 
+@S.hou_class("hou.AttribDataId")
+class AttribDataId(S.Strict):
+    """What dataId() hands out. Equal when it is the same data."""
+
+    def __init__(self, number):
+        self._number = number
+
+    def isValid(self):
+        return True
+
+    def vexAttribDataId(self):
+        return self._number
+
+    def __eq__(self, other):
+        return isinstance(other, AttribDataId) and other._number == self._number
+
+    def __hash__(self):
+        return hash(self._number)
+
+    def __repr__(self):
+        return f"<hou.AttribDataId {self._number}>"
+
+
 # == what the code under test sees ================================================================
 @S.hou_class("hou.Attrib")
 class Attrib(S.Strict):
@@ -249,7 +272,7 @@ class Attrib(S.Strict):
         return _CLASS_TYPE[self._cls]
 
     def dataId(self):
-        return self._data.id
+        return AttribDataId(self._data.id)
 
     def geometry(self):
         return self._g
@@ -340,7 +363,7 @@ class _Group(S.Strict):
         return self._name
 
     def dataId(self):
-        return self._g._geo.groups[self._cls][self._name][1]
+        return AttribDataId(self._g._geo.groups[self._cls][self._name][1])
 
     def geometry(self):
         return self._g
@@ -537,7 +560,10 @@ class Geometry(S.Strict):
                 "vertexcount": self._geo.nvertices}[name]
 
     def topologyDataId(self):
-        return self._geo.topology_id
+        return AttribDataId(self._geo.topology_id)
+
+    def containsPrimType(self, prim_type):
+        return False                       # the stand-in makes no packed or volume primitives
 
     def boundingBox(self):
         raise S.missing("hou.Geometry", "boundingBox")

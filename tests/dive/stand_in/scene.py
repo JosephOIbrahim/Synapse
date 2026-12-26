@@ -8,7 +8,7 @@ import sys
 from . import _strict as S
 from . import catalog, lops, parms, sops
 from . import node as N
-from .geometry import (Attrib, Geo, Geometry, Point, PointGroup, Prim, PrimGroup, Vertex)
+from .geometry import (Attrib, AttribDataId, Geo, Geometry, Point, PointGroup, Prim, PrimGroup, Vertex)
 from .world import World
 
 CookError = sops.CookError
@@ -54,6 +54,8 @@ class Scene:
         self._session_ids = {}
         self._cooking = set()
         self._net_stages = {}
+        self.takes = [Take("Main", None, ())]
+        self.current_take = self.takes[0]
         self.hou = FakeHou(self)
         self.root = self._make(None, "", "Director", "root", N.OpNode)
         self.root.__dict__["_child_category"] = "Manager"
@@ -161,8 +163,16 @@ class Scene:
         node.__dict__["_python"] = run
         self._changed(node, f"cook of {node.path()}", record=False)
 
+    def add_take(self, name, parent=None, parms=(), current=False):
+        """A take holding these parameters (ParmTuples), a child of ``parent`` or of Main."""
+        take = Take(name, parent or self.takes[0], parms)
+        self.takes.append(take)
+        if current:
+            self.current_take = take
+        return take
+
     def asset(self, parent, name, type_name, build, *inputs, delayed=False, matches=True,
-              spare=None):
+              spare=None, library="/studio/hda/asset.hda"):
         """A locked digital asset. ``build(asset_node)`` makes its inside; ``spare`` gives it
         promoted parameters as name -> default."""
         with self.building():
@@ -178,7 +188,7 @@ class Scene:
                     node.setInput(i, source)
             build(node)
             node.__dict__.update(_locked_asset=True, _delayed=delayed, _synced=not delayed,
-                                 _matches=matches, _unlocked=not matches)
+                                 _matches=matches, _unlocked=not matches, _library=library)
             self._changed(node, f"create {node.path()}")
         return node
 
@@ -336,6 +346,9 @@ class Scene:
             shown = node.displayNode()
             return self._output(shown) if shown is not None else Geo()
         stale = self._stale(node)
+        if node._hard and node._cache is not None:
+            node.__dict__["_dirty"] = False
+            return node._cache
         if not (stale or force):
             if node._errors and node._cache is None:
                 raise CookError(node._errors[0])
@@ -452,6 +465,44 @@ class Scene:
         return self
 
 
+@S.hou_class("hou.Take")
+class Take(S.Strict):
+    def __init__(self, name, parent, parms):
+        self._name, self._parent, self._parms = name, parent, list(parms)
+
+    def name(self):
+        return self._name
+
+    def parent(self):
+        return self._parent
+
+    def hasParmTuple(self, parm_tuple):
+        return parm_tuple in self._parms
+
+
+class _Takes(S.Strict):
+    _hou = "hou.takes"
+
+    def __init__(self, scene):
+        self._scene = scene
+
+    def currentTake(self):
+        return self._scene.current_take
+
+    def rootTake(self):
+        return self._scene.takes[0]
+
+    def findTake(self, name):
+        return next((t for t in self._scene.takes if t.name() == name), None)
+
+    def takes(self):
+        return tuple(self._scene.takes)
+
+    def setCurrentTake(self, take):
+        self._scene._mutating("setCurrentTake")
+        self._scene.current_take = take
+
+
 # == the module the code under test imports ======================================================
 class _Undos(S.Strict):
     _hou = "hou.undos"
@@ -516,7 +567,9 @@ class FakeHou(S.Strict):
             "LopNetwork": LopNetwork, "Parm": parms.Parm, "ParmTuple": parms.ParmTuple,
             "Ramp": parms.Ramp, "Keyframe": parms.Keyframe, "StringKeyframe": parms.Keyframe,
             "BaseKeyframe": parms.Keyframe, "ParmTemplate": parms.ParmTemplate,
-            "NodeType": N.NodeType, "NodeTypeCategory": N.NodeTypeCategory,
+            "NodeType": N.NodeType, "OpNodeType": N.NodeType, "HDADefinition": N.HDADefinition,
+            "NetworkDot": N.NetworkDot, "Take": Take, "takes": _Takes(scene),
+            "AttribDataId": AttribDataId, "NodeTypeCategory": N.NodeTypeCategory,
             "NodeConnection": N.NodeConnection, "SubnetIndirectInput": N.SubnetIndirectInput,
             "Geometry": Geometry, "Attrib": Attrib, "Point": Point, "Prim": Prim,
             "Vertex": Vertex, "PointGroup": PointGroup, "PrimGroup": PrimGroup,

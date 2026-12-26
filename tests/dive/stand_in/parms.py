@@ -290,6 +290,12 @@ class Parm(S.Strict):
     def isDisabled(self):
         return self._state.disabled
 
+    def overrideTrack(self):
+        return None
+
+    def isOverrideTrackActive(self):
+        return False
+
     def isHidden(self):
         return False
 

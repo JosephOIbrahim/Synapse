@@ -226,6 +226,39 @@ def test_wires_name_the_source_output_first(scene):
     assert a.outputs() == (merge,) and merge.inputs() == (a, b)
 
 
+def test_a_dot_is_seen_through(scene):
+    g = scene.geo()
+    box = scene.node(g, "box")
+    after = scene.node(g, "null", "after")
+    with scene.building():
+        dot = g.createNetworkDot()
+        dot.setInput(box)
+        after.setInput(0, dot)
+    wire = after.inputConnections()[0]
+    assert wire.inputItem() is dot and wire.inputNode() is box
+    assert after.inputs() == (box,) and box.outputs() == (after,)
+    assert box.outputConnections()[0].outputItem() is dot
+    assert after.geometry().intrinsicValue("pointcount") == 8
+    scene.set(box, sizex=3.0)
+    assert after.needsToCook()
+
+
+def test_locks_takes_and_definitions(scene):
+    g = scene.geo()
+    assert g.isDisplayFlagSet() and scene.hou.takes.currentTake().name() == "Main"
+    box = scene.node(g, "box")
+    end = scene.node(g, "null", "end", box)
+    with scene.building():
+        end.setHardLocked(True)
+    scene.set(box, sizex=9.0)
+    assert end.geometry().points()[0].position()[0] == -0.5
+    take = scene.add_take("night", parms=[box.parmTuple("size")])
+    assert take.hasParmTuple(box.parm("sizey").tuple()) and take.parent().name() == "Main"
+    asset = scene.asset(g, "tool", "studio::tool::1.0", lambda node: None, box)
+    assert asset.type().definition().libraryFilePath().endswith(".hda")
+    assert box.type().definition() is None
+
+
 def test_a_failed_cook_reaches_everything_below(make_scene):
     for world in (World(), World(error_geometry="raise")):
         scene = make_scene(world)

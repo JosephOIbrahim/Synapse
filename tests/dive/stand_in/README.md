@@ -59,6 +59,7 @@ scene.node(g, "file", "cache", file="/cache/a.bgeo.sc")
 sim = scene.node(g, "dopimport", "sim")                     # opaque, changes with the frame
 ```
 
+Also: `net.createNetworkDot()`, `node.setHardLocked(True)`, `scene.add_take(name, parms=[...])`, `asset(..., library=path)`.
 Changing the scene from a test: use `scene.node` and `scene.set`, or wrap calls in
 `with scene.building():` (only needed inside `read_only`). Also: `set_python` (any node's cook),
 `set_error`, `set_warning`, `add_spare`, `set_frame`, `cooks`, `syncs`, `reset_counts`.
