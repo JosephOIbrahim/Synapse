@@ -3,6 +3,8 @@ import asyncio
 
 import pytest
 
+from palette_rows import load_rows
+
 from synapse.core.withheld_tools import WITHHELD
 from synapse.mcp import _tool_registry as reg
 
@@ -22,11 +24,10 @@ def test_no_list_offers_them():
     from synapse.mcp.tools import get_tools
     from synapse.panel.agent_prompts import __dict__ as prompts
     from synapse.panel.tool_bridge import get_anthropic_tools
-    from synapse.panel.tool_palette import _load_entries
     offered = {t["name"] for t in get_tools()} | {t["name"] for t in get_anthropic_tools()}
     offered |= set(mcp_tools_tops.TOOL_NAMES) | set(mcp_tools_tops.DISPATCH_KEYS)
     assert not offered & set(NAMES) and reg.PENDING_TOOL_NAMES == NAMES
-    words = mcp_tools_tops.GROUP_KNOWLEDGE + repr(prompts) + repr(_load_entries())
+    words = mcp_tools_tops.GROUP_KNOWLEDGE + repr(prompts) + repr(load_rows())
     assert not [n for n in NAMES if n in words]
 
 

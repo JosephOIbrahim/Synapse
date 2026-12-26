@@ -4,6 +4,9 @@ import re
 
 import pytest
 
+from palette_rows import load_rows
+from test_panel_faces import _HAVE_QT
+
 from synapse.panel import turn_tools as tt, worker_policy as wp
 from synapse.panel.tool_bridge import get_anthropic_tools_for_worker
 
@@ -72,6 +75,7 @@ def test_the_switch_and_the_attached_file_note(full, monkeypatch):
     assert "tops_diagnose" not in shown(full, "why did my TOP network fail?")
 
 
+@pytest.mark.skipif(not _HAVE_QT, reason="PySide unavailable")
 def test_large_and_tiny_windows_are_left_alone(full):
     from synapse.panel.claude_worker import ClaudeWorker
 
@@ -85,8 +89,7 @@ def test_large_and_tiny_windows_are_left_alone(full):
 
 
 def _rows():
-    from synapse.panel.tool_palette import _load_entries
-    return [row["send"] for row in _load_entries()]
+    return [row["send"] for row in load_rows()]
 
 
 def test_every_command_row_that_names_a_tool_shows_the_model_that_tool(full):

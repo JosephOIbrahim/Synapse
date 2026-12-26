@@ -1,6 +1,7 @@
 """5.111 "No dead ends", part A: what the panel offers either works or isn't there."""
 import pytest
 
+from palette_rows import load_rows
 from test_panel_faces import _HAVE_QT, _make_panel
 from test_prompt_panel import panel  # noqa: F401 -- the typed-line fixture
 
@@ -107,14 +108,19 @@ WALKED = {"Copernicus pixel sort", "Copernicus reaction-diffusion", "Cops Pixel 
 
 
 def test_the_fifteen_rows_the_walk_found_are_gone_and_their_neighbours_stay():
-    from synapse.panel.tool_palette import _load_entries
     palette.build_palette_entries(force_rebuild=True)
-    titles = {row["title"] for row in _load_entries()}
+    titles = {row["title"] for row in load_rows()}
     assert not titles & WALKED
     assert {"Open the render workspace", "Copernicus growth", "Copernicus noise texture", "Copernicus wet map",
             "Copernicus stylized look", "Copernicus stamp scatter", "Explain this APEX graph",
             "Trace APEX evaluation order", "How APEX rigging works", "Move a KineFX rig to APEX",
             "Find out why a TOP node failed", "Material: Glass"} <= titles
+
+
+@qt
+def test_the_rows_read_without_qt_are_the_rows_the_panel_shows():
+    from synapse.panel.tool_palette import _load_entries
+    assert load_rows() == _load_entries() and any(row["group"] == "ASK" for row in load_rows())
 
 
 def test_every_apex_recipe_is_listed_or_left_out_with_a_reason():
