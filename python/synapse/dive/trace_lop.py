@@ -1,0 +1,774 @@
+"""Which LOP sets this value on the stage, and which opinions lose.
+
+Two ways of looking are held against each other. One reads the finished value after each node,
+going up: the node where it becomes what it is now is the one that sets it. The other asks USD for
+the opinions behind the value, strongest first. When they don't agree, the answer is "can't tell".
+
+Asking an upstream LOP for its stage moves a downstream stage already in hand, so everything a
+node says is copied into a ``Seen`` before the next node is asked.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import walk
+from .facts import (CANNOT_TELL, CHANGED, CREATED, IMPORT, INSIDE, NEEDS_COOK, NOT_FOUND, OPAQUE,
+                    PARTLY, PASSED, PROVEN, UNKNOWN, WIRE, Answer, Step)
+from .trace import _answer, would_cook
+
+ATTR, REL, MATERIAL, TRANSFORM, VISIBILITY, PRIM = "attribute", "links", "material", "transform", \
+    "visibility", "prim"
+_KINDS = {"material": MATERIAL, "materials": MATERIAL, "shader": MATERIAL, "binding": MATERIAL,
+          "material binding": MATERIAL, "material:binding": MATERIAL, "transform": TRANSFORM,
+          "xform": TRANSFORM, "translate": TRANSFORM, "translation": TRANSFORM, "rotation": TRANSFORM,
+          "rotate": TRANSFORM, "scale": TRANSFORM, "position": TRANSFORM, "placement": TRANSFORM,
+          "visibility": VISIBILITY, "visible": VISIBILITY, "": PRIM, "prim": PRIM}
+_FRIENDLY = {"cd": "primvars:displayColor", "color": "inputs:color", "temperature": "inputs:colorTemperature",
+             "colortemperature": "inputs:colorTemperature", "uv": "primvars:st", "uvs": "primvars:st",
+             "texture": "inputs:texture:file", "p": "points", "n": "normals", "cone": "inputs:shaping:cone:angle"}
+# USD's names for what SOPs hold, for the way from a SOP Import into the geometry.
+_TO_SOP = {"points": "P", "normals": "N", "primvars:displayColor": "Cd", "primvars:st": "uv",
+           "primvars:displayOpacity": "Alpha", "velocities": "v", "widths": "width"}
+# needsToCook() is always True on a material library, cooked or not (measured, 22.0.508).
+_ALWAYS_DIRTY = {"materiallibrary"}
+
+
+@dataclass(frozen=True)
+class Ask:
+    """A prim and what is asked about it."""
+    prim: str
+    kind: str
+    name: str = ""                      # the property's own name, for ATTR and REL
+
+    def __str__(self) -> str:
+        return {ATTR: self.name, REL: self.name, MATERIAL: "the material", TRANSFORM: "the transform",
+                VISIBILITY: "the visibility", PRIM: "the prim"}[self.kind]
+
+
+@dataclass(frozen=True)
+class Opinion:
+    """One place that says something about the value."""
+    key: Any
+    text: str
+    file: str = ""                      # the file on disk it stands in, "" when made in the scene
+    path: str = ""                      # with the variant it sits in, as "/chair{look=red}.x"
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What one node's stage says, copied out."""
+    state: str = "read"                 # "read", "uncooked" or "failed"
+    why: str = ""
+    there: bool = False                 # the prim is on the stage and active
+    set: bool = False                   # some opinion gives the value; False: USD's own default
+    key: Any = None                     # compares equal exactly when the values are equal
+    text: str = ""
+    opinions: Tuple[Opinion, ...] = ()
+    rows: Any = field(default=None, compare=False)      # numpy, for arrays
+
+    @property
+    def read(self) -> bool:
+        return self.state == "read"
+
+    @property
+    def mark(self) -> tuple:
+        return (self.there, self.set, self.key)
+
+
+# ------------------------------------------------------------------ reading a stage
+
+
+def _key(value: Any) -> Tuple[Any, str, Any]:
+    """(something to compare, in words, numbers for an array)"""
+    import numpy as np  # noqa: PLC0415
+    from pxr import Sdf  # noqa: PLC0415
+
+    if value is None:
+        return None, "nothing", None
+    if isinstance(value, Sdf.ValueBlock):
+        return "blocked", "blocked", None
+    if isinstance(value, bool):
+        return value, "on" if value else "off", None
+    if isinstance(value, (int, float)):
+        return float(value), _num(value), None
+    if isinstance(value, (str, Sdf.Path)):
+        return str(value), str(value), None
+    if isinstance(value, Sdf.AssetPath):
+        return value.path, value.path, None
+    if type(value).__module__.endswith("Vt._vt") or type(value).__name__.endswith("Array"):
+        try:
+            rows = np.array(value)
+        except Exception:  # noqa: BLE001 -- text and tokens
+            rows = np.array([str(v) for v in value])
+        if rows.dtype.kind == "O":
+            rows = np.array([str(v) for v in value])
+        if rows.dtype.kind in "US":
+            names = sorted(set(rows.tolist()))
+            return tuple(rows.tolist()), ", ".join(names[:3]) + (" ..." if len(names) > 3 else ""), None
+        rows = rows.reshape(len(rows), -1)
+        digest = hashlib.blake2b(rows.tobytes(), digest_size=16).hexdigest()
+        return (rows.shape, digest), _range(rows), rows
+    try:
+        flat = tuple(float(x) for row in value for x in (row if hasattr(row, "__len__") else (row,)))
+        return flat, ", ".join(_num(x) for x in flat[:4]) + (" ..." if len(flat) > 4 else ""), None
+    except TypeError:
+        return repr(value), str(value), None
+
+
+def _num(x: Any) -> str:
+    text = f"{float(x):.4g}"
+    return "0" if text == "-0" else text
+
+
+def _range(rows: Any) -> str:
+    if not len(rows):
+        return "empty"
+    low, high = rows.min(axis=0), rows.max(axis=0)
+    if (low == high).all():
+        return ", ".join(_num(x) for x in low[:4]) + f" on all {len(rows):,}"
+    return ", ".join(_num(a) if a == b else f"{_num(a)} to {_num(b)}" for a, b in zip(low[:4], high[:4]))
+
+
+def _file_of(layer: Any) -> str:
+    return "" if layer.anonymous else (layer.realPath or layer.identifier)
+
+
+def _opinions(prop: Any, time: Any) -> Tuple[Opinion, ...]:
+    """The property's opinions, strongest first, leaving out specs that say nothing."""
+    from pxr import Sdf  # noqa: PLC0415
+
+    found = []
+    for spec in prop.GetPropertyStack(time):
+        if isinstance(spec, Sdf.RelationshipSpec):
+            if not spec.HasInfo("targetPaths"):
+                continue
+            targets = tuple(str(p) for p in spec.targetPathList.GetAddedOrExplicitItems())
+            key, text = targets, ", ".join(targets) or "nothing"
+        else:
+            times = spec.layer.ListTimeSamplesForPath(spec.path)
+            if times:
+                key, text = ("animated", tuple(times)), f"{len(times)} keys over time"
+            elif spec.HasInfo("default"):
+                key, text, _ = _key(spec.default)
+            else:
+                continue
+        found.append(Opinion(key, text, _file_of(spec.layer), str(spec.path)))
+    return tuple(found)
+
+
+def _transform_text(matrix: Any) -> str:
+    from pxr import Gf  # noqa: PLC0415
+
+    parts = Gf.Transform(matrix)
+    move, scale = parts.GetTranslation(), parts.GetScale()
+    turn = parts.GetRotation()
+    said = ["at " + ", ".join(_num(round(x, 6)) for x in move)]
+    if abs(turn.angle) > 1e-4:
+        said.append(f"turned {_num(turn.angle)} degrees")
+    if any(abs(x - 1) > 1e-6 for x in scale):
+        said.append("scaled " + ", ".join(_num(x) for x in scale))
+    return ", ".join(said)
+
+
+def look(stage: Any, ask: Ask, frame: float) -> Seen:
+    """Everything one question needs from a stage, copied out."""
+    from pxr import Usd, UsdGeom, UsdShade  # noqa: PLC0415
+
+    prim, time = stage.GetPrimAtPath(ask.prim), Usd.TimeCode(frame)
+    if not prim or not prim.IsActive() or not prim.IsDefined():
+        why = "" if not prim else "it is switched off (inactive)" if not prim.IsActive() else \
+            "it is only an edit on a prim that nothing defines"
+        return Seen(why=why)
+    if ask.kind == PRIM:
+        return Seen(there=True, set=True, key=str(prim.GetTypeName()),
+                    text=str(prim.GetTypeName()) or "a prim")
+    if ask.kind == TRANSFORM:
+        matrix = UsdGeom.Imageable(prim).ComputeLocalToWorldTransform(time)
+        key = tuple(round(x, 9) for row in matrix for x in row)
+        return Seen(there=True, set=True, key=key, text=_transform_text(matrix))
+    if ask.kind == VISIBILITY:
+        shown = str(UsdGeom.Imageable(prim).ComputeVisibility(time))
+        return Seen(there=True, set=True, key=shown, text="hidden" if shown == "invisible" else "visible")
+    if ask.kind == MATERIAL:
+        material, rel = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial(UsdShade.Tokens.full)
+        if not material:
+            return Seen(there=True, text="no material")
+        path = str(material.GetPath())
+        return Seen(there=True, set=True, key=(path, str(rel.GetPath()) if rel else ""), text=path,
+                    opinions=_opinions(rel, time) if rel else ())
+    if ask.kind == REL:
+        rel = prim.GetRelationship(ask.name)
+        targets = tuple(str(p) for p in rel.GetTargets()) if rel else ()
+        return Seen(there=True, set=bool(rel) and rel.HasAuthoredTargets(), key=targets,
+                    text=", ".join(targets) or "nothing", opinions=_opinions(rel, time) if rel else ())
+    attr = prim.GetAttribute(ask.name)
+    if not attr:
+        return Seen(there=True, text="not set")
+    key, text, rows = _key(attr.Get(time))
+    opinions = _opinions(attr, time)
+    blocked = bool(opinions) and opinions[0].key == "blocked"
+    if blocked:
+        text = f"blocked, so it falls back to {text}"
+    return Seen(there=True, set=bool(attr.HasAuthoredValue()) or blocked, key=("blocked", key) if blocked else key,
+                text=text, opinions=opinions, rows=rows)
+
+
+# ------------------------------------------------------------------ what was asked
+
+
+def _squash(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def parse(what: str) -> Tuple[str, str]:
+    """(prim path or "", property as typed) from "/lights/key.inputs:exposure", "/lights/key exposure",
+    "exposure on /lights/key"."""
+    found = re.search(r"/[A-Za-z_][\w/]*", what)
+    if not found:
+        return "", what.strip(" .")
+    prim, rest = found.group(0).rstrip("/"), what[found.end():]
+    if rest.startswith("."):
+        return prim, rest[1:].strip()
+    words = (what[:found.start()] + " " + rest).split()
+    return prim, " ".join(w for w in words if w.lower() not in ("on", "of", "for", "the", "at"))
+
+
+def _property(prim: Any, text: str) -> Tuple[Optional[Ask], List[str]]:
+    """The property ``text`` means on this prim, or None with the names that come close."""
+    path = str(prim.GetPath())
+    kind = _KINDS.get(text.lower())
+    if kind is not None:
+        return Ask(path, kind), []
+    names = list(prim.GetPropertyNames())
+    wanted = _squash(text)
+    for tries in ([n for n in names if n == text],
+                  [n for n in names if n == _FRIENDLY.get(wanted)],
+                  [n for n in names if _squash(n) in (wanted, "inputs" + wanted, "primvars" + wanted)],
+                  [n for n in names if _squash(n.rsplit(":", 1)[-1]) == wanted]):
+        if len(tries) == 1:
+            kind = ATTR if prim.GetAttribute(tries[0]) else REL
+            return Ask(path, kind, tries[0]), []
+        if tries:
+            return None, tries
+    return None, [n for n in names if wanted and wanted in _squash(n)][:8]
+
+
+def settle(stage: Any, what: str) -> Tuple[Optional[Ask], List[str]]:
+    """(what to follow, remarks). Without a prim, the one prim on the stage that has it."""
+    path, text = parse(what)
+    if path:
+        prim = stage.GetPrimAtPath(path)
+        if not prim:
+            return None, []
+        ask, close = _property(prim, text)
+        if ask is None and prim.GetTypeName() == "Material":    # the value sits on a shader inside
+            hits = [a for a in (_property(p, text)[0] for p in stage.Traverse()
+                                if str(p.GetPath()).startswith(path + "/")) if a]
+            if len(hits) == 1:
+                return hits[0], [f"{hits[0].name} is on {hits[0].prim}."]
+            close = close or [f"{a.prim}.{a.name}" for a in hits]
+        if ask is None:
+            return None, [f"{path} has no property {text}." + (f" Close: {', '.join(close)}." if close else "")]
+        return ask, []
+    if not text or _KINDS.get(text.lower()) is not None:
+        return None, ["Which prim? Give its path, as /lights/key."]
+    hits = []
+    for prim in stage.Traverse():
+        ask, _ = _property(prim, text)
+        if ask is not None and ask.kind in (ATTR, REL):
+            hits.append(ask)
+    if len(hits) == 1:
+        return hits[0], [f"Only {hits[0].prim} has {hits[0].name}."]
+    if hits:
+        some = ", ".join(a.prim for a in hits[:6])
+        return None, [f"{len(hits)} prims have {text}: {some}{' ...' if len(hits) > 6 else ''}. Which one?"]
+    return None, [f"No prim on the stage has {text}."]
+
+
+# ------------------------------------------------------------------ the way up
+
+
+@dataclass
+class Trail:
+    steps: List[Step] = field(default_factory=list)     # nearest first while it is built
+    loses: List[Step] = field(default_factory=list)
+    passed: int = 0
+    whole: bool = True
+    setter: str = ""                                    # the node that sets the value as it is
+
+
+class LopTrace:
+    def __init__(self, meter: walk.Meter, hou: Any):
+        self.meter, self.hou = meter, hou
+        self.frame = float(walk.ask(hou, "frame", 1.0))
+        self.notes: List[str] = []
+        self._seen: Dict[tuple, Seen] = {}
+        self._cooks: Dict[str, tuple] = {}
+
+    # -- reading ---------------------------------------------------------------------------------
+    def current(self, node: Any, asked_by_clean: bool = False) -> bool:
+        if self.meter.budget.cook or walk.cooked(node):
+            return True
+        if walk.type_name(node) not in _ALWAYS_DIRTY:
+            return False
+        return asked_by_clean or any(walk.cooked(f.node) for f in walk.readers(node))
+
+    def stage(self, node: Any, output: int) -> Any:
+        """The node's stage now. Only good until another node is asked for its own."""
+        self._cooks.setdefault(node.path(), (node, walk.ask(node, "cookCount", 0) or 0))
+        return node.stage(output_index=output) if output else node.stage()
+
+    def see(self, node: Any, output: int, ask: Ask, below_clean: bool = False) -> Seen:
+        key = (node.path(), output, ask)
+        if key not in self._seen:
+            self.meter.look(node)
+            if not self.current(node, below_clean):
+                self._seen[key] = Seen("uncooked", "Houdini would have to cook it first")
+            else:
+                try:
+                    stage = self.stage(node, output)
+                    seen = look(stage, ask, self.frame) if stage is not None else \
+                        Seen("failed", "it gives no stage, which is what a node with an error does")
+                    if seen.rows is not None:
+                        self.meter.values(int(seen.rows.size))
+                except walk.OverBudget:
+                    raise
+                except Exception as error:  # noqa: BLE001 -- hou and pxr errors alike
+                    said = str(error).strip().splitlines() or [type(error).__name__]
+                    seen = Seen("failed", f"it has an error: {said[0][:160]}")
+                self._seen[key] = seen
+        return self._seen[key]
+
+    def recooked(self) -> List[str]:
+        return sorted(p for p, (n, was) in self._cooks.items() if (walk.ask(n, "cookCount", 0) or 0) > was)
+
+    # -- following --------------------------------------------------------------------------------
+    def follow(self, node: Any, output: int, ask: Ask) -> Trail:
+        trail, via, seen = Trail(), WIRE, set()
+        while True:
+            key = (node.path(), output)
+            if key in seen:
+                self.meter.skip(node.path(), "the links lead back to it")
+                trail.whole = False
+                return trail
+            seen.add(key)
+            shown = len(trail.steps)
+            try:
+                go = self._node(node, output, ask, trail, via)
+            except walk.OverBudget as limit:
+                self.meter.skip(node.path(), f"stopped here: {limit}")
+                self._add(trail, node, None, CANNOT_TELL, f"The question reached its limit here: {limit}.", via)
+                trail.whole = False
+                return trail
+            if go is None:
+                return trail
+            node, output, hop = go
+            if len(trail.steps) > shown:        # the way in is told on the next step shown
+                via = WIRE
+            via = hop if hop != WIRE else via
+
+    def _add(self, trail, node, here: Optional[Seen], did, proof, via, before="", setting="", front=False) -> Step:
+        step = Step(path=node.path(), type=walk.type_name(node), label=walk.label(node), did=did, proof=proof,
+                    value=here.text if here else "", before=before, via=via, setting=setting,
+                    locked=walk.locked(node))
+        trail.steps.append(step)
+        if not trail.setter and (did in (CREATED, CHANGED, OPAQUE) or front):
+            trail.setter = step.path
+        return step
+
+    def _stop(self, trail, node, here, why, via, did=CANNOT_TELL) -> None:
+        self.meter.skip(node.path(), why)
+        self._add(trail, node, here, did, why[0].upper() + why[1:] + ".", via)
+        trail.whole = False
+
+    def _node(self, node, output, ask, trail, via):
+        """What one node did. Gives the next (node, output, how) or None at the end."""
+        here = self.see(node, output, ask, below_clean=True)
+        if not here.read:
+            return self._stop(trail, node, None, f"it couldn't be read: {here.why}", via)
+        if not here.there:
+            return self._stop(trail, node, here, f"{ask.prim} is not on its stage", via)
+        feeds = [f for f in walk.inputs(node) if f.node is not None]
+        name = walk.type_name(node)
+        if walk.bypassed(node):
+            feeds = feeds[:1]
+        elif name == "fetch":
+            links, missing = walk.imports(node)
+            if len(links) == 1 and not missing:
+                target = links[0].node
+                if self.see(target, 0, ask, True).mark == here.mark:
+                    trail.passed += 1
+                    return target, 0, IMPORT
+            return self._stop(trail, node, here, "what it fetches couldn't be followed", via)
+        elif name == "switch":
+            return self._switch(node, here, ask, feeds, trail, via)
+        elif name == "merge" and len(feeds) > 1:
+            return self._merge(node, here, ask, feeds, trail, via)
+        elif walk.is_container(node, self.hou) and not walk.block_kind(node):
+            inner = walk.result(node, output, self.hou)
+            inside = self.see(inner.node, inner.output, ask, True) if inner.node is not None else None
+            if inside is not None and inside.read and inside.mark == here.mark:
+                return inner.node, inner.output, INSIDE
+            why = inner.why or (inside.why if inside and not inside.read else "") or \
+                "its inner result is not what comes out of it"
+            self.notes.append(f"The inside of {node.path()} couldn't be followed: {why}.")
+        return self._plain(node, here, ask, feeds, trail, via)
+
+    # -- an ordinary node ---------------------------------------------------------------------------
+    def _plain(self, node, here: Seen, ask: Ask, feeds, trail: Trail, via):
+        outs = [(f, self.see(f.node, f.output, ask, True)) for f in feeds]
+        for feed, seen in outs:
+            if not seen.read:
+                self.meter.skip(feed.node.path(), seen.why)
+        main = next(((f, s) for f, s in outs if f.index == 0), None)
+        if main is None or main[0] is None:
+            others = [(f, s) for f, s in outs if s.read and s.there and s.mark == here.mark]
+            if others:
+                return self._stop(trail, node, here, "it is only on a side input, and how it got here "
+                                                     "can't be told", via)
+            return self._sets(node, here, Seen(), ask, trail, via, None)
+        feed, above = main
+        if not above.read:
+            return self._stop(trail, node, here, f"input {feed.index + 1} couldn't be read: {above.why}", via)
+        if above.mark == here.mark:
+            self._silent(node, here, above, ask, trail, via)
+            return feed.node, feed.output, WIRE
+        brought = [f for f, s in outs if f.index and s.read and s.mark == here.mark and s.set]
+        if len(brought) == 1 and not (above.there and above.set):
+            trail.passed += 1
+            return brought[0].node, brought[0].output, WIRE
+        if brought:
+            return self._stop(trail, node, here, "the value is also on another input, and which one won "
+                                                 "can't be told", via)
+        return self._sets(node, here, above, ask, trail, via, feed)
+
+    def _sets(self, node, here, above, ask, trail, via, feed):
+        """The value is different after this node than before it: this node is why."""
+        if ask.kind == ATTR and here.opinions and not self._agree(here):
+            return self._stop(trail, node, here, "the finished value and USD's strongest opinion don't "
+                                                 "agree here", via)
+        sop = self._from_sops(node, here, ask)
+        if sop is not None and not (above.there and above.set):
+            steps, whole, proof = sop
+            self._add(trail, node, here, PASSED if steps else CREATED, proof, via, front=True)
+            trail.steps += steps[::-1]
+            trail.whole = trail.whole and whole
+            return None
+        fresh = not above.there or (not above.set and ask.kind not in (TRANSFORM, VISIBILITY))
+        top = here.opinions[0] if here.opinions else None
+        new = top is not None and top not in above.opinions
+        if not above.there:
+            proof = f"{ask.prim} is on the stage after this node and not before it."
+        elif not here.set:
+            proof = f"{_cap(ask)} had a value before this node and has none after it."
+        elif fresh:
+            proof = f"{_cap(ask)} is set after this node and not before it."
+        else:
+            proof = f"{_cap(ask)} was read before and after this node, and it differs."
+        if new and top.file:
+            proof += f" The opinion stands in the file {top.file}."
+            self.notes.append("What wrote the value into the file is not in this scene.")
+        variant = re.search(r"\{(\w+)=(\w*)\}", top.path) if new else None
+        if variant:
+            proof += f" It sits in the {variant.group(1)} variant {variant.group(2)}, which is picked here."
+        kind_here = here.key[0] if isinstance(here.key, tuple) and here.key else None
+        if kind_here == "blocked":
+            proof += " This node blocks the value."
+        if walk.block_kind(node):
+            self._add(trail, node, here, OPAQUE, proof + " It is a loop, taken as one step.", via, before=above.text)
+        else:
+            self._add(trail, node, here, CREATED if fresh else CHANGED, proof, via,
+                      before=above.text if not fresh else "", setting=self._setting(node, here, ask))
+        if fresh or feed is None:
+            return None
+        return feed.node, feed.output, WIRE
+
+    @staticmethod
+    def _agree(here: Seen) -> bool:
+        top = here.opinions[0].key
+        if isinstance(top, tuple) and top and top[0] == "animated":
+            return True
+        if top == "blocked":
+            return isinstance(here.key, tuple) and bool(here.key) and here.key[0] == "blocked"
+        return top == here.key
+
+    def _silent(self, node, here, above, ask, trail, via) -> None:
+        """The value is the same before and after. The node may still have written it."""
+        now, was = here.opinions, above.opinions
+        setting = self._setting(node, here, ask)
+        on_top = len(now) > len(was) and now[1:] == was
+        rewrites = setting and not on_top and self._targets(node, ask)
+        if on_top or rewrites:
+            self._add(trail, node, here, PASSED, "It writes the same value again, over the one that comes "
+                      "in. This is the one to change.", via, setting=setting, front=True)
+            return
+        trail.passed += 1
+        if len(now) > len(was):
+            fresh = [o for o in now if o not in was]
+            if fresh:
+                trail.loses.append(Step(node.path(), walk.type_name(node), walk.label(node), CREATED,
+                                        "It adds this opinion, and a stronger one wins.", value=fresh[0].text,
+                                        setting="", locked=walk.locked(node)))
+        elif walk.type_name(node) in ("pythonscript", "attribwrangle") and ask.kind in (ATTR, MATERIAL) \
+                and self._targets(node, ask):
+            self.notes.append(f"{node.path()} also edits {ask.prim} with code. If it writes the same value, "
+                              "that can't be seen.")
+
+    def _targets(self, node, ask) -> bool:
+        """Whether the node says this prim is one it edits."""
+        if str(walk.ask(node.parm("primpath"), "evalAsString", "")) == ask.prim:
+            return True
+        return any(str(p) == ask.prim for p in walk.ask(node, "lastModifiedPrims", ()) or ())
+
+    # -- several inputs ----------------------------------------------------------------------------------
+    def _switch(self, node, here, ask, feeds, trail, via):
+        outs = [(f, self.see(f.node, f.output, ask, True)) for f in feeds]
+        choice = walk.chosen_input(node)
+        like = [f for f, s in outs if s.read and s.mark == here.mark and s.opinions == here.opinions]
+        if choice is not None and choice.index is not None:
+            pick = next((f for f in like if f.index == choice.index), None)
+        else:
+            pick = like[0] if len(like) == 1 and all(s.read for _, s in outs) else None
+        if pick is None:
+            return self._stop(trail, node, here, "which input it takes can't be told from the values", via)
+        trail.passed += 1
+        return pick.node, pick.output, WIRE
+
+    def _merge(self, node, here, ask, feeds, trail, via):
+        outs = [(f, self.see(f.node, f.output, ask, True)) for f in feeds]
+        for feed, seen in outs:
+            if not seen.read:
+                self.meter.skip(feed.node.path(), seen.why)
+        if any(not s.read for _, s in outs):
+            return self._stop(trail, node, here, "one of its inputs couldn't be read", via)
+        having = [(f, s) for f, s in outs if s.there and (s.set or ask.kind == ATTR and not here.set)]
+        like = [(f, s) for f, s in having if s.mark == here.mark]
+        if not like:
+            return self._stop(trail, node, here, "what it joins doesn't give this value on any one input", via)
+        if len(having) == 1:
+            trail.passed += 1
+            return like[0][0].node, like[0][0].output, WIRE
+        found = [self.follow(f.node, f.output, ask) for f, _ in like]
+        first = found[0]
+        if any(t.setter != first.setter or not t.setter for t in found):
+            some = " and ".join(sorted({t.setter or "one that couldn't be told" for t in found}))
+            return self._stop(trail, node, here, "more than one branch sets this same value, and which one "
+                                                 f"wins can't be told: {some}", via)
+        chain = {s.path for t in found for s in t.steps}
+        for feed, seen in having:
+            if seen.mark == here.mark:
+                continue
+            other = self.follow(feed.node, feed.output, ask)
+            loser = next((s for s in other.steps if s.path == other.setter), None)
+            if loser is not None and loser.path not in chain:
+                trail.loses.append(loser)
+        self._add(trail, node, here, PASSED, f"{len(having)} branches have {ask}, and the one through "
+                  f"input {like[0][0].index + 1} wins.", via)
+        trail.steps += first.steps
+        trail.loses += first.loses
+        trail.passed += first.passed
+        trail.whole = trail.whole and first.whole
+        trail.setter = first.setter
+        return None
+
+    # -- into the geometry -----------------------------------------------------------------------------------
+    def _from_sops(self, node, here: Seen, ask: Ask):
+        """(steps in the SOPs origin first, whether they reach it, proof) for a value a SOP Import
+        brought in, or None when it isn't one."""
+        if walk.type_name(node) != "sopimport" or ask.kind != ATTR or here.rows is None:
+            return None
+        links, _missing = walk.imports(node)
+        name = _TO_SOP.get(ask.name) or (ask.name.split(":", 1)[1] if ask.name.startswith("primvars:") else "")
+        if not links or not name:
+            return None
+        from . import trace_sop, trace_values as tv  # noqa: PLC0415
+
+        target = links[0].node
+        if walk.category(target) == "Object":
+            inner = walk.result(target, 0, self.hou)
+            if inner.node is None:
+                return None
+            target = inner.node
+        reader = tv.Reader(self.meter, self.hou, self.meter.budget.cook)
+        for cls in tv.CLASSES:
+            want = tv.Want(name, cls)
+            out = reader.out(target, 0, want)
+            if not out.read:
+                self.meter.skip(target.path(), out.why)
+                return [], False, f"It brings in the geometry of {target.path()}, which couldn't be read."
+            if out.carries and not out.values.text and _drawn(here.rows, out.values.rows):
+                engine = trace_sop.SopTrace(reader, self.meter, self.hou)
+                trail = engine.follow(target, 0, want)
+                self.notes += engine.notes
+                steps = trail.steps
+                if steps:
+                    steps = steps[:-1] + [trace_sop._with(steps[-1], via=IMPORT)]
+                return steps, trail.whole, f"It brings in the geometry of {target.path()}, and the values " \
+                                           f"are the {name} there."
+        self.meter.skip(target.path(), f"its {name} is not what came into the stage")
+        return [], False, f"It brings in the geometry of {target.path()}, and no {name} there has these values."
+
+    # -- settings ---------------------------------------------------------------------------------------------
+    def _setting(self, node, here: Seen, ask: Ask) -> str:
+        """The parameter that holds the value, when its number is the value on the stage."""
+        if walk.bypassed(node) or not here.set:
+            return ""
+        if ask.kind == MATERIAL:
+            hits = []
+            for i in range(1, 1 + int(walk.ask(node.parm("nummaterials"), "eval", 0) or 0)):
+                parm = node.parm(f"matspecpath{i}")
+                if parm is not None and str(walk.ask(parm, "evalAsString", "")) == here.text:
+                    hits.append(parm)
+            return walk.holder(hits[0]).parm.path() if len(hits) == 1 else ""
+        if ask.kind != ATTR:
+            return ""
+        from .trace_sop import _held_by  # noqa: PLC0415
+
+        for group in walk.ask(node, "parmTuples", ()) or ():
+            if not _names_property(group.name(), ask.name, self.hou):
+                continue
+            control = next((p for p in walk.ask(node, "parms", ()) or ()
+                            if p.name().startswith(group.name().rsplit("_", 1)[0] + "_control")), None)
+            if control is not None and str(walk.ask(control, "evalAsString", "set")) not in ("set", "setexisting"):
+                continue
+            parms = list(group)
+            typed = tuple(walk.ask(p, "eval") for p in parms)
+            if any(v is None for v in typed):
+                continue
+            now = here.key if isinstance(here.key, tuple) else (here.key,)
+            if len(now) == len(typed) and all(_close(a, b) for a, b in zip(now, typed)):
+                return _held_by(parms, group)
+        return ""
+
+
+def _close(a: Any, b: Any) -> bool:
+    if isinstance(a, str) or isinstance(b, str):
+        return str(a) == str(b)
+    try:
+        return abs(float(a) - float(b)) <= 1e-6 * max(1.0, abs(float(a)))
+    except (TypeError, ValueError):
+        return False
+
+
+def _names_property(parm: str, prop: str, hou: Any) -> bool:
+    """Whether a parameter stands for a USD property: xn__inputsexposure_vya is inputs:exposure."""
+    if parm == prop:
+        return True
+    if not parm.startswith("xn__") or "_control_" in parm:
+        return False
+    decoded = walk.ask(getattr(hou, "text", None), "decodeParm", None, parm)
+    if decoded and decoded != parm:
+        return decoded == prop
+    return parm[4:].rsplit("_", 1)[0] == re.sub(r"\W", "", prop)
+
+
+def _drawn(usd_rows: Any, sop_rows: Any) -> bool:
+    """Whether every value on the stage is one the geometry holds."""
+    import numpy as np  # noqa: PLC0415
+
+    if usd_rows.shape[1] != sop_rows.shape[1] or not len(usd_rows):
+        return False
+    if usd_rows.shape == sop_rows.shape and np.array_equal(usd_rows, sop_rows):
+        return True
+    there = {r.tobytes() for r in np.unique(np.ascontiguousarray(sop_rows, np.float32), axis=0)}
+    return all(r.tobytes() in there for r in np.unique(np.ascontiguousarray(usd_rows, np.float32), axis=0))
+
+
+def _cap(ask: Ask) -> str:
+    text = str(ask)
+    return text[0].upper() + text[1:] if text.startswith("the ") else text
+
+
+# ------------------------------------------------------------------ the question
+
+
+def trace(node: Any, what: str, meter: walk.Meter, hou: Any) -> Answer:
+    if walk.category(node) != "Lop":
+        shown = walk.ask(node, "displayNode")
+        if shown is None:
+            return _answer(meter, hou, f"{what} on {node.path()}", node.path(), NOT_FOUND,
+                           notes=[f"{node.path()} has no node with the display flag."])
+        node = shown
+    asked = f"{what} on {node.path()}"
+    engine = LopTrace(meter, hou)
+    if not engine.current(node):
+        return _answer(meter, hou, asked, node.path(), NEEDS_COOK, would_cook=would_cook(node, meter))
+    try:
+        stage = engine.stage(node, 0)
+        if stage is None:
+            raise RuntimeError("it gives no stage")
+        ask, notes = settle(stage, what)
+    except Exception as error:  # noqa: BLE001
+        meter.skip(node.path(), f"its stage couldn't be read: {error}")
+        return _answer(meter, hou, asked, node.path(), UNKNOWN)
+    if ask is None:
+        path, _ = parse(what)
+        lost = _gone(engine, node, Ask(path, PRIM)) if path and not notes else []
+        state = NOT_FOUND if path or not notes or notes[0].startswith("No prim") else UNKNOWN
+        return _answer(meter, hou, asked, node.path(), state, notes=notes + lost)
+    try:
+        here = engine.see(node, 0, ask)
+        if here.read and not here.there:
+            return _answer(meter, hou, asked, node.path(), NOT_FOUND,
+                           notes=notes + [f"{ask.prim}: {here.why or 'it is not on the stage'}."]
+                           + _gone(engine, node, Ask(ask.prim, PRIM)))
+        if here.read and not here.set and not here.opinions:
+            earlier = _gone(engine, node, ask)
+            if not earlier:
+                return _answer(meter, hou, asked, node.path(), NOT_FOUND, notes=notes + [
+                    f"No node sets {ask} on {ask.prim}. It reads {here.text}"
+                    + (", which is USD's default." if ask.kind == ATTR else ".")])
+    except walk.OverBudget as limit:
+        meter.skip(node.path(), f"stopped here: {limit}")
+        return _answer(meter, hou, asked, node.path(), UNKNOWN, notes=notes)
+    trail = engine.follow(node, 0, ask)
+    notes += engine.notes
+    if ask.kind == TRANSFORM:
+        notes.append("This is where the prim ends up in the world, so a move of a parent counts too.")
+    if walk.time_dependent(node):
+        notes.append("The stage changes over time. This answer is for this frame.")
+    again = [] if meter.budget.cook else engine.recooked()
+    if again:
+        notes.append(f"Houdini worked out {again[0]} again to read it, though it had called it current.")
+    steps = trail.steps[::-1]
+    loses = _losing(here, steps, trail)
+    told = [s for s in steps if s.did != CANNOT_TELL]
+    state = PROVEN if trail.whole and told else PARTLY if any(
+        s.did in (CREATED, CHANGED, OPAQUE) or s.path == trail.setter for s in told) else UNKNOWN
+    return _answer(meter, hou, asked, node.path(), state, steps, trail.passed, notes, loses)
+
+
+def _losing(here: Seen, steps: List[Step], trail: Trail) -> List[Step]:
+    """Opinions still there that don't win: earlier steps whose value USD still lists below the
+    strongest, and the ones met on the way that never won."""
+    weaker = [o.text for o in here.opinions[1:]]
+    found = list(trail.loses)
+    for step in steps:
+        if step.did in (CREATED, CHANGED) and step.path != trail.setter and step.value in weaker:
+            weaker.remove(step.value)
+            found.append(step)
+    known, out = set(), []
+    for step in found:
+        if step.path not in known and step.path != trail.setter:
+            known.add(step.path)
+            out.append(step)
+    return out
+
+
+def _gone(engine: LopTrace, node: Any, ask: Ask) -> List[str]:
+    """Where something that isn't there now was last there."""
+    below = node
+    for _ in range(500):
+        feeds = [f for f in walk.inputs(below) if f.node is not None]
+        for feed in feeds:
+            seen = engine.see(feed.node, feed.output, ask, True)
+            if seen.read and seen.there and seen.set:
+                what = ask.prim if ask.kind == PRIM else f"{ask} on {ask.prim}"
+                return [f"{feed.node.path()} still has {what}. It is gone after {below.path()}."]
+        if not feeds:
+            return []
+        below = feeds[0].node
+    return []
