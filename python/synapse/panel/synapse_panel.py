@@ -4771,13 +4771,16 @@ class SynapsePanel(QtWidgets.QWidget):
         """File > Open / New: keep this chat in its own scene and load the new
         scene's conversation. A turn in flight would land its answer in
         whichever scene is pinned when it ends, so the rebind waits for it."""
+        from synapse.server import session_store as _session_store
+        old = getattr(self, "_conversation_path", None)
+        new = _session_store.conversation_path()
+        render = getattr(self, "_prompt_render", None)
+        if render is not None and not _session_store.same_store(old, new):
+            render.chat_changed()       # before the wait: a yes in this scene must not start it
         if getattr(self, "_worker", None) is not None:
             self._conversation_rebind_pending = True
             return
         self._conversation_rebind_pending = False
-        from synapse.server import session_store as _session_store
-        old = getattr(self, "_conversation_path", None)
-        new = _session_store.conversation_path()
         if _session_store.same_store(old, new):
             return
         if old:
@@ -4786,8 +4789,6 @@ class SynapsePanel(QtWidgets.QWidget):
         _remember_look(None)        # it was about the other scene's picture
         self._render_check_latest, self._lines_to_keep = None, []       # and so is a check still running
         self._parked_exposure_hold = False
-        if getattr(self, "_prompt_render", None) is not None:
-            self._prompt_render.chat_changed()      # a yes in this scene's chat must not start it
         messages, scope = _session_store.load_conversation_scoped(path=new)
         from synapse.core.tool_results import cap_history as _cap_history
         self._messages = _cap_history(messages)

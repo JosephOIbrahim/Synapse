@@ -160,7 +160,7 @@ def _another_scene(chat, tmp_path, monkeypatch):
     chat._rebind_conversation()
 
 
-@pytest.mark.parametrize("swap", ["new", "restore", "scene", "new, then status"])
+@pytest.mark.parametrize("swap", ["new", "restore", "scene", "scene while a task runs", "new, then status", "new, then a refused render, then status"])
 def test_a_render_prepared_for_another_chat_asks_nothing_here(chat, farm, swap, tmp_path, monkeypatch):  # noqa: F811
     """The service answers "preparing" and is done later. A yes in this chat must not start it."""
     chat._new_conversation()                        # so there is one to restore
@@ -175,16 +175,27 @@ def test_a_render_prepared_for_another_chat_asks_nothing_here(chat, farm, swap, 
     farm.answer = answer
     chat._send("render this")
     chat._send("yes")
-    if swap == "scene":
+    if swap.startswith("scene"):
+        chat._worker = Worker() if "task" in swap else None
         _another_scene(chat, tmp_path, monkeypatch)
     else:
         chat._restore_previous_session() if swap == "restore" else chat._new_conversation()
-    if "," in swap:
-        chat._send("render status")
+    if "refused" in swap:
+        farm.unsaved, preparing = True, farm.job
+        chat._send("render this")
+        chat._send("yes")
+        assert "not prepared" in chat.said[-1]
+        farm.job = preparing
     farm.job = record(farm.job["request_id"], "prepared", 3)
+    if "status" in swap:
+        chat._send("render status")
+        chat._prompt_render._prepared()
     chat._prompt_render._look()
     chat._prompt_render._look()
-    assert "Type \u201cstart the render\u201d when you want it." in chat.said[-1]
+    if chat._worker is not None:
+        chat._worker = None
+        chat._rebind_conversation()
+    assert any("Type \u201cstart the render\u201d when you want it." in line for line in chat.said[-2:])
     from synapse.panel import prompt_drive
     assert prompt_drive.talk(chat).waiting is None and ran(farm) == ["prepare"]
     chat._send("start the render")                  # asked for in words, it is still there
