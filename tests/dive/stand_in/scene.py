@@ -195,7 +195,7 @@ class Scene:
 
     def add_spare(self, node, name, default):
         kind = {str: "String", bool: "Toggle", int: "Int"}.get(type(default), "Float")
-        spec = {"name": name, "type": kind, "label": name.title(), "default": default}
+        spec = {"name": name, "type": kind, "label": name.title(), "default": default, "spare": True}
         node._parms[name] = parms.State(name, spec, 0, parms.template_default(spec, 0))
 
     def add_file(self, path, geo):

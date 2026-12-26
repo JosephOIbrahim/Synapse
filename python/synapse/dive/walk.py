@@ -26,6 +26,7 @@ What is inside
     is_container(node)          a subnet or asset that makes its result with nodes inside it
     children(node, hou)         its nodes, the unloaded ones loaded first
     result(node, output, hou)   Result: the inner node that makes output N, or why that's unclear
+    made_result(node, hou)      the way back out: the containers this node makes a result of
     locked(node)                inside a locked asset: can be seen, not edited
 
 Places taken as one step
@@ -38,6 +39,9 @@ State
     bypassed(node)              its bypass flag
     time_dependent(node)        changes over frames
     chosen_input(node)          Choice: the input a switch's parameter picks. Confirm it with data
+    is_added(parm)              a slider somebody added to the node
+    entry_off(parm)             the toggle that turns this parameter's entry off, or None
+    works_alone(parm)           its value needs nothing but the frame, so reading it cooks nothing
     disk(node)                  Disk: whether it plays a file and leaves what is wired in alone
     parms_at(node, path)        the setting, or the parts of it, that a path names
     holder(parm)                Held: the parameter that really holds the value, through channel
@@ -438,6 +442,18 @@ def result(node: Any, output: int = 0, hou=None) -> Result:
     return Result(hits[0])
 
 
+def made_result(node: Any, hou=None) -> List[Tuple[Any, int]]:
+    """[(container, output)] when ``node`` is what a subnet, an asset or an object gives out: there its
+    data goes on, though no wire says so."""
+    home = ask(node, "parent")
+    if home is None or category(home) not in ("Sop", "Lop", "Object") or \
+            category(home) == "Object" and category(node) != "Sop":
+        return []
+    output = int(ask(node.parm("outputidx"), "eval", 0) or 0) if type_name(node) == "output" else 0
+    made = result(home, output if category(home) != "Object" else 0, hou)
+    return [(home, output)] if made.node is not None and any(same(n, node) for n in (made.node, *made.others)) else []
+
+
 # ------------------------------------------------------------------ loops, compiled blocks, simulations
 
 
@@ -597,10 +613,65 @@ def titled(parm: Any) -> str:
     return str(ask(ask(parm, "parmTemplate"), "label", "") or ask(parm, "name", ""))
 
 
+def is_added(parm: Any) -> bool:
+    """A slider somebody added. Houdini made the node without it, so only what reads it can use it, or a
+    renderer that knows its name."""
+    return ask(parm, "isSpare", False) is True
+
+
+def entry_off(parm: Any) -> Any:
+    """The toggle "enable2" when it is off and ``parm`` belongs to the same entry, as objpath2. Else None."""
+    number = re.search(r"\d+$", ask(parm, "name", "") or "")
+    toggle = ask(ask(parm, "node"), "parm", None, f"enable{number.group()}") if number else None
+    if toggle is None or toggle.path() == parm.path():
+        return None
+    value = ask(toggle, "eval")
+    return toggle if value is not None and not value else None
+
+
+_OWN_VARIABLE = re.compile(r"\$(?:F|FF|T|FPS|FSTART|FEND|RFSTART|RFEND|NFRAMES|PI|E)\b")
+_OWN_TIME = re.compile(r"\bhou\.(?:frame|intFrame|time|fps)\(\s*\)")
+_OWN_WORDS = {"abs", "ceil", "floor", "round", "rint", "trunc", "int", "float", "frac", "min", "max", "clamp", "fit", "fit01",
+              "fit10", "fit11", "pow", "sqrt", "exp", "log", "sin", "cos", "tan", "sign", "rand", "if", "else", "and",
+              "or", "not", "return",
+              # how a value goes from one key to the next
+              "bezier", "linear", "qlinear", "cubic", "constant", "spline", "ease", "easein", "easeout", "easep",
+              "easeinp", "easeoutp", "quintic", "match", "matchin", "matchout", "vmatch", "vmatchin", "vmatchout"}
+_ONE_READ = re.compile(r"""\bch[sif]?\(\s*(["'])([^"'`$]+)\1\s*\)""")
+
+
+def works_alone(parm: Any, follow: bool = True, deep: int = 8) -> bool:
+    """Whether the parameter's value is typed, keyed, or worked out from numbers and the frame alone.
+    Reading it then cooks nothing, and nothing upstream can be behind it. ``follow``: it may read
+    other parameters of that kind too."""
+    if deep < 1 or ask(parm, "overrideTrack") is not None or ask(parm, "isOverrideTrackActive", False):
+        return False
+    keys = ask(parm, "keyframes")
+    if keys is None:
+        return False
+    if not keys:
+        text = ask(parm, "unexpandedString", "")
+        return not (isinstance(text, str) and "`" in text)
+    for key in keys:
+        if not ask(key, "isExpressionSet", False):
+            continue
+        text = str(ask(key, "expression", "") or "")
+        for _quote, path in _ONE_READ.findall(text):
+            others = parms_at(ask(parm, "node"), path) if follow else []
+            if not others or not all(works_alone(p, True, deep - 1) for p in others):
+                return False
+        rest = _OWN_VARIABLE.sub(" ", _OWN_TIME.sub(" ", _ONE_READ.sub(" ", text)))
+        rest = re.sub(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?!\w)", " ", rest)
+        if not text.strip() or not set(re.findall(r"[A-Za-z_]\w*", rest)) <= _OWN_WORDS or \
+                re.search(r"[^\w\s+\-*/%^()<>=!&|,?:;{}]|\d", re.sub(r"[A-Za-z_]\w*", " ", rest)):
+            return False
+    return True
+
+
 def chosen_input(node: Any) -> Optional[Choice]:
     """For a switch, the input its parameter picks; None for any other node. A parameter driven
-    by an expression is worked out only when the switch is already cooked, because the
-    expression could cook other nodes."""
+    by an expression is worked out only when the switch is already cooked or the expression needs
+    nothing but the frame, because any other could cook nodes."""
     if type_name(node) == "switchif":
         return Choice(None, why="its tests decide, and they are not read here")
     if type_name(node) != "switch" or category(node) not in ("Sop", "Lop"):
@@ -609,7 +680,7 @@ def chosen_input(node: Any) -> Optional[Choice]:
     by_name = node.parm("chooseinputbyname")
     if parm is None or (by_name is not None and str(ask(by_name, "evalAsString", "off")) not in ("off", "0")):
         return Choice(None, why="it picks its input by name")
-    if holder(parm).driven and not cooked(node):
+    if holder(parm).driven and not cooked(node) and not works_alone(parm):
         return Choice(None, parm.path(), "an expression picks the input, and it has not cooked")
     try:
         index = int(parm.eval())

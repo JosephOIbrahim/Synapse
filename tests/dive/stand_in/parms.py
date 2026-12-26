@@ -306,6 +306,9 @@ class Parm(S.Strict):
     def isDisabled(self):
         return self._state.disabled
 
+    def isSpare(self):
+        return bool(self._state.spec.get("spare"))
+
     def overrideTrack(self):
         return None
 

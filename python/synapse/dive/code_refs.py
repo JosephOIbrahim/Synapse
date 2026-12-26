@@ -95,6 +95,12 @@ def pieces(text: str) -> List[str]:
     return re.findall(r"`([^`]*)`", text)
 
 
+def only_in_a_comment(reader: Any, parm: Any) -> bool:
+    """Houdini lists ``reader`` as a follower of ``parm``, but its text names it in a comment alone."""
+    texts = [(t.text, read(t.text, t.language)) for t in written(reader)]
+    return any(parm.name() in raw for raw, _ in texts) and not any(parm.name() in code.plain for _, code in texts)
+
+
 # ------------------------------------------------------------------ VEX and HScript
 
 

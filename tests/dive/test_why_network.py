@@ -241,7 +241,7 @@ def test_a_switch_past_its_last_input_takes_the_last(scene):
 def test_a_switch_whose_number_is_not_worked_out(scene):
     tint, sw = switched(scene, 0)
     with scene.building():
-        sw.parm("input").setExpression("$F - 1")
+        sw.parm("input").setExpression("0 if hou.pwd().name() else 1", scene.hou.exprLanguage.Python)
     a = cleared(ask_why(scene, tint))            # the switch needs to cook first
     assert state(a, "switch") == facts.NOT_CHECKED
     scene.cook_all()

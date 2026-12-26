@@ -95,6 +95,9 @@ def test_switch_and_state(worlds, g):
     assert not walk.cooked(pick)
     with s.building():
         pick.parm("input").setExpression("$F > 10")
+    assert walk.chosen_input(pick).index == 0           # numbers and the frame: reading it cooks nothing
+    with s.building():
+        pick.parm("input").setExpression("0 if hou.pwd().name() else 1", s.hou.exprLanguage.Python)
     choice = walk.chosen_input(pick)
     assert choice.index is None and "has not cooked" in choice.why
     with s.building():
