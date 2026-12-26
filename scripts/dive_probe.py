@@ -2,8 +2,10 @@
 
     hython scripts/dive_probe.py --out dive_probe.json
 
-No window, no GPU, no network. It builds its own small scenes, saves none of them and writes one
-JSON file. Each item says what was expected, what was seen and whether they match, and one that
+No window, no GPU, no network. It builds its own small scenes and writes one JSON file. None of
+your scenes is opened or saved. The items about the second Houdini save a throwaway scene in a
+temporary folder, start one more hython (a second licence) and delete the folder afterwards; they
+run only in a fresh, unsaved hython. Each item says what was expected, what was seen and whether they match, and one that
 fails does not stop the rest. The lines it answers are in tests/dive/ASSUMPTIONS.md.
 
 It runs on Houdini 22.0.508 only; ``--any-build`` lifts that.
@@ -11,21 +13,28 @@ It runs on Houdini 22.0.508 only; ``--any-build`` lifts that.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import traceback
 from pathlib import Path
 
 BUILD = "22.0.508"
-ASSUMPTIONS = Path(__file__).resolve().parents[1] / "tests/dive/ASSUMPTIONS.md"
+ROOT = Path(__file__).resolve().parents[1]
+ASSUMPTIONS = ROOT / "tests/dive/ASSUMPTIONS.md"
 TIME_LIMIT = 170.0          # seconds; items not started by then are reported as skipped
 CHECKS: list = []           # (id, expected, function)
 
 
 def check(ids, expected):
-    """Register a measurement. ``ids`` are the ASSUMPTIONS.md lines it answers."""
+    """Register a measurement. ``ids`` are the ASSUMPTIONS.md lines it answers. The function
+    gives (what was seen, matches), with matches None when this run can't tell."""
     def mark(function):
         CHECKS.append((ids.split(), expected, function))
         return function
@@ -384,6 +393,157 @@ def subnet_output(hou, kit):
     return {"points": count, "output node (box)": 8, "display node (grid)": 100}, count == 8
 
 
+# == learning from a branch (dive/learn) ===========================================================
+def dive_learn():
+    """The package under measurement, from this checkout."""
+    path = str(ROOT / "python")
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    from synapse.dive.learn import job, network, store, worker, xray  # noqa: PLC0415
+    return job, network, store, worker, xray
+
+
+@check("L01-vex L07-spare-sliders L09-output-sop L10-file-read L14-speed",
+       "a fast copy of a small two-slider branch is learned, built and matches the branch")
+def fast_copy(hou, kit):
+    _, network, store, worker, xray = dive_learn()
+    net = kit.geo()
+    move = kit.node(net, "xform", kit.node(net, "grid", rows=30, cols=30))
+    move.setDisplayFlag(True)
+    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    sliders = [{"parm": move.parm(name).path(), "name": name, "lo": -1.0, "hi": 1.0, "value": 0.0}
+               for name in ("tx", "ty")]
+    store.write_json(os.path.join(folder, "job.json"),
+                     {"mode": "learn", "node": move.path(), "frame": hou.frame(), "steps": xray.STEPS,
+                      "sliders": sliders, "expect": {}, "min_speedup": 0.0})
+    try:
+        result = worker.run_job(folder, hou, build=network.prove)
+        seen = {k: result.get(k) for k in ("state", "message", "speedup", "fast_seconds",
+                                           "slow_seconds", "network_worst")}
+        copies = [n for n in net.children() if n.type().name() == "subnet"]
+        if copies:
+            seen["sliders on the copy"] = [copies[0].parm(n) is not None for n in ("s0", "s1")]
+            kit.fast = copies[0]
+            seen["warning inside range, past range"] = range_warning(copies[0])
+        kit.learned = seen
+        return seen, result.get("state") == "done"
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def range_warning(copy):
+    """Whether the copy's Error SOP speaks up only past the learned range."""
+    warn, out, out_of = copy.node("range_warning"), copy.node("OUT_FAST"), []
+    for value in (0.0, 5.0):
+        copy.parm("s0").set(value)
+        out.cook(force=True)
+        out_of.append(list(warn.warnings()))
+    return out_of
+
+
+@check("L08-range-warning", "the fast copy warns past the learned range and not inside it")
+def warning(hou, kit):
+    seen = getattr(kit, "learned", {}).get("warning inside range, past range")
+    if seen is None:
+        return "no fast copy was built (see L01)", None
+    return seen, not seen[0] and bool(seen[1])
+
+
+@check("L06-time-flag", "isTimeDependent() is True for a $F branch before anything cooks it")
+def time_flag(hou, kit):
+    net = kit.geo()
+    move = kit.node(net, "xform", kit.node(net, "box"))
+    move.parm("tx").setExpression("$F")
+    end = kit.node(net, "null", move)
+    seen = {"before a cook": end.isTimeDependent()}
+    cooked(end)
+    seen["after a cook"] = end.isTimeDependent()
+    return seen, seen["before a cook"]
+
+
+@check("L11-array-detail", "a 100k value float array survives a detail attribute round trip")
+def array_detail(hou, kit):
+    geo = hou.Geometry()
+    geo.addArrayAttrib(hou.attribType.Global, "big", hou.attribData.Float)
+    values = tuple(float(i % 1000) for i in range(100000))
+    geo.setGlobalAttribValue("big", values)
+    back = geo.floatListAttribValue("big")
+    seen = {"stored": len(back), "equal": tuple(back) == values}
+    return seen, seen["equal"]
+
+
+@check("L12-onnx-sop", "model.onnx loads in an ONNX SOP (comparing its output is by hand)")
+def onnx_sop(hou, kit):
+    node = kit.node(kit.geo(), "onnx")
+    return {"the ONNX SOP exists": node.type().name(),
+            "note": "nothing uses it yet; loading and comparing model.onnx is not automated"}, None
+
+
+@check("L13-template-range", "a float template's minValue()/maxValue() give the shown range")
+def template_range(hou, kit):
+    net = kit.geo()
+    template = kit.node(net, "xform", kit.node(net, "box")).parm("tx").parmTemplate()
+    seen = {"min": template.minValue(), "max": template.maxValue()}
+    return seen, seen["max"] > seen["min"]
+
+
+CHILD = """import hashlib, json, sys
+sys.path.insert(0, sys.argv[1])
+import hou
+import synapse.dive.learn
+hou.hipFile.load(sys.argv[2], suppress_save_prompt=True, ignore_load_warnings=True)
+geo = hou.node(sys.argv[3]).geometry()
+raw = geo.pointFloatAttribValuesAsString("P")
+with open(sys.argv[4], "w") as f:
+    json.dump({"sha": hashlib.sha256(raw).hexdigest(), "hip": hou.expandString("$HIP"),
+               "value": hou.node(sys.argv[3]).parm("ty").eval()}, f)
+"""
+
+
+@check("L02-hython-run L03-backup-copy L04-hip-load L05-same-bytes",
+       "a copy made with saveAsBackup keeps the scene's name, opens in a second hython with the "
+       "same $HIP and cooks the same bytes")
+def second_hython(hou, kit):
+    if hou.isUIAvailable() or not hou.hipFile.isNewFile():
+        return "not run: this needs a fresh, unsaved hython, so that nothing of yours is saved", None
+    job, _, _, _, _ = dive_learn()
+    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    try:
+        net = kit.geo()
+        noisy = kit.node(net, "attribwrangle", kit.node(net, "grid", rows=50, cols=50),
+                         snippet="@P.y = noise(@P * 3.1) + sin(@P.x * 7.0);")
+        move = kit.node(net, "xform", noisy)
+        kit.set(move, "ty", 0.25)
+        move.setDisplayFlag(True)
+        scene = os.path.join(folder, "probe.hip").replace(os.sep, "/")
+        hou.hipFile.save(scene)
+        here = hashlib.sha256(
+            cooked(move).geometry().pointFloatAttribValuesAsString("P")).hexdigest()
+        value = move.parm("ty").eval()
+        copy = job._scene_copy(hou, "probe")
+        seen = {"name kept": hou.hipFile.path() == scene, "copy beside the scene":
+                os.path.dirname(copy) == os.path.dirname(scene) and os.path.isfile(copy)}
+        script, out = os.path.join(folder, "child.py"), os.path.join(folder, "child.json")
+        Path(script).write_text(CHILD, encoding="utf-8")
+        run = subprocess.run([job.hython_path(hou), script, str(ROOT / "python"), copy,
+                              move.path(), out], capture_output=True, text=True, timeout=90)
+        seen["second hython exit code"] = run.returncode
+        if not os.path.exists(out):
+            seen["second hython said"] = (run.stderr or run.stdout)[-600:]
+            return seen, False
+        child = json.loads(Path(out).read_text(encoding="utf-8"))
+        seen["same $HIP results"] = (child["value"] == value
+                                     and os.path.samefile(child["hip"], folder))
+        seen["same float32 bytes"] = child["sha"] == here
+        seen["note"] = ("bytes are hython against hython; the artist's window was not measured, "
+                        "nor what happens with no free licence")
+        good = all(seen[k] for k in ("name kept", "copy beside the scene", "same $HIP results",
+                                     "same float32 bytes"))
+        return seen, None if good else False
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 # == running ======================================================================================
 def assumption_lines(path=ASSUMPTIONS):
     """id -> text of each line, so a line nobody wrote a check for is still reported."""
@@ -424,7 +584,8 @@ def measure(hou, out: Path, build: str):
             begun = time.monotonic()
             try:
                 seen, matches = function(hou, kit)
-                item["seen"], item["matches"] = seen, bool(matches)
+                item["seen"] = seen
+                item["matches"] = None if matches is None else bool(matches)
             except Exception as error:  # noqa: BLE001 -- one item must not stop the rest
                 item["seen"] = f"error: {type(error).__name__}: {error}"
                 item["traceback"] = traceback.format_exc(limit=4)

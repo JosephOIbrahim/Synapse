@@ -171,6 +171,15 @@ class ParmTemplate(S.Strict):
         return self._spec.get("num_components", 1)
 
 
+@S.hou_class("hou.FloatParmTemplate")
+class FloatParmTemplate(ParmTemplate):
+    def minValue(self):
+        return float(self._spec.get("min", 0.0))
+
+    def maxValue(self):
+        return float(self._spec.get("max", 10.0))
+
+
 @S.hou_class("hou.Parm")
 class Parm(S.Strict):
     def __init__(self, node, name):
@@ -203,7 +212,8 @@ class Parm(S.Strict):
         return self._state.spec.get("label", "")
 
     def parmTemplate(self):
-        return ParmTemplate(self._state.spec, self._state.template)
+        kind = FloatParmTemplate if self._state.spec["type"] == "Float" else ParmTemplate
+        return kind(self._state.spec, self._state.template)
 
     def componentIndex(self):
         return self._state.component

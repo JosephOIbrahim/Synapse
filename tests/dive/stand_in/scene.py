@@ -548,6 +548,9 @@ class _HipFile(S.Strict):
     def hasUnsavedChanges(self):
         return self._scene._unsaved
 
+    def isNewFile(self):
+        return False
+
     def isLoadingHipFile(self):
         return False
 
@@ -566,7 +569,7 @@ class FakeHou(S.Strict):
             "LopNode": lops.LopNode, "ObjNode": N.ObjNode, "VopNode": N.VopNode,
             "LopNetwork": LopNetwork, "Parm": parms.Parm, "ParmTuple": parms.ParmTuple,
             "Ramp": parms.Ramp, "Keyframe": parms.Keyframe, "StringKeyframe": parms.Keyframe,
-            "BaseKeyframe": parms.Keyframe, "ParmTemplate": parms.ParmTemplate,
+            "BaseKeyframe": parms.Keyframe, "ParmTemplate": parms.ParmTemplate, "FloatParmTemplate": parms.FloatParmTemplate,
             "NodeType": N.NodeType, "OpNodeType": N.NodeType, "HDADefinition": N.HDADefinition,
             "NetworkDot": N.NetworkDot, "Take": Take, "takes": _Takes(scene),
             "AttribDataId": AttribDataId, "NodeTypeCategory": N.NodeTypeCategory,
@@ -613,6 +616,9 @@ class FakeHou(S.Strict):
 
     def selectedNodes(self):
         return tuple(n for n in self._scene._all_nodes() if n._selected)
+
+    def isUIAvailable(self):
+        return False
 
     def updateModeSetting(self):
         return S.updateMode.AutoUpdate
