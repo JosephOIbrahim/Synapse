@@ -353,10 +353,62 @@ def _same_type(one, other):
     return one.type().nameWithCategory() == other.type().nameWithCategory()
 
 
+_SETTLED = object()      # the edit is the meant one: nothing more to compare
+_PATHS_SAID = 170        # characters of paths: an error reply to the small model is cut at 300
+
+
+def _type_word(node, name):
+    """"the transform node" may be transform1: the word says what it is, not what it is called."""
+    word = name.lower()
+    own = node.name().lower()
+    return word == node.type().name().split("::")[0].lower() or (own != word and own.rstrip("0123456789") == word)
+
+
+def _namesakes(hou, name):
+    """``(nodes, whole)``: every listed node called ``name``, at any depth (prompt_world)."""
+    from synapse.panel import prompt_world
+    nodes, whole, _ = prompt_world._nodes(hou)
+    nodes += prompt_world._at_hand(hou, nodes, "")
+    exact = [n for n in nodes if n.name() == name]
+    return exact or [n for n in nodes if n.name().lower() == name.lower()], whole
+
+
+def _other_depth(hou, request, there, name, parms, settings):
+    """For a bare name that sits at more than one depth: the hold, ``_SETTLED`` when the
+    edited node is the meant one, or None when this has nothing to say. Work on a namesake
+    is meant only by selecting it; otherwise the artist is asked."""
+    node = there.path()
+    if _type_word(there, name):
+        return None
+    found, whole = _namesakes(hou, name)
+    alike = [n for n in found if _same_type(n, there) and all(n.parm(s) is not None for s in settings)]
+    selected = {n.path() for n in hou.selectedNodes()}
+    picked = [n for n in alike if n.path() in selected]
+    if len(picked) == 1 and _related(picked[0].path(), node):
+        return _SETTLED
+    others = [n for n in alike if n.path() != node]
+    if all(n.path().count("/") == node.count("/") for n in others):
+        return None
+    if all(_hinted(request, node, n.path()) for n in others):
+        return _SETTLED
+    meant = picked[0] if len(picked) == 1 else alike[0] if len(alike) == 1 and whole else None
+    if meant is not None:
+        return {"named": meant.path(), "node": node, "holds": _held(meant, parms)}
+    return {"named": name, "node": node, "holds": [], "among": [n.path() for n in alike]}
+
+
+def _depth_hold(hou, request, there, name, parms, settings):
+    try:
+        return _other_depth(hou, request, there, name, parms, settings)
+    except Exception:  # noqa: BLE001 -- no list, so only the node beside is compared
+        logger.debug("namesakes of %s were not looked for", name, exc_info=True)
+        return None
+
+
 def stray(request, tool, given, made=()):
     """``{"named", "node", "holds"}`` when this edit is for another node than the one the
-    request is about, else None. ``made``: nodes this request created. A look that fails
-    holds nothing back."""
+    request is about, else None. With ``among``, ``named`` is a bare name several nodes
+    have. ``made``: nodes this request created. A look that fails holds nothing back."""
     edited = _edited(tool, given)
     about = plain(request) if edited else None
     if about is None:
@@ -366,6 +418,12 @@ def stray(request, tool, given, made=()):
     def look(hou):
         for node, parms in edited:
             there = hou.node(node)
+            if there is not None and not path and not any(_related(there.path(), str(m)) for m in made or ()):
+                hold = _depth_hold(hou, request, there, name, parms, settings)
+                if hold is _SETTLED:
+                    continue
+                if hold:
+                    return hold
             named = _node_at(hou, path or "%s/%s" % (node.rsplit("/", 1)[0], name))
             if there is None or named is None or not _same_type(named, there):
                 continue
@@ -384,18 +442,36 @@ def stray(request, tool, given, made=()):
 
 def refusal(found):
     """What the model is told. Short, and it ends on the path to use."""
+    if found.get("among"):
+        return ("Not sent, and nothing changed: several nodes are called %s: %s. Ask which one, "
+                "then use its full path." % (found["named"], _some(found["among"])))
     holds = " On %s, %s." % (found["named"], ", ".join(found["holds"])) if found["holds"] else ""
     return ("Not sent, and nothing changed: the request names %s, not %s.%s Work out this edit for that "
             "node and send it with \"node\": \"%s\"." % (found["named"], found["node"], holds, found["named"]))
 
 
+def _some(paths):
+    """As many of the paths as fit, and how many are left."""
+    shown = paths[:1]
+    for path in paths[1:]:
+        if len("; ".join(shown + [path])) > _PATHS_SAID:
+            break
+        shown.append(path)
+    left = len(paths) - len(shown)
+    return "; ".join(shown) + (" and %d more" % left if left else "")
+
+
 def way_on(found):
+    if found.get("among"):
+        return "Say which one by its full path: %s." % _some(found["among"])
     return "If you meant %s, name it in the request. If not, start a new chat for this one." % found["node"]
 
 
 def stopped(found, changed=()):
     """The ending when the model sends the same wrong edit again. ``changed``: the nodes this
     request did change, with "" for a change that could have been to any node."""
+    if found.get("among"):
+        return "I stopped: more than one node is called %s. That edit was not made. %s" % (found["named"], way_on(found))
     # The node or something inside it: a change to the network around it is not one to it.
     if any(str(c) == found["named"] or str(c).startswith(found["named"] + "/") for c in changed or ()):
         said = "I changed %s, and then stopped: I kept trying to change %s too." % (found["named"], found["node"])
