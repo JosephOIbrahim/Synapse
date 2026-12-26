@@ -376,7 +376,7 @@ def _plan(panel, hou, q: Question):
         return None, str(no)
     panel._dive_plan = planned
     names = ", ".join(s["name"] for s in planned["sliders"])
-    aim = ("Find out what each slider moves" if q.values["mode"] == "xray" else "Try to make a fast copy. It may turn out that a small "
+    aim = ("Find out what each slider moves" if q.values["mode"] == "xray" else "Try to make a preview of it. It may turn out that a small "
            "model can't stand in for this node, and then SYNAPSE says so")
     plan = "\n\n".join([aim + ".", planned["text"], "Sliders: %s." % names, *planned["notes"], "Start?"])
     return replace(q, values={**q.values, "node": node.path()}), plan
@@ -441,7 +441,7 @@ def _learned(panel, planned: dict, line: str, job, got: dict) -> None:
     if planned["mode"] == "xray":
         text = "**What the sliders on %s do**\n\n%s" % (planned["node"], "\n".join("- " + row for row in got["report"]["lines"]))
     else:
-        text = "**A fast copy of %s**\n\n%s" % (planned["node"], got["claim"])
+        text = "**A preview of %s**\n\n%s" % (planned["node"], got["claim"])
     panel._chat.append_synapse_message(text, signed=W.SIGNED)
     panel._spatial_remember(text, ask=line)
     if planned["mode"] == "learn" and got.get("verdict"):
@@ -450,7 +450,7 @@ def _learned(panel, planned: dict, line: str, job, got: dict) -> None:
             from synapse.panel import prompt_text
             drive.say(panel, prompt_text.set_aside(waiting))
         show(panel, Question(dive.BUILD, {"node": planned["node"], "folder": job.folder, "says":
-                                          "Add the fast copy beside %s? It is one undo step. The original is not touched." % planned["node"]},
+                                          "Add the preview beside %s? It is one undo step. The original is not touched." % planned["node"]},
                              line=line))
 
 
@@ -460,7 +460,7 @@ def _build(panel, values: dict, line: str) -> bool:
 
     def words(made, error):
         if error or not made:
-            return "", "The fast copy was not added. %s" % (error or "SYNAPSE could not confirm it. Look at the network.")
+            return "", "The preview was not added. %s" % (error or "SYNAPSE could not confirm it. Look at the network.")
         text = "Added %s, as one undo step. %s" % (made["node"], made["claim"])
         if made["source_check"] != "same":
             text += "\n\nWhether the original changed since it was measured couldn't be checked."
@@ -472,7 +472,7 @@ def _build(panel, values: dict, line: str) -> bool:
         try:
             return run_on_main(lambda: network.build(hou, values["folder"]), timeout=60.0, label="dive_build"), None
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
-            logger.warning("the fast copy was not added", exc_info=True)
+            logger.warning("the preview was not added", exc_info=True)
             return None, _drive()._timed_out(exc) or str(exc) or type(exc).__name__
     return _drive()._edit(panel, build, words, line, lambda made: {"added": [made["node"]]} if made else None)
 

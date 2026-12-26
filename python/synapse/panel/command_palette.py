@@ -107,6 +107,9 @@ PANEL_ANSWERED_COMMANDS: frozenset[str] = frozenset({
     "/spatial",
     "/report",
     "/build",
+    "/trace",
+    "/why",
+    "/reach",
 })
 
 # Hardcoded slash commands with descriptions. NOT a second registry: this is
@@ -127,7 +130,10 @@ _SLASH_COMMANDS: list[tuple[str, str]] = [
     ("/render", "Prepare a saved scene, render with TOPs and revisit recent jobs"),
     ("/journal", "Session journal and history"),
     ("/explain", "Explain selected node or network"),
-    ("/trace", "Trace node dependencies and data flow"),
+    ("/trace", "Where a value on the selected node comes from, through every level (local, zero-token)"),
+    ("/why", "Why a change on the selected node doesn't show (local, zero-token)"),
+    ("/reach", "Everything the selected node changes further down (local, zero-token)"),
+    ("/models", "The ONNX models this scene uses, and what doesn't fit"),
     ("/vex", "VEX code help, explain, or generate"),
     ("/recipes", "Browse and build network recipes"),
     ("/saved-recipes", "Save, tag and reuse local Solaris networks"),
@@ -159,6 +165,9 @@ _SLASH_COMMANDS: list[tuple[str, str]] = [
 # palette that begin with "/".
 PANEL_ROW_ORDER: tuple[str, ...] = (
     "/render",
+    "/trace",
+    "/why",
+    "/reach",
     "/events",
     "/saved-recipes",
     "/lookdev-suggestion",
@@ -171,6 +180,9 @@ PANEL_ROW_ORDER: tuple[str, ...] = (
 )
 PANEL_ROW_TITLES: dict[str, str] = {
     "/render": "Open the render workspace",
+    "/trace": "Trace where this comes from",
+    "/why": "Find out why nothing changed",
+    "/reach": "See everything this node changes",
     "/events": "Show updates",
     "/saved-recipes": "Saved networks",
     "/lookdev-suggestion": "Saved lookdev suggestion",
@@ -205,11 +217,9 @@ COMMAND_PROMPTS: dict[str, tuple[str, str]] = {
         "Recap what we have done in this session so far, and what is still "
         "open.",
     ),
-    "/trace": (
-        "Trace what feeds this node",
-        "Trace the dependencies and data flow into the selected node, or "
-        "into the display node of the current network if nothing is "
-        "selected.",
+    "/models": (
+        "Check the models this scene uses",
+        "Which ONNX models does this scene use?",
     ),
     "/hda": (
         "Make a digital asset",

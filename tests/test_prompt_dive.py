@@ -187,3 +187,11 @@ def test_a_slash_command_without_enough_asks():
     assert dive.slash("/trace Cd on OUT", SCENE).options == ("/obj/geo1/OUT", "/obj/geo2/OUT")
     assert dive.slash("/why", replace(SCENE, selection=())).asks == "node"
     assert dive.slash("/report", SCENE) is None and dive.slash("/tracer", SCENE) is None
+
+
+def test_the_commands_list_offers_each_question_and_the_panel_answers_it():
+    from synapse.panel.command_palette import COMMAND_PROMPTS, PANEL_ANSWERED_COMMANDS
+    for command, action in (("/trace", "dive_trace"), ("/why", "dive_why"), ("/reach", "dive_reach")):
+        assert command in PANEL_ANSWERED_COMMANDS
+        assert dive.slash(command, SCENE).action == action
+    assert got(COMMAND_PROMPTS["/models"][1]).action == "dive_model"

@@ -405,7 +405,7 @@ def dive_learn():
 
 
 @check("L01-vex L07-spare-sliders L09-output-sop L10-file-read L14-speed",
-       "a fast copy of a small two-slider branch is learned, built and matches the branch")
+       "a preview of a small two-slider branch is learned, built and matches the branch")
 def fast_copy(hou, kit):
     _, network, store, worker, xray = dive_learn()
     net = kit.geo()
@@ -434,7 +434,7 @@ def fast_copy(hou, kit):
 
 def range_warning(copy):
     """Whether the copy's Error SOP speaks up only past the learned range."""
-    warn, out, out_of = copy.node("range_warning"), copy.node("OUT_FAST"), []
+    warn, out, out_of = copy.node("range_warning"), copy.node("OUT_PREVIEW"), []
     for value in (0.0, 5.0):
         copy.parm("s0").set(value)
         out.cook(force=True)
@@ -442,11 +442,11 @@ def range_warning(copy):
     return out_of
 
 
-@check("L08-range-warning", "the fast copy warns past the learned range and not inside it")
+@check("L08-range-warning", "the preview warns past the learned range and not inside it")
 def warning(hou, kit):
     seen = getattr(kit, "learned", {}).get("warning inside range, past range")
     if seen is None:
-        return "no fast copy was built (see L01)", None
+        return "no preview was built (see L01)", None
     return seen, not seen[0] and bool(seen[1])
 
 

@@ -225,7 +225,7 @@ def test_learning_takes_a_plan_a_yes_a_result_and_a_second_yes(panel, monkeypatc
     panel._dive_timer.timeout.emit()
     assert panel.said[-1] == "4 of 8 settings measured."
     panel._dive_timer.timeout.emit()
-    assert "Within 0.1 percent." in panel.asked[-2] and "Add the fast copy beside /obj/geo1/dim?" in panel.asked[-1] and built == []
+    assert "Within 0.1 percent." in panel.asked[-2] and "Add the preview beside /obj/geo1/dim?" in panel.asked[-1] and built == []
     panel._send("yes")
     assert built == [Run.folder] and "Added /obj/geo1/dim_fast" in panel.asked[-1]
 

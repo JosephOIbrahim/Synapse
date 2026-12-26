@@ -63,8 +63,8 @@ def test_the_sentences(views):
     assert said["light"] == "Exposure on /lights/key is set by shot_fix."
     assert said["late"].startswith("key sets exposure on /lights/key to 3, but 5.5 is what counts")
     assert views["whole"].more.startswith("That isn't everything key does")      # and it is not called the reason
-    assert said["stopped"] == "pick_version picks input 1. This comes in on input 2."
-    assert views["stopped"].move.text == "Set input on pick_version to 1 to see this branch."
+    assert said["stopped"] == "pick_version shows its first input. This comes in on its second input."
+    assert views["stopped"].move.text == "Set Select Input on pick_version to 1 to see this branch. 1 picks the second input."
     assert said["reach"] == "body reaches 8 nodes."
     for view in [*views.values(), odd()]:
         words = W.text(view)
