@@ -80,6 +80,7 @@ record with empty lists.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Dict, List
 
 logger = logging.getLogger(__name__)
@@ -383,6 +384,12 @@ def _landed_as_asked(asked, landed, raw=None) -> bool:
     return len(want) == len(got) and all(_close(a, b) for a, b in zip(want, got))
 
 
+#: What the panel's rules put around a reason, for the model (worker_policy.denial_tool_result).
+_NOT_PERMITTED = re.compile(
+    r"^Tool '[^']*' is not permitted for the panel worker: (.*?\.)(?: Tell the artist that; no other tool "
+    r"does it\.| Choose a different, lower-privilege approach\.)$", re.S)
+
+
 def _why(result) -> str:
     if isinstance(result, dict):
         text = result.get("error") or result.get("message") or result
@@ -392,6 +399,11 @@ def _why(result) -> str:
     text = "" if text is None else str(text)
     for wrap in ("Hit a snag processing that request: ", " Next: Read the error; it names what failed."):
         text = text.replace(wrap, "")
+    refused = _NOT_PERMITTED.match(text)
+    if refused:
+        text = refused.group(1)
+        if len(text) > WHY_CHARS and ". " in text[:WHY_CHARS + 1]:      # whole sentences only
+            text = text[:text.rfind(". ", 0, WHY_CHARS + 1) + 1]
     return text.removeprefix("failed: ")[:WHY_CHARS]
 
 

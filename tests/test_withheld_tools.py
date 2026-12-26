@@ -73,3 +73,13 @@ def test_an_outside_client_gets_the_answer_over_stdio(name, monkeypatch):
     monkeypatch.setattr(server, "send_command", sent)
     reply = asyncio.run(server.call_tool(name, {}))
     assert reply.isError and WITHHELD[name] in reply.content[0].text
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_card_under_the_answer_ends_with_a_whole_sentence(name):
+    from synapse.panel.capability_view import _failure_words
+    from synapse.panel.turn_check import _why
+    from synapse.panel.worker_policy import denial_tool_result
+    why = _why(denial_tool_result("1", name, WITHHELD[name])["content"])
+    assert why.startswith("This version of SYNAPSE can't") and why.endswith(".") and why in WITHHELD[name]
+    assert _failure_words({"tool": name, "why": why}).endswith(why)
