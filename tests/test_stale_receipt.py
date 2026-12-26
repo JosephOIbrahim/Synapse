@@ -173,7 +173,8 @@ def test_a_failing_undo_read_never_costs_the_ribbon_its_scene_read(monkeypatch):
     monkeypatch.setattr(turn_revert, "hou_undos", boom)
     ctx = ws_bridge._gather_context_on_main_thread()
     assert ctx["undo_labels"] is None
-    assert set(ctx) == {"selected_nodes", "current_network", "scene_file", "frame", "undo_labels"}
+    assert set(ctx) == {"selected_nodes", "current_network", "scene_file", "frame", "undo_labels",
+                        "read_no"}
 
 
 def test_the_undo_history_never_rides_a_chat_message():

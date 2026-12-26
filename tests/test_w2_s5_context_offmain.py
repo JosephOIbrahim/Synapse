@@ -181,6 +181,35 @@ def test_gather_is_producer_and_result_marshalled_to_main():
 
 
 # ---------------------------------------------------------------------------
+# An older read that arrives last is dropped
+# ---------------------------------------------------------------------------
+def test_an_older_read_that_arrives_last_changes_nothing():
+    p = _make_panel()
+    p._turn_undo_before = ("old",)
+    p._turn_undo_after = ("SYNAPSE turn", "old")
+    p._turn_receipt.show()
+    newer = {"selected_nodes": [], "current_network": "", "scene_file": "/p/shotB.hip",
+             "frame": 2.0, "undo_labels": ("SYNAPSE turn", "old"), "read_no": 1000002}
+    older = {"selected_nodes": [], "current_network": "", "scene_file": "/p/shotA.hip",
+             "frame": 1.0, "undo_labels": ("old",), "read_no": 1000001}
+    p._apply_context(newer)
+    p._apply_context(older)
+    assert p._ctx_label.text() == "shotB.hip · f2"
+    assert p._health_facts[1] == "shotB.hip"
+    assert not p._turn_receipt.isHidden(), "a read from before the turn hid its receipt"
+    p._apply_context(dict(older, read_no=1000003))     # a later read still counts
+    assert p._ctx_label.text() == "shotA.hip · f1"
+    assert p._turn_receipt.isHidden()
+
+
+def test_reads_are_numbered_as_they_run():
+    from synapse.panel import ws_bridge
+    first = ws_bridge._gather_context_on_main_thread()
+    second = ws_bridge._gather_context_on_main_thread()
+    assert first["read_no"] < second["read_no"]
+
+
+# ---------------------------------------------------------------------------
 # Predicate 3 — payload byte-equal to the former inline computation
 # ---------------------------------------------------------------------------
 # Each case: (off-main ctx, expected ribbon text, expected health-strip project).

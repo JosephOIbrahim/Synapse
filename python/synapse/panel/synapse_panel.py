@@ -5620,6 +5620,14 @@ class SynapsePanel(QtWidgets.QWidget):
         first selection's parent path == ``sel[0].parent().path()`` were both
         confirmed on live H22.0.400 (W2-S5 probe).
         """
+        # Each read reports from a thread of its own, so an older read can arrive
+        # after a newer one. It is dropped: it would put back old scene facts and
+        # could hide the receipt of a turn that finished after it was taken.
+        read_no = ctx.get("read_no") if isinstance(ctx, dict) else None
+        if read_no is not None:
+            if read_no < getattr(self, "_ctx_read_no", 0):
+                return
+            self._ctx_read_no = read_no
         try:
             from synapse.panel import health_strip as _hs
             _unmeasured = _hs.UNMEASURED
