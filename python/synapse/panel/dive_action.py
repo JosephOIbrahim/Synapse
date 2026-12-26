@@ -105,7 +105,7 @@ def question(q: Question, plan: str = "") -> str:
         lines.append("Which setting?" if q.asks == "what" else "Which one on the stage?" if prims else "Which node?")
         if q.options:
             lines.append("\n".join("%d. %s" % (i, o) for i, o in enumerate(q.options, 1)))
-            lines.append("Type its number or name.")
+            lines.append("Type its number or name." + (" Not looked into: %s." % plan if plan and q.asks == "node" else ""))
         else:
             lines.append("Type its name or path, or select it and type this.")
     else:
@@ -132,8 +132,9 @@ def show(panel, q: Question) -> bool:
     if q.asks == "node" and q.left and not q.options and hou is not None:
         # The list a line is read against leaves out the insides of locked assets, and our own answers name nodes there.
         inside, plan = dive_read.called(hou, None, q.left[0])
-        if len(inside) == 1 and q.action not in dive._WRITES:
+        if len(inside) == 1 and not plan and q.action not in dive._WRITES:
             return run(panel, q.action, {**q.values, "node": inside[0]}, q.line)
+        plan = "; ".join(p for p in (plan, "%d more called that" % (len(inside) - 9) if len(inside) > 9 else "") if p)
         q = replace(q, options=inside[:9], left=() if inside else q.left)
     if q.asks == "node" and not q.options and hou is not None:
         q = replace(q, options=_displayed(hou, _network(hou)))

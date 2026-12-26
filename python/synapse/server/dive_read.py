@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional, Tuple
 
 from synapse.dive.facts import NEEDS_COOK, NOT_FOUND, UNKNOWN, Budget
@@ -306,12 +306,17 @@ def _named(kind: str, node: Any, what: str, hou: Any = None, budget: Optional[Bu
         return None, "", Reply(kind, choose="what", options=tuple("%s/%s" % (node.path(), g.name()) for g in found[:_MOST]))
     inside, closed = called(hou, node, what) if hou is not None else ((), "")   # "the lift in rig_a" is a node in it, at any depth
     if len(inside) == 1:
-        return None, "", read(hou, kind, inside[0], budget=budget, network=network)
+        reply = read(hou, kind, inside[0], budget=budget, network=network)
+        if closed:                                  # there may be another one of that name
+            reply = replace(reply, note=" ".join(x for x in (reply.note, "Not looked into for another %s: %s." % (what, closed)) if x))
+        return None, "", reply
     if inside:
-        return None, "", Reply(kind, choose="node", options=inside[:_MOST])
+        return None, "", Reply(kind, choose="node", options=inside[:_MOST], says="Not looked into: %s." % closed if closed else "")
     if closed:
         return None, "", Reply(kind, says="There is no setting called %s on %s, and no node called that in what Houdini has loaded of it. "
                                           "Not looked into: %s." % (what, node.name(), closed))
+    if hou is not None and _call(node, "children"):
+        return None, "", Reply(kind, says="There is no setting and no node called %s in %s." % (what, node.path()))
     return None, "There is no setting called %s on %s, so all of %s was looked at." % (what, node.name(), node.name()), None
 
 
@@ -326,17 +331,19 @@ def called(hou: Any, top: Any, name: str) -> tuple:
     want = name.strip().lower()
     if not re.fullmatch(r"[a-z_][\w.-]*", want):
         return (), ""
-    opener, found, seen = deep_path.Opener(hou), [], 0
+    opener, found, near, seen = deep_path.Opener(hou), [], [], 0
     queue = deque([top] if top is not None else [n for n in (_call(hou, "node", p) for p in ("/obj", "/stage", "/mat", "/out")) if n is not None])
     while queue:
         for child in opener.children(queue.popleft()):
             seen += 1
             if seen > _SEARCHED:
-                return tuple(found), "the nodes after the first %d" % _SEARCHED
+                return tuple(found or near), "the nodes after the first %d" % _SEARCHED
             if child.name().lower() == want:
                 found.append(child.path())
+            elif top is not None and want in re.split(r"[_.-]|\d+", child.name().lower()):
+                near.append(child.path())           # "the wrangle in geo1" is wrangle1
             queue.append(child)
-    return tuple(found), deep_path.closed_line(opener.closed)
+    return tuple(found or near), deep_path.closed_line(opener.closed)
 
 
 def _why(hou: Any, node: Any, what: str, budget: Budget, _network: str, _slider: bool) -> Reply:

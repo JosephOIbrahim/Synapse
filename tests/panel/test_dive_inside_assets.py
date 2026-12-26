@@ -73,7 +73,7 @@ def test_an_asset_that_stays_closed_is_named(panel, monkeypatch):   # noqa: F811
 
 @pytest.mark.parametrize("line,first", [
     ("is it safe to delete this?", "No, OUT and 1 other node depend on it."), ("safe to delete box1", "No, OUT and 1 other node depend on it."),
-    ("is it safe to delete OUT", "No, geo1 depends on it."), ("is it safe to delete spare1", "No reason against it was found.")])
+    ("is it safe to delete OUT", "No, geo1 depends on it."), ("is it safe to delete spare1", "Not proven safe. Nothing that Houdini links")])
 def test_may_it_go_starts_with_the_answer(panel, monkeypatch, line, first):   # noqa: F811
     open_scene(monkeypatch, rig(), ["/obj/geo1/box1"])
     panel._send(line)
@@ -84,3 +84,69 @@ def test_another_question_about_what_it_reaches_has_no_yes_or_no(panel, monkeypa
     open_scene(monkeypatch, rig())
     panel._send("what would break if I delete box1")
     assert cards(panel)[-1].view.headline.startswith("box1 reaches")
+
+
+def two_networks(s):
+    """geo2 reads two things inside geo1, and both hold a noise_ctrl. geo3 is empty."""
+    g = s.geo("geo1")
+    s.add_spare(s.node(g, "null", "noise_ctrl"), "amp", 1.0)
+    s.display(s.node(g, "null", "null_OUT", s.wrangle(g, "wrangle1", s.node(g, "box", "box1"), snippet="@P.y += 1;")))
+    h = s.geo("geo2")
+    s.node(h, "null", "noise_ctrl")
+    s.node(h, "object_merge", "om", objpath1="/obj/geo1/null_OUT")
+    s.display(s.wrangle(h, "wr", s.node(h, "box", "box1"), snippet="@P.y += ch('../../geo1/noise_ctrl/amp');"))
+    s.geo("geo3")
+
+
+def ask(panel, monkeypatch, line, selected=()):   # noqa: F811
+    from synapse.panel import prompt_world
+    open_scene(monkeypatch, two_networks, list(selected))
+    monkeypatch.setattr(prompt_world, "_open", lambda hou: "/obj/geo1")
+    panel._send(line)
+    return cards(panel)[-1].view if cards(panel) else None
+
+
+@pytest.mark.parametrize("line", ["what uses geo1", "anything in geo2 pointing at geo1", "is it safe to delete geo1"])
+def test_links_to_the_nodes_inside_a_network_count_for_the_network(panel, monkeypatch, line):   # noqa: F811
+    view = ask(panel, monkeypatch, line)
+    assert view.named == ("/obj/geo1",) and "/obj/geo2/om" in str(view) and "/obj/geo2/wr" in str(view), view
+    assert not line.startswith("is it") or view.headline.startswith("No, "), view.headline
+
+
+@pytest.mark.parametrize("line", ["which nodes are safe to delete in geo1", "is it safe to delete everything except null_OUT",
+                                  "wrangle1 - dead? can I delete", "why does editing the noise_ctrl in geo3 do nothing",
+                                  "are box1 and wrangle1 using the same seed", "does anything outside geo1 use noise_ctrl"])
+def test_a_line_no_card_answers_gets_none(panel, monkeypatch, line):   # noqa: F811
+    view = ask(panel, monkeypatch, line)
+    assert view is None or view.kind == "reach" and view.named == ("/obj/geo1/noise_ctrl",), view
+
+
+@pytest.mark.parametrize("line", ["which nodes in geo2 reference noise_ctrl", "where is noise_ctrl used in geo2"])
+def test_a_name_two_networks_have_is_asked_about(panel, monkeypatch, line):   # noqa: F811
+    assert ask(panel, monkeypatch, line) is None
+    assert "/obj/geo1/noise_ctrl" in panel.asked[-1] and "/obj/geo2/noise_ctrl" in panel.asked[-1]
+
+
+@pytest.mark.parametrize("line,path", [
+    ("where does the OUT in geo1 get used", "/obj/geo1/null_OUT"), ("what does geo1's wrangle affect", "/obj/geo1/wrangle1"),
+    ("the amp slider in geo1 noise_ctrl, what listens to it", "/obj/geo1/noise_ctrl")])
+def test_a_part_of_a_name_after_a_network_is_the_node_in_it(panel, monkeypatch, line, path):   # noqa: F811
+    view = ask(panel, monkeypatch, line)
+    assert view is None or view.named[0].startswith(path), view
+
+
+def test_a_name_that_is_not_in_the_network_is_said_to_be_missing(panel, monkeypatch):   # noqa: F811
+    assert ask(panel, monkeypatch, "what does the wobble in geo1 affect") is None
+    assert "no node called wobble in /obj/geo1" in panel.said[-1]
+
+
+def test_another_of_that_name_in_a_closed_asset_is_mentioned(panel, monkeypatch):   # noqa: F811
+    from synapse.server import deep_path
+    monkeypatch.setattr(deep_path.Opener.__init__, "__defaults__", (None, 0, *deep_path.Opener.__init__.__defaults__[2:]))
+
+    def scene(s):
+        rig(True)(s)
+        s.node(s.hou.node("/obj/rig_a/body"), "xform", "lift")
+    open_scene(monkeypatch, scene)
+    panel._send("what does the lift in rig_a affect")
+    assert "Not looked into for another lift: /obj/rig_a/body/core" in str(cards(panel)[-1].view)

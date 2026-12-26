@@ -585,7 +585,10 @@ def read(line: str, world: World) -> Found | None:
     if line is None:
         return None
     got = form(line)
-    return got and place(got, world) or _in_plain_words(line, world)
+    found = got and place(got, world)
+    if found and got.action != MODEL and dive_plain.only_a_place(line, found.values.get("node", ""), world):
+        found = None
+    return found or _in_plain_words(line, world)
 
 
 def might(line: str) -> bool:

@@ -229,7 +229,12 @@ def hears(line: str) -> bool:
 
 
 #: Asks for work or a piece of advice, whatever else it tells: "I changed the colour but I want it bluer".
-_WANTS_WORK = re.compile(r"\bmake it \S+$|\b(?:but|and|so) i want (?:it|them|that)\b|\b(?:can|could|would|will) you (?:still |then |also |please )*(?:make|set|change|turn|put|give|fix)\b|"
+_WANTS_WORK = re.compile(r"\b(?:can|could|may|should) i (?:\w+ )?(?:delete|remove|bin|kill|get rid of)\b|\bdead\b.*\b(?:delete|remove|bin)\b|"
+                         # which of many, or all but one: no single node is asked about
+                         r"\b(?:which|what)(?: \w+){0,4} safe to\b|\b(?:except|apart from|other than|besides|all but|everything but)\b|"
+                         # two things compared: "are scatter1 and scatter2 using the same seed"
+                         r"^(?:are|is|do|does)\b.*\b(?:us(?:e|es|ing)|ha(?:ve|s|ving)|shar(?:e|es|ing)) (?:\w+ )?the same\b|"
+                         r"\bmake it \S+$|\b(?:but|and|so) i want (?:it|them|that)\b|\b(?:can|could|would|will) you (?:still |then |also |please )*(?:make|set|change|turn|put|give|fix)\b|"
                          r"^(?:please )?back up\b|\bwhat (?:vex|code|(?:would|could|should) be a good)\b|\bwhat to (?:write|call|name|type)\b")
 
 
@@ -418,7 +423,7 @@ def _held_by(line: str, start: int, end: int) -> str:
     first = re.match(r"\W*(?:inside|within|in|under)(?: of)? (?:the |my )?$", line[:start], re.I) and \
         re.search(r"\b(?:the|my|does|do|did) (\w+)\b", line[end:], re.I)
     said = next((m.group(1) for m in (before, after, first) if m), "")
-    return "" if never_a_name(said) or _NO_CHILD.match(said) else said
+    return "" if never_a_name(said) and not re.fullmatch(r"[A-Z]{3,}", said) or _NO_CHILD.match(said) else said
 
 
 _LIVES = r"(?: (?:that's|thats|that is|that lives|that sits|which is|which lives|which sits|sitting|living|down))?"
@@ -451,7 +456,8 @@ def placed(line: str, world: World) -> "str | None":
             kind = r" %s\b" % _KIND if never_a_name(word) else r"(?: %s\b)?" % _KIND
             name, spot = r"(?:\b(?:the|my) )?(?<![\w/])%s\b%s" % (re.escape(word), kind), homes[0]
             found = re.search(r"%s%s %s (?:the |my )?(?:(?:%s|geo|object) )?%s(?: %s\b)?(?![\w/])" % (name, _LIVES, _WHERE, _KIND, home, _KIND), line, re.I) or \
-                re.search(r"(?:\b(?:the|my) )?(?<![\w/])%s(?: %s)?(?P<how>['\u2019]s) (?:own )?%s(?![\w/])" % (home, _KIND, name), line, re.I)
+                re.search(r"(?:\b(?:the|my) )?(?<![\w/])%s(?: %s)?(?P<how>['\u2019]s) (?:own )?%s(?![\w/])" % (home, _KIND, name), line, re.I) or \
+                not never_a_name(word) and re.search(r"(?<![\w/])%s(?P<how> )%s(?![\w/])" % (home, name), line, re.I)       # "geo2 noise_ctrl"
             if found:
                 if found["how"].lower() in ("of", "from", "'s", "\u2019s") and (
                         spelled(word) in world.panes.get(spot, ()) or _NO_CHILD.match(word) and not re.search(r"%s\b" % _KIND, found.group(), re.I)):
@@ -650,6 +656,36 @@ def _asked_about(line: str, nodes: list) -> list:
     return nodes
 
 
+_INTO = re.compile(r"\b(?:in|inside|within|under|outside)(?: of)? (?:the |my )?$", re.I)
+
+
+def _in_another(line: str, named: list, node: str, fits: tuple, world: World) -> "tuple | None":
+    """Where the line names a network beside the node: () when that changes nothing, the nodes to choose from when that
+    network has one of the name too, None when the line would be answered about the network it only looks in."""
+    if not node or len({p for _a, _b, p in named}) < 2:
+        return ()
+    for start, _end, homes in named:
+        if len(homes) != 1 or not _INTO.search(line[:start]):
+            continue
+        if homes[0] == node:
+            return None
+        name = node.rpartition("/")[2]
+        there = tuple(k.path for k in world.things if k.kind == NODE and k.path.startswith(homes[0] + "/") and k.path.endswith("/" + name))
+        if there and node not in there and not node.startswith(homes[0] + "/"):
+            return tuple(dict.fromkeys((node, *there)))
+        if not there and not node.startswith(homes[0] + "/") and any(
+                node in paths and re.fullmatch(r"(?: %s)?%s (?:in|inside|within|under)(?: of)? (?:the |my )?" % (_KIND, _LIVES), line[end:start], re.I)
+                for _a, end, paths in named):
+            return None                             # "the noise1 in geo3": another network's noise1 isn't meant
+    return ()
+
+
+def only_a_place(line: str, node: str, world: World) -> bool:
+    """Whether ``node`` is only where the line looks: "the noise in geo3", with a noise known elsewhere."""
+    named = nodes_in(line, world) if node and _CAN_HOLD.search(line) else []
+    return _in_another(line, named, node, (node,), world) is None
+
+
 def read(line: str, world: World, known) -> Plain | None:
     """``known``: the engine's name for a value artists say in words, "" for any other word."""
     return _model(line, world) or _of_the_scene(line, world, known)
@@ -672,6 +708,11 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
         fits = here if len(here) == 1 else fits
     # A list that was cut may hold another of that name, so a sole match is asked about too.
     node = fits[0] if len(fits) == 1 and (world.read or fits[0] in world.selection or "/" in line[nodes[0][0]:nodes[0][1]]) else ""
+    spot = _in_another(line, named, node, fits, world)
+    if spot is None:
+        return None                                 # "mountain1 in geo3", and geo3 has none
+    if spot:
+        node, fits = "", spot                       # "where is noise1 used in geo2": both networks have one
     home = node or (world.selection[0] if len(world.selection) == 1 and not nodes else "")
     inside = len(world.selection) == 1 and bool(node) and world.selection[0].startswith(node + "/")
     taken = [(a, b) for a, b, _p in named]
