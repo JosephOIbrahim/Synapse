@@ -1,0 +1,111 @@
+"""Asks real Houdini whether typed fur works: the request, the build, one undo, and "check this fur".
+
+    hython scripts/fur_probe.py --out fur_probe.json
+
+Runs only without a window. It clears the scene, saves no .hip file and renders nothing.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
+
+#: A ball that bends a little on every frame, with the same points throughout.
+BENDS = '@P.y += 0.15 * sin(3 * @P.x + 0.2 * (@Frame - 1));'
+
+
+def ball(hou):
+    obj = hou.node("/obj").createNode("geo", "creature")
+    skin = obj.createNode("sphere", "skin")
+    for name, value in (("type", "polymesh"), ("rows", 80), ("cols", 160)):
+        skin.parm(name).set(value)
+    bend = obj.createNode("attribwrangle", "bend")
+    bend.setInput(0, skin)
+    bend.parm("snippet").set(BENDS)
+    bend.setDisplayFlag(True)
+    bend.setRenderFlag(True)
+    return obj
+
+
+def timed(func):
+    start = time.perf_counter()
+    result = func()
+    return result, round(time.perf_counter() - start, 2)
+
+
+def pick(hou, node):
+    hou.clearAllSelected()
+    node.setSelected(True, clear_all_selected=True)
+
+
+def ask(hou, facts, passed):
+    from synapse.groom import selected, setups
+    from synapse.prompts import reader
+    from synapse.prompts.world import World
+
+    facts["read_as"] = {line: reader.read(line, World()).action for line in ("add fur to this", "check this fur")}
+    passed["both lines are read"] = all(facts["read_as"].values())
+    hou.setFrame(1)
+    obj = ball(hou)
+    pick(hou, obj)
+    before = [n.path() for n in hou.node("/obj").children()]
+    made, facts["build_seconds"] = timed(lambda: setups.make("fur_on_mesh", hou))
+    facts["words"] = setups.words("fur_on_mesh", made)
+    home = hou.node(made["home"])
+    hou.undos.performUndo()
+    passed["one undo takes it away"] = [n.path() for n in hou.node("/obj").children()] == before
+    pick(hou, obj)
+    made = setups.make("fur_on_mesh", hou)
+    home = hou.node(made["home"])
+    controls = hou.node(made["home"] + "/CONTROLS")
+
+    pick(hou, obj)
+    facts["mesh_picked_by_mistake"] = selected.check_selected(hou)
+    passed["a mesh is not called a groom"] = "No hair was read." in facts["mesh_picked_by_mistake"]
+    pick(hou, home)
+    hou.setFrame(10)
+    checks = facts["checks"] = {}
+    for label, hairs, preview in (("as_built", None, None), ("all_120000", 120000, 1.0)):
+        if hairs:
+            controls.parm("hairs").set(hairs)
+            controls.parm("preview").set(preview)
+        cook = timed(lambda: hou.node(made["output"]).cook(force=True))[1]
+        said, seconds = timed(lambda: selected.check_selected(hou))
+        checks[label] = {"cook_seconds": cook, "check_seconds": seconds, "said": said}
+        passed[label + " check finds nothing wrong"] = "**Failed**" not in said and "Read " in said
+        passed[label + " check compares with the skin"] = "against its live mesh" in said
+        passed[label + " check is under 30 s"] = seconds < 30
+        passed[label + " playhead stays"] = hou.frame() == 10
+    facts["node_errors"] = ["%s: %s" % (n.path(), e) for n in home.allSubChildren() for e in n.errors()]
+    passed["no node errors"] = not facts["node_errors"]
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args(argv)
+    if args.out.exists() or args.out.suffix != ".json":
+        ap.error("--out must be a new .json file")
+    import hou
+    if hou.isUIAvailable():
+        raise SystemExit("Run this with hython, not in an open Houdini: it clears the scene.")
+    data = {"houdini": hou.applicationVersionString(), "passed": {}, "facts": {}}
+    try:
+        hou.hipFile.clear(suppress_save_prompt=True)
+        ask(hou, data["facts"], data["passed"])
+    except Exception:  # noqa: BLE001 -- a failure is an answer too
+        data["traceback"] = traceback.format_exc()
+        print(data["traceback"])
+    data["go"] = "traceback" not in data and all(data["passed"].values())
+    args.out.write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
+    print(json.dumps(data["passed"], indent=1))
+    print("go:", data["go"], "->", args.out)
+
+
+if __name__ == "__main__":
+    main()
