@@ -65,8 +65,9 @@ refused: name it for the artist to delete.
 
 ## Find what is wrong
 - Call synapse_inspect_scene with root = the Network line, or the node named; \
-it reads every level below. Then read the network an issue names, until you \
-can name the cause. Nothing there? Read one level up.
+it shows one level and problems at any \
+depth. Inspect an issue path, or follow next, to name the cause. Nothing \
+there? Read up.
 - A clean read is not proof: check shader_nodes (the wiring) too. Say what \
 search_note lists as not read.
 

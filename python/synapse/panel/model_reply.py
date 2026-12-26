@@ -196,7 +196,7 @@ SMALL_PATH_MAX_TOKENS = 32_768
 
 #: Keys kept ahead of everything else, and never dropped for room.
 _PRIORITY_KEYS = (
-    "synapse_reported_misses", "error", "success", "status", "outcome", "name",
+    "complete", "synapse_reported_misses", "error", "success", "status", "outcome", "name",
     "path", "node", "type", "parm", "value", "observed", "parms", "tuple_values",
     "noop_warning", "orphaned_upstream", "mismatch", "issues", "found", "shader_nodes", "connections",
     "bypass", "display_node", "display_kept", "display", "display_was", "input", "choice", "also_set",
@@ -235,13 +235,32 @@ def _is_priority(key: Any) -> bool:
     return key in _PRIORITY_KEYS or any(word in low for word in _PRIORITY_WORDS)
 
 
+def _cut_string(value: str, limit: int) -> str:
+    """``value`` cut to ``limit``. A "Not read" list is cut between items: half
+    a path reads as a node that does not exist."""
+    head = value[:limit]
+    start = head.find("Not read:")
+    if start < 0:
+        return head + "…"
+    at = max(head.rfind(", "), head.rfind("; "), head.rfind(". "))
+    if at <= start:
+        at = start + len("Not read:")
+    return head[:at] + " …"
+
+
+def _is_level_reply(data: Any) -> bool:
+    """inspect_scene's one-level reply, composed to fit (server/level_view.py)."""
+    return (isinstance(data, dict) and "search_note" in data
+            and isinstance(data.get("at"), dict) and "path" in data["at"])
+
+
 def _trim(value: Any, items: int, chars: int, keys: int, priority: bool = False) -> Any:
     """``value`` with lists, strings and dicts cut to the level's sizes. A
     priority value keeps more list items; a name is never cut mid-word because
     whole items are dropped, never parts of one."""
     if isinstance(value, str):
         limit = chars * 3 if priority else chars
-        return value if len(value) <= limit else value[:limit] + "…"
+        return value if len(value) <= limit else _cut_string(value, limit)
     if isinstance(value, list):
         room = max(items, 10) if priority else items
         kept = [_trim(v, items, chars, keys, priority) for v in value[:room]]
@@ -336,6 +355,8 @@ def budget_value(data: Any, name: Optional[str] = None,
     """``data`` (a decoded reply) within ``limit`` characters as JSON, or
     ``data`` itself when it fits."""
     if name == "synapse_inspect_scene":
+        if _is_level_reply(data):
+            return data
         data = _slim_scene(data)
     elif name == "houdini_stage_info":
         data = _slim_stage(data, limit)
