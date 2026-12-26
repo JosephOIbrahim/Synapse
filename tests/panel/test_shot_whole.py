@@ -94,3 +94,25 @@ def test_a_stage_that_has_to_cook_is_asked_about_first(panel, shot):
     assert "yes or no" in panel.heard[-1]
     panel._send("no")
     assert "Nothing" in panel.heard[-1]
+
+
+def test_esc_before_anything_was_read(panel, monkeypatch):
+    from synapse.panel import dive_action
+    from synapse.server import shot_read
+    real = shot_read.check
+    monkeypatch.setattr(shot_read, "check", lambda hou, node="", stopped=None, cook=False: real(hou, node, stopped=lambda: True, cook=cook))
+    panel._send("check this shot")
+    assert panel.heard[-1] == dive_action.STOPPED
+
+
+def test_another_frame_and_another_shot_are_said(panel, shot, tmp_path):
+    panel._send("mark this look as v012")
+    shot.set_frame(13)
+    shot.cook_all()
+    panel._send("what changed since v012")
+    assert "go to frame 12" in panel.heard[-1] and "marks beside" not in panel.heard[-1]
+    shot.hip_path = (tmp_path / "elsewhere_v012.hip").as_posix()
+    panel._send("mark this look")
+    assert "as elsewhere_v012" in panel.heard[-1]
+    panel._send("mark this look as v012")
+    assert "shot_v011.hip" in panel.heard[-1] and "another shot" in panel.heard[-1]

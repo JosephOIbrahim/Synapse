@@ -58,6 +58,7 @@ class _Shot(sight._Reader):
         self.files = Files(stage, self.when, there, self.tick, find)
         self.lines: List[Line] = []
         self.unread = {}                # path -> why
+        self.checked = set()            # meshes whose numbers fit together
         self.faceless = False           # something in the shot has no place we know
         self.vague_camera = False
         self.scaled_camera = False
@@ -286,6 +287,8 @@ class _Shot(sight._Reader):
 
     def look(self, thing, material, lens):
         """Its lines, and what the camera sees of it."""
+        for part in thing.parts:
+            self.sound(part.prim)
         seen = self.thing(thing, material, lens)
         if not thing.boxed:
             self.shading(thing, *material)
@@ -329,7 +332,8 @@ class _Shot(sight._Reader):
         """Raises for a mesh whose numbers don't fit together. NumPy takes some of those without a word."""
         from pxr import UsdGeom
 
-        if not prim.IsA(UsdGeom.Mesh):
+        mould = prim.GetPrimInPrototype() if prim.IsInstanceProxy() else prim
+        if not prim.IsA(UsdGeom.Mesh) or mould.GetPath() in self.checked:
             return
         np, mesh = self.np, UsdGeom.Mesh(prim)
         points, counts, index = (np.asarray(a.Get(self.when) or ()) for a in (
@@ -340,6 +344,7 @@ class _Shot(sight._Reader):
             raise _Broken("a face of it uses a point it doesn't have, so it couldn't be read")
         if not np.isfinite(points).all():
             raise _Broken("some of its points aren't numbers, so it couldn't be read")
+        self.checked.add(mould.GetPath())
 
     def shading(self, thing, how, why):
         if how == sight.BROKEN:
@@ -607,7 +612,7 @@ def _expression(links) -> bool:
 
 def _helper(prim) -> bool:
     """Houdini's and USD's own."""
-    return prim.GetName().startswith("__") and prim.GetParent().IsPseudoRoot()
+    return (prim.GetName().startswith("__") or prim.GetTypeName() == "HoudiniLayerInfo") and prim.GetParent().IsPseudoRoot()
 
 
 def _loose(thing_or_part) -> bool:

@@ -248,6 +248,9 @@ def _finish(panel, action, values, line, reply, note, cook, messages) -> None:
         if reply.finished and getattr(panel, "_messages", None) is messages:
             panel._spatial_remember(said, ask=line)
         return
+    if reply.stopped and (reply.why or not (reply.node or reply.source)):      # before anything was read
+        drive.say(panel, D.STOPPED)
+        return
     if reply.why == W.NO_MARK:
         show(panel, Question(shot.OFFER, {"name": default_name(drive._hip()), "asked": values.get("name", ""),
                                           "node": values.get("node", "")}, line=line))
@@ -256,9 +259,6 @@ def _finish(panel, action, values, line, reply, note, cook, messages) -> None:
         # Listed only when no mark was settled on: once one was, its own reason is the whole answer.
         names = () if getattr(reply, "marked", "") else getattr(reply, "names", ())
         drive.say(panel, reply.why + (" The marks beside this scene: %s." % ", ".join(names[:12]) if names else ""))
-        return
-    if reply.stopped and not (reply.node or reply.source):
-        drive.say(panel, D.STOPPED)
         return
     view = W.check(reply, note) if action == shot.CHECK else W.compare(reply, note)
     D._card(panel, view, line, messages)

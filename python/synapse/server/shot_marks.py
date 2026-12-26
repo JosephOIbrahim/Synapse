@@ -145,7 +145,7 @@ def _compare(hou, told, stopped, cook) -> Difference:
 
 def _look(hou, found, stopped):
     """``(look, why, whether the artist stopped it)``. Cut short, the look holds what was read."""
-    stage, why = source.stage(hou, found)
+    stage, why = source.stage(hou, found, stopped=stopped)
     if stage is None:
         return None, why, why == source.STOPPED
     look = marking.read(stage, found.frame, stopped)

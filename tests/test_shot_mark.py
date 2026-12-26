@@ -133,7 +133,7 @@ def test_a_stopped_read_writes_nothing(shot):
     assert made.stopped and not made.finished and made.why and files(shot) == []
     shot_read.mark(shot.hou, "v012")
     told = shot_read.compare(shot.hou, stopped=lambda: True)
-    assert told.stopped and not told.finished and told.unread
+    assert told.stopped and not told.finished and not told.changes and told.why
 
 
 def test_a_shot_that_isnt_all_loaded_is_not_marked(shot, monkeypatch, tmp_path):
@@ -144,7 +144,7 @@ def test_a_shot_that_isnt_all_loaded_is_not_marked(shot, monkeypatch, tmp_path):
     stage = usd_scene()
     stage.DefinePrim("/set/part").GetPayloads().AddPayload(str(tmp_path / "part.usda"))
     stage.Unload()
-    monkeypatch.setattr(source, "stage", lambda *_: (stage, ""))
+    monkeypatch.setattr(source, "stage", lambda *_, **__: (stage, ""))
     made = shot_read.mark(shot.hou, "v012")
     assert "/set/part" in made.why and not made.finished and files(shot) == []
 

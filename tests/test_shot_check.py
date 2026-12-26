@@ -663,6 +663,17 @@ def test_a_broken_mesh_whose_faces_are_only_asked_for_later(s):
     assert not [x for x in report.lines if x.group == WILL_BITE]
 
 
+def test_a_broken_mesh_is_named_though_its_box_says_enough(s):
+    past_the_end(s.box("/set/broken", x=1, size=.1))             # in the middle of the picture
+    report = read(s)
+    assert [p for p, _ in report.unread] == ["/set/broken"] and (report.read, report.total) == (1, 2)
+
+
+def test_houdinis_own_prim_is_not_a_thing_of_the_shot(s):
+    s.stage.DefinePrim("/HoudiniLayerInfo", "HoudiniLayerInfo")
+    assert read(s).unread == ()
+
+
 @pytest.mark.parametrize("kind, why", [("GolaemCrowdProcedural", "procedural"), ("RmanThing", "doesn't know (RmanThing)")])
 def test_a_type_nobody_knows_is_named_and_what_is_under_it_is_read(s, kind, why):
     s.stage.DefinePrim("/fx/crowd", kind)

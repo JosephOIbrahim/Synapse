@@ -36,7 +36,7 @@ _SAYS = {
     R.LIGHT_MISSES: (lambda l: "every object is behind this light", lambda l: "every object may be behind this light",
                      "lights have every object behind them"),
     R.FILE: (lambda l: "can't find %s" % _file(l), lambda l: "may not find %s" % _file(l), "file paths lead to a file that isn't found here"),
-    R.PART: (lambda l: "only part of it has a material", None, "objects have a material on only part of them"),
+    R.PART: (lambda l: "part of it may have no material", None, "objects may have no material on a part of them"),
     R.NO_CAMERA: (lambda l: "the camera named for the render isn't in the shot" if l.path else "No camera was found for the render",
                   None, "cameras are missing"),
     R.NO_LIGHT: (lambda l: "No light was found in the shot", None, "shots have no light"),
@@ -241,7 +241,7 @@ def compare(diff, note: str = "", now: datetime | None = None) -> W.View:
     if diff.marked_frame != diff.frame:
         more.append("Marked at frame %g, read at frame %g." % (diff.marked_frame, diff.frame))
     unread, folded = _unread(diff.unread)
-    left = [W.Item(W.cap(", ".join(diff.not_compared)) + ".")] if diff.not_compared else []
+    left = [W.Item(W.cap("; ".join(diff.not_compared)) + ".")] if diff.not_compared else []
     if n:
         left.append(W.Item("SYNAPSE doesn't know which of these changed the picture."))
     sections = [*([W.Section("Changed", tuple(single))] if single else []), *folds,
