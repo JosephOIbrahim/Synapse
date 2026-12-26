@@ -562,6 +562,9 @@ class Geometry(S.Strict):
     def topologyDataId(self):
         return AttribDataId(self._geo.topology_id)
 
+    def countPrimType(self, prim_type):
+        return self._geo.nprims if prim_type == "Poly" else 0
+
     def containsPrimType(self, prim_type):
         return False                       # the stand-in makes no packed or volume primitives
 

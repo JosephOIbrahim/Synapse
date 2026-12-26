@@ -444,5 +444,14 @@ class SopNode(N.OpNodeBase):
         self.__dict__["_hard"] = bool(on)
         self._scene._changed(self, f"lock {self.path()}")
 
+    def createDigitalAsset(self, name, hda_file_name, description=None,
+                           ignore_external_references=False):
+        """This subnet becomes a locked asset. Nothing is written to disk."""
+        self._scene._mutating(f"createDigitalAsset {self.path()}")
+        self.__dict__.update(_type=name, _locked_asset=True, _library=hda_file_name,
+                             _matches=True, _unlocked=False)
+        self._scene._changed(self, f"asset {self.path()}")
+        return self
+
     def managesAttribDataIds(self):
         return self._scene.world.data_ids == "shared"

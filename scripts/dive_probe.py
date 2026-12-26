@@ -544,6 +544,357 @@ def second_hython(hou, kit):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+# == why a change doesn't show (dive/why) ==========================================================
+def points_of(node):
+    return len(node.geometry().points())
+
+
+def colors_of(node):
+    geo = node.geometry()
+    return [] if geo.findPointAttrib("Cd") is None else list(geo.pointFloatAttribValues("Cd"))
+
+
+def everything(geo):
+    """A hash of what a SOP made: counts, groups and every attribute value."""
+    digest = hashlib.sha256()
+    elements = {"point": geo.points(), "prim": geo.prims()}
+    for cls, attribs, items in (("point", geo.pointAttribs(), elements["point"]),
+                                ("prim", geo.primAttribs(), elements["prim"])):
+        digest.update(f"{cls}{len(items)}".encode())
+        for attrib in attribs:
+            digest.update(attrib.name().encode())
+            digest.update(repr([item.attribValue(attrib) for item in items]).encode())
+    for attrib in geo.globalAttribs():
+        digest.update(repr((attrib.name(), geo.attribValue(attrib))).encode())
+    digest.update(repr([(g.name(), len(g.points())) for g in geo.pointGroups()]).encode())
+    digest.update(repr([(g.name(), len(g.prims())) for g in geo.primGroups()]).encode())
+    return digest.hexdigest()
+
+
+@check("W01-bypass-first", "a bypassed SOP or LOP passes on input 1 only, unchanged")
+def bypass_first(hou, kit):
+    net = kit.geo()
+    box, grid = kit.node(net, "box"), kit.node(net, "grid")
+    merge = kit.node(net, "merge", box, grid)
+    merge.bypass(True)
+    seen = {"SOP merge points": points_of(merge), "input 1": points_of(box),
+            "input 2": points_of(grid)}
+    lops = kit.lop("merge", light(kit, 1.0, path="/lights/one"), light(kit, 2.0, path="/lights/two"))
+    lops.bypass(True)
+    stage = lops.stage()
+    seen["LOP merge lights"] = [bool(stage.GetPrimAtPath(f"/lights/{n}")) for n in ("one", "two")]
+    return seen, seen["SOP merge points"] == seen["input 1"] \
+        and seen["LOP merge lights"] == [True, False]
+
+
+@check("W02-hard-lock", "a hard locked node keeps its geometry after a change above it")
+def hard_lock(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    end = kit.node(net, "null", box)
+    end.setHardLocked(True)
+    before = list(cooked(end).geometry().pointFloatAttribValues("P"))
+    kit.set(box, "sizex", 5.0)
+    seen = {"isHardLocked": end.isHardLocked(),
+            "unchanged": list(cooked(end).geometry().pointFloatAttribValues("P")) == before,
+            "a node without the lock": kit.node(net, "null", box).isHardLocked()}
+    end.setHardLocked(False)
+    return seen, seen["isHardLocked"] and seen["unchanged"] and not seen["a node without the lock"]
+
+
+GREYED_NODES = ("box grid sphere tube torus line circle color xform normal sort blast scatter "
+                "attribcreate attribpromote groupcreate attribwrangle merge switch fuse::2.0 clean "
+                "mountain::2.0 peak resample polyextrude::2.0 subdivide clip::2.0 facet reverse "
+                "copytopoints").split()
+
+
+def other_value(hou, parm):
+    """A different value for a number, toggle or menu parameter; None for the rest."""
+    kind = parm.parmTemplate().type()
+    if kind == hou.parmTemplateType.Toggle:
+        return 1 - parm.eval()
+    if kind == hou.parmTemplateType.Menu:
+        return (parm.eval() + 1) % max(1, len(parm.menuItems()))
+    if kind == hou.parmTemplateType.Int:
+        return parm.eval() + 1
+    if kind == hou.parmTemplateType.Float:
+        return parm.eval() + 0.37
+    return None
+
+
+@check("W03-disabled-unused", "changing a greyed out parameter changes nothing the node makes")
+def disabled_unused(hou, kit):
+    net = kit.geo()
+    source = kit.node(net, "color", kit.node(net, "grid"))
+    second = kit.node(net, "box")
+    tried, used, unread = 0, [], []
+    begun = time.monotonic()
+    for kind in GREYED_NODES:
+        if time.monotonic() - begun > 40.0:
+            unread.append(f"{kind} and after: out of time")
+            break
+        try:
+            node = kit.node(net, kind)
+            for index, feed in enumerate((source, second)[:node.type().maxNumInputs()]):
+                node.setInput(index, feed)
+            before = everything(cooked(node).geometry())
+            greyed = [p for p in node.parms() if p.isDisabled()][:8]
+            for parm in greyed:
+                value = other_value(hou, parm)
+                if value is None:
+                    continue
+                old = parm.eval()
+                parm.set(value)
+                if everything(cooked(node).geometry()) != before:
+                    used.append(f"{kind}.{parm.name()}")
+                parm.set(old)
+                tried += 1
+        except Exception as error:  # noqa: BLE001
+            unread.append(f"{kind}: {error}"[:120])
+    seen = {"greyed parameters changed": tried, "that changed the result": used, "not read": unread}
+    return seen, False if used else (True if tried else None)
+
+
+@check("W04-conditionals", "parmTemplate().conditionals() has a DisableWhen key naming parameters")
+def conditionals(hou, kit):
+    color = kit.node(kit.geo(), "color")
+    parm = color.parm("colorr")
+    rules = parm.parmTemplate().conditionals()
+    seen = {"conditionals": {str(k): str(v) for k, v in rules.items()},
+            "isDisabled": parm.isDisabled()}
+    return seen, any("DisableWhen" in str(k) for k in rules)
+
+
+@check("W05-control-tokens",
+       "the menu beside a Solaris value holds set, setexisting, block, none; with none nothing is written")
+def control_tokens(hou, kit):
+    node = light(kit, 3.0)
+    control = node.parm("xn__inputsexposure_control_wcb")
+    seen = {"tokens": list(control.menuItems())}
+    for token in ("set", "setexisting", "block", "none"):
+        control.set(token)
+        prim = node.stage().GetPrimAtPath("/lights/key")
+        attr = prim.GetAttribute("inputs:exposure")
+        seen[token] = {"authored": bool(attr) and attr.HasAuthoredValue(),
+                       "value": attr.Get() if attr else None}
+    return seen, seen["set"]["value"] == 3.0 and not seen["none"]["authored"]
+
+
+@check("W06-object-displayed",
+       "isObjectDisplayed() is False when the display flag is off on the object or on a parent")
+def object_displayed(hou, kit):
+    outer = kit.node(hou.node("/obj"), "subnet")
+    inner = kit.node(outer, "geo")
+    seen = {"both on": inner.isObjectDisplayed()}
+    outer.setDisplayFlag(False)
+    seen["parent off"] = inner.isObjectDisplayed()
+    outer.setDisplayFlag(True)
+    inner.setDisplayFlag(False)
+    seen["itself off"] = inner.isObjectDisplayed()
+    return seen, seen == {"both on": True, "parent off": False, "itself off": False}
+
+
+@check("W07-manual", "in Manual update mode a changed node says needsToCook() until it is updated")
+def manual_mode(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    end = kit.node(net, "null", box)
+    end.setDisplayFlag(True)
+    cooked(end)
+    before = hou.updateModeSetting()
+    try:
+        hou.setUpdateMode(hou.updateMode.Manual)
+        kit.set(box, "sizex", 3.0)
+        seen = {"mode": str(hou.updateModeSetting()), "needsToCook after a change": end.needsToCook()}
+        cooked(end)
+        seen["needsToCook after an update (cook)"] = end.needsToCook()
+    finally:
+        hou.setUpdateMode(before)
+    return seen, seen["needsToCook after a change"] and not seen["needsToCook after an update (cook)"]
+
+
+@check("W08-take-parms",
+       "Take.hasParmTuple() tells whether a take holds a setting, and a ROP names its take in 'take'")
+def take_parms(hou, kit):
+    box = kit.node(kit.geo(), "box")
+    root = hou.takes.rootTake()
+    take = root.addChildTake("dp_take")
+    try:
+        hou.takes.setCurrentTake(take)
+        take.addParmTuple(box.parmTuple("t"))
+        box.parm("tx").set(4.0)
+        seen = {"held by the take": take.hasParmTuple(box.parmTuple("t")),
+                "held by the take, another setting": take.hasParmTuple(box.parmTuple("size")),
+                "value in the take": box.parm("tx").eval()}
+        hou.takes.setCurrentTake(root)
+        seen["value in Main"] = box.parm("tx").eval()
+        rop = hou.node("/out").createNode("geometry", kit.name("rop"))
+        kit.made.append(rop)
+        seen["a ROP has a take parameter"] = rop.parm("take") is not None
+    finally:
+        hou.takes.setCurrentTake(root)
+        take.destroy()
+    return seen, (seen["held by the take"] and not seen["held by the take, another setting"]
+                  and seen["value in the take"] != seen["value in Main"]
+                  and seen["a ROP has a take parameter"])
+
+
+@check("W09-key-dropped",
+       "a value typed on an animated parameter between keys is gone after a frame change")
+def key_dropped(hou, kit):
+    box = kit.node(kit.geo(), "box")
+    parm = box.parm("sizex")
+    for frame, value in ((1.0, 1.0), (10.0, 2.0)):
+        key = hou.Keyframe()
+        key.setFrame(frame)
+        key.setValue(value)
+        parm.setKeyframe(key)
+    before = hou.frame()
+    try:
+        hou.setFrame(5.0)
+        parm.set(7.0)
+        seen = {"typed": parm.eval()}
+        hou.setFrame(6.0)
+        hou.setFrame(5.0)
+        seen["after leaving the frame and back"] = parm.eval()
+    finally:
+        hou.setFrame(before)
+    return seen, seen["after leaving the frame and back"] != 7.0
+
+
+@check("W10-empty-group", "a group pattern that matches nothing changes nothing")
+def empty_group(hou, kit):
+    net = kit.geo()
+    green = kit.node(net, "color", kit.node(net, "box"), color=(0.0, 1.0, 0.0))
+    red = kit.node(net, "color", green, color=(1.0, 0.0, 0.0), group="dp_nothing_here")
+    seen = {"before": colors_of(green)[:3], "after": colors_of(cooked(red))[:3],
+            "errors": list(red.errors()), "warnings": list(red.warnings())}
+    return seen, colors_of(red) == colors_of(green)
+
+
+@check("W11-color-replaces", "a constant Color SOP with no group replaces every old Cd of its class")
+def color_replaces(hou, kit):
+    net = kit.geo()
+    green = kit.node(net, "color", kit.node(net, "box"), color=(0.0, 1.0, 0.0))
+    red = kit.node(net, "color", green, color=(1.0, 0.0, 0.0))
+    first = colors_of(cooked(red))
+    kit.set(green, "color", (0.0, 0.0, 1.0))
+    seen = {"all red": set(zip(first[0::3], first[1::3], first[2::3])) == {(1.0, 0.0, 0.0)},
+            "unchanged by the node above": colors_of(cooked(red)) == first}
+    return seen, all(seen.values())
+
+
+@check("W12-switch-clamps", "a switch takes its last input when the number is past it (SOP and LOP)")
+def switch_clamps(hou, kit):
+    net = kit.geo()
+    box, grid = kit.node(net, "box"), kit.node(net, "grid")
+    switch = kit.node(net, "switch", box, grid)
+    switch.parm("input").set(9)
+    seen = {"SOP points": points_of(cooked(switch)), "last input": points_of(grid),
+            "SOP errors": list(switch.errors())}
+    lop = kit.lop("switch", light(kit, 1.0, path="/lights/one"), light(kit, 2.0, path="/lights/two"))
+    lop.parm("input").set(9)
+    stage = lop.stage()
+    seen["LOP lights"] = None if stage is None else \
+        [bool(stage.GetPrimAtPath(f"/lights/{n}")) for n in ("one", "two")]
+    seen["LOP errors"] = list(lop.errors())
+    return seen, seen["SOP points"] == seen["last input"] and seen["LOP lights"] == [False, True]
+
+
+@check("W13-last-modified",
+       "lastModifiedPrims() lists what the node's last cook wrote, without cooking it")
+def last_modified(hou, kit):
+    node = light(kit, 3.0)
+    node.stage()
+    before = node.cookCount()
+    seen = {"light": [str(p) for p in node.lastModifiedPrims()]}
+    seen["cooks added"] = node.cookCount() - before
+    edit = kit.lop("edit", node, primpattern="/nothing/here", t=(1.0, 0.0, 0.0))
+    edit.stage()
+    seen["edit that matches nothing"] = [str(p) for p in edit.lastModifiedPrims()]
+    return seen, ("/lights/key" in seen["light"] and seen["cooks added"] == 0
+                  and not seen["edit that matches nothing"])
+
+
+@check("W14-light-off",
+       "an invisible, inactive or unlinked light gives no light in Karma")
+def light_off(hou, kit):
+    return ("not run: the probe renders nothing. By hand: render one lit box small four times, with "
+            "the light on, invisible, inactive and with an empty lightLink; the last three must be "
+            "black", None)
+
+
+@check("W15-material-fallback",
+       "only materials bound to something visible to the render show in the picture")
+def material_fallback(hou, kit):
+    return ("not run: the probe renders nothing. By hand: add a material nothing uses, render small, "
+            "change it, render again; the pictures must be equal", None)
+
+
+@check("W16-poly-order", "countPrimType(\"Poly\") counts polygons and cooks nothing")
+def poly_count(hou, kit):
+    net = kit.geo()
+    box = kit.node(net, "box")
+    geo = cooked(box).geometry()
+    before = box.cookCount()
+    seen = {"box": geo.countPrimType("Poly"), "cooks added": box.cookCount() - before}
+    for label, kind, feed in (("volume", "volume", None), ("packed", "pack", box)):
+        try:
+            other = cooked(kit.node(net, kind, feed)).geometry()
+            seen[label] = [other.countPrimType("Poly"), len(other.prims())]
+        except Exception as error:  # noqa: BLE001
+            seen[label] = f"not measured: {error}"[:160]
+    others = [seen[k] for k in ("volume", "packed") if isinstance(seen[k], list)]
+    good = seen["box"] == 6 and seen["cooks added"] == 0 and all(o[0] == 0 for o in others)
+    return seen, False if not good else (True if len(others) == 2 else None)
+
+
+@check("W17-definition", "matchesCurrentDefinition() is False only for an unlocked asset that was changed")
+def definition(hou, kit):
+    subnet = kit.node(kit.geo(), "subnet")
+    subnet.createNode("box", "dp_box")
+    folder = tempfile.mkdtemp(prefix="dive_probe_")
+    library = os.path.join(folder, "dp.hda").replace(os.sep, "/")
+    try:
+        asset = subnet.createDigitalAsset("dp::probe_asset", library, "Probe Asset",
+                                          ignore_external_references=True)
+        seen = {"fresh": asset.matchesCurrentDefinition()}
+        asset.allowEditingOfContents()
+        seen["unlocked, not changed"] = asset.matchesCurrentDefinition()
+        asset.node("dp_box").parm("sizex").set(3.0)
+        seen["unlocked and changed"] = asset.matchesCurrentDefinition()
+        return seen, seen["fresh"] and seen["unlocked, not changed"] \
+            and not seen["unlocked and changed"]
+    finally:
+        kit.clean()
+        try:
+            hou.hda.uninstallFile(library)
+        except Exception:  # noqa: BLE001 -- never installed, or already gone
+            pass
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+@check("W18-shipped-defaults",
+       "a default expression in a shipped node reads only through that node's other settings")
+def shipped_defaults(hou, kit):
+    seen = {}
+    for kind, node in (("karmarendersettings LOP", kit.lop("karmarendersettings")),
+                       ("usdrender ROP", hou.node("/out").createNode("usdrender", kit.name("rop")))):
+        if node.parent().path() == "/out":
+            kit.made.append(node)
+        found = {}
+        for parm in node.parms():
+            try:
+                text = parm.expression()
+            except Exception:  # noqa: BLE001 -- no expression
+                text = parm.rawValue()
+            if isinstance(text, str) and re.search(r"\bnode\(|\bop[a-z]*\(", text):
+                found[parm.name()] = text[:200]
+        seen[kind] = dict(list(found.items())[:12])
+    seen["note"] = "for a person to read: does any of these reach a node outside its own settings?"
+    return seen, None
+
+
 # == running ======================================================================================
 def assumption_lines(path=ASSUMPTIONS):
     """id -> text of each line, so a line nobody wrote a check for is still reported."""

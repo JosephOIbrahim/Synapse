@@ -30,7 +30,8 @@ def test_it_answers_every_line_and_leaves_nothing_behind(scene, tmp_path):
               if str(item["seen"]).startswith("error") and not item["ids"][0].startswith("L")}
     assert not errors
     assert scene.obj.children() == () and scene.stage.children() == ()
-    assert report["summary"]["differ"] == [] and "compile_block" in str(report["items"][0]["seen"])
+    # the catalog keeps no grey-out rules, so the stand-in has none to print
+    assert report["summary"]["differ"] == ["W04-conditionals"] and "compile_block" in str(report["items"][0]["seen"])
     assert set(report["summary"]) == {"match", "differ", "not measured"}
 
 

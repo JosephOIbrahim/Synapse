@@ -39,6 +39,7 @@ class State:
         self.keys = []
         self.locked = False
         self.disabled = False
+        self.typed = None          # (frame, value) typed over an animation, gone at another frame
 
 
 def template_default(spec, index):
@@ -169,6 +170,11 @@ class ParmTemplate(S.Strict):
 
     def numComponents(self):
         return self._spec.get("num_components", 1)
+
+    def conditionals(self):
+        """The catalog does not keep grey-out rules, so a test gives its own as "disable_when"."""
+        rule = self._spec.get("disable_when")
+        return {S.parmCondType.DisableWhen: rule} if rule else {}
 
 
 @S.hou_class("hou.FloatParmTemplate")
@@ -401,7 +407,9 @@ class Parm(S.Strict):
         seen = seen | {key}
         state = self._state
         kind = state.spec["type"]
-        if state.expression is not None:
+        if state.typed is not None and state.typed[0] == frame:
+            value = state.typed[1]
+        elif state.expression is not None:
             value = self._expr(state.expression, state.language, frame, seen)
         elif state.keys:
             value = self._keyed(frame, seen)
@@ -507,7 +515,10 @@ class Parm(S.Strict):
             value = float(value)
         elif kind == "String" and not isinstance(value, str):
             raise S.OperationFailed(f"{self.path()} takes a string")
-        state.value, state.expression, state.keys = value, None, []
+        if len(state.keys) > 1:
+            state.typed = (self._node._scene.frame, value)
+        else:
+            state.value, state.expression, state.keys = value, None, []
         self._node._scene._changed(self._node, f"set {self.path()}")
 
     def setExpression(self, expression, language=None):

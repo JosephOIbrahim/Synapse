@@ -54,7 +54,8 @@ class Scene:
         self._session_ids = {}
         self._cooking = set()
         self._net_stages = {}
-        self.takes = [Take("Main", None, ())]
+        self.update_mode = S.updateMode.AutoUpdate
+        self.takes = [Take("Main", None, (), self)]
         self.current_take = self.takes[0]
         self.hou = FakeHou(self)
         self.root = self._make(None, "", "Director", "root", N.OpNode)
@@ -165,7 +166,7 @@ class Scene:
 
     def add_take(self, name, parent=None, parms=(), current=False):
         """A take holding these parameters (ParmTuples), a child of ``parent`` or of Main."""
-        take = Take(name, parent or self.takes[0], parms)
+        take = Take(name, parent or self.takes[0], parms, self)
         self.takes.append(take)
         if current:
             self.current_take = take
@@ -233,6 +234,12 @@ class Scene:
         with self.building():
             self.hou.setFrame(frame)
 
+    def _drop_typed(self):
+        """A value typed over an animation does not survive a change of frame."""
+        for node in self._all_nodes():
+            for state in node._parms.values():
+                state.typed = None
+
     @contextlib.contextmanager
     def read_only(self, cook=False, check=True):
         """Around the code under test. Any change to the scene raises; so does a cook of a node
@@ -282,6 +289,9 @@ class Scene:
     def _changed(self, node, what, record=True):
         if record:
             self._undo(what)
+            for above in node._ancestors():          # an edit inside an unlocked asset
+                if above._locked_asset and above._unlocked:
+                    above.__dict__["_matches"] = False
         referencers = {}
         for other in self._all_nodes():
             for p in other._parm_objects():
@@ -467,8 +477,12 @@ class Scene:
 
 @S.hou_class("hou.Take")
 class Take(S.Strict):
-    def __init__(self, name, parent, parms):
+    """Which settings a take holds. Values in a take are only kept for those added with
+    addParmTuple, and swapped by hou.takes.setCurrentTake."""
+
+    def __init__(self, name, parent, parms, scene=None):
         self._name, self._parent, self._parms = name, parent, list(parms)
+        self._scene, self._main = scene, {}
 
     def name(self):
         return self._name
@@ -478,6 +492,22 @@ class Take(S.Strict):
 
     def hasParmTuple(self, parm_tuple):
         return parm_tuple in self._parms
+
+    def addChildTake(self, name=None):
+        scene = self._scene
+        scene._mutating("add take")
+        take = Take(name, self, (), scene)
+        scene.takes.append(take)
+        return take
+
+    def addParmTuple(self, parm_tuple):
+        self._scene._mutating("add to take")
+        self._parms.append(parm_tuple)
+        self._main = {parm: parm.eval() for parm in parm_tuple}
+
+    def destroy(self):
+        self._scene._mutating("destroy take")
+        self._scene.takes.remove(self)
 
 
 class _Takes(S.Strict):
@@ -500,7 +530,21 @@ class _Takes(S.Strict):
 
     def setCurrentTake(self, take):
         self._scene._mutating("setCurrentTake")
+        leaving = self._scene.current_take
+        if leaving is not take and leaving._main:       # put back what the other take holds
+            for parm, value in leaving._main.items():
+                parm.set(value)
         self._scene.current_take = take
+
+
+class _Hda(S.Strict):
+    _hou = "hou.hda"
+
+    def __init__(self, scene):
+        self._scene = scene
+
+    def uninstallFile(self, path):
+        self._scene._mutating("uninstall")
 
 
 # == the module the code under test imports ======================================================
@@ -576,6 +620,7 @@ class FakeHou(S.Strict):
             "NodeConnection": N.NodeConnection, "SubnetIndirectInput": N.SubnetIndirectInput,
             "Geometry": Geometry, "Attrib": Attrib, "Point": Point, "Prim": Prim,
             "Vertex": Vertex, "PointGroup": PointGroup, "PrimGroup": PrimGroup,
+            "parmCondType": S.parmCondType, "hda": _Hda(scene),
             "attribType": S.attribType, "attribData": S.attribData,
             "exprLanguage": S.exprLanguage, "parmTemplateType": S.parmTemplateType,
             "parmData": S.parmData, "numericData": S.numericData, "updateMode": S.updateMode,
@@ -612,6 +657,8 @@ class FakeHou(S.Strict):
 
     def setFrame(self, frame):
         self._scene._mutating(f"setFrame {frame}")
+        if float(frame) != self._scene.frame:
+            self._scene._drop_typed()
         self._scene.frame = float(frame)
 
     def selectedNodes(self):
@@ -621,7 +668,11 @@ class FakeHou(S.Strict):
         return False
 
     def updateModeSetting(self):
-        return S.updateMode.AutoUpdate
+        return self._scene.update_mode
+
+    def setUpdateMode(self, mode):
+        self._scene._mutating("setUpdateMode")
+        self._scene.update_mode = mode
 
     def applicationVersion(self):
         return (22, 0, 508)

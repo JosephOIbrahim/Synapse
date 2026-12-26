@@ -671,7 +671,7 @@ class OpNodeBase(NodeBase):
 
     def allowEditingOfContents(self, propagate=False):
         self._scene._mutating(f"allowEditingOfContents {self.path()}")
-        self._unlocked, self._matches = True, False
+        self._unlocked = True           # still matches until something inside changes
         self.syncDelayedDefinition()
         self._scene._undo(f"unlock {self.path()}")
 
@@ -753,6 +753,14 @@ class OpNode(OpNodeBase):
 class ObjNode(OpNodeBase):
     def renderNode(self):
         return next((c for c in self.children() if c._render), None)
+
+    def isObjectDisplayed(self):
+        node = self
+        while node is not None and node._category == "Object":
+            if not node._display:
+                return False
+            node = node._parent
+        return True
 
 
 @_flagged
