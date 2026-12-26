@@ -381,3 +381,10 @@ def test_no_editable_network_is_offered_inside_a_locked_asset(rig, monkeypatch):
     assert "sopnet/create" not in str(refused.value)
     rig.editable.add(inner.path() + "/sopnet/create")
     assert locked_hda.plan_parent(inner).redirected
+
+
+def test_a_shader_type_that_does_not_exist_leaves_no_empty_library(rig):
+    start = rig.scene.node("/stage", "null", "start")
+    said = rig.call("create_material", node=start.path(), name="chair", shader_type="nosuchshader")
+    assert isinstance(said, str)
+    assert [kid.name() for kid in rig.scene.hou.node("/stage").children()] == ["start"]

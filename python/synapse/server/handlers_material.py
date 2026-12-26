@@ -405,12 +405,17 @@ class MaterialHandlerMixin:
 
                 # The library names the material after this node, so it carries the
                 # name that was asked for, with nothing added.
-                shader = matlib.createNode(shader_type, name)
-                if shader is None:
-                    raise RuntimeError(
-                        f"Couldn't create a '{shader_type}' shader inside the material library "
-                        "-- check that this shader type is available in your Houdini build"
-                    )
+                try:
+                    shader = matlib.createNode(shader_type, name)
+                    if shader is None:
+                        raise RuntimeError(
+                            f"Couldn't create a '{shader_type}' shader inside the material library "
+                            "-- check that this shader type is available in your Houdini build"
+                        )
+                except Exception:
+                    if library is None:
+                        matlib.destroy()     # made just above, and empty
+                    raise
 
                 # Apply preset defaults first (if any), then explicit overrides
                 for parm_name, val in preset_vals.items():
