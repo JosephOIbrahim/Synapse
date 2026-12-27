@@ -291,8 +291,11 @@ def _nth(low: str, options: tuple[str, ...]) -> str | None:
     """"2", "the second one": a place in the numbered list on screen."""
     said = re.fullmatch(r"\W*(?:(?:no|yes|ok|okay)[,.]? (?=use|the|take|pick|number|option))?(?:(?:use|take|pick) )?(?:(?:number|option|the|no\.?|#) ?)*(\d|first|1st|second|2nd|third|3rd|fourth|4th|last)(?: one| option)?"
                         r"(?: please| pls)?\W*", low)
-    if not said or not options:
+    if not options:
         return None
+    if not said:
+        from . import place
+        return place.pick(low, options) or None
     at = _NTH.get(said.group(1), said.group(1))
     at = len(options) if at == 0 else int(at)
     return options[at - 1] if 1 <= at <= len(options) else None

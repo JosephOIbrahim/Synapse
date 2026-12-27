@@ -5078,8 +5078,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._last_request_files = pending
             told = decision_action.context(self)
             left = prompt_drive.left_waiting(self, text)
-            self._answered_request = self._prompt_left[0] if left else ""
+            self._answered_request = prompt_drive.answered_request(self, text) if left else ""
             from synapse.panel import exposure_offer
+            exposure_offer.remember_levels(self, text)
             stopped = exposure_offer.just_refused(self, text)
             from synapse.panel import worked_on
             about = "" if left or stopped else worked_on.context(self, text)

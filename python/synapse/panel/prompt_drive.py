@@ -118,6 +118,7 @@ def ask(panel, question: Question, plan: str = "") -> None:
     words = exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
     panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
+    panel._prompt_words = (question.id, words)
     if question.action == "held_edit":
         _remember(panel, question, plan)
 
@@ -510,8 +511,7 @@ def take(panel, line: str) -> "bool | None":
     if step.kind not in (RUN, SHOW, SAY):
         if step.dropped is not None:
             say(panel, T.set_aside(step.dropped))
-            if ACTIONS[step.dropped.action].recipe:
-                panel._prompt_left = (step.dropped.line, line)
+            _pass_on(panel, step.dropped, line)
         return None
     panel._hide_turn_receipt()                      # it speaks for the turn before this line
     _heard(panel, line)
@@ -545,16 +545,58 @@ def take(panel, line: str) -> "bool | None":
     return done
 
 
+def _pass_on(panel, gone: Question, line: str) -> None:
+    """``line`` goes to the model and ended this question: the model gets the request and the question too."""
+    if gone.action == "local_only":
+        return                                  # no model has a say in it
+    number, words = getattr(panel, "_prompt_words", None) or (None, "")
+    panel._prompt_left = (gone.line, line, gone.action, words if number == gone.id else "", gone.asks, gone.asks is None and gone.consent)
+    from synapse.panel import exposure_offer
+    if gone.action == exposure_offer.ACTION and exposure_offer.by_its_look(line, gone):
+        panel._offer_after = replace(gone, values={**gone.values, "after": False})        # it comes again under the answer
+
+
+def answered_request(panel, line: str) -> str:
+    """The request ``line`` answers, whose limits on a light's Exposure go on: "a bit less", then "the one
+    behind her", states no value. A line with a value of its own stands by itself."""
+    from synapse.panel import exposure_hold
+    request, _line, *more = getattr(panel, "_prompt_left", None) or ("", "")
+    own = more and more[0] == "light_exposure" and exposure_hold._stated_value(exposure_hold._text(line))
+    return "" if own else request
+
+
+#: For the model, after a question that only a yes answers.
+NO_YES = ("The artist did not say yes to that, so do not do that request, also not in part. If the line below asks about it, answer that. "
+          "If it is about something else, leave that request")
+#: As much of a question as the model needs. A long list ends in "...".
+_QUESTION_LENGTH = 700
+
+
 def left_waiting(panel, line: str) -> str:
-    """For the model, when ``line`` came instead of a yes to a setup: the request that setup was
-    for. The answer alone ("the grey one, and softer") says nothing about what it answers."""
-    request, answer = getattr(panel, "_prompt_left", None) or ("", "")
+    """For the model, when ``line`` came instead of an answer SYNAPSE could read: the request the question
+    was for, and the question. The answer alone ("the one behind her") says nothing about what it answers."""
+    from synapse.panel import exposure_offer
+    left = getattr(panel, "_prompt_left", None) or ("", "")
+    request, answer = left[:2]
+    action, asked, slot, consent = left[2:] if len(left) > 2 else ("", "", None, False)
     request = re.sub(r"[\[\]\s\"]+", " ", request).strip()
-    if answer != line or not request or request.lower() == line.strip().lower():
+    asked = re.sub(r"\s*\n+\s*", " / ", asked.replace("[", "(").replace("]", ")").replace("\"", "'")).strip()
+    if len(asked) > _QUESTION_LENGTH:
+        asked = asked[:_QUESTION_LENGTH].rstrip() + "..."
+    if answer != line or not (request or asked) or request.lower() == line.strip().lower():
         return ""
-    return ("the artist asked \"%s\" just before. SYNAPSE offered a ready-made setup for it and asked yes or no. "
-            "The line below came instead, so nothing was built. If it adds to that request, do both together, "
-            "with every new node wired in; if it is about something else, leave that request" % request)
+    if request and slot is None and (not action or ACTIONS[action].recipe):
+        return ("the artist asked \"%s\" just before. SYNAPSE offered a ready-made setup for it and asked yes or no%s. "
+                "The line below came instead, so nothing was built. If it adds to that request, do both together, "
+                "with every new node wired in; if it is about something else, leave that request" % (request, ": \"%s\"" % asked if asked else ""))
+    said = "the artist asked \"%s\" just before. " % request if request else ""
+    said += "SYNAPSE %s, and did nothing yet. The line below came next. " % ("asked: \"%s\"" % asked if asked else "asked a question back")
+    if action == exposure_offer.ACTION:
+        return said + (exposure_offer.WHICH if getattr(panel, "_offer_after", None) is not None else exposure_offer.NOT_SET)
+    if consent:
+        return said + NO_YES
+    return said + ("If it answers that question, do the request with that answer%s. If it is about something else, leave that request"
+                   % (", with every new node wired in" if ACTIONS[action].recipe else ""))
 
 
 def about_undo(panel, line: str) -> bool:

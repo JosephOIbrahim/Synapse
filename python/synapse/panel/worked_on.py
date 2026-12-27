@@ -89,4 +89,5 @@ def context(panel, line: str) -> str:
     at = ". Its nodes: %s" % " ".join(nodes[:6]) if nodes else ""
     said = ("SYNAPSE just worked on %s%s. The line below names nothing else in the scene, so read it as about that: "
             "change that, on the nodes that are there, and leave everything else as it is. If it is plainly about something else, leave that alone" % (what, at))
-    return said.replace("[", "(").replace("]", ")")
+    from synapse.panel import exposure_offer
+    return (said + exposure_offer.levels_for(panel)).replace("[", "(").replace("]", ")")

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from synapse.panel import exposure_now as now
 from synapse.panel.exposure_now import Light, number
@@ -51,7 +51,7 @@ _LIGHT_WORD = r"(?: ?(?:light|lamp|one)s?\b)?"
 _KNOWN = frozenset("""a an the my our your that this these those it its it's them they 'em em is are be on of for from by in as at with me i i'd i'm i'll we we'd we're
     us you to and or so then now just please pls plz thanks thank cheers ta ok okay hey hi yo synapse maybe perhaps lets let's can could would will like love want
     wants need needs should make makes making give gives gets get got have has take taking bring bringing turn turning dial put go going try do use set hit nudge
-    light lights lighting lamp exposure exposures level brightness bright dark too way pretty really quite bit much lot still overall come coming if how about what gimme open
+    that's this's there's light lights lighting lamp exposure exposures level brightness bright dark too way pretty really quite bit much lot still overall come coming if how about what gimme open
     nice great lovely mind think feel feels look looks looking feeling hmm hm um uh oh well sort kind rather very down up more less drastic nothing only
     stop stops says said wants reckons supe supervisor lead director dop dp client he she there here again than was same right 's ' ' - over whole amount
     better enough plenty good fine perfect please, one ones full each notch imo tbh honestly kindly tho though wake both even quick bigger it'd that'd""".split()) - {"if", "or"}
@@ -125,12 +125,12 @@ def of_a_level(line: str) -> bool:
     return bool(_OF_A_LEVEL.search(text) or _TOO_MUCH.search(text) or _TOO_LITTLE.search(text))
 
 
-def _spelled(hit) -> str:
+def _spelled(hit, known=()) -> str:
     """Two letters swapped, one left out or one typed twice: "rmi", "fil", "brigther"."""
     word = hit.group()
-    if word in _KNOWN or word in _SPELLED or _UP.fullmatch(word) or _DOWN.fullmatch(word):
+    if word in _KNOWN or word in _SPELLED or word in known or _UP.fullmatch(word) or _DOWN.fullmatch(word):
         return word
-    for right in _SPELLED:
+    for right in known or _SPELLED:
         if len(word) == len(right):
             near = any(word == right[:i] + right[i + 1] + right[i] + right[i + 2:] for i in range(len(right) - 1))
         elif len(word) == len(right) - 1 and len(word) > 2:
@@ -254,6 +254,8 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
     if not reply and _IS_TOLD.search(text):
         return None
     names, text, missing = _lights_in(text, lights)
+    if missing == "bounce" and re.search(r"\b(?:more|less|much|enough|some|extra) bounce", _plain(line)):
+        return None                         # a ball's, and no light has the name
     out: list[str] = []
     if reply:
         def drop(hit):
@@ -342,17 +344,22 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
 
 # -- the offer ----------------------------------------------------------------------------
 
-def _question(lights, about, by, line, to=None, missing=""):
+def _question(lights, about, by, line, to=None, missing="", few=()):
     """``lights`` are plain tuples, as a question's values are kept as plain data."""
     from synapse.prompts.conversation import Question
     known = tuple((light.name, light.path, light.parm, light.value) for light in lights) if lights and isinstance(lights[0], Light) else tuple(lights)
     values = {"lights": known, "about": tuple(about), "by": by, "to": to, "missing": missing}
-    can = tuple(name for name, _path, _parm, value in known if value is not None)
+    if few and not about:
+        values["few"] = tuple(few)          # only these are listed; another one can still be named
+    can = tuple(name for name, _path, _parm, value in known if value is not None and (not few or name in few))
     return Question(ACTION, values, None if about else "about", () if about else can, line=line)
 
 
 def _it(lights, edited) -> "tuple[str, ...]":
-    """The light meant when none is named: selected, the only one, or the one just worked on."""
+    """The light meant when none is named: selected, the only one, or the one just worked on. ``edited`` is
+    a path, or the paths of the lights whose level was changed last. More than one can fit then."""
+    if edited and not isinstance(edited, str):
+        return tuple(light.name for light in lights if light.path in edited or light.selected)
     chosen = [light.name for light in lights if light.selected]
     if chosen:
         return tuple(chosen)
@@ -372,13 +379,20 @@ def first(line: str, lights, edited: str = ""):
     about = heard.names or (() if heard.somewhere or heard.missing else _it(lights, edited))
     if heard.missing and heard.names:
         return None
+    return _offer(lights, about, heard.way * size, line, heard.missing, ask=not heard.names and not isinstance(edited, str))
+
+
+def _offer(lights, about, by, line, missing="", ask=True):
+    """``ask``: where several lights fit, SYNAPSE asks which one."""
     able = {light.name for light in lights if light.value is not None}
     if not able or about and not set(about) & able:
         return None                         # it moves or comes from an expression: the old words say so
     names = [light.name for light in lights]
     if len(set(names)) != len(names):
         return None                         # two lights of one name in two networks: which is which can't be said
-    return _question(lights, about, heard.way * size, line, missing=heard.missing)
+    if ask and len(about) > 1:              # the one changed last and the one selected
+        return _question(lights, (), by, line, missing=missing, few=about)
+    return _question(lights, about, by, line, missing=missing)
 
 
 _WRONG_WAY = re.compile(r"\b(?:(?:the )?other way(?: (?:round|around))?|(?:the )?opposite(?: (?:way|direction))?|wrong (?:way|direction)|reverse(?: (?:it|that))?|flip (?:it|that))\b")
@@ -394,15 +408,36 @@ _LEAD = re.compile(r"^\W*(?:(?:e+h+|er+m*|u+h+m*|mm+|no|nope|nah|yes|yeah|yep|ok
 _AGREES = re.compile(r"^\W*(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it)\b")
 
 
+def _by_level(text: str, options, lights) -> str:
+    """"The one at 4.2", "the brightest one": the only light on the list with that Exposure."""
+    from synapse.prompts import place
+    has = [(light.value, light.name) for light in lights if light.name in options and light.value is not None]
+    text = re.sub(r"\bzero\b", "0", place.trimmed(text))
+    said = re.fullmatch(r"(?:the )?(?:one|light)?(?: ?(?:that's|that is|which is))?(?: ?(?:sitting|sat|set|with|at|on|exposure|an|the|of|value|has|having))+ (?P<n>-?\d*\.?\d+)(?: exposure)?|"
+                        r"(?:the )(?P<m>-?\d*\.\d+|0)(?: (?:one|light))|(?P<m2>-?\d*\.\d+|0) (?:one|light)|"
+                        r"(?:(?:the|one|light|that|is|with|has|it's|which) )*(?P<w>highest|brightest|strongest|hottest|lowest|dimmest|weakest|darkest)(?: (?:one|light|exposure|value|number|of (?:them|the lot)|now|right))*", text)
+    if not said or not has:
+        return ""
+    if said["w"]:
+        level = max(has)[0] if said["w"] in ("highest", "brightest", "strongest", "hottest") else min(has)[0]
+    else:
+        level = float(said["n"] or said["m"] or said["m2"])
+    fits = [name for value, name in has if abs(value - level) < 1e-6]
+    return fits[0] if len(fits) == 1 else ""
+
+
 def read(line: str, waiting):
     """What ``line`` does to the waiting offer, as a ``prompts.reply.Reply``."""
+    from synapse.prompts import place
     from synapse.prompts import reply as R
     values, text = waiting.values, _plain(line)
     lights = [Light(name, path, value, parm=parm) for name, path, parm, value in values["lights"]]
     choosing = waiting.asks is not None
     if not text.strip(" .!?,"):
         return R.Reply(R.OTHER)
-    if not choosing:
+    if choosing:
+        text = place.named(text, waiting.options)       # "the first one, half a stop"
+    else:
         text = re.sub(r"^\W*(?:all good|that's (?:fine|good|great|perfect))\b(?=\W+\w)", "good", text)
         text = re.sub(r"^\W*(?:mm+|mhm+|hm+|oh|aye aye)\b\W*(?=\w)", "", re.sub(r"^\W*(?:mhm+|uh ?huh|aye aye)\W*$", "yes", text))
         text = re.sub(r"^\W*(?:alright|all right|right|go on),? then\W*$", "do it", text)
@@ -423,9 +458,11 @@ def read(line: str, waiting):
     if not choosing and R._all_yes(text):       # "yes all of that"; "great" alone says neither
         return R.Reply(R.CONFIRM) if _AGREES.match(text) else R.Reply(R.CANCEL, why=R.UNCLEAR)
     if choosing:
-        picked = None if re.match(r"\W*[-+] ?\d", text) else R._nth(text, waiting.options)
+        picked = None if re.match(r"\W*[-+] ?\d", text) else R._nth(text, waiting.options) or _by_level(text, waiting.options, lights)
         if picked:
             return R.Reply(R.ANSWER, {"about": (picked,), "missing": ""})
+        if re.fullmatch(r"\W*(?:(?:ok|yes|yeah|do|oh|actually) )?(?:both|all|the lot)(?: of (?:them|'em|those))?(?: please| pls)?\W*", text):
+            return R.Reply(R.ANSWER, {"about": waiting.options, "missing": ""})
     if _ASKS.match(text) or re.search(r"\b(?:if|unless|until|when|(?<!was )(?<!am )(?<!i'm )after|before)\b", text):
         return R.Reply(R.OTHER)
     turned = _WRONG_WAY.search(text)
@@ -516,7 +553,7 @@ def question(q) -> str:
     values = q.values
     if q.asks:
         rows = ["%d. %s, Exposure %s" % (i, name, number(value)) for i, (name, value) in enumerate(
-            ((n, v) for n, _p, _m, v in values["lights"] if v is not None), 1)]
+            ((n, v) for n, _p, _m, v in values["lights"] if v is not None and n in (values.get("few") or (n,))), 1)]
         lead = "If you want to try it: " if values.get("after") else ""
         lead += "No light here is called %s. " % values["missing"] if values.get("missing") else ""
         return "%sWhich light should go %s?\n\n%s\n\nType its name or number." % (
@@ -557,6 +594,130 @@ def _just_edited(panel) -> str:
     return str(edits[-1].get("node") or "") if edits else ""
 
 
+_LEVEL_PARM = re.compile(r"exposure|intensity", re.I)
+
+
+def last_lit(panel, lights) -> "tuple[str, ...]":
+    """The lights whose level the last work changed, or nothing when it ended with something else."""
+    there = {light.path for light in lights}
+    edits = [e for e in getattr(panel, "_last_edits", None) or () if e.get("node")]
+    if not edits or edits[-1]["node"] not in there or not _LEVEL_PARM.search(str(edits[-1].get("parm") or "")):
+        return ()
+    return tuple(dict.fromkeys(e["node"] for e in edits if e["node"] in there and _LEVEL_PARM.search(str(e.get("parm") or ""))))
+
+
+def remember_levels(panel, line: str = "") -> None:
+    """Before the model may change a light: "too much" afterwards is about how far it went, and which way."""
+    from synapse.panel import exposure_hold
+    if not line or exposure_hold._related(panel, exposure_hold._text(line)) or of_a_level(line):
+        panel._levels_before = {light.path: light.value for light in _scene_lights()}
+
+
+def _moved(panel, lights, paths) -> float:
+    """How far the last work moved the light, in stops; 0 when that isn't known or they went different ways."""
+    before = getattr(panel, "_levels_before", None) or {}
+    ways = {round(light.value - before[light.path], 4) for light in lights
+            if light.path in paths and light.value is not None and before.get(light.path) is not None}
+    return ways.pop() if len(ways) == 1 else 0.0
+
+
+#: About the change itself, so which way it goes depends on the last one.
+_WENT_TOO_FAR = re.compile(r"\b(?:too much|(?:bit|little|touch|tad) much|too far|over ?did it|over ?done|over ?shot|overcooked|not (?:so|that|as|quite (?:so|that)|quite as) (?:much|far)|that far|too big a (?:jump|change|step)|"
+                           r"too drastic|less drastic|(?:meet|split|go) (?:me |it |the )?(?:in the middle|the difference|halfway)|half ?way back|gone too far)\b")
+_GO_ON = re.compile(r"\b(?:not (?:quite |really |nearly |far )?enough|not (?:quite )?there(?: yet)?|further|farther|keep (?:going|it coming)|carry on|go on|and again|(?:same|once|one more time|do (?:it|that)) again|again|same (?:again|amount|move)|"
+                    r"more of (?:that|the same)|even more|more still|needs more|another (?:one )?like that)\b")
+#: Beside those, only words that carry nothing of their own.
+_BESIDE_THEM = frozenset("""a an the it it's its that that's this is was i i'd i'm we you went gone go going still just bit little touch tad hair slightly way far whoa woah oh ok okay hmm hm um uh ah no nah nope yeah yes sorry please pls plz
+    thanks now then maybe think feels feel looks look like seems of same way as much more push take bring pull go move bump actually honestly quite really probably kinda kind there yet by in on so and but one direction keep got make for me mate""".split())
+#: Said without a light, these are about something else: a shadow, a wish to go back, one node more.
+_NOT_A_LEVEL = re.compile(r"\b(?:soft\w*|harsh\w*|shadows?|bounce\w*|(?:more|less|some|another|one) of (?:them|those|these|it)|another one|one more(?! (?:\w+ )?(?:stop|notch|step|half|third|quarter|time)\b)|(?:push|pull|move|go|come|zoom) (?:it |that )?(?:in|out|over|round|around|across|left|right|closer)\b|"
+                          r"(?:put|bring|get|take|want|have|give|go|going|change|set|switch|turn|move|roll|bring) (?:it|that|this|them|me)? ?(?:one )?(?:all )?back(?! (?:up|down|off|a (?:bit|touch|tad|hair|little|smidge|stop|third|half|quarter|notch)|half|slightly|some|by|one|two|\d))|back to|as it was|"
+                          r"the (?:bump|pop|push|cut|back|drop|kick|lift|pull|crank|shave|trim)|(?:i|we|they|he|she) (?:really |do |quite )?(?:like|love|prefer|liked|loved)|more or less|less is|up to|down to the|off the|higher up|on top|back in|(?:take|pull|move) (?:it|that|them) (?:back )?out|punch in|set (?:it |that |the )?(?:\w+ )?up|back (?:is|hurts)|more like|better|enough(?! for)|"
+                          r"tone down the|reds?|blues?|greens?|warm\w*|cool\w*|quiet|loud|open|start|first|before)\b|^\W*(?:cut|drop|back|down|off|open|trim|pop|push|pull|plus|add|minus|lose|lift|kick)\W*$")
+_FROM_MOVE = (.25, 2.0)
+
+
+#: Who passes the wish on, and what only makes it polite.
+_PASSED_ON = re.compile(r"^\W*(?:(?:the |my |our )?(?:sup\w*|lead|director|client|boss|dop|dp|cd|ad|producer|they|he|she)(?:'s)? (?:says?|said|notes?|wants?|wanted|reckons?|thinks?|feels?|asks? for|asked for|is asking for|would like|prefers?)|(?:sup|lead|client|director) note|note)\b[\s:,-]*(?:it's |it is |it |that |to have |to see )?")
+_POLITE_END = re.compile(r"[\s,.!-]*\b(?:(?:would|will|might|should|could) (?:be (?:nicer?|lovely|good|great|better|ideal|perfect)|do(?: it)?|help|work)|fix (?:it )?(?:pls|plz|please)|(?:pls|plz|please) fix|innit|tbh|imo|if (?:poss|possible)|ta|for sure|if you can)\W*$")
+_THE_PICTURE = r"(?:highlights?|whites?|face|skin|hair|eyes?|edges?|subject|shot|scene|image|frame|picture|plate|everything|it|that|this|thing)"
+_AS_SAID = (
+    (r"\b(didn|don|isn|wasn|doesn|won|can|wouldn|shouldn|couldn|aren)t\b", r"\1't"), (r"\b(that|it|what|there)s\b", r"\1's"),
+    (r"\b(\d*\.?\d+) of an? stop\b", r"\1 stop"), (r"\b(?:reign|rein|reel) (?:it|that|this) (?:back )?in\b", "lower it"), (r"\breign\b", "rein"), (r"\b(?:ugh |ow |ouch |argh )?(?:my|the) (?:poor )?eyes\b", " "), (r"\blil'?(?=\W|$)", "little"), (r"\b(?:wind|winding|scale|scaling|roll|rolling|rein|reining|reel|reeling|walk|walking|ramp|ramping|nudging|dialing|dialling|cranking|creep|inch)\b", "bring"),
+    (r"\b(?:cheeky|wee|teeny|tiny|teensy|small|good|nice|solid|gentle|quick) (?=(?:bit|touch|tad|little|hair|smidge|nudge|bump|amount|push))", ""),
+    (r"\b(?:a )?(?:gnat'?s?(?: (?:whisker|bit|wing|hair|tail))?|whisker|fraction|dash|pinch|sliver|shade|teeny|nudge|smidgin|smidgeon|tick|scooch|skosh|bitty)\b", "a bit"),
+    (r"\b(?:loads|heaps|tons|tonnes|lots|a lot|a ton|miles|a fair bit|a good bit|a good deal|considerably|significantly|substantially|noticeably|seriously|massively|quite a bit)\b", "way"),
+    (r"\bgive (?:it|that|this|her|him) (?:some|a bit of|a bit more|a little|more|a|some more|a bit)(?: more)? (?:welly|oomph|juice|beans|gas|love|punch|kick|life|pop|zing|power|boost|push|energy|presence)\b", "raise it"),
+    (r"^\W*(?:(?:nah|nope|no|naw|ugh|argh|ooh?|oof|whoa|woah|wow|yikes|blimey|crikey|jeez|christ|hmm+|umm+|err+|ehh?|meh|sorry|right|ok|okay|yeah|yep|nice|cool|great|good|perfect|lovely|better|closer|almost|nearly|so|and|but)\b[\s,.!-]*)+(?=\w)", ""),
+    (r"\b(?:not|isn't|doesn't|never) (?:really |quite )?(?:punch|read|cut|show|com|pop|register)(?:ing|s|es)?(?: (?:through|up|enough|out))?\b", "too dark"),
+    (r"\bextra\b", "more"), (r"\b(a (?:bit|touch|tad|hair|little)) under\b", r"\1 less"), (r"\b(a (?:bit|touch|tad|hair|little)) over\b", r"\1 too bright"),
+    (r"\bnot (?:so|as|that|quite so|quite as|quite that) (?:bright|strong|hot|intense|heavy|loud|high|powerful)\b", "less"), (r"\bnot (?:so|as|that|quite so|quite as|quite that) (?:dark|dim|low|weak|dull)\b", "more"),
+    (r"\b(?:soften|reduce|lower|drop) the (?:strength|level|amount|power|output)\b", "lower it"), (r"\b(?:raise|increase|boost|up) the (?:strength|level|amount|power|output)\b", "raise it"),
+    (r"\b(nuk|kill|burn|blow|blast|blind|fry|cook|eat|clipp|flood)ing (?:out )?(?:(?:my|her|his|the|its|their|our) )?(?:\w*%s)\b" % _THE_PICTURE, r"\1ing"),
+    (r"\b(?:the |my |her |his )?%s(?: is| are|'s|'re) (?=(?:\w+ )?(?:clipping|clipped|blown|burning|burnt|burned|nuked|too|way too|so|a (?:bit|touch|tad|little) (?:hot|bright|dark|much)))" % _THE_PICTURE, "it's "),
+    (r"\b(?:can|could)(?: barely| hardly|'t|not)(?: really)? (?:tell|see|notice|spot)(?: (?:the|a|any))? (?:difference|change)\b|\b(?:barely|hardly) (?:moved|changed|noticeable|did anything|any (?:difference|change))\b|\b(?:didn't|doesn't|not) (?:go|do|went) (?:far )?enough\b|\bnot far enough\b", "not enough"),
+)
+_LEAVE_IT = re.compile(r"\b(?:no|not any|any) (?:more|less|brighter|dimmer|darker|higher|lower|hotter|further)\b(?! than)|\b(?:leave|keep) (?:it|that)\b|\b(?:don't|do not|never|without)\b")
+#: "Half that": half as far as it went.
+_HALF_OF_IT = re.compile(r"\W*(?:(?:make it|do|go|try|only|just|maybe|no|nah|ok|by|about|more like) )*half (?:of )?(?:that|the (?:amount|change|jump|move))(?: (?:please|pls|then|amount|much))*\W*")
+
+
+def _as_said(text: str) -> str:
+    """The same wish in the words ``hear`` knows. Only for a line that names no light."""
+    for pattern, plainer in _AS_SAID:
+        text = re.sub(pattern, plainer, text)
+    text = _POLITE_END.sub(" ", _PASSED_ON.sub(" ", text))
+    text = re.sub(r"(?<![\w'])[a-z]{3,}(?![\w'])", lambda hit: _spelled(hit, ("more", "less", "back", "much", "little", "touch", "slightly", "higher", "hotter", "stronger")), text)
+    return " ".join(text.split())
+
+
+def _is_about_a_thing(text: str, lights) -> bool:
+    """"Text is huge, dial it down": a remark beside the order names what the order is for."""
+    parts = [part for part in _CLAUSES.split(text) if part and part.strip()]
+    for part in parts if len(parts) > 1 else ():
+        alone = hear(part, lights, reply=True)
+        if alone is not None and not alone.left:
+            continue
+        odd = "|".join(re.escape(word) for word in (alone.left if alone else re.findall(r"[\w'-]+", part)))
+        if len(part.split()) > 5 or _SETTLED[0][0].search(part) or _SETTLED[1][0].search(part) or re.search(
+                r"\b(?:the|a|an|my|our|your|his|her|their|on|in|of|with) (?:\w+ )?(?:%s)\b|\b(?:%s) (?:is|are|was|isn't|looks?|feels?|needs?|has)\b" % (odd, odd), part):
+            return True
+    return False
+
+
+def nameless(line: str, lights, last, moved: float = 0.0):
+    """The offer for "a bit less" or "too much", right after the level of ``last`` was changed. Or None."""
+    lights = [light for light in lights if light.parm]
+    text = _as_said(_plain(line))
+    if _LEAVE_IT.search(_plain(line)):
+        return None
+    if _HALF_OF_IT.fullmatch(text) and moved and last:
+        return _offer(lights, _it(lights, tuple(last)), -moved / 2, line)
+    if not last or not text.strip(" .!?,") or _ASKS.match(text):
+        return None
+    far, on = _WENT_TOO_FAR.search(text), _GO_ON.search(text)
+    if far or on:
+        rest = _GO_ON.sub(" ", _WENT_TOO_FAR.sub(" ", text))
+        if not (far and on) and all(word in _BESIDE_THEM for word in re.findall(r"[^\s,.!?;:]+", rest)):
+            if not moved:
+                return None                 # nobody knows which way it went: the model reads it
+            still = far and re.search(r"\bstill\b", text)
+            way = 1 if moved > 0 else -1
+            way = -1 if still else -way if far else way
+            size = abs(moved) if not far and re.search(r"\b(?:again|same)\b", text) else min(max(round(abs(moved) * 2) / 4, _FROM_MOVE[0]), _FROM_MOVE[1])
+            return _offer(lights, _it(lights, tuple(last)), way * size, line)
+    said = re.sub(r"\banother (?=(?:\w+ )?(?:half|third|quarter|stop|notch|\d))", " ", text) if _DOWN.search(text) else text
+    said = re.sub(r"\b(?:take|knock|shave|pull) (?P<size>.+?) out(?= of it\b|\W*$)", r"\g<size> less", said)
+    said = _GO_ON.sub(" ", said) if _way(_GO_ON.sub(" ", said)) else said
+    if _NOT_A_LEVEL.search(said) or _NOT_A_LEVEL.search(text):
+        return None
+    heard = hear(said, lights)
+    if heard is None or heard.names or heard.missing or heard.somewhere or _is_about_a_thing(said, lights):
+        return None
+    asked = first(said, lights, tuple(last))
+    return asked and replace(asked, line=line)
+
+
 def answers(panel, line: str) -> bool:
     """An offer waits and this line is about it. The panel then reads it before anything holds it."""
     from synapse.panel import prompt_drive
@@ -570,10 +731,17 @@ def offer(panel, line: str, held: bool) -> bool:
     """Put the offer on screen for a line about how bright a light is. False: there is none to make.
     ``held``: exposure_hold stops this line otherwise."""
     from synapse.panel import prompt_drive
-    if not prompt_drive.enabled() or getattr(panel, "_pending_context", None) or not held and not of_a_level(line):
+    if not prompt_drive.enabled() or getattr(panel, "_pending_context", None):
+        return False
+    asked, says_so = None, held or of_a_level(line)
+    if not says_so and not getattr(panel, "_last_edits", None):
         return False
     lights = _scene_lights()
-    asked = first(line, lights, _just_edited(panel))
+    lit = last_lit(panel, lights)
+    if says_so:
+        asked = first(line, lights, lit or _just_edited(panel))
+    if asked is None and lit and not prompt_drive.waits(panel):     # a question that waits is what a nameless line answers
+        asked = nameless(line, lights, lit, _moved(panel, lights, lit))
     if asked is None:
         return False
     panel._light_refused, panel._exposure_deferred = None, False
@@ -591,9 +759,19 @@ _ASKING = re.compile(r"^\W*(?:(?:so|and|but|ok|okay|hey|hm+|um+|honestly|also)\b
 def keep_for_after(panel, line: str, held: bool) -> bool:
     """"Should the rim be brighter?": the model says what it thinks first, and the offer comes under it."""
     from synapse.panel import prompt_drive
-    if not prompt_drive.enabled() or getattr(panel, "_pending_context", None) or not held and not of_a_level(line):
+    if not prompt_drive.enabled() or getattr(panel, "_pending_context", None):
         return False
-    panel._offer_after = first(_ASKING.sub("", line.replace("\u2019", "'"), count=1), _scene_lights(), _just_edited(panel))
+    says_so, asked = held or of_a_level(line), None
+    if not says_so and not getattr(panel, "_last_edits", None):
+        return False
+    lights = _scene_lights()
+    lit = last_lit(panel, lights)
+    if says_so:
+        asked = first(_ASKING.sub("", line.replace("\u2019", "'"), count=1), lights, lit or _just_edited(panel))
+    elif lit:                               # "whoa, too much"
+        panel._offer_after = nameless(line, lights, lit, _moved(panel, lights, lit))
+        return panel._offer_after is not None
+    panel._offer_after = asked
     if panel._offer_after is not None and not panel._offer_after.values["about"] and not re.search(r"\b(?:lights?|lighting|exposure)\b", line, re.I):
         panel._offer_after = None               # "do the debris bounce too much?" is about no light
     return panel._offer_after is not None
@@ -601,8 +779,6 @@ def keep_for_after(panel, line: str, held: bool) -> bool:
 
 def after_answer(panel, stopped: bool = False) -> bool:
     """The answer is there: now the step, unless another question waits already."""
-    from dataclasses import replace
-
     from synapse.panel import prompt_drive
     asked, panel._offer_after = getattr(panel, "_offer_after", None), None
     if asked is None or stopped or prompt_drive.waits(panel):
@@ -611,7 +787,7 @@ def after_answer(panel, stopped: bool = False) -> bool:
     lights = tuple((n, p, m, fresh.get(p)) for n, p, m, _v in asked.values["lights"] if p in fresh)
     if not lights or asked.values["about"] and not any(n in asked.values["about"] and v is not None for n, _p, _m, v in lights):
         return False
-    prompt_drive.ask(panel, replace(asked, values={**asked.values, "lights": lights, "after": True}))
+    prompt_drive.ask(panel, replace(asked, values={"after": True, **asked.values, "lights": lights}))
     return True
 
 
@@ -621,9 +797,43 @@ STEP_FOLLOWS = "SYNAPSE shows the step with its value under your reply and asks 
 NO_STEP = "If a change would help, name one step with its value and ask whether to do it"
 
 
+#: For the model, where the answer says where the light stands in the picture.
+WHICH = ("It says which light by where it is, which SYNAPSE can't read. Look at the lights, where they stand and what they point at, and say "
+         "in one or two sentences which one that is, by its node name, and how you know. Set nothing: SYNAPSE asks its question again under your reply")
+
+
+#: For the model, where an offer about a light's Exposure was not answered in words SYNAPSE reads.
+NOT_SET = ("If it adds to that request, go on with it, and set a light's Exposure only to a value the artist gave in words. "
+           "If it is about something else, leave that request")
+
+
+def by_its_look(line: str, asked) -> bool:
+    """"The one behind her" answers "which light?", though not by a name or a place on the list."""
+    if asked.asks is None:
+        return False
+    text = _plain(line)
+    return bool(len(text.split()) <= 14 and not _ANOTHER_JOB.search(text) and re.fullmatch(
+        r"\W*(?:(?:no|yes|ok|okay|oh|er|um|hm|just|only|i mean|i meant|it's|that's|use|take|do|for|the light)\W+)*(?:the |that |this )?(?:\w+ )?(?:one|light|lamp|guy|thing)s?(?: that's| that is| which is)? "
+        r"(?:on|behind|near|by|under|over|above|below|beside|next to|in front of|in|at|from|closest|nearest|furthest|farthest|hitting|lighting|pointing|aimed|coming|facing|shining|casting|making|doing|to)\b.*", text))
+
+
 def for_an_opinion(panel) -> str:
     """For the model, with a line that asks for an opinion."""
     return THINKS + (STEP_FOLLOWS if getattr(panel, "_offer_after", None) is not None else NO_STEP)
+
+
+def levels_for(panel) -> str:
+    """For the model, with a line SYNAPSE couldn't read right after a light's level was changed: the sums, so that it
+    doesn't ask the artist for a number. "Half a stop less" is then an offer of SYNAPSE's own again."""
+    if not getattr(panel, "_last_edits", None):
+        return ""
+    lights = _scene_lights()
+    lit = last_lit(panel, lights)
+    rows = ["%s Exposure is %s now, half a stop less is %s and half a stop more is %s" % (
+        light.name, number(light.value), number(light.value - .5), number(light.value + .5))
+        for light in lights if light.path in lit and light.value is not None][:4]
+    return "" if not rows else (". %s. If the line asks for more or less light, change nothing yet and don't ask for a number: say those values and "
+                                "let the artist pick, such as \"half a stop less\"" % "; ".join(rows))
 
 
 def refused(panel, line: str) -> None:
@@ -680,6 +890,7 @@ def run(panel, values: dict, line: str) -> bool:
                          ", ".join(names[call["node"]] for call, _found in against))
         return True
     use = getattr(panel, "_held_tool_call", None) or prompt_drive._call_tool
+    panel._levels_before = {path: light.value for path, light in there.items()}
     done: list = []
 
     def call():

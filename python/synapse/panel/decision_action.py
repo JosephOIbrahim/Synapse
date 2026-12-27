@@ -100,7 +100,8 @@ def take(panel, line: str):
             return None
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):
-        if asked or (said.guess and _a_request(panel, line)):
+        open_question = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
+        if asked or (said.guess and _a_request(panel, line)) or (open_question is not None and open_question.asks):
             return None
         prompt_drive._heard(panel, line)
         return prompt_drive._show(panel, Question("decision_save", {"line": line}, line=line))

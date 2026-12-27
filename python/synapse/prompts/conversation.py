@@ -107,7 +107,7 @@ class Conversation:
         values.pop("after", None)
         if waiting.action == "light_exposure":
             new = replace(waiting, values=values, asks=None if values["about"] else "about", id=next(_IDS),
-                          options=() if values["about"] else tuple(x[0] for x in values["lights"] if x[3] is not None))
+                          options=() if values["about"] else tuple(x[0] for x in values["lights"] if x[3] is not None and x[0] in (values.get("few") or (x[0],))))
             if new.asks or new.consent or only_asked:
                 return self.ask(new)
             self.waiting = None
