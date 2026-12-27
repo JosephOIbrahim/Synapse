@@ -411,3 +411,93 @@ def test_set_parm_refuses_a_keyed_parm_without_writing(monkeypatch):
 
     assert parm.writes == []
     assert keyframe_count(parm) == 2
+
+
+# -- one part of a vector changes, another one is driven --------------------------------
+
+class _Linked(_Parm):
+    """Takes its value from an expression: one key that holds text."""
+
+    def __init__(self, text, value, **more):
+        super().__init__(value, keys=((1.0, value),), **more)
+        self._text = text
+
+    def expression(self):
+        return self._text
+
+
+def _vector(ty):
+    return [_Parm(1.0, name="tx"), ty, _Parm(5.0, name="tz")]
+
+
+LINK = 'ch("../rig/lift")*2'
+
+
+@pytest.mark.parametrize("mode", ["refuse", "replace"])
+@pytest.mark.parametrize("sent", [2.33333, 2.3333333])
+def test_the_parts_that_did_not_change_keep_their_link(mode, sent):
+    ty = _Linked(LINK, 7 / 3, name="ty")
+    parms = _vector(ty)
+    result = author_parm_write(parms, [4.0, sent, 5.0], mode)
+    assert parms[0].eval() == 4.0 and keyframe_count(ty) == 1 and not ty.writes
+    assert result["left_alone"] == {"ty": "still driven by " + LINK}
+    assert result["mismatch"] is False and result["receipt"]["readback"]["state"] == "match"
+    assert len(result["authored"]["wrote"]) == len(result["observed"]) == 3     # turn_check pairs them
+
+
+def test_a_replace_that_changes_no_value_is_about_the_links():
+    parms = _vector(_Linked(LINK, 2.0, name="ty"))
+    assert "left_alone" not in author_parm_write(parms, [1.0, 2.0, 5.0], "replace") and not keyframe_count(parms[1])
+
+
+def test_a_small_real_change_on_a_driven_part_is_not_swallowed():
+    with pytest.raises(ParmWriteRefused):
+        author_parm_write(_vector(_Linked(LINK, 10000.5, name="ty")), [4.0, 10000.0, 5.0])
+
+
+def test_the_turn_check_reads_a_vector_with_a_part_left_alone_beside_another_setting():
+    from synapse.panel.turn_check import _set_entries
+    parms = _vector(_Linked(LINK, 7 / 3, name="ty")) + [_Parm(1.0, name="scale")]
+    result = author_parm_write(parms, [4.0, 2.3333, 5.0, 2.0])
+    asked = {"node": "/obj/light1", "parms": {"t": [4.0, 2.3333, 5.0], "scale": 2.0}}
+    entries = _set_entries(asked, {"node": "/obj/light1", "parms": asked["parms"], **result})
+    assert [(e["landed"], e["as_asked"]) for e in entries] == [([4.0, 7 / 3, 5.0], True), (2.0, True)]
+
+
+def test_a_reference_and_keys_are_left_alone_too():
+    followed = _Parm(2.0, source=_Parm(2.0, name="lift"), name="ty")
+    assert "lift" in author_parm_write(_vector(followed), [4.0, 2.0, 5.0])["left_alone"]["ty"]
+    keyed = _Parm(2.0, keys=((1.0, 2.0), (24.0, 9.0)), name="ty")
+    assert author_parm_write(_vector(keyed), [4.0, 2.0, 5.0])["left_alone"] == {"ty": "still driven by its keyframes"}
+    # "replace" is for clearing keys, so there they go.
+    assert "left_alone" not in author_parm_write(_vector(keyed), [4.0, 2.0, 5.0], "replace") and not keyframe_count(keyed)
+
+
+def test_another_value_for_a_driven_part_is_judged_as_before():
+    parms = _vector(_Linked(LINK, 2.0, name="ty"))
+    with pytest.raises(ParmWriteRefused) as refused:
+        author_parm_write(parms, [4.0, 3.0, 5.0])
+    assert LINK in str(refused.value) and "would remove that link" in str(refused.value) and parms[0].eval() == 1.0
+    result = author_parm_write(parms, [4.0, 3.0, 5.0], "replace")
+    assert "left_alone" not in result and parms[1].eval() == 3.0
+
+
+def test_a_write_about_the_driven_parts_alone_is_not_swallowed():
+    parms = [_Linked(LINK, 2.0, name=name) for name in ("tx", "ty")]
+    with pytest.raises(ParmWriteRefused):
+        author_parm_write(parms, [2.0, 2.0])
+    author_parm_write(parms, [2.0, 2.0], "replace")
+    assert not any(map(keyframe_count, parms))
+
+
+def test_a_part_that_follows_the_one_just_written_is_no_miss():
+    tx = _Parm(1.0, name="tx")
+    ty = _Linked('ch("tx")', 1.0, name="ty")
+    ty.eval = tx.eval
+    result = author_parm_write([tx, ty], [5.0, 1.0])
+    assert result["observed"] == [5.0, 5.0] and result["mismatch"] is False and "ty" in result["left_alone"]
+
+
+def test_two_decimals_may_be_meant():
+    with pytest.raises(ParmWriteRefused):
+        author_parm_write(_vector(_Linked(LINK, 1 / 3, name="ty")), [4.0, 0.33, 5.0])

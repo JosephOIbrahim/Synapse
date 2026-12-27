@@ -388,3 +388,17 @@ def test_a_shader_type_that_does_not_exist_leaves_no_empty_library(rig):
     said = rig.call("create_material", node=start.path(), name="chair", shader_type="nosuchshader")
     assert isinstance(said, str)
     assert [kid.name() for kid in rig.scene.hou.node("/stage").children()] == ["start"]
+
+
+# -- one part of a vector changes, another one is driven ----------------------
+
+def test_a_vector_write_keeps_the_link_it_did_not_change(rig):
+    box = rig.scene.geo().createNode("box", "crate")
+    geo = box.parent()
+    lift = geo.createNode("null", "lift")
+    box.parm("ty").setExpression("$F*0+2")
+    said = rig.call("set_parm", node=box.path(), parm="t", value=[4, 2, 0])
+    assert "left_alone" in said, said
+    assert box.parm("tx").eval() == 4 and box.parm("ty").expression() == "$F*0+2"
+    said = rig.call("set_parm", node=box.path(), parms={"t": [5, 3, 0]})
+    assert "driven by the expression $F*0+2" in said and box.parm("tx").eval() == 4 and lift

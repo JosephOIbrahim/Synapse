@@ -14,6 +14,7 @@ animated. Those are the only errors swallowed here.
 """
 import logging
 import math
+import re
 from typing import Any, Dict, List, Optional
 
 _log = logging.getLogger(__name__)
@@ -225,6 +226,77 @@ def _held(parm) -> str:
         return ""
 
 
+def default_expression(parm) -> Optional[str]:
+    """The expression a parm still holds from Houdini's own default, else None.
+
+    A new render node's range reads $FSTART to $FEND: one key, and nobody's
+    animation. Expressions are compared, not values, so an artist's key that
+    happens to evaluate to the default still counts as theirs. Anything that
+    can't be read is None, and the write stays refused."""
+    try:
+        if len(parm.keyframes()) != 1 or parm.isAtDefault(
+                compare_temporary_defaults=False, compare_expressions=True) is not True:
+            return None
+        expression = parm.expression()
+    except _READ_ERRORS:
+        return None
+    return expression if isinstance(expression, str) else None
+
+
+#: The text an animated parm holds between two keys, as opposed to an expression.
+_CURVE = re.compile(r"\s*\w+\s*\(\s*\)\s*$")
+_READS_ANOTHER = re.compile(r"[($]")
+
+
+def link_text(parm) -> Optional[str]:
+    """The expression a parm takes its value from, as text, else None. Keys are no link."""
+    if keyframe_count(parm) != 1:
+        return None
+    try:
+        text = parm.expression()
+    except _READ_ERRORS:
+        return None
+    if not isinstance(text, str) or _CURVE.match(text) or not _READS_ANOTHER.search(text):
+        return None
+    return text
+
+
+def _left_alone(parms, values, mode) -> Dict[int, str]:
+    """{index: what drives it} for the parts of a vector write that already hold the value
+    asked for because something else drives them.
+
+    A model that changes one component sends the whole vector, the others as it read them.
+    Written, those would lose their expression or reference; refused, the one that was asked
+    for could not land either. A "replace" in which no value changes is about the links
+    themselves, and a write to driven parts only is judged as before."""
+    if len(parms) < 2 or mode not in ("refuse", "replace"):
+        return {}
+    out, moves = {}, False
+    for at, (parm, value) in enumerate(zip(parms, values)):
+        source = reference_source(parm)
+        drives = _label(source) if source is not None else link_text(parm)
+        if drives is None and mode == "refuse" and keyframe_count(parm):
+            drives = "its keyframes"
+        try:
+            same = _same_as_read(parm.eval(), value)  # noqa: S307
+        except _READ_ERRORS:
+            continue
+        moves = moves or not same
+        if same and drives is not None and default_expression(parm) is None:
+            out[at] = drives
+    return out if len(out) < len(parms) and (moves or mode == "refuse") else {}
+
+
+def _same_as_read(held, value) -> bool:
+    """The same number, or that number cut to the three or more decimals that were sent."""
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (held, value)):
+        return held == value
+    if _close(held, value):
+        return True
+    places = len(repr(float(value)).partition(".")[2].rstrip("0")) if "e" not in repr(float(value)) else 0
+    return places >= 3 and _close(round(held, places), value)
+
+
 def _plan_write(parm, mode, frame=None):
     """Resolve what will actually be written, or refuse before any mutation.
 
@@ -259,6 +331,14 @@ def _plan_write(parm, mode, frame=None):
 
     keys = state["keyframe_count"] or 0
     if keys and mode == "refuse":
+        link = link_text(parm)
+        if link is not None and default_expression(parm) is None:
+            raise ParmWriteRefused(
+                f"{_label(parm)} is driven by the expression {link[:200]}{_held(parm)}. "
+                "Nothing was written. A number here would remove that link for "
+                "good. Unless the artist asked for that, leave it and say what "
+                "drives it.",
+                code="parm.animated_requires_mode")
         raise ParmWriteRefused(
             f"{_label(parm)} has {keys} keyframe(s). Nothing was written. "
             "Pass mode='replace' to clear them, mode='key_at_frame' to add a "
@@ -919,8 +999,12 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
 
     # Planning refuses before any snapshot or setter. Attach the receipt the
     # planner could not build (it has no request context).
+    alone = _left_alone(parms, values, mode)
+    # What they hold is what is reported: a rounded copy of it is no miss.
+    values = [parm.eval() if at in alone else value for at, (parm, value) in enumerate(zip(parms, values))]  # noqa: S307
     try:
-        targets = [_plan_write(parm, mode, declared_frame) for parm in parms]
+        targets = [(parm, "keep") if at in alone else _plan_write(parm, mode, declared_frame)
+                   for at, parm in enumerate(parms)]
     except ParmWriteRefused as exc:
         if not isinstance(exc.receipt, dict):
             _attach_receipt(exc, _receipt(
@@ -960,7 +1044,7 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
     # Snapshot every target before the first write. A tuple write commits each
     # component in turn, so a value the last component refuses must not cost
     # the earlier ones their value or their animation.
-    target_parms = [target[0] for target in targets]
+    target_parms = [target for target, action in targets if action != "keep"]
     snapshots = [_snapshot(parm) for parm in target_parms]
     applied = 0
     try:
@@ -971,6 +1055,8 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
             applied = len(values)
         else:
             for (parm, action), value in zip(targets, values):
+                if action == "keep":
+                    continue
                 if action == "replace":
                     _replace(parm, value)
                 elif action == "key_at_frame":
@@ -995,6 +1081,8 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
         ))
         raise
 
+    # A part left alone may follow the one just written.
+    values = [parm.eval() if at in alone else value for at, (parm, value) in enumerate(zip(parms, values))]  # noqa: S307
     key_write = any(action == "key_at_frame" for _, action in targets)
     try:
         readback = (_readback_key(targets, values, declared_frame)
@@ -1032,11 +1120,14 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
         error={"code": None, "message": None},
     )
     return {
+        **({"left_alone": {parms[at].name(): "still driven by " + drives[:200] for at, drives in alone.items()}}
+           if alone else {}),
         "value": _values(values),
         "observed": readback["observed"],
         "authored": {
             "mode": mode,
             "keyframe_count": [keyframe_count(parm) for parm, _ in targets],
+            # One name per value, in the order of ``observed``; ``left_alone`` says which were not touched.
             "wrote": [_label(parm) for parm, _ in targets],
             "frame": declared_frame,
         },
