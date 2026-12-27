@@ -402,8 +402,8 @@ def test_an_unsaved_scene_is_refused_plainly_and_nothing_is_sent(rig, way):
 # -- the guard is as strict as before -----------------------------------------
 
 @pytest.mark.parametrize("field,value", [
-    ("output_root", "C:\\shots\\renders"), ("output_root", "C:/a`b"), ("output_root", "C:/$(cmd)"),
-    ("source_node", "\\stage\\OUT"), ("source_hip", "C:\\shots\\scene.hiplc"), ("frames", "1\\2")])
+    ("output_root", "C:/a`b"), ("output_root", "C:/$(cmd)"), ("output_root", "C:\\a`b"), ("output_root", "C:\\$(cmd)"),
+    ("output_root", "shots\\renders"), ("source_node", "\\stage\\OUT"), ("frames", "1\\2")])
 def test_the_guard_still_refuses(rig, field, value):
     given = {"request_id": "abc", "source_hip": DRIVE, "source_node": "/stage/OUT",
              "frames": "1", "output_root": "C:/out", field: value}
@@ -413,6 +413,18 @@ def test_the_guard_still_refuses(rig, field, value):
     with pytest.raises(RuntimeError, match="No command was sent"):
         rig.client.call_tool("synapse_farm_prepare", given)
     assert not rig.prepared
+
+
+@pytest.mark.parametrize("field,value", [
+    ("output_root", "C:\\shots\\renders"), ("source_hip", DRIVE.replace("/", "\\"))])
+def test_a_whole_path_as_explorer_copies_it_arrives_with_forward_slashes(rig, field, value):
+    given = {"request_id": "abc", "source_hip": DRIVE, "source_node": "/stage/OUT",
+             "frames": "1", "output_root": "C:/out", field: value}
+    with pytest.raises(ValueError, match="No command was sent"):    # the guard itself takes no backslash
+        check_command("farm_prepare", given, frozenset())
+    rig.client.call_tool("synapse_farm_prepare", given)
+    assert rig.prepared[-1][field] == value.replace("\\", "/")
+    assert given[field] == value and not rig.calls("submit")
 
 
 @pytest.mark.parametrize("field,value", [
