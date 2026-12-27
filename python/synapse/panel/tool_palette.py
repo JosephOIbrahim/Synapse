@@ -284,7 +284,7 @@ def _answers_typed_lines():
     try:
         from synapse.panel import prompt_drive
         return prompt_drive.enabled()
-    except Exception:
+    except ImportError:
         return False
 
 
