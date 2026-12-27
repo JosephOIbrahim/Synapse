@@ -462,6 +462,15 @@ def _clip(text, limit):
     return text if len(text) <= limit else text[:limit - 3] + "..."
 
 
+_BEFORE = re.compile(r'"value_before": (?:"(?:[^"\\]|\\.)*"|\[[^\]]*\]|\{[^}]*\}|[^,}]+)')
+
+
+def _value_before(text):
+    """What a write says the setting held before, for the note that replaces its result."""
+    found = _BEFORE.search(text) if isinstance(text, str) else None
+    return _clip(found.group(0), 120) if found else ""
+
+
 def _note_lines(messages, start, stop):
     """One fixed line per thing in ``messages[start:stop]`` worth remembering."""
     lines = []
@@ -506,6 +515,9 @@ def _note_lines(messages, start, stop):
                         text = " ".join(str(p.get("text") or "") for p in text
                                         if isinstance(p, dict) and p.get("type") == "text")
                     outcome = ("failed: " if result.get("is_error") else "ok: ") + _clip(text or "", 110)
+                    before = _value_before(text)
+                    if before and before not in outcome:
+                        outcome += " " + before
                 lines.append(("call", "%s %s -> %s" % (block.get("name"), args, outcome)))
         elif role == "user":
             said = " ".join(str(b.get("text") or "") for b in content

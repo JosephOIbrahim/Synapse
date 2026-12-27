@@ -31,6 +31,7 @@ _SIZE_LOCKS = {
     "karmarendersettings": ("res_mode", "manual", ("resolutionx", "resolutiony")),
 }
 
+_UNREAD = object()
 _ERRORS = (RuntimeError, AttributeError, TypeError, ValueError, LookupError)
 
 
@@ -145,6 +146,7 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
             wrong, code="parm.menu_entry", request=kwargs.get("request"), mode=mode, values=values,
             frame=kwargs.get("frame"), queued=bool(kwargs.get("queued")), expect=kwargs.get("expect"))
     hou = _hou()
+    before = [_held(p) for p in parms]
     token = None if hou is None else capture.before(parms, hou, mode=mode, menu=_size_menu(node, parms))
     opened = None
     if _locked(parms):
@@ -168,6 +170,7 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
         raise
     if opened is not None and opened["before"] != opened["entry"]:
         applied["also_set"] = {opened["menu"].name(): choice(opened["menu"]).get("choice", opened["entry"])}
+    applied.update(_value_before(parms, before, kwargs.get("parm_tuple") is not None))
     capture.after(token, "set_parm", hou)
     named = {p.name(): c["choice"] for p, c in ((p, choice(p)) for p in parms) if c}
     if len(parms) == 1 and named:
@@ -175,6 +178,33 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
     elif named:
         applied["choice"] = named
     return applied
+
+
+def _held(parm) -> Any:
+    """What a setting holds, in words a later write could use to put it back."""
+    from .parm_authored import inspection, link_text
+    try:
+        link = link_text(parm)
+        if link is not None:
+            return "linked: %s" % link
+        keys = inspection(parm).get("keyframe_count") or 0
+        if keys:
+            return "%d keyframe%s" % (keys, "s"[:keys != 1])
+        kind = getattr(parm.parmTemplate(), "type", lambda: None)()
+        return parm.evalAsString() if getattr(kind, "name", lambda: "")() == "Menu" else parm.eval()  # noqa: S307
+    except _ERRORS as exc:
+        _log.debug("the value before a write was not read: %s", exc)
+        return _UNREAD
+
+
+def _value_before(parms, before, vector) -> Dict[str, Any]:
+    """``{"value_before": ...}`` for a write that changed something and was read, else ``{}``.
+    "Not that one, the other" needs it: nothing else tells the model what to put back."""
+    if _UNREAD in before or before == [_held(p) for p in parms]:
+        return {}
+    if vector:
+        return {"value_before": before}
+    return {"value_before": before[0] if len(parms) == 1 else {p.name(): v for p, v in zip(parms, before)}}
 
 
 def _wrong_entry(parms, values) -> Optional[str]:
