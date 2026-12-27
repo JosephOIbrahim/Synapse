@@ -10,6 +10,7 @@ Entry point: ``createInterface()`` (Houdini Python Panel convention). The
 ``.pypanel`` at houdini/python_panels/ is a thin loader for this class.
 """
 
+import functools
 import logging
 import threading
 import time
@@ -1481,6 +1482,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._author_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
         self._author_lbl.setToolTip("Engine & model - click to switch")
         c.apply_font_role(self._author_lbl, "body", self._chrome_scale)
+        self._author_lbl.clicked.connect(self._pressed)
         self._author_lbl.clicked.connect(self._open_author_menu)
         self._author_lbl.clicked.connect(self._dismiss_welcome)
         self._refresh_engine_selector()      # text + never-elide floor
@@ -1516,6 +1518,7 @@ class SynapsePanel(QtWidgets.QWidget):
         overflow.setAccessibleName("Tools and settings")
         overflow.setToolTip(
             "Tools and settings — commands, saved suggestions, engine, health and help")
+        overflow.clicked.connect(self._pressed)
         overflow.clicked.connect(self._show_overflow)
         self._make_stop(w)
         # Force-connect the bridge server (the hwebserver serving /synapse for
@@ -1529,6 +1532,7 @@ class SynapsePanel(QtWidgets.QWidget):
             "Start the Synapse bridge server (port 9999, or SYNAPSE_PORT when it is set) "
             "so external / MCP tools can reach Houdini. Safe to click again."
         )
+        self._connect_btn.clicked.connect(self._pressed)
         self._connect_btn.clicked.connect(self._on_connect)
         self._connect_btn.clicked.connect(self._dismiss_welcome)
         self._doctor_btn = c.Button("Doctor", variant="ghost")
@@ -1537,6 +1541,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # rest of the row rather than carrying its own yellow.
         self._doctor_btn.setAccessibleName("Check SYNAPSE")
         self._doctor_btn.setToolTip("Run synapse_doctor locally · no model request or scene changes")
+        self._doctor_btn.clicked.connect(self._pressed)
         self._doctor_btn.clicked.connect(self._open_doctor)
         self._doctor_btn.clicked.connect(self._dismiss_welcome)
         # Identify left the rail on 10/2 (Joe): it sits in the footer's last
@@ -1544,6 +1549,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # sentence and the two remedies, in the cells _fit_panel_chrome uses.
         # What SYNAPSE remembers for this scene. Hidden while that is nothing.
         self._decisions_btn = c.Button("", variant="ghost")
+        self._decisions_btn.clicked.connect(self._pressed)
         self._decisions_btn.clicked.connect(self._list_decisions)
         self._decisions_btn.hide()
         bot.addWidget(self._header_status, 0, 0)
@@ -3776,6 +3782,9 @@ class SynapsePanel(QtWidgets.QWidget):
         self._refresh_identify_enabled()
         for button in (attach, self._commands_btn, self._send_btn, *self._inset_footer.controls):
             button.clicked.connect(self._dismiss_welcome)
+            if button is not self._send_btn:
+                button.clicked.connect(self._pressed)
+        self._stop_btn.clicked.connect(self._pressed)
         # CRIT.md 2026-09-15 #18 (P8 · dead weight): the "Session · Revoke"
         # ghost is deleted. It was built hidden and duplicated the overflow's
         # "Revoke session model permissions" (:2702), which owns the action.
@@ -3834,6 +3843,11 @@ class SynapsePanel(QtWidgets.QWidget):
         if offers is not None and offers.on != empty:
             offers.on = empty
             self._input._place_offers()
+
+    def _pressed(self, *_args):
+        """A button came between a question and its answer, so a later yes is not for it."""
+        from synapse.panel import prompt_drive
+        prompt_drive.went_on(self)
 
     def _dismiss_welcome(self, *_args):
         dismiss = getattr(self._chat, "dismiss_invitation", None)
@@ -5009,8 +5023,7 @@ class SynapsePanel(QtWidgets.QWidget):
             handled = prompt_drive.early(self, text, _ACTIVE_PANEL_WORKERS)
             if handled is not None:
                 return handled
-            if not _ACTIVE_PANEL_WORKERS or prompt_drive.opens_beside_a_task(text):     # else it is refused, and nothing came between
-                prompt_drive.went_on_by_command(self, text)
+            prompt_drive.went_on_by_command(self, text)
         if (text or "").strip().lower() == "/render":
             self._open_render_workspace()
             return True
@@ -5199,6 +5212,7 @@ class SynapsePanel(QtWidgets.QWidget):
             return False
         self._worker_admission = admission
         try:
+            prompt_drive.went_on(self)      # a file, or a button's request, came between a question and its yes
             self._task_connection = connection
             self._permission_connections[:] = [connection]
             self._last_task_facts = connection.facts
@@ -6707,6 +6721,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _on_keep_clicked(self, line):
         """"Save it" under a line that was not saved as a decision."""
         from synapse.panel import decision_action
+        self._pressed()
         decision_action.save_offered(self, line)
 
     def _on_node_clicked(self, node_path):
@@ -6727,6 +6742,21 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.append_system_message("Conversation copied as markdown.")
         except Exception:
             pass
+
+
+def _question_ends_after(send):
+    """``_send``, and then no question from before the line waits on unseen, whichever way the line went."""
+    @functools.wraps(send)
+    def sending(panel, text, to_model=False):
+        from synapse.panel import prompt_drive
+        before = prompt_drive.before_a_line(panel)
+        sent = send(panel, text, to_model=to_model)
+        prompt_drive.after_a_line(panel, text, before, sent, to_model)
+        return sent
+    return sending
+
+
+SynapsePanel._send = _question_ends_after(SynapsePanel._send)      # no decorator: several tests compile the method by itself
 
 
 def onCreateInterface():

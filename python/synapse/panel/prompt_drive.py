@@ -124,6 +124,7 @@ def ask(panel, question: Question, plan: str = "") -> None:
     elif old is not None and old.id != question.id and old.action != question.action and old.consent:
         say(panel, T.set_aside(old))        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
+    panel._prompt_times_asked = _times_asked(panel) + 1
     from synapse.panel import dive_action, exposure_offer, shot_action
     words = exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
@@ -361,15 +362,7 @@ def _heard(panel, line: str) -> None:
 # -- while a task may be running ------------------------------------------------------
 
 def early(panel, line: str, running) -> "bool | None":
-    """``running``: every panel's live tasks in this Houdini. A question that such a line came after is over."""
-    waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
-    handled = _early(panel, line, running)
-    if handled is not None and waiting is not None and talk(panel).waiting is waiting:
-        went_on(panel)
-    return handled
-
-
-def _early(panel, line: str, running) -> "bool | None":
+    """``running``: every panel's live tasks in this Houdini."""
     if commands.holds_secret(line):                 # also when prompts are switched off
         say(panel, commands.SECRET_SAYS)
         return False
@@ -455,6 +448,35 @@ def went_on(panel) -> None:
     say(panel, T.set_aside(waiting))
 
 
+def _times_asked(panel) -> int:
+    return getattr(panel, "_prompt_times_asked", 0)
+
+
+def before_a_line(panel) -> tuple:
+    """For :func:`after_a_line`: the question that waits, and how many were put on screen so far."""
+    return getattr(getattr(panel, "_prompt_talk", None), "waiting", None), _times_asked(panel)
+
+
+def after_a_line(panel, line: str, before: tuple, sent, to_model) -> None:
+    """Whatever the panel made of ``line``, a refusal too, the question from before it is over, or a later yes would
+    reach it from far down the chat. It stays when it was put on screen again under the answer, and when ``line`` is
+    an answer to it that could not be used yet: a yes while a task runs, or a color it doesn't know. A no ends it."""
+    waiting, times = before
+    if waiting is None or talk(panel).waiting is not waiting or _times_asked(panel) != times:
+        return
+    if not (to_model and sent) and (ordered_again(panel, line) or _is_an_answer(line, waiting)):
+        return
+    went_on(panel)
+
+
+def _is_an_answer(line: str, waiting: Question) -> bool:
+    from synapse.panel import shot_action
+    from synapse.prompts import reply
+    if waiting.asks and shot_action._picked(line, waiting.options):
+        return True
+    return reply.read(line, waiting, World(read=False)).kind not in (reply.OTHER, reply.CANCEL)
+
+
 def ask_again(panel, question: Question) -> None:
     """The question that waits, on screen once more."""
     if panel._prompt_hip == _hip():             # of another scene, it is dropped with the next line
@@ -463,14 +485,6 @@ def ask_again(panel, question: Question) -> None:
 
 #: A held change waits on in the chat that these put away or bring back.
 _CHATS = frozenset(("/new", "/new-conversation", "/clear", "/restore-session", "/restore_session"))
-
-
-#: The commands that do something while a task runs. The panel refuses the others then.
-_BESIDE_A_TASK = frozenset(("/render", "/events", "/saved-recipes", "/lookdev-suggestion", "/identify", "/identify off", "/build"))
-
-
-def opens_beside_a_task(line: str) -> bool:
-    return (line or "").strip().lower() in _BESIDE_A_TASK
 
 
 def went_on_by_command(panel, line: str) -> None:
