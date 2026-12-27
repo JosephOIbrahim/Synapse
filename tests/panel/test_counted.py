@@ -47,3 +47,10 @@ def test_a_frame_to_play_to_is_no_count():
     worker = SimpleNamespace(_asked=lambda: "how many points?", _counted=SimpleNamespace(lines=[], missing=["/obj/a/b: it needs a simulation"]))
     assert counted.note(worker, "It can't be read yet. Play from the first frame to frame 24, or frames 1 to 24, then ask again.") == ""
     assert "is not read from it" in counted.note(worker, "About 400 points at frame 24.")
+
+
+def test_a_number_that_no_count_of_the_scene_answers_is_left_alone():
+    for line in ("how many stops above the approved level is the key", "how many degrees is the camera tilted", "how many decisions did we save",
+                 "how many units tall is the crate"):
+        assert not counted.asks(line), line
+    assert counted.asks("how many crates are there") and counted.asks("how many lights are there")

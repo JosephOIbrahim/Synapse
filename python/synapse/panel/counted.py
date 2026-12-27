@@ -36,7 +36,7 @@ _NOT = re.compile(
     # A setting that holds a number, a time, a node, or how a thing is done
     r"\bhow\s+(?:many|much)\s+(?:\w+\s+){0,2}?(?:samples?|frames?|seconds?|minutes?|hours?|days?|times?|nodes?|sops|lops|steps?|iterations?|"
     r"substeps?|bounces?|threads?|cores?|gpus?|licen[cs]es?|versions?|takes?|inputs?|outputs?|parms?|parameters?|settings?|pixels?|"
-    r"memory|ram|vram|space|disk|longer|time|exposure|intensity|light\s+is|brighter|darker|slower|faster|noise)\b"
+    r"memory|ram|vram|space|disk|longer|time|stops?|degrees?|units?|met(?:er|re)s?|centimet(?:er|re)s?|cm|mm|percent|decisions?|rules?|undos?|files?|errors?|warnings?|exposure|intensity|light\s+is|brighter|darker|slower|faster|noise)\b"
     r"|\b(?:sample|frame|node|iteration|bounce|substep|pixel|force\s+total)[\s-]*(?:counts?|totals?)\b|\bnumber\s+of\s+(?:\w+\s+)?(?:samples|frames|nodes|bounces|iterations|substeps)\b"
     r"|\bhow\s+(?:do|can|could|would|should|to)\s+(?:i|we|you|one)?\b|\b(?:why|how\s+come|which\s+node|what\s+node|what\s+(?:sets|controls|drives)|where\s+(?:do|is|does|can|are))\b"
     r"|\bcounts?\s+as\b|\b(?:in\s+general|generally|(?:easiest|best|quickest|fastest)\s+way|a\s+way\s+to)\b"
