@@ -35,7 +35,11 @@ def test_things_an_artist_names_are_the_pieces_not_their_faces():
     told = counted.line(held, counted._pieces(worker._asked(), held))
     assert "closest count is the separate pieces, 1,038" in told and "a ground plane or a loose part is a piece too" in told
     assert "in 1,038 separate connected pieces" in counted.note(worker, "There are 1228 barrels.")
-    assert counted.note(worker, "There are 1,038 barrels, 1,304 points in all.") == ""
+    said = counted.note(worker, "There are 1,038 barrels.")    # it says what was counted, and calls no reply wrong
+    assert "1,038 separate pieces of geometry, which SYNAPSE can't tell from the number of barrels" in said and "Check" not in said
+    worker._asked = lambda: "how many are there at the end?"
+    assert "1,038 separate pieces of geometry, and no things by name" in counted.note(worker, "There are 1,038.")
+    worker._asked = lambda: "how many barrels are in the yard at the end?"
     assert "a number above" not in counted.note(worker, "There are 1,037 barrels.")       # the ground is a piece: 1,037 may be right
     for asked in ("how many polys are in the yard?", "how many points do the barrels have?"):
         worker._asked = lambda asked=asked: asked

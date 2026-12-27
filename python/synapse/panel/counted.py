@@ -45,6 +45,8 @@ _NOT = re.compile(
 _NOUN = re.compile(r"\A\W*(?:point|light|key|frame|instance|scatter|group|name|copy|mesh|need|want|check|count|cache|tally|number|material|total)\b", re.I)
 _LEAD = re.compile(r"\A\W*(?:(?:(?:can|could|would|will) you (?:please |just |quickly )?|please|pls|plz|hey|hi|yo|ok|okay|so|and|quick (?:one|q|question)|(?:i|we)\s+(?:just\s+)?(?:need|want)|need|"
                    r"give me|gimme|get me|remind me|tell me|show me|check|to know|let me know|just)\b\W*)+", re.I)
+#: "How many crates": the word for what is asked. "How many of them" has none.
+_ASKED_FOR = re.compile(r"\b(?:how\s*many|(?:number|quantity|amount|tally|count)\s+of)\s+(?!(?:of|are|is|do|did|does|have|has|did|in|on|we|i|left|there|more|the|these|those|them|it|things?|pieces?)\b)([a-z][\w-]*)", re.I)
 _NUMBER = re.compile(r"(?<![\w./])\d[\d,\u202f]*(?:\.\d+)?(?![\w/])")
 
 
@@ -121,6 +123,10 @@ def note(worker, reply) -> str:
     if pieces and given & _numbers(_PIECES.sub("", found.lines[0])) and not given & _numbers(pieces):
         # 228 crates, when that is the number of their faces
         return "\n\nCheck: a number above is that of points or primitives, not of separate things. What the finished scene holds, counted by SYNAPSE: %s." % found.lines[0]
+    if pieces and given & _numbers(pieces):
+        thing = _ASKED_FOR.search(_text(worker._asked()))
+        return "\n\nCounted: %s separate pieces of geometry%s. A ground plane or a loose part is a piece too." % (
+            pieces, ", which SYNAPSE can't tell from the number of %s" % thing.group(1).lower() if thing else ", and no things by name")
     if not given or given & _numbers(paths.sub(" ", " ".join(found.lines + found.missing))):
         return ""
     if not found.lines:
