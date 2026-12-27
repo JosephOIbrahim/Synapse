@@ -223,8 +223,13 @@ def test_a_line_of_new_nodes_goes_in_whole():
     assert sorted(wires) == sorted([(FADE, KICKER), (KICKER, FILL), (FILL, DOME)])
 
 
-def test_a_wire_that_gives_up_the_old_one_is_not_changed():
-    wires, notes, asked = _placed([LIGHT], [{"from": "kicker", "to": "demo_dome", "input": 0, "replace": True}])
+def test_a_light_with_no_source_never_takes_the_scene_out_of_the_picture():
+    wires, notes, _ = _placed([LIGHT], [{"from": "kicker", "to": "demo_dome", "input": 0, "replace": True}], any_place=False)
+    assert sorted(wires) == sorted([(FADE, KICKER), (KICKER, DOME)]) and "still feeds it" in notes[0]
+
+
+def test_a_cube_that_gives_up_the_old_wire_is_not_changed():
+    wires, notes, asked = _placed([dict(LIGHT, type="cube")], [{"from": "kicker", "to": "demo_dome", "input": 0, "replace": True}])
     assert wires == [(KICKER, DOME)] and not notes and not asked
 
 

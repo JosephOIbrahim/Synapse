@@ -31,6 +31,7 @@ def _wire(*pairs, **more):
     ([], "sent without a wire"),
     (_wire((VASE, "rim")), "beside the chain"), (_wire((KEY, "rim")), "beside the chain"), (_wire((FILL, "rim")), "beside the chain"),
     (_wire((RENDER, "rim")), "after the render settings"),
+    (_wire((FILL, "rim"), replace=True), "beside the chain"), (_wire(("rim", RENDER), replace=True), "without the rest of the scene"),
     (_wire(("rim", RENDER)), "without the rest of the scene"), (_wire(("rim", RENDER), input=1), "without the rest of the scene"),
     (_wire((KEY, "rim"), ("rim", RENDER)), "without the rest of the scene")])
 def test_a_light_without_a_place_goes_before_the_render_settings(sent, why):
@@ -65,7 +66,7 @@ def test_before_the_render_settings_is_a_place_too_and_needs_the_scene_above_it(
 
 @pytest.mark.parametrize("sent, more", [
     (_wire((FILL, "rim"), ("rim", RENDER)), {}),                             # right as it is
-    (_wire(("rim", RENDER), replace=True), {}), (_wire((KEY, "rim"), output=1), {}),
+    (_wire((VASE, "rim"), ("rim", RENDER), replace=True), {}), (_wire((KEY, "rim"), output=1), {}),
     (_wire(("/stage/other_scene", "rim")), {}),                              # another chain than the one on display
     (_wire((KEY, "rim")), {"new": [dict(RIM, type="xform")]}), (_wire((KEY, "rim")), {"new": [dict(RIM, type="source")]}),
     (_wire((KEY, "rim")), {"new": [dict(RIM, id="fill")], "end": (FILL, RENDER)}),

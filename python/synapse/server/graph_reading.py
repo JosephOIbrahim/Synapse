@@ -66,6 +66,8 @@ _ASKED = {"light": "light", "camera": "camera", "null": "null"}
 _LIGHT_PARM = re.compile(r"lighttype|xn__inputs(?:intensity|exposure|color)_.*", re.I)
 _CAMERA_PARM = re.compile(r"(?:focalLength|focusDistance|horizontalAperture|verticalAperture)(?:_.*)?", re.I)
 _LENS_OR_LIGHT = re.compile(r"(?:light|camera|cam)\Z", re.I)
+_ADDS = {"materiallibrary", "assignmaterial", "karmarendersettings", "karmarenderproperties", "rendersettings", "xform",
+         "editproperties", "null"}
 #: "light_linker", "camera_rig": named after a light or a camera, and something else.
 _NOT_ONE = {"link", "links", "linker", "mixer", "filter", "rig", "group", "xform", "transform", "edit", "settings", "target",
             "null", "parent", "merge", "switch", "instancer", "mat", "material", "geo", "stand", "body", "house"}
@@ -167,6 +169,31 @@ def _chain(tail: str, new: Dict[str, Any], into: Dict[str, List[str]]) -> Option
         line.insert(0, above[0])
 
 
+def only_adds(type_name: Any) -> bool:
+    """Whether a /stage node of this type adds to the scene that comes in, so that alone, in the place
+    of a wire, it takes that scene out of the picture. A cube or a sublayer can stand for what was there."""
+    base = str(type_name).split("::")[0]
+    return bool(_LENS_OR_LIGHT.search(base)) or base.lower() in _ADDS
+
+
+def _nothing_given_up(connections, new, into) -> Any:
+    """``connections`` without a ``replace`` that would cost the scene: on a wire into a new node,
+    which has nothing to give up, and on one from new nodes that only add to what comes in while
+    nothing feeds them."""
+    def _costs(conn):
+        if conn.get("replace") is not True:
+            return False
+        if conn["to"] in new:
+            return True
+        if conn["from"] not in new:
+            return False
+        line = _chain(conn["from"], new, into)
+        return bool(line) and all(only_adds(new[name]["type"]) for name in line)
+
+    return [{key: value for key, value in conn.items() if key != "replace"} if _costs(conn) else conn
+            for conn in connections]
+
+
 def _in_the_picture(nodes, connections, parent, new, live, around, any_place) -> Optional[Tuple[Any, Any, List[str]]]:
     """New lights and cameras put where the picture gets them: before the render settings that end the
     chain on display, else after the node on display.
@@ -247,6 +274,8 @@ def place(nodes: Any, connections: Any, display: Any, parent: str,
             into.setdefault(conn["to"], []).append(conn["from"])
     except (AttributeError, KeyError, TypeError):       # an odd shape: the check after this names it
         return nodes, connections, []
+    connections = _nothing_given_up(connections, new, into)
+    wires = list(connections)
 
     # "grade -> rim" and "rim -> grade", with rim to be shown: after grade, and the way back is no wire.
     def _starts_at(name: str) -> str:
@@ -303,6 +332,6 @@ def place(nodes: Any, connections: Any, display: Any, parent: str,
             before = line[-1]
         connections = connections + [{"from": before, "to": target}]
         names = [name for _c, line in found for name in line]
-        notes.append("%s has one input, and %s was in it, so %s went in between; %s still feeds it"
+        notes.append("%s takes the scene from one node, and %s was that, so %s went in between; %s still feeds it"
                      % (where[target], holder, " and ".join(names), holder))
     return nodes, connections, notes

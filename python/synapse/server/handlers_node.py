@@ -353,6 +353,9 @@ class NodeHandlerMixin:
                 out_index = wiring.output_index(source_node, source_output)
                 replaced = wiring.source_at(target_node, index)
                 on_display = wiring.watch(target_node)
+                scope = request_scope.from_payload(payload)
+                ours = (lambda n: scope.covers(n.path())) if scope is not None else placed_here
+                kept = wiring.scene_kept(source_node, target_node, index, ours)
                 if plan is not None:
                     plan.apply()
                 try:
@@ -364,12 +367,11 @@ class NodeHandlerMixin:
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     exc.synapse_cause = _wire_refused(source_node, target_node, index)
                     raise
-                scope = request_scope.from_payload(payload)
+                if kept:
+                    kept[0].setInput(0, kept[1], kept[2])
                 replace_after_connect(source_node, target_node,
                                       scope.covers if scope is not None else None)
-                display = wiring.follow(
-                    on_display, target_node,
-                    (lambda n: scope.covers(n.path())) if scope is not None else placed_here)
+                display = wiring.follow(on_display, target_node, ours)
 
             result = {
                 "source": source_path,
@@ -378,7 +380,9 @@ class NodeHandlerMixin:
                 "target_input": index,
                 **wiring.input_facts(target_node, index),
                 **({"replaced": replaced}
-                   if replaced not in (None, source_node.path()) else {}),
+                   if replaced not in (None, source_node.path()) and not kept else {}),
+                **({"kept": "%s fed this input, and nothing fed %s, so it was wired into %s: it still reaches %s."
+                            % (kept[1].path(), kept[0].path(), kept[0].path(), target_node.path())} if kept else {}),
                 **display,
                 **undo_receipt("synapse_node_connect"),
             }

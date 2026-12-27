@@ -152,9 +152,52 @@ def is_the_one_asked_for(type_name: str, asked: Optional[str]) -> bool:
         asked is not None and base == {"material": "materiallibrary"}.get(asked, asked))
 
 
+def scene_kept(source, target, index: int, ours: Callable[[Any], bool]):
+    """Call before a wire that takes the place of another one in /stage: ``(top, old, output)`` when the
+    new nodes that end in ``source`` only add to what comes in and nothing feeds them. Wired into ``top``
+    too, the old source still reaches ``target``. Else None."""
+    from .graph_reading import only_adds
+    from .solaris_graph_plan import observed_inputs
+    try:
+        held = observed_inputs(target).get(index)
+        old = next((n for n in target.inputs() if n is not None and held and n.path() == held[0]), None)
+        network = target.parent()
+        if (old is None or old.path() == source.path() or old.parent() != network or source.parent() != network
+                or network.childTypeCategory().name() != "Lop" or _is_upstream(source, old)):
+            return None
+        top, seen = source, set()
+        while ours(top) and only_adds(top.type().name()) and top.path() not in seen:
+            seen.add(top.path())
+            above = [n for n in top.inputs() or () if n is not None]
+            if not above:
+                return (top, old, held[1]) if top.type().maxNumInputs() > 0 else None
+            if len(above) > 1:
+                return None
+            top = above[0]
+    except Exception as exc:  # noqa: BLE001 -- unread: the wire goes in as it was asked for
+        _log.debug("connect: the wire that was there was not read: %s", exc)
+    return None
+
+
+def _before_the_render(node, network, current) -> Dict[str, Any]:
+    """A new light or camera into the wire before the render settings that end the chain on display."""
+    from .graph_reading import _LENS_OR_LIGHT
+    from .handlers_solaris_graph import _render_end
+    end = _render_end(network, current) if _LENS_OR_LIGHT.search(node.type().name().split("::")[0]) else None
+    if not end:
+        return {}
+    children = {child.path(): child for child in network.children()}
+    before, after = children[end[0]], children[end[-1]]
+    node.setInput(0, before, 0)
+    after.setInput(0, node, 0)
+    return {"display": "kept", "display_node": current.path(), "wired_after": before.path(), "wired_before": after.path(),
+            "place_note": "No place was asked for, so it went between %s and %s, where the render gets it. It is wired; "
+                          "do not wire it again." % (before.path(), after.path())}
+
+
 def into_view(node) -> Dict[str, Any]:
-    """Wire a new, loose LOP after the node on display and show it. For a request that names no
-    place: a LOP that nothing goes through changes nothing in the scene. {} when it can't be done."""
+    """Wire a new, loose LOP after the node on display and show it, or a light or camera before the
+    render settings there. For a request that names no place: a LOP that nothing goes through changes nothing in the scene. {} when it can't be done."""
     wired: Dict[str, Any] = {}
     try:
         network, current = _display_node(node)
@@ -162,6 +205,9 @@ def into_view(node) -> Dict[str, Any]:
                 or current.parent() != network or current.type().maxNumOutputs() < 1
                 or node.type().maxNumInputs() < 1 or any(node.inputs() or ())):
             return {}
+        placed = _before_the_render(node, network, current)
+        if placed:
+            return placed
         rendered = getattr(network, "renderNode", lambda: None)()
         node.setInput(0, current, 0)
         wired = dict(_not_shown(current.path()), wired_after=current.path())

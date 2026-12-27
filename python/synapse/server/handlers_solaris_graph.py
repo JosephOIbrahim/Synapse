@@ -367,7 +367,8 @@ def _look_around(parent_path, targets, types, scope=None) -> Dict[str, Any]:
         held = {}
         for path in targets:
             node = hou.node(path)
-            if node is not None and node.parent() == parent and node.type().maxNumInputs() == 1:
+            if node is not None and node.parent() == parent and (
+                    node.type().maxNumInputs() == 1 or node.type().name().split("::")[0] in _RENDER_ENDS):
                 sources = [node_.path() for node_ in node.inputs() if node_ is not None and node_.parent() == parent]
                 if len(sources) == 1 and observed_inputs(node).get(0) == (sources[0], 0):
                     held[path] = sources[0]
