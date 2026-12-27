@@ -16,6 +16,8 @@ from typing import Any, List, Optional, Tuple
 logger = logging.getLogger(__name__)
 
 LOST, UNKNOWN, THERE = "lost", "unknown", "there"
+_NOT_COOKED = "has not cooked"
+LIKELY = ". That is the likely reason, not a confirmed one: "
 _ENTRIES, _PRIMS = 50, 20_000
 
 
@@ -29,10 +31,24 @@ class Entry:
     flagged: Optional[bool] = None  # its Material flag
     why: str = ""                   # why it isn't known
 
+    @property
+    def likely(self) -> bool:
+        """The stage can't be read yet, and the settings are the ones that gave no material in 22.0.508."""
+        return self.state == UNKNOWN and self.why.endswith(_NOT_COOKED) and self.number == 1 and self.nested and self.flagged is False
+
 
 def is_library(node: Any) -> bool:
     from synapse.dive import walk
     return walk.type_name(node) == "materiallibrary"
+
+
+def library_of(node: Any) -> Any:
+    """The Material Library a shader sits in, however deep in subnets, or the network right above it."""
+    from synapse.dive import walk
+    above = here = walk.ask(node, "parent")
+    while here is not None and walk.category(here) == "Vop":
+        here = walk.ask(here, "parent")
+    return here if here is not None and is_library(here) else above
 
 
 def _text(node: Any, name: str) -> str:
@@ -51,7 +67,7 @@ def _held(node: Any, deep: int = 6) -> bool:
 def on_stage(node: Any) -> Tuple[Optional[set], str]:
     """The paths of the materials on the stage that a node gives, or None and why that isn't known. Never cooks."""
     if not _held(node):
-        return None, "%s has not cooked" % node.path()
+        return None, "%s %s" % (node.path(), _NOT_COOKED)
     try:
         from pxr import Usd, UsdShade
         stage = node.stage()
@@ -139,6 +155,9 @@ def entries(library: Any) -> List[Entry]:
 
 def says(library: Any, entry: Entry) -> str:
     """One entry in the artist's words."""
+    if entry.likely:
+        return ("the Material flag of %s is off. It is the shader of entry 1 of %s, inside a subnet, and in Houdini 22.0.508 such an entry put no "
+                "material on the stage%s%s" % (entry.shader, library.path(), LIKELY, entry.why))
     if entry.state == UNKNOWN:
         return "whether entry %d of %s (%s) puts %s on the stage is not known: %s" % (entry.number, library.path(), entry.shader, entry.material, entry.why)
     if entry.state == THERE:
@@ -148,6 +167,8 @@ def says(library: Any, entry: Entry) -> str:
 
 def helps(entry: Entry) -> str:
     """The next step. The one with a reason was seen in 22.0.508: a first entry, its shader in a subnet, the flag off."""
+    if entry.likely:
+        return "Turn on the Material flag of %s." % entry.shader
     if entry.number == 1 and entry.nested and entry.flagged is False:
         return "The Material flag of %s is off. Turning it on brings the material back." % entry.shader
     return "Look at entry %d of the library." % entry.number
@@ -234,10 +255,21 @@ def lost_above(node: Any, material: str = "") -> List[Any]:
             if e.state == LOST and material in ("", e.material)]
 
 
+def likely_above(node: Any, material: str = "") -> List[Tuple[Any, Entry]]:
+    """(library, entry) for every entry above ``node`` whose settings say that it will put nothing on the stage."""
+    return [(lib, e) for lib in before(node) if is_library(lib) for e in entries(lib) if e.likely and material in ("", e.material)]
+
+
 def missing(node: Any) -> Tuple[str, Optional[Entry]]:
-    """For an Assign Material: the line that gives a material which isn't there, with the entry behind it. "" for none."""
-    line = next((g for g in given(node) if g.there is False), None)
+    """For an Assign Material: the line that gives a material which isn't there, with the entry behind it. Where the
+    stage has not cooked, the entry whose settings say so, as likely. "" for none."""
+    lines = given(node)
+    line = next((g for g in lines if g.there is False), None)
     if line is None:
+        for line in (g for g in lines if g.there is None):
+            library, entry = next(iter(likely_above(node, line.material)), (None, None))
+            if entry is not None:
+                return "%s assigns %s to %s. %s" % (line.node, line.material, line.prims, cap(says(library, entry))), entry
         return "", None
     library, entry = next(iter(lost_above(node, line.material)), (None, None))
     return tells(line) + (". " + cap(says(library, entry)) if entry is not None else ""), entry
@@ -248,13 +280,15 @@ def cap(text: str) -> str:
 
 
 def fact(node: Any) -> Optional[str]:
-    """What is wrong with this library, or None. Only what was seen on the stage."""
+    """What is wrong with this library, or None: what was seen on the stage, or before it has cooked what its
+    settings make likely, and then it says so."""
     try:
         if is_assign(node):
             return missing(node)[0] or None
         if not is_library(node):
             return None
-        lost = [e for e in entries(node) if e.state == LOST]
+        held = entries(node)
+        lost = [e for e in held if e.state == LOST] or [e for e in held if e.likely]
     except Exception:  # noqa: BLE001 -- one node's check never stops a look
         logger.debug("material entries were not read", exc_info=True)
         return None

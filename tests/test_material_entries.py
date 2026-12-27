@@ -50,11 +50,11 @@ def test_a_later_entry_comes_through(monkeypatch):
 def test_a_library_that_has_not_cooked_is_not_known_and_is_not_cooked(monkeypatch):
     s, mats = library(monkeypatch, ["nest/gold"], cooked=False)
     s.reset_counts()
-    assert [x[2] for x in states(mats)] == ["unknown"] and material_entries.fact(mats) is None
+    assert [x[2] for x in states(mats)] == ["unknown"] and "not a confirmed one" in material_entries.fact(mats)
     line = "why does the ball have no material?"
     found = read_first.read(s.hou, line, "/stage")
-    assert not s.cooks and "is not known" in read_first.line_for_model(found)
-    assert "is not known" in read_first.note(found, line, "The material is fine, gold exists in looks.")
+    assert not s.cooks and "not a confirmed one" in read_first.line_for_model(found)
+    assert "not a confirmed one" in read_first.note(found, line, "The material is fine, gold exists in looks.")
 
 
 def test_a_scene_reading_reports_it(monkeypatch):

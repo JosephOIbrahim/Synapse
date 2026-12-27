@@ -113,7 +113,19 @@ def _lux_attributes(c, prim):
         prim.CreateAttribute(usd_name, getattr(Sdf.ValueTypeNames, type_name)).Set(value)
 
 
+def _edits(c, author):
+    """The prims a light or camera node works on when it edits what comes in, or None when it makes its own."""
+    if c.token("createprims") == "on":
+        return None
+    return [author.touch(p) for p in author.matching(c.parm("primpattern"))]
+
+
 def _light(c, author):
+    held = _edits(c, author)
+    if held is not None:
+        for prim in held:
+            _lux_attributes(c, prim)
+        return
     path = c.parm("primpath")
     if c.node._type.startswith("domelight"):
         type_name = "DomeLight_1"
@@ -130,12 +142,38 @@ def _light(c, author):
 
 def _camera(c, author):
     UsdGeom = _pxr()[3]
+    held = _edits(c, author)
+    if held is not None:
+        for prim in held:
+            if c.parm("focalLength_control") == "set":
+                UsdGeom.Camera(prim).CreateFocalLengthAttr(c.parm("focalLength") * 0.01)
+        return
     prim = author.define(c.parm("primpath"), "Camera")
     camera = UsdGeom.Camera(prim)
     camera.CreateFocalLengthAttr(c.parm("focalLength") * 0.01)
     camera.CreateHorizontalApertureAttr(c.parm("horizontalAperture") * 0.01)
     camera.CreateVerticalApertureAttr(c.parm("verticalAperture") * 0.01)
     _transform(c, author, prim)
+
+
+def _prune(c, author):
+    UsdGeom = _pxr()[3]
+    number = 1
+    while c.node.parm(f"primpattern{number}") is not None:
+        for prim in author.matching(c.parm(f"primpattern{number}")) if c.parm(f"enable{number}") else ():
+            author.touch(prim)
+            prim.SetActive(False) if c.parm("method") == "deactivate" else UsdGeom.Imageable(prim).MakeInvisible()
+        number += 1
+
+
+def _configure(c, author):
+    UsdGeom = _pxr()[3]
+    for prim in author.matching(c.parm("primpattern")):
+        author.touch(prim)
+        if c.parm("setvisibility") and c.parm("visibility") == "invisible":
+            UsdGeom.Imageable(prim).MakeInvisible()
+        if c.parm("setactivation"):
+            prim.SetActive(bool(c.parm("activation")))
 
 
 def _edit(c, author):
@@ -355,7 +393,7 @@ def _script(c, author):
 
 
 AUTHORS = {"light": _light, "domelight": _light, "distantlight": _light, "camera": _camera,
-           "edit": _edit, "sopimport": _sopimport, "sublayer": _sublayer,
+           "edit": _edit, "prune": _prune, "configureprimitive": _configure, "sopimport": _sopimport, "sublayer": _sublayer,
            "assignmaterial": _assignmaterial, "materiallibrary": _materiallibrary,
            "karmarendersettings": _karma, "karmarenderproperties": _karma,
            "merge": None, "switch": None, "null": None, "subnet": None, "output": None, "configurelayer": None}

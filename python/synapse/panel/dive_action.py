@@ -388,8 +388,12 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         drive.say(panel, reply.says)
         return
     if reply.would_cook and not cook:
+        why = getattr(reply, "kind", "") == "why"
+        if why:                     # what the settings say first, then the question that settles it
+            _card(panel, W.story(reply.kind, reply.answer, reply.stage, reply.setting_of), line, messages, W.signed(values))
         show(panel, Question(dive.COOK, {"ask": {"action": action, "values": dict(values), "line": line},
-                                         "nodes": tuple(reply.would_cook), **({"sorted": True} if values.get("sorted") else {})}, line=line))
+                                         "nodes": tuple(reply.would_cook), **({"sorted": True} if values.get("sorted") else {}),
+                                         **({"why": True} if why else {})}, line=line))
         return
     view = W.may_it_go(W.story(reply.kind, reply.answer, reply.stage, reply.setting_of), reply.answer, line)
     if dive.form(line) is None and not dive.SLASH.fullmatch(line or ""):    # read from free words: say what was understood
@@ -425,8 +429,9 @@ def _card(panel, view, line, messages, signed=W.SIGNED) -> None:
 def _cook_plan(values: dict) -> str:
     nodes = values["nodes"]
     named = ", ".join(nodes[:4]) + (" and %d more" % (len(nodes) - 4) if len(nodes) > 4 else "")
-    return ("Houdini has not worked this out yet, so SYNAPSE can't read it. It would have to cook %s: %s.\n\n"
-            "It can take as long as cooking them by hand. Nothing in the scene is changed. Cook now?" % (W.count(len(nodes), "node"), named))
+    first = "To be sure, Houdini has to cook" if values.get("why") else "Houdini has not worked this out yet, so SYNAPSE can't read it. It would have to cook"
+    return ("%s %s: %s.\n\nIt can take as long as cooking them by hand. Nothing in the scene is changed. Cook now?" % (
+        first, W.count(len(nodes), "node"), named))
 
 
 def close(panel) -> None:

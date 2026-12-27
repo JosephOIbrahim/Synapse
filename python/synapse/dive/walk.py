@@ -744,6 +744,16 @@ def failure(node: Any) -> str:
     return next((" ".join(str(e).split())[:240] for e in ask(node, "errors", ()) or () if str(e).strip()), "")
 
 
+def work_out(node: Any, meter: Meter) -> str:
+    """Cook a SOP or a LOP the artist said yes to. Why it gave nothing, or ""."""
+    try:
+        made, error = node.geometry() if category(node) == "Sop" else node.stage(), None
+    except Exception as exc:  # noqa: BLE001 -- hou.OperationFailed and its kin: the reason is the answer
+        _log.debug("dive: %s could not be cooked", node.path(), exc_info=True)
+        made, error = None, exc
+    return "" if made is not None else no_result(node, meter, error)
+
+
 def no_result(node: Any, meter: Meter, error: Any = None) -> str:
     """Why a node that was read gave nothing. Raises CookStopped when Esc is what ended the cook."""
     said = failure(node)

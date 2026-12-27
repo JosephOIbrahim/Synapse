@@ -363,7 +363,7 @@ def checks(children: Iterable[Any], disk: Optional[Disk]) -> List[Tuple[Any, str
 
     unused = [n for n in children if n.path() not in live and _type(n) not in ("subinput", _CONNECTOR)]
     if unused:                      # an entry of the library can name a shader inside one of them
-        named = material_entries.shaders(unused[0].parent())
+        named = material_entries.shaders(material_entries.library_of(unused[0]))
         unused = [n for n in unused if not any((p + "/").startswith(n.path() + "/") for p in named)]
     if unused:
         names = ", ".join(n.name() for n in unused[:6])

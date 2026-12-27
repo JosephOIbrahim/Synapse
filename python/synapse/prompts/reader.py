@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, loose, modeling, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, loose, modeling, no_change, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1093,7 +1093,7 @@ def read(line: str, world: World) -> Reading:
     got = _found(line, world)
     if got.route == PASS or commands.match(line):
         return got
-    if got.action in _SCENE_ANSWERS and whole.states(line) or got.action in (*_ALSO_TOLD, *_BUILDS) and whole.holds(line):
+    if got.action in _SCENE_ANSWERS and whole.states(line) and not (got.action == dive.WHY and no_change.tried(line)) or got.action in (*_ALSO_TOLD, *_BUILDS) and whole.holds(line):
         return _pass("it tells something, and asks nothing")
     if got.action in _BUILDS and whole.asks_how_it_is(line):
         return _pass("it asks how things are")

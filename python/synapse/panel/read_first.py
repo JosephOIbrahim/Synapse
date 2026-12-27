@@ -153,7 +153,7 @@ def refuses(worker, tool_name, given=None) -> bool:
 
 def begin(worker) -> None:
     """At the start of a request, before anything that can fail."""
-    worker._read_first, worker._read_line, worker._held_back = None, "", False
+    worker._read_first, worker._read_line, worker._held_back, worker._material_home = None, "", False, None
     worker._only_asked = only_asks(worker._asked())
 
 
@@ -244,7 +244,7 @@ class _Clock:
 #: What the reading uses. The first question of a session would otherwise load all of it while it holds the window.
 _CODE = ("synapse.server.main_thread", "synapse.panel.prompt_world", "synapse.prompts.dive", "synapse.prompts.dive_plain", "synapse.server.dive_read",
          "synapse.server.introspection", "synapse.server.level_view", "synapse.server.deep_look", "synapse.server.shader_read", "synapse.server.lost_files",
-         "synapse.dive.material_entries", "synapse.dive.why", "synapse.dive.why_output", "synapse.dive.reach", "synapse.dive.trace_parm",
+         "synapse.dive.material_entries", "synapse.dive.why", "synapse.dive.why_early", "synapse.dive.why_output", "synapse.dive.reach", "synapse.dive.trace_parm",
          "synapse.dive.trace_shader", "synapse.dive.trace_sop", "synapse.dive.trace_lop", "synapse.dive.why_usd", "synapse.sims.smart_cache", "pxr.UsdShade", "pxr.UsdLux")
 
 

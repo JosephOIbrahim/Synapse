@@ -17,7 +17,7 @@ from typing import Any, Iterable, Mapping
 
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import commands, dive_plain
+from . import commands, dive_plain, no_change
 from .world import World
 
 TRACE, WHY, REACH, LEARN = "dive_trace", "dive_why", "dive_reach", "dive_learn"
@@ -622,7 +622,7 @@ def _on_the_stage(got: "dive_plain.Plain", world: World) -> "dive_plain.Plain":
 
 
 def _in_plain_words(line: str, world: World) -> Found | None:
-    got = dive_plain.read(line, world, _value)
+    got = dive_plain.read(line, world, _value) or no_change.read(line, world, _value)
     if got is None:
         return None
     values: dict = {"what": got.what} if got.what else {}
@@ -649,7 +649,7 @@ def read(line: str, world: World) -> Found | None:
 
 def might(line: str) -> bool:
     """Whether the words could be one of these questions, before anything in the scene is looked at."""
-    return form(line) is not None or dive_plain.hears(line) or dive_plain.hears_model(line)
+    return form(line) is not None or dive_plain.hears(line) or dive_plain.hears_model(line) or no_change.hears(line)
 
 
 _ANSWER = re.compile(r"(?:(?:the|on|use|it's|its|i mean|i meant|node) )*(?P<at>%s|%s)(?: node| one)?" % (_PATH, _TAILED), re.I)

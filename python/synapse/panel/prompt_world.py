@@ -200,8 +200,8 @@ def _holds(hou, line: str, selection) -> tuple:
 def _panes(hou, line: str, things, selection, network) -> tuple:
     """What a line in an artist's own words could name: the settings of the nodes it may mean, and what their geometry
     carries. Read for the selected node and the ones the line names, and only when the words could be a question."""
-    from synapse.prompts import dive, dive_pick, dive_plain
-    if dive.form(line) is not None or not (dive_plain.hears(line) or dive_pick.enabled() and dive_pick.worth(line)):
+    from synapse.prompts import dive, dive_pick, dive_plain, no_change
+    if dive.form(line) is not None or not (dive_plain.hears(line) or no_change.hears(line) or dive_pick.enabled() and dive_pick.worth(line)):
         return {}, {}
     from synapse.server import dive_read
     named = [p for _a, _b, paths in dive_plain.nodes_in(line, World(things=things, selection=selection, network=network)) for p in paths[:4]]

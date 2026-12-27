@@ -33,7 +33,7 @@ def test_whatever_the_next_question_ends_in(panel, monkeypatch, line):
     assert len(aside(panel)) == 1, panel.said
     panel.said.clear()
     panel._send("who sets Cd on dim")
-    assert not aside(panel)
+    assert len(aside(panel)) == (line == "why did nothing change on dim")       # that one asks for a cook of its own
 
 
 def test_when_the_next_read_fails(panel, monkeypatch):

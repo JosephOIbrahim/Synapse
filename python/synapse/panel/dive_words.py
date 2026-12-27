@@ -336,8 +336,9 @@ def why(answer, stage: bool = False) -> View:
             move = Item(short(found[0].fix, known), found[0].path)
         if answer.state != F.PROVEN:
             more = "That is not shown for every way from %s to %s." % (source, output) if output else ""
-    elif answer.state == F.NEEDS_COOK:
+    elif answer.state == F.NEEDS_COOK and not maybe:
         headline = "This can't be told before Houdini cooks."
+        more = "SYNAPSE found no sign of the reason in the settings, wires and flags it read."
     elif partly:
         headline = short(partly[0].says.split(_NOT_ALL)[0].strip(), known)
         more = "That isn't everything %s does, so it may not be the whole reason. Name the setting you changed to be sure." % setting(answer.source)
@@ -346,6 +347,10 @@ def why(answer, stage: bool = False) -> View:
         headline = short(maybe.partition(": ")[2], known)
         more = "That isn't proven to be the reason. What was not checked is below."
         pointed = next((c for c in answer.checks if c.says and maybe.endswith(c.says)), None)
+        if answer.state == F.NEEDS_COOK:
+            seen_in = short(pointed.proof, known) + " " if pointed is not None and pointed.proof and pointed.proof != pointed.says else ""
+            more = "%sThis is the likeliest reason so far. It isn't confirmed, because Houdini has not cooked %s." % (
+                seen_in, name(answer.would_cook[0]) if answer.would_cook else "this")
         if pointed is not None and pointed.fix:
             move = Item(short(pointed.fix, known), pointed.path)
     else:

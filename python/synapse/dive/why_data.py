@@ -361,6 +361,12 @@ def _replaces(node: Any, key: Tuple[str, str], before: Any, after: Any) -> str:
 _DELETES = {"point": "ptdel", "prim": "primdel", "vertex": "vtxdel", "global": "dtldel"}
 
 
+class _Has:
+    """Stands for geometry that has not cooked and has the attribute, because the node above writes it."""
+    def __getattr__(self, _name: str) -> Any:
+        return lambda *_given: True
+
+
 def _would_take(node: Any, key: Tuple[str, str], shown: Any) -> str:
     """How ``node`` takes the attribute away whatever is in it, read from its settings alone, or ""."""
     if walk.category(node) != "Sop" or walk.bypassed(node):
@@ -373,20 +379,23 @@ def _would_take(node: Any, key: Tuple[str, str], shown: Any) -> str:
         if any(w.startswith("^") for w in words):
             return ""
         return f"deletes {key[1]}" if any(fnmatch.fnmatchcase(key[1], w) for w in words) else ""
-    return _replaces(node, key, shown, shown) if shown is not None and walk.type_name(node) == "color" else ""
+    kinds = ("color", "attribwrangle") if isinstance(shown, _Has) else ("color",)
+    return _replaces(node, key, shown, shown) if shown is not None and walk.type_name(node) in kinds else ""
 
 
-def taken_later(node: Any, ways: List[Tuple[Any, ...]], meter: walk.Meter) -> List[Tuple[Any, str]]:
+def taken_later(node: Any, ways: List[Tuple[Any, ...]], meter: walk.Meter, cooked: bool = True) -> List[Tuple[Any, str]]:
     """[(a later node, how it takes what ``node`` writes)], one for each way to the output. Empty unless every
-    way has one and nothing before it may have used the value."""
+    way has one and nothing before it may have used the value. Without ``cooked`` only settings are read."""
     kind = walk.type_name(node)
     where = {"detail": "global", "primitive": "prim"}.get(walk.token(node.parm("class")), walk.token(node.parm("class")))
+    if kind == "attribwrangle" and not cooked and _wrangle_replaces(node, where, "Cd"):
+        kind = "color"
     if kind != "color" or where not in _CLASSES or not ways:
         return []
     key, out = (where, "Cd"), {}
     for way in ways:
         for later in way:
-            how = _would_take(later, key, held_geometry(later))
+            how = _would_take(later, key, held_geometry(later) if cooked else _Has())
             if how:
                 out[later.path()] = (later, how)
                 break

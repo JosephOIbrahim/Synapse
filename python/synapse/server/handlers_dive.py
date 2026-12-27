@@ -79,6 +79,8 @@ def _plain(reply) -> Dict:
         if isinstance(value, list) and len(value) > most:
             out["answer"][key], out[f"{key}_left_out"] = value[:most], len(value) - most
     if reply.would_cook:
+        if reply.kind == "why":
+            out["text"] += "\n\nThe artist can type \"/why %s\": SYNAPSE then asks before it cooks, and settles it." % reply.answer.source
         out["would_cook"] = list(reply.would_cook[:MOST_LISTED])
         if len(reply.would_cook) > MOST_LISTED:
             out["would_cook_left_out"] = len(reply.would_cook) - MOST_LISTED

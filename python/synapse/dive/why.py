@@ -2,7 +2,10 @@
 
 ``why(source)`` takes the node or the setting that was changed, finds what the artist is really
 looking at, reads every way between the two, and names what stands on all of them. It reads only:
-nothing is edited, nothing cooks, and the fix is always left to the artist.
+nothing is edited, nothing cooks without ``budget.cook``, and the fix is always left to the artist.
+
+Where Houdini has not worked the result out, the settings alone may already point at the reason. That is told
+as likely, with ``would_cook`` for the question that settles it.
 
 A reason is FOUND only when it is proven and holds on every way: a bypassed node beside another
 open way is ruled out, with that said. What could not be read stays in the answer as NOT_CHECKED.
@@ -735,6 +738,8 @@ class _Question:
     def _measure(self, v: Verdict, reader: Reader, seen: why_output.Seen) -> None:
         kind, reasons = walk.category(self.node), self.reasons
         parm = self.parms[0] if self.parms else None
+        if self.meter.budget.cook:
+            self._cook(seen.node)
         if walk.category(seen.node) == "Sop":
             for name in ("opinion", "prim", "toggle", "light"):
                 reasons.default(name, ruled_out(name, "The output is geometry, not a stage."))
@@ -755,6 +760,46 @@ class _Question:
             self._lops(self.node, parm, reader, seen, v, "")
             return
         self._not_measured(f"{self.node.path()} is not geometry or a stage edit.")
+
+    def _cook(self, output: Any) -> None:
+        """Let Houdini work out what is compared: the output, then the changed node and what comes into it. The
+        artist said yes to it."""
+        library = self._material_name(None)
+        node = library[0] if library else self.node
+        for each in dict.fromkeys([output, *(f.node for f in walk.inputs(node) if f.node is not None), node]):
+            kind = walk.category(each)
+            if kind not in ("Sop", "Lop") or walk.cooked(each) or walk.held_below(each):
+                continue
+            self.meter.tick()
+            failed = walk.work_out(each, self.meter)
+            if failed:
+                self.notes.append(f"{MAY_BE}{each.path()} could not be cooked: {failed}.")
+
+    def _to_cook(self) -> Tuple[str, ...]:
+        """What Houdini would work out to settle the question, nearest to the picture first."""
+        from .trace import would_cook  # noqa: PLC0415
+
+        output = self._output_node()
+        first = would_cook(output, self.meter) if output is not None and walk.category(output) in ("Sop", "Lop") else ()
+        return first or tuple(n.path() for n in dict.fromkeys([self.node, *(f.node for f in walk.inputs(self.node))])
+                              if n is not None and walk.category(n) in ("Sop", "Lop") and not walk.cooked(n))
+
+    def _early(self, node: Any, reader: Reader) -> None:
+        """What typed settings say about the reason while nothing can be compared yet."""
+        if self.meter.budget.cook or not self._waiting(self.reasons.all()):
+            return
+        ways = self._ways_on(node, reader) or []
+        if walk.category(node) == "Lop":
+            from .why_early import dark, later  # noqa: PLC0415
+
+            check = later(node, self.parms, ways) or dark(node, self.parms)
+            if check is not None:
+                self.reasons.add(check)
+            return
+        for after, how in why_data.taken_later(node, ways, self.meter, cooked=False)[:1]:
+            self.reasons.add(lead("overwritten", f"{after.path()} comes later and {how}, so what {node.path()} does to it doesn't show.",
+                                  after.path(), f"Read from the settings of {after.path()}.",
+                                  f"Change {after.path()}, or move {node.name()} after it."))
 
     def _second_stop(self, v: Verdict, reader: Reader) -> None:
         """The node itself is bypassed: turning it on again shows nothing when a later node takes what it writes."""
@@ -796,6 +841,13 @@ class _Question:
             difference = why_data.check_node(node, self.meter, reasons)
             why_data.check_group(node, self.meter, reasons, difference)
             why_data.check_later(node, self._ways_on(node, reader), difference, self.meter, reasons)
+            self._early(node, reader)
+            if not any(c.state == FOUND or isinstance(c, Lead) for c in reasons.all()):
+                from .why_early import later_code  # noqa: PLC0415 -- needs nothing of a stage, but its module does
+
+                check = later_code(node, self._ways_on(node, reader), difference)
+                if check is not None:
+                    reasons.add(check)
         for name in ("opinion", "prim", "toggle", "light"):
             reasons.default(name, not_checked(name, "Geometry is not followed by value onto the stage."))
         reasons.default("material", not_checked("material", "Materials on geometry were not looked at."))
@@ -871,8 +923,10 @@ class _Question:
                 self._not_measured(self._too_early(v))
                 return
             entry = self._entry(node)
-            if entry is not None and entry.state == material_entries.LOST:
+            if entry is not None and (entry.state == material_entries.LOST or entry.likely):
                 reasons.add(self._gone(material_entries.says(node, entry), node.path(), entry))
+                if entry.likely:
+                    reasons.add(not_checked("material", f"{node.path()} is not up to date, so Houdini would have to cook.", node.path()))
             else:
                 why_usd.check_material(entry.material.rpartition("/")[2] if entry is not None else self._top_shader(material),
                                        output, self._stages(reader), node, reasons)
@@ -880,7 +934,7 @@ class _Question:
             return
         said, entry = material_entries.missing(node) if material_entries.is_assign(node) else ("", None)
         if material_entries.is_library(node):
-            entry = next((e for e in material_entries.entries(node) if e.state == material_entries.LOST), None)
+            entry = next((e for e in material_entries.entries(node) if e.state == material_entries.LOST or e.likely), None)
             said = material_entries.says(node, entry) if entry is not None else ""
         if said:
             reasons.add(self._gone(said, node.path(), entry))
@@ -895,6 +949,7 @@ class _Question:
             self._not_measured("The change already stops before that.")
             return
         why_usd.check_values(node, parm, output, self._stages(reader), reasons)
+        self._early(node, reader)
         # Values on a stage are compared by the check of later edits: the two for geometry follow from it.
         followed = [c for c in reasons.all() if c.name == "opinion"]
         for name in ("no_effect", "overwritten"):
@@ -906,6 +961,9 @@ class _Question:
     @staticmethod
     def _gone(said: str, path: str, entry: Any) -> Check:
         fix = "" if entry is None else material_entries.helps(entry)
+        if entry is not None and entry.likely:
+            said = said.partition(material_entries.LIKELY)[0]       # the answer says that itself
+            return lead("material", material_entries.cap(said) + ".", entry.shader, "Read from the flags and settings.", fix)
         return found("material", material_entries.cap(said) + ".", path, "The stage was looked through as Houdini holds it.", fix, ground=READ)
 
     def _entry(self, library: Any) -> Any:
@@ -971,7 +1029,7 @@ class _Question:
                 state = PARTLY
                 self.notes.append(self._sentence(unseen[0], reader.ways.blind[unseen[0]]).replace(
                     "hide one", "still use the change another way"))
-        elif self._waiting(checks):
+        elif self._waiting(checks) and not self.meter.budget.cook:
             state = NEEDS_COOK
         elif v.stops or (not v.known and v.hidden):
             state = PARTLY
@@ -1024,4 +1082,5 @@ class _Question:
         what = f"Why does {self.name} not show" + (f" at {self.output}?" if self.output else "?")
         unread, notes = tuple(self.meter.budget.unread), tuple(dict.fromkeys((*self.notes, *notes)))
         return Why(what, self.name, self.output, state, tuple(checks), tuple(way), ask(self.hou, "frame"), unread, notes,
-                   round(self.meter.seconds, 3), walk.labels(self.hou, [self.name], way, checks, unread, notes))
+                   round(self.meter.seconds, 3), walk.labels(self.hou, [self.name], way, checks, unread, notes),
+                   self._to_cook() if state == NEEDS_COOK else ())

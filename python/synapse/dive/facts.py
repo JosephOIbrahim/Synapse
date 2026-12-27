@@ -114,6 +114,7 @@ class Why:
     notes: Tuple[str, ...] = ()
     seconds: float = 0.0
     labels: Tuple[Tuple[str, str], ...] = ()    # as in Answer
+    would_cook: Tuple[str, ...] = ()            # as in Answer
 
     @property
     def found(self) -> Tuple[Check, ...]:

@@ -221,7 +221,7 @@ def hears(line: str) -> bool:
     if not line or "\n" in line.strip() or len(line) > _LONGEST or re.search(r"[{};]", line) or _two_jobs(line):
         return False
     text = flat(line)
-    if _ruled_out(text) or re.search(r"^(?:please )?(?:dont|do not|never|avoid)\b|\bctrl [a-z]\b|\b(?:onnx|inference|neural)\b(?!\d)|\bin (?:cops?|dops?|tops?|vops?|chops?)$", text):
+    if _ruled_out(text) or re.search(r"^(?:please )?(?:dont|do not|never|avoid)\b|\bctrl [a-z]\b|\b(?:onnx|inference|neural)\b(?!\d)|\bin (?:cops?|dops?|tops?|vops?|chops?)$|\b(?:parameter|parm) (?:pane|editor|window)\b", text):
         return False
     return bool(re.search(r"\b(?:where|what|which|who|why|anything|anyone|everything|origin|source|trace|follow|track|safe to|how (?:is|did|does|far)|driven|animated|does|impact of|blast radius|dependen\w+|used by)\b", text)
                 or _NULL.search(text) or _STILL.search(text) or _UNDOES.search(text)
@@ -751,6 +751,9 @@ def _of_the_scene(line: str, world: World, known) -> Plain | None:
             own = thing_in(line, taken, world.panes.get(world.selection[0], frozenset()), world.carries.get(world.selection[0], ()), known)
             if own and own[3]:
                 thing, home = own, world.selection[0]
+    from . import no_change
+    if thing is None and not named and not _THIS_ONE.search(line) and no_change._said_plainly(line, world):
+        return None                                 # "fill might as well not exist, whatever I do to it"
     if thing is None and not named and not _THIS.search(line):
         said = flat(line)
         if len(world.selection) == 1 and _DID_IT.search(said) and _CAME_OF_IT.search(said):

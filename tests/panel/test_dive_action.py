@@ -290,3 +290,15 @@ def test_a_stopped_server_leaves_the_request_in_the_prompt(panel, monkeypatch):
     panel._input.setPlainText("typed since")
     panel._on_error(down)
     assert panel._input.toPlainText() == "typed since"
+
+
+def test_why_before_a_cook_shows_the_likely_reason_then_asks_and_a_yes_settles_it(panel, monkeypatch):
+    def scene(s):
+        g = s.geo("m")
+        s.display(s.node(g, "color", "base", s.node(g, "color", "tint", s.node(g, "box", "body"), color=(1.0, 0.0, 0.0))))
+    s = open_scene(monkeypatch, scene)
+    s.reset_counts()
+    panel._send("/why /obj/m/tint")
+    assert cards(panel)[-1].view.headline.startswith("base comes later") and "To be sure, Houdini has to cook" in panel.asked[-1] and not s.cooks
+    panel._send("yes")
+    assert len(cards(panel)) == 2 and "the change is gone there" in cards(panel)[-1].view.headline and s.cooks
