@@ -313,21 +313,45 @@ def controls(parm, link) -> List[Any]:
     return out
 
 
-def _link_refusal(parm, link) -> str:
+_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)"
+_SCALED = re.compile(r"""\s*(?:(?P<before>%s)\s*\*\s*)?ch\(\s*["'][^"']+["']\s*\)\s*(?:(?P<how>[*/])\s*(?P<after>%s)\s*)?$"""
+                     % (_NUMBER, _NUMBER))
+
+
+def control_value(link, value) -> Optional[float]:
+    """What the one control in ``link`` would hold for the setting to read ``value``, when the
+    expression only multiplies or divides it by a number; else None."""
+    found = _SCALED.match(link or "")
+    if not found or isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    factor = float(found["before"] or 1.0)
+    if found["how"] and not float(found["after"]):
+        return None
+    if found["how"]:
+        factor = factor * float(found["after"]) if found["how"] == "*" else factor / float(found["after"])
+    return value / factor if factor else None
+
+
+def _link_refusal(parm, link, stays=True, value=None) -> str:
     """What to do about a setting that follows an expression. A small model is sent the first 300
-    characters, so the way on stands before the expression."""
+    characters, so the way on stands before the expression. ``stays`` is False when the artist's
+    words let the link go, or when the call came from outside the panel, where nobody read them."""
     named = controls(parm, link)
     if len(named) == 1:
-        control = _label(named[0])
-        follows, way = f"follows {control}{_held(named[0])}", (
-            f"If the change is for everything that follows it, set {control} instead. ")
+        control, needed = _label(named[0]), control_value(link, value)
+        reads = _held(parm).replace(", now ", " reads ", 1)
+        follows = f"{reads}{' and' if reads else ''} follows {control}{_held(named[0])}"
+        way = (f"If everything that follows it should change, set {control}"
+               f"{'' if needed is None else ' to %.6g' % needed} instead. ")
     else:
-        follows, way = f"is driven by an expression{_held(parm)}", "Leave it and say what drives it. "
-    return (f"{_label(parm)} {follows}. Nothing was written. {way}A number here would remove that link "
+        follows, way = f" is driven by an expression{_held(parm)}", "Leave it and say what drives it. "
+    if not stays:
+        way = "If the artist asked for this link to go, send this again with mode='replace'. " + way
+    return (f"{_label(parm)}{follows}. Nothing was written. {way}A number here would remove that link "
             f"for good, so ask the artist first. The expression: {link[:200]}")
 
 
-def _plan_write(parm, mode, frame=None, keep_links=False):
+def _plan_write(parm, mode, frame=None, keep_links=False, value=None):
     """Resolve what will actually be written, or refuse before any mutation.
 
     ``frame`` is the declared frame context for ``key_at_frame``; it is carried
@@ -365,7 +389,7 @@ def _plan_write(parm, mode, frame=None, keep_links=False):
         link = link_text(parm)
         if link is not None and default_expression(parm) is None:
             raise ParmWriteRefused(
-                _link_refusal(parm, link),
+                _link_refusal(parm, link, keep_links, value),
                 code="parm.link_stays" if mode == "replace" else "parm.animated_requires_mode")
     if keys and mode == "refuse":
         raise ParmWriteRefused(
@@ -1032,8 +1056,8 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
     # What they hold is what is reported: a rounded copy of it is no miss.
     values = [parm.eval() if at in alone else value for at, (parm, value) in enumerate(zip(parms, values))]  # noqa: S307
     try:
-        targets = [(parm, "keep") if at in alone else _plan_write(parm, mode, declared_frame, keep_links)
-                   for at, parm in enumerate(parms)]
+        targets = [(parm, "keep") if at in alone else _plan_write(parm, mode, declared_frame, keep_links, value)
+                   for at, (parm, value) in enumerate(zip(parms, values))]
     except ParmWriteRefused as exc:
         if not isinstance(exc.receipt, dict):
             _attach_receipt(exc, _receipt(

@@ -30,13 +30,13 @@ def test_replace_leaves_the_link_and_names_the_control():
     said = str(refused.value)
     assert refused.value.code == "parm.link_stays" and not ty.writes and ty.keyframes()
     # What a small model is sent of an error ends at 300 characters.
-    assert "set /obj/light1/lift instead" in said[:300] and "now 1.5" in said[:300] and "ask the artist" in said[:300]
+    assert "ty reads 3.0 and follows /obj/light1/lift, now 1.5" in said[:300] and "set /obj/light1/lift to 2.5 instead" in said[:300] and "ask the artist" in said[:300]
 
 
 def test_the_plain_write_says_the_same():
     with pytest.raises(ParmWriteRefused) as refused:
         author_parm_write([follower()], [5.0])
-    assert "set /obj/light1/lift instead" in str(refused.value)[:300]
+    assert "set /obj/light1/lift to 2.5 instead" in str(refused.value)[:300]
 
 
 def test_two_controls_are_not_chosen_between():
@@ -136,3 +136,54 @@ def test_the_panel_reads_it_from_the_request(monkeypatch, request_, before, may)
     finally:
         request_scope.end(worker._request_scope)
     assert seen == [not may]
+
+
+OFFER = ("ty on lid is driven by an expression, so a number would break that link.\n\nWould you like me to:\n"
+         "1. Set lid/ty to 2.5 (removes the expression), or\n"
+         "2. Adjust `base/height` instead so the expression produces a different result?")
+OTHER_WAY_ROUND = ("ty follows base/height. How would you like to proceed?\n\n"
+                   "1. Change base/height to 2 (so ty reads 4 while keeping the link)\n"
+                   "2. **Remove the expression** and set ty to 4\n3. Something else")
+ONE_QUESTION = ("Setting it to 0.5 removes the expression. Do you want me to break the link and set 0.5, "
+                "or did you want to change base/height instead?")
+
+
+@pytest.mark.parametrize("reply, answer, may", [
+    (OFFER, "1", True), (OFFER, "yes", False), (OFFER, "1.", True), (OFFER, "option 1 please", True), (OFFER, "the first one", True),
+    (OFFER, "let's go with 1", True), (OFFER, "yes, 1", True), (OFFER, "the third", False), (OFFER, "last one", False), (OFFER, "2", False), (OFFER, "the second", False),
+    (OFFER, "yes, 2", False), (OFFER, "4", False), (OFFER, "1.25", False), (OFFER, "2 units higher", False),
+    (OFFER, "1, but keep the link", False), (OFFER, "break it", True), (OFFER, "don't break it", False),
+    (OFFER, "just replace it", True), (OFFER, "set it directly", True), (OFFER, "what does base do?", False),
+    (OTHER_WAY_ROUND, "1", False), (OTHER_WAY_ROUND, "2", True), (OTHER_WAY_ROUND, "3", False),
+    (OTHER_WAY_ROUND, "the latter", False),
+    (ONE_QUESTION, "the first", True), (ONE_QUESTION, "the latter", False), (ONE_QUESTION, "yes", False),
+    (ONE_QUESTION, "yes, change base/height", False), (ONE_QUESTION, "yes, break it", True),
+    (OTHER_WAY_ROUND, "third", False), (OFFER, "nah just cut it", True), (OFFER, "y", False), (OFFER, "yeah unhook it, I want that number typed in", True), (OFFER, "instead", False),
+    ("ty follows lift. a) unlink it, b) set lift to 4. Pick one.", "a", True),
+    ("ty follows lift. a) unlink it, b) set lift to 4. Pick one.", "b)", False),
+    ("ty follows lift. I could set lift. Or I could remove the link and put 4 there. Tell me which.", "2nd", True),
+    ("ty follows lift. Unlink it, yes or no?", "y", True), ("ty follows lift. Shall I remove the link?", "yes", True),
+    ("I can put a key light in. Shall I:\n1. Replace it\n2. Add one?", "1", False),
+    ("Done. I removed the expression.", "1", False),
+])
+def test_an_answer_picked_from_the_ones_offered(reply, answer, may):
+    assert link_words.may_go(answer, reply) is may
+
+
+def test_the_way_on_is_named_once_the_artist_agreed():
+    with pytest.raises(ParmWriteRefused) as agreed:
+        author_parm_write([follower()], [5.0])
+    assert "send this again with mode='replace'" in str(agreed.value)[:200]
+    with pytest.raises(ParmWriteRefused) as not_asked:
+        author_parm_write([follower()], [5.0], keep_links=True)
+    assert "replace" not in str(not_asked.value)
+
+
+@pytest.mark.parametrize("link, value, control", [
+    ('ch("../rig/lift")', 5, 5.0), ('ch("../rig/lift")*2', 5, 2.5), ("ch('../rig/lift') / 4", 5, 20.0),
+    ('0.5 * ch("../rig/lift")', 5, 10.0), ('-1*ch("a")*2', 5, -2.5), ('ch("a")*0', 5, None), ('ch("a")/0', 5, None),
+    ('ch("a")*2+1', 5, None), ('ch("a")*ch("b")', 5, None), ('sin(ch("a"))', 5, None), ('ch("a")*$F', 5, None),
+    ('ch("a")*2', "5", None), ("", 5, None),
+])
+def test_what_the_control_would_have_to_be(link, value, control):
+    assert parm_authored.control_value(link, value) == control
