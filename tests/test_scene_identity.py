@@ -446,3 +446,56 @@ def test_what_was_decided_in_a_merged_scene_is_offered_and_not_taken_over(scene)
     scene.open(other)
     with pytest.raises(RuntimeError, match="another scene"):
         lifecycle.take_in(offered)
+
+
+# -- saved under another name while others listen ---------------------------------------------
+
+@pytest.fixture
+def counted(scene):
+    """The open panel counts the decisions at AfterSave, and Houdini calls it before the memory's own hook."""
+    def panel(event):
+        if event == "AfterSave":
+            lifecycle.ensure_current_memory()
+    scene.seat.hip.callbacks.insert(0, panel)
+    return scene
+
+
+@pytest.mark.parametrize("order", ["decide", "decide, open", "decide, save", "decide, save, open"])
+def test_a_save_as_keeps_the_decision_with_the_panel_open(counted, order):
+    first, copy = counted.root / "v001.hip", counted.root / "other_name.hip"
+    counted.save(first)
+    for step in order.split(", "):
+        decide(counted, "warm key") if step == "decide" else counted.save(first) if step == "save" else counted.open(first)
+    counted.save(copy)
+    assert reach() == {"warm key"}
+    counted.open(copy)
+    assert reach() == {"warm key"}
+
+
+@pytest.mark.parametrize("start", ["untitled", "saved"])
+def test_a_save_into_another_project_keeps_the_decision_with_the_panel_open(counted, start):
+    if start == "untitled":
+        counted.new()
+    else:
+        counted.save(counted.root / "v001.hip")
+    decide(counted, "warm key")
+    counted.seat.values["JOB"] = ""
+    counted.save(counted.seat.root / "elsewhere" / "v001.hip")
+    assert reach() == {"warm key"}
+
+
+@pytest.mark.parametrize("then", ["open", "new"])
+def test_a_save_that_failed_does_not_hand_its_decision_to_the_next_scene(scene, then):
+    """Houdini says that a save begins, and nothing when it fails. Then the panel counts for the next scene."""
+    def panel(event):
+        if event in ("AfterSave", "AfterLoad", "AfterClear"):
+            lifecycle.ensure_current_memory()
+    scene.seat.hip.callbacks.insert(0, panel)
+    first, other = scene.root / "v001.hip", scene.root / "other.hip"
+    scene.save(other)
+    scene.new()
+    scene.save(first)
+    decide(scene, "warm key")
+    scene.seat.hip.fire("BeforeSave")
+    scene.open(other) if then == "open" else scene.new()
+    assert reach() == set()

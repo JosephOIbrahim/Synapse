@@ -29,6 +29,7 @@ SCENE_ID_KEY = "synapse_scene_id"
 _SCENE_ID = re.compile(r"[0-9a-f]{32}")
 #: "_v003" in a file or folder name, and the number Houdini gives a backup.
 _VERSION = re.compile(r"(?:^|[._\- ]+)v\d+[a-z]?(?=$|[._\- ])|_bak\d*$", re.I)
+_saving = False         # between Houdini's BeforeSave and AfterSave, when the scene can get another name
 _merging = None         # (the open scene's id, its decided nodes) while another file is merged in
 _merged = []            # (scene id, {path there: path here}) of what came in, until it is asked about
 
@@ -231,7 +232,7 @@ def register_owner(owner):
 
 
 def _handle_event(event):
-    global _loading, _unsaved_base
+    global _loading, _unsaved_base, _saving
     from synapse.memory import store as module
     events = module.hou.hipFileEventType
     cause = None
@@ -244,12 +245,15 @@ def _handle_event(event):
     if event in [getattr(events, name, None) for name in ("BeforeSave", "BeforeMerge", "AfterMerge")]:
         try:
             if event == getattr(events, "BeforeSave", None):
+                _saving = True
                 _new_id_for_a_new_shot(module.hou, module._global_synapse)
             else:
                 _follow_merge(module.hou, before=event == getattr(events, "BeforeMerge", None))
         except Exception as exc:  # noqa: BLE001 -- saving and merging go on
             _LOG.warning("This scene's id was not looked after: %s", exc)
         return
+    if event in (events.BeforeLoad, getattr(events, "BeforeClear", None)):
+        _saving = False         # a save that failed never says so, and the next scene is not its copy
     if event == events.BeforeLoad:
         _loading = True
     elif event == events.AfterLoad:
@@ -280,6 +284,8 @@ def _handle_event(event):
                     new_project=None,
                 )
             _LOG.error("Memory %s binding failed; memory requests must retry or report unavailable: %s", cause, exc)
+        finally:
+            _saving = False
 
 
 def _validate_jsonl(owner):
@@ -851,6 +857,10 @@ def ensure_current_memory(*, cause=None):
         if (effective_cause is None
                 and getattr(owner, "_memory_pending_hip", None) == binding.hip_path):
             effective_cause = getattr(owner, "_memory_pending_cause", None)
+        if effective_cause is None and _saving and previous is not None and previous.hip_path != binding.hip_path:
+            # Somebody asked before this module heard AfterSave: the panel counts the decisions there. Without
+            # the cause, the scene would be bound under its new name and what it came from would be forgotten.
+            effective_cause = "save"
         inherited = set()
         records = []
         source_project = _project_of(owner)
