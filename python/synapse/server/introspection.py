@@ -548,6 +548,16 @@ def _node_issues(node) -> Dict[str, Any]:
     return result
 
 
+def _waits_for_a_cook(node) -> bool:
+    """A SOP that changed after its last cook: its error list is empty or old. Other kinds of
+    network answer needsToCook with True also when they are up to date."""
+    try:
+        return node.type().category().name() == "Sop" and node.needsToCook() is True
+    except Exception as exc:  # noqa: BLE001 -- unknown adds nothing
+        logger.debug("needsToCook unavailable: %s", exc)
+        return False
+
+
 def _node_code(node) -> Optional[str]:
     """Extract VEX/Python code from wrangle or script nodes."""
     for parm_name in ("snippet", "python", "code"):
@@ -1148,6 +1158,9 @@ def inspect_node_detail(
     info["connections"] = _connections(node)
     info["issues"] = _node_issues(node)
     if not info["issues"].get("errors"):
+        if _waits_for_a_cook(node):
+            info["issues"]["not_cooked"] = ("It has not cooked since it last changed, so whether it has "
+                                            "errors isn't known yet.")
         lost = _lost_files.fact(node, _shader_read.Disk(), hou)
         if lost:
             info["issues"].setdefault("warnings", []).insert(0, _shader_read.CHECK + lost)

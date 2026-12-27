@@ -27,6 +27,8 @@ MOST_POINTS = 2_000_000
 #: A file bigger than this is not loaded for an answer.
 MOST_BYTES = 500_000_000
 _CODE = {"python", "pythonscript", "pythonsnippet"}
+#: How ``not_cooked`` begins when the cook ran and Houdini gave an error.
+FAILED = "it has an error"
 
 
 class _Stop(Exception):
@@ -185,4 +187,4 @@ def ready(node: Any, hou: Any, seconds: float = SECONDS, clock=time.perf_counter
         if type(exc).__name__ == "OperationInterrupted":
             return {"not_cooked": "it was stopped with Esc", "next_step": "To get the number: %s." % _show(node)}
         said = walk.failure(node) or " ".join(str(exc).split())[:200]
-        return {"not_cooked": "it has an error: %s" % said, "next_step": "Fix that error, then ask again."}
+        return {"not_cooked": "%s: %s" % (FAILED, said), "next_step": "Fix that error, then ask again."}

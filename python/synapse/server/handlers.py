@@ -2067,7 +2067,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     )
 
         from .main_thread import run_on_main
-        from . import multiparm, parm_write
+        from . import code_check, multiparm, parm_write
         from .parm_authored import (
             WRITE_MODES, ParmWriteRefused, validate_expect, write_refusal,
         )
@@ -2210,6 +2210,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                           **applied, **undo_receipt("synapse_set_parm")}
                 if shorter:
                     result["warning"] = " ".join(map(multiparm.cut_note, shorter))
+                code_check.after_write(result, node, [parm_name], hou)
                 # Lighting Law: soft warning when intensity > 1.0 on light nodes
                 if ("intensity" in parm_name.lower()
                         and isinstance(value, (int, float)) and value > 1.0):
@@ -2307,7 +2308,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         A queued write (`queued`/`expect`) is per parameter and is refused here.
         """
         from .main_thread import run_on_main
-        from . import multiparm, parm_write
+        from . import code_check, multiparm, parm_write
         from .parm_authored import WRITE_MODES, write_refusal
 
         node_path = resolve_param(payload, "node")
@@ -2471,6 +2472,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                       **applied, **undo_receipt("synapse_set_parm")}
             if shorter:
                 result["warning"] = " ".join(map(multiparm.cut_note, shorter))
+            code_check.after_write(result, node, [r[0] for r in resolved], hou)
             notes = [(req, name) for name, _p, _v, req in resolved if req]
             if notes:
                 from ..core.parm_repair import resolution_note
