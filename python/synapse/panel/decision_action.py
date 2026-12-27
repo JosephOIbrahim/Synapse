@@ -328,7 +328,8 @@ def unsaved_line(worker, findings: dict, saved: bool) -> str:
 
 def offer(panel, line: str) -> None:
     text, panel._just_offered = NOT_KEPT % spoken(line), line
-    panel._save_offers = [o for o in _offered(panel) if o[0] != line][-4:] + [(line, prompt_drive._hip())]
+    new = (line, prompt_drive._hip())
+    panel._save_offers = [o for o in getattr(panel, "_save_offers", None) or () if o != new][-9:] + [new]
     show = getattr(panel._chat, "append_save_offer", None)
     if callable(show):
         show(text, line)
@@ -344,6 +345,7 @@ def _offered(panel) -> list:
 
 
 def save_offered(panel, line: str) -> bool:
+    """The link was pressed. Pressed again, it shows the decision that is saved, and saves no second one."""
     if line not in [o[0] for o in _offered(panel)]:
         prompt_drive.say(panel, NOT_NOW)
         return False
@@ -351,7 +353,6 @@ def save_offered(panel, line: str) -> bool:
     if worker is not None and worker.isRunning():
         prompt_drive.say(panel, "Still working on the last task. Press it again when that is done.")
         return False
-    panel._save_offers = [o for o in _offered(panel) if o[0] != line]
     return save(panel, line, heard=True)
 
 

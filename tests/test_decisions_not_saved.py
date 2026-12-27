@@ -80,15 +80,34 @@ def test_a_recorded_decision_is_a_claim_to_have_saved_and_no_edit(reply):
     assert reply_findings(reply, worker("the camera is at 35mm", reply=reply)._messages) == {"unsaved": ["unsaved"]}
 
 
-def test_one_press_saves_it(studio):
-    pressed = []
-    studio._chat.append_save_offer = lambda text, line: (studio.said.append(text), pressed.append(line))
-    decision_action.offer(studio, MISSED)
-    assert MISSED in studio.said[-1] and "Save it" in studio.said[-1] and standing(studio) == []
-    studio._on_keep_clicked(pressed[0])
-    assert [d["decision"] for d in standing(studio)] == [MISSED[0].upper() + MISSED[1:]]
-    studio._on_keep_clicked(pressed[0])         # once only
-    assert len(standing(studio)) == 1 and studio.said[-1] == decision_action.NOT_NOW
+def pressed_offer(studio, line=MISSED):
+    links = []
+    studio._chat.append_save_offer = lambda text, line: (studio.said.append(text), links.append(line))
+    decision_action.offer(studio, line)
+    assert standing(studio) == []
+    return lambda: studio._on_keep_clicked(links[0])
+
+
+def test_one_press_saves_the_artists_own_line_and_shows_it(studio):
+    press = pressed_offer(studio, "greenish grey water on the harbour, the client hates tropical")
+    assert "greenish grey water on the harbour, the client hates tropical" in studio.said[-1] and "Save it" in studio.said[-1]
+    press()
+    saved = standing(studio)[0]["decision"]
+    assert saved == "Greenish grey water on the harbour, the client hates tropical"
+    assert "**Decision saved**" in studio.said[-1] and "\u201c%s\u201d" % saved in studio.said[-1] and "forget that decision" in studio.said[-1]
+
+
+def test_a_second_press_shows_the_same_decision(studio):
+    press = pressed_offer(studio)
+    press()
+    press()
+    assert len(standing(studio)) == 1 and studio.said[-1].startswith("**Already decided")
+
+
+def test_what_the_link_saved_is_taken_back_like_any_other(studio):
+    pressed_offer(studio)()
+    studio._send("forget that decision")
+    assert standing(studio) == []
 
 
 def test_save_that_works_only_right_after_the_offer(studio):
@@ -106,6 +125,25 @@ def test_an_offer_belongs_to_its_scene(studio, monkeypatch):
     monkeypatch.setattr(prompt_drive, "_hip", lambda: "/other/scene.hip")
     studio._on_keep_clicked(MISSED)
     assert standing(studio) == [] and studio.said[-1] == decision_action.NOT_NOW
+
+
+def test_back_in_its_own_scene_the_offer_still_works(studio, monkeypatch):
+    decision_action.offer(studio, MISSED)
+    with monkeypatch.context() as other:
+        other.setattr(prompt_drive, "_hip", lambda: "/other/scene.hip")
+        decision_action.offer(studio, "the sky is overcast")
+        studio._on_keep_clicked(MISSED)
+        assert standing(studio) == []
+    studio._on_keep_clicked(MISSED)
+    assert len(standing(studio)) == 1
+
+
+def test_no_press_while_a_task_runs(studio):
+    decision_action.offer(studio, MISSED)
+    studio._worker = SimpleNamespace(isRunning=lambda: True)
+    studio._on_keep_clicked(MISSED)
+    studio._worker = None
+    assert standing(studio) == [] and "Still working" in studio.said[-1]
 
 
 def test_yes_stays_the_answer_to_the_model(studio):
