@@ -551,15 +551,29 @@ class _GrowingInput(QtWidgets.QTextEdit):
 
     _notice = ""                # said once in the empty box, until something is typed
     connected = True            # a model can answer
+    _missing = "model"
 
     def say(self, notice):
         if notice != self._notice:
             self._notice = notice
             self._fit_placeholder()
 
-    def set_connected(self, connected):
-        if connected != self.connected:
-            self.connected = connected
+    #: What an empty box says while the model can't answer, by what is missing. The longest that fits.
+    _MISSING = {
+        "model": ("To chat, choose a model at the top. Type / for commands.",
+                  "Choose a model above, or / for commands", "Choose a model, or type /", "Choose a model above"),
+        "key": ("To chat, add a key: click the model's name at the top. Type / for commands.",
+                "This model needs a key. Type / for commands.", "Add its key, or type /", "No key yet"),
+        "setup": ("This model isn't set up. Click its name at the top. Type / for commands.",
+                  "This model isn't set up. Type / for commands.", "Model isn't set up, type /", "Model isn't set up"),
+        "local": ("Local only is on. To chat, choose a local model at the top. Type / for commands.",
+                  "Local only is on: choose a local model", "Choose a local model, or type /", "Choose a local model"),
+    }
+
+    def set_connected(self, connected, missing="model"):
+        """``missing``: a key of ``_MISSING``, while the model can't answer."""
+        if (connected, missing) != (self.connected, self._missing):
+            self.connected, self._missing = connected, missing
             self._fit_placeholder()
 
     def _fit_placeholder(self):
@@ -568,9 +582,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
         metrics = QtGui.QFontMetrics(self.font())
         candidates = ("Ask SYNAPSE, or / for commands", "Ask SYNAPSE · / commands", "Ask SYNAPSE · /", "Ask · /", "/")
         if not self.connected:
-            candidates = ("To chat, choose a model at the top. Type / for commands.",
-                          "Choose a model above, or / for commands", "Choose a model, or type /",
-                          "Choose a model above") + candidates
+            candidates = self._MISSING[self._missing] + candidates
         if self.chat_hidden:
             candidates = ("Chat is hidden: make the panel taller", "Chat is hidden") + candidates
         if self._notice:
@@ -1720,6 +1732,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 lbl.setMinimumWidth(lbl.sizeHint().width())
             except Exception:
                 pass
+        connection = None
         try:
             connection = self._prepare_connection()
             self._engine_keyed = bool(connection.provider.resolve_key())
@@ -1744,6 +1757,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 face.set_connection(getattr(self, "_last_task_facts", None) or shown.facts)
             connection.release()
         except Exception:
+            connection = None
             self._engine_keyed = False
             self._engine_withheld = None
             permission_button = getattr(self, "_session_permission_btn", None)
@@ -1763,9 +1777,22 @@ class SynapsePanel(QtWidgets.QWidget):
             details_dialog.set_details(self._model_connection_detail)
         box = getattr(self, "_input", None)
         if box is not None:
-            box.set_connected(self._engine_keyed)
+            box.set_connected(self._engine_keyed, self._what_is_missing(connection))
         self._render_token_state()      # getattr-guarded: no-op before the rail
         self._fit_panel_chrome()
+
+    def _what_is_missing(self, connection):
+        """Why the chosen model can't answer, for the line in the box. ``connection`` is None when it
+        couldn't be prepared."""
+        if not self._active_model():
+            return "model"
+        if self._engine_withheld:
+            return "local"
+        provider = getattr(connection, "provider", None)
+        ready = getattr(provider, "_configured", None)          # a custom service without an address
+        if provider is None or callable(ready) and not ready():
+            return "setup"
+        return "key"
 
     def _build_context_ribbon(self):
         cached = self._region_cache.get("_build_context_ribbon")

@@ -988,7 +988,7 @@ def test_the_name_goes_before_the_row_with_the_more_menu_and_the_prompt_says_the
     panel.resize(width, 1300)
     settle()
     assert panel._wordmark.isVisible() and panel._mark.isVisible() and panel._author_lbl.isVisible()
-    assert panel._input.placeholderText().startswith(("Ask", "To chat", "Choose"))
+    assert panel._input.placeholderText().startswith(("Ask", "To chat", "Choose", "This model needs"))
 
 
 @pytest.fixture

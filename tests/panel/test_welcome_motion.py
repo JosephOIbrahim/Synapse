@@ -297,28 +297,38 @@ def test_event_loop_remains_responsive_during_motion(make_chat):
     assert animation.currentTime() > 0
 
 
-@pytest.mark.parametrize("provider, model, key, connected", [
-    ("claude", "claude-sonnet-4-6", None, False),
-    ("claude", "claude-sonnet-4-6", "test-key", True),
-    ("ollama", "", None, False),
-    ("ollama", "small:8b", None, True),
-    ("custom", "", None, False),
+@pytest.mark.parametrize("provider, model, key, local, says", [
+    ("claude", "claude-sonnet-4-6", None, False, "To chat, add a key: click the model's name"),
+    ("claude", "claude-sonnet-4-6", "test-key", False, "Ask SYNAPSE"),
+    ("claude", "claude-sonnet-4-6", "test-key", True, "Local only is on. To chat, choose a local model"),
+    ("ollama", "", None, False, "To chat, choose a model"),
+    ("ollama", "small:8b", None, False, "Ask SYNAPSE"),
+    ("ollama", "small:8b", None, True, "Ask SYNAPSE"),
+    ("custom", "", None, False, "To chat, choose a model"),
+    ("custom", "mine", None, False, "This model isn't set up"),
 ])
-def test_the_panel_knows_whether_a_model_can_answer(make_chat, monkeypatch, tmp_path, provider, model, key, connected):
+def test_the_panel_knows_whether_a_model_can_answer_and_what_it_lacks(
+        make_chat, monkeypatch, tmp_path, provider, model, key, local, says):
     make_chat()
-    from synapse.panel import synapse_panel as sp
+    from synapse.panel import connections, synapse_panel as sp
     from synapse.panel.providers.anthropic_provider import AnthropicProvider
     from synapse.server import session_store
     monkeypatch.setenv("SYNAPSE_PANEL_SETTINGS", str(tmp_path / "settings.json"))
     monkeypatch.setattr(session_store, "_resolve_store_dir", lambda: str(tmp_path / "conversation"))
     monkeypatch.setattr(AnthropicProvider, "resolve_key", lambda self: key)
+    monkeypatch.setattr(connections, "_key_withheld", lambda endpoint: "Local only is on." if local
+                        and not connections.is_loopback(endpoint) else None)
     panel = sp.SynapsePanel()
     try:
         panel._provider_id = provider
         panel._model_by_provider[provider] = model
-        panel._refresh_engine_selector()
+        panel.resize(1100, 900)
         panel.show()
-        assert panel._input.connected is connected
-        assert panel._input.placeholderText().startswith(("To chat", "Choose a model")) is not connected
+        panel._refresh_engine_selector()
+        assert panel._input.connected is says.startswith("Ask")
+        assert panel._input.placeholderText().startswith(says)
+        panel.resize(340, 900)
+        QtWidgets.QApplication.processEvents()
+        assert panel._input.placeholderText() != "/"
     finally:
         panel.close()
