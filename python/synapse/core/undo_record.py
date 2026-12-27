@@ -43,7 +43,7 @@ class Request:
     id: str = field(default_factory=lambda: secrets.token_hex(3))
     opened: int = 0
     steps: list = field(default_factory=list)    # labels, the oldest first
-    did: list = field(default_factory=list)      # what each step was, in words
+    did: list = field(default_factory=list)      # the _Step of each label
     made: list = field(default_factory=list)     # (path, session id) of the nodes it created
     silent: bool = False                         # a call ran and left no step
     unlisted: bool = False                       # a call ran while undo was off
@@ -145,6 +145,7 @@ class _Step:
 
     def __init__(self, request, label):
         self.request, self.words, self.made, self.files = request, "", (), False
+        self.tidy = False                        # it only arranged what the others made
         self.ran = self.refused = False          # the tool started; it answered that it did nothing
         self.label = label
         if request is not None:
@@ -167,7 +168,7 @@ def step(label, undos):
             now = _labels(undos)
             if now and now[0].endswith(made.label):
                 request.steps.append(now[0])
-                request.did.append(made.words)
+                request.did.append(made)
             elif made.ran and not (made.refused and now is not None):
                 request.silent = True
             request.unlisted = request.unlisted or made.ran and now is None

@@ -84,6 +84,34 @@ def test_a_build_over_several_calls_and_its_tidy_go_back_in_one_go(hou, ask):  #
     assert "Still there" not in text
 
 
+def test_the_reply_names_the_nodes_first_and_the_tidying_last(hou, ask):  # noqa: F811
+    _, home = build(ask)
+    assert said(hou)[1].split("\n\n")[0].splitlines()[1:] == [
+        "- 4 new nodes: %s with 3 inside it" % home, "- the wire from %s/n0 to %s/n1" % (home, home),
+        "- the wire from %s/n1 to %s/n2" % (home, home), "- the box and note around the new nodes"]
+
+
+def test_no_step_is_left_out_silently(hou, ask):  # noqa: F811
+    turn = ask("a lot")
+    for i in range(7):
+        turn.make("/stage", "null", name="n%d" % i)
+    for i in range(8):
+        with undo_record.panel_call(), undo_record.step("x", hou.undos) as step, hou.undos.group(step.label):
+            step.words = "value %d" % i if i != 2 else ""
+            hou.node("/stage/n0").setPosition((i, 1))
+    lines = said(hou)[1].split("\n\n")[0].splitlines()
+    assert lines[1] == "- 7 new nodes: %s and 2 more beside them" % ", ".join("/stage/n%d" % i for i in range(5))
+    assert lines[2:] == ["- value 0", "- value 1", "- value 3", "- value 4", "- value 5", "- and 3 other steps"]
+
+
+def test_only_what_was_undone_now_is_listed(hou, ask):  # noqa: F811
+    turn = ask("two")
+    turn.make("/stage", "null", name="one")
+    turn.make("/stage", "null", name="two")
+    hou.undos.performUndo()
+    assert "- 1 new node: /stage/one\n" in said(hou)[1]
+
+
 def test_the_next_order_takes_the_request_before(hou, ask):  # noqa: F811
     empty = hou.picture()
     ask("make a null").make("/stage", "null")

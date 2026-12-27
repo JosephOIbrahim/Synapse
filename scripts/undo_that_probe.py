@@ -74,7 +74,10 @@ class Asked:
         with undo_record.panel_call(), undo_record.step(label, undos) as step:
             step.ran = True
             with undos.group(step.label):
-                return do(self.hands, given)
+                done = do(self.hands, given)
+                if isinstance(done, dict) and done.get("path"):          # as the bridge notes it
+                    step.made = [(done["path"], self.hou.node(done["path"]).sessionId())]
+                return done
 
     def make(self, parent, kind, name):
         path = self.call(lambda hands, given: hands._handle_create_node(given), {"parent": parent, "type": kind, "name": name})["path"]
@@ -120,6 +123,7 @@ def whole(hou, folder):
     _five(hou)
     tidied = _seen(hou)
     done, seen = _take(hou)
+    listed = "6 new nodes: /obj/made with 5 inside it" in seen["said"]
     undone = _seen(hou) == start
     for _ in range(done.presses):
         hou.undos.performRedo()
@@ -130,7 +134,7 @@ def whole(hou, folder):
     seen.update({"as at the start": undone, "differs after redo": differs, "of that not Houdini's own": ours, "taken again": again.how,
                  "again as at the start": _seen(hou) == start})
     return seen, (done.how == again.how == "taken" and done.steps == again.steps == 7 and undone
-                  and seen["again as at the start"] and len(redone["/obj/made"]["nodes"]) == 5 and not ours)
+                  and seen["again as at the start"] and len(redone["/obj/made"]["nodes"]) == 5 and not ours and listed)
 
 
 @check("U3 the artist's edit on top", "refused, the edit is named, nothing changed")

@@ -481,15 +481,13 @@ def _note_step(step, tool_name, payload, responses, op_kwargs) -> None:
             tool_name not in _DISK_WRITING_TOOLS or "touches_disk" in op_kwargs)
         made = created_paths_from_result(tool_name, data) if isinstance(data, dict) else []
         step.made = [(path, _session_id(path)) for path in made]
-        step.words = _step_words(tool_name, payload if isinstance(payload, dict) else {}, made)
+        step.words = _step_words(tool_name, payload if isinstance(payload, dict) else {})
     except Exception as exc:  # noqa: BLE001
         logger.debug("undo step not described: %s", exc)
 
 
-def _step_words(tool_name, payload, made) -> str:
-    """One undo step in words: "the new node /obj/geo1", "roughness on /mat/red"."""
-    if made:
-        return "%s %s" % ("the new node" if len(made) == 1 else "the new nodes", ", ".join(made[:3]))
+def _step_words(tool_name, payload) -> str:
+    """One undo step in words: "roughness on /mat/red". Of a step that made nodes, the reply names those."""
     node = payload.get("node") or payload.get("path") or payload.get("parent") or ""
     if tool_name == "houdini_set_parm":
         parms = payload.get("parms")
@@ -499,6 +497,8 @@ def _step_words(tool_name, payload, made) -> str:
         return "the wire from %s to %s" % (payload.get("source"), payload.get("target"))
     if tool_name == "houdini_delete_node":
         return "deleting %s" % node
+    if tool_name == "houdini_execute_python":
+        return "what a Python script did"
     words = tool_name.split("_", 1)[-1].replace("_", " ")
     return "%s on %s" % (words, node) if isinstance(node, str) and node else words
 

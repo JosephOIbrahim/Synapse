@@ -289,7 +289,7 @@ def _read_metadata(parent):
 def _tidy_step(undos):
     """One undo step for the pass. After a request of the panel it is one of that request's."""
     with undo_record.step("SYNAPSE: Organise network", undos) as step:
-        step.words = "the box and note around the new nodes"
+        step.words, step.tidy = "the box and note around the new nodes", True
         with undos.group(step.label):
             yield
 

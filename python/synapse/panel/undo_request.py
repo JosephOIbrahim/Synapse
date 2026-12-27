@@ -30,12 +30,32 @@ def _named(request):
     return "\"%s\"" % line
 
 
+def _new_nodes(paths):
+    """ "6 new nodes: /obj/geo1 with 5 inside it": the outermost ones by name, the rest counted."""
+    tops = [p for p in paths if not any(p.startswith(other + "/") for other in paths)]
+    named = []
+    for top in tops[:_SHOWN]:
+        inside = sum(p.startswith(top + "/") for p in paths)
+        named.append(top + (" with %d inside it" % inside if inside else ""))
+    more = len(tops) - _SHOWN
+    return "%s: %s%s" % ("1 new node" if len(paths) == 1 else "%d new nodes" % len(paths), ", ".join(named),
+                         " and %d more beside them" % more if more > 0 else "")
+
+
 def _what(request, count):
-    did = [d for d in reversed(request.did[:count]) if d]
-    if not did:
-        return ""
-    more = len(did) - _SHOWN
-    return "\n".join(["", *("- " + d for d in did[:_SHOWN]), *(["- and %d more" % more] if more > 0 else [])])
+    """What the undone steps had done: the new nodes, then the other work, the tidying last. Every step is
+    in a line or in the count, so that nobody takes the list for the whole when it isn't."""
+    did = request.did[:count]
+    paths = list(dict.fromkeys(path for step in did for path, _ in step.made))
+    work = [step for step in did if not step.made and not step.tidy]
+    named = [step.words for step in work if step.words]
+    lines = [_new_nodes(paths)] if paths else []
+    lines += named[:_SHOWN]
+    more = len(work) - len(named[:_SHOWN])
+    if more:
+        lines.append("%s%s" % ("" if not lines else "and ", "1 other step" if more == 1 else "%d other steps" % more))
+    lines += dict.fromkeys(step.words for step in did if step.tidy)
+    return "\n".join(["", *("- " + line for line in lines)]) if lines else ""
 
 
 def _left(hou, request):
