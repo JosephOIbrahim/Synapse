@@ -414,8 +414,10 @@ class ClaudeWorker(QThread):
         try:
             from synapse.panel.named_node import name_what_is_there
             name_what_is_there(self)
+            from synapse.panel import both_halves
+            both_halves.prepare(self)
         except Exception:  # noqa: BLE001 -- the prompt stays as it was
-            logger.debug("the nodes the request names were not added", exc_info=True)
+            logger.debug("what the request asks about was not added", exc_info=True)
         try:
             from synapse.panel.read_first import prepare
             prepare(self)
