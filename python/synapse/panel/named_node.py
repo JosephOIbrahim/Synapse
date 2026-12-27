@@ -79,6 +79,8 @@ _INTRO = re.compile(r"\s*(?:(?:on|in|inside)\s+(?:the\s+)?)?$", re.I)
 _SETTING = re.compile(r"\s*(?:its\s+|the\s+)?([A-Za-z]\w*)(?:\s+(?:to|at|=))?\s+(?!.*\b(?:on|of|for|from)\b)\S", re.I)
 _NOT_A_NAME = frozenset(("a an the this that same new null node every each any other which what right wrong current "
                          "first second third last next previous selected input output display").split())
+#: A name as Houdini gives it, without the word "node". It counts only when a node has exactly that name.
+_NUMBERED = re.compile(r"(?<![\w./-])[A-Za-z_][A-Za-z_]*\d+(?![\w/-]|\.\w)")
 # Not an order after all, or one to leave things as they are.
 _NO_ORDER = re.compile(r"\b(?:I|we|you|he|she|they|explain|describe|how|why|what|which|nothing|no|unchanged|untouched|"
                        r"stays?|remains?|still|alone|later|tomorrow|already|as\s+is|next\s+time|"
@@ -272,6 +274,7 @@ def in_scene(request, network=""):
     text = _CONTEXT.sub("", request or "")
     named = list(dict.fromkeys(m.group("path") for m in re.finditer(_REF, text)))[:_NAMED_LOOKED_UP]
     words = [m.group("after") or m.group("name") for m in re.finditer(_BARE, _ANY_PATH.sub(" ", text), re.I)]
+    words += _NUMBERED.findall(_ANY_PATH.sub(" ", text))       # "between box1 and move1"
     words = [w for w in dict.fromkeys(words) if w.lower() not in _NOT_A_NAME][:_NAMED_LOOKED_UP - len(named)]
     if not named and not words:
         return []
@@ -314,7 +317,10 @@ def name_what_is_there(worker):
     if open_in is None:
         return                  # not a prompt of the panel's
     worker._open_network = open_in.group(1)
-    worker._system = with_scene_line(system, scene_line(in_scene(worker._asked(), worker._open_network)))
+    found = in_scene(worker._asked(), worker._open_network)
+    worker._system = with_scene_line(system, scene_line(found))
+    from synapse.panel import type_words
+    worker._system = with_scene_line(worker._system, type_words.line(worker._asked(), worker._open_network, found))
 
 
 def _orders_now(request):
