@@ -2,29 +2,31 @@
 
 [Back to README](../README.md) · [Architecture](architecture/overview.md) · [Latest release](https://github.com/JosephOIbrahim/Synapse/releases/latest)
 
-**This page describes SYNAPSE v5.111.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.111.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
+**This page describes SYNAPSE v5.115.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.115.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
 
 ## What was tested
 
-These results are from the [v5.111.0 note](releases/v5.111.0.md#evidence), for that release.
+These results are from the [v5.115.0 note](releases/v5.115.0.md#evidence), for that release.
 
 | Where | What ran |
 |---|---|
-| Cloud, on stand-ins for Houdini | More than 21,600 tests passed. 18 failed, and the same 18 fail on 5.109.0 there. |
+| Cloud, on stand-ins for Houdini | 37,963 tests passed and 18 failed. 17 of those also fail on the build this one started from, and one passes when run alone. Run as GitHub runs them, none failed. |
+| Houdini 22.0.508, without a window | All 13 checks passed. |
 | Windows | The full test suite ran after this page was written. Its result is in the verification file on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
-| An open Houdini 22.0.508 window | The new parts, clicked and typed by a script, most of them with a stand-in for the model. The faults it found were repaired and checked again, or their tools were taken out. [Details](releases/v5.111.0.md#evidence). |
+| An open Houdini 22.0.508 window | The new parts, on the builds before this one, with a local model. The faults it found were repaired. [Details](releases/v5.115.0.md#evidence). |
 | Houdini 22.0.429 | The parts that are new in this version weren't run there. |
 
 Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 
 ## Limits that matter most
 
-- **Read the receipt, not only the reply.** With a local model, most requests still go wrong. An edit to the wrong node is stopped only in a plain request about one node, and some false replies get no "Check:" line.
+- **Read the receipt, not only the reply.** With a local model, many requests still go wrong. An edit to the wrong node is stopped only in a plain request about one node, and some false replies get no "Check:" line.
 - **An old simulation cache gives no warning by itself.** Ask "is the cache up to date?" after you change a setting. SYNAPSE can tell only for caches it wrote with 5.110.0 or later.
 - **The answers about the scene can be wrong.** "Where does this come from", "why did nothing change" and "who touched this" are read by code, without a model. They say "can't tell" where they know they can't, but in tests they were sometimes wrong.
 - **"Undo that" takes back one request at a time, newest first, and only you can ask for it.** It stops when an edit of yours came after. The model's Undo and Redo tools always refuse. Ctrl+Z takes back one step. Neither undoes files written to disk, and a failed build can leave some nodes behind.
 - **The setups are starting points.** Fur suits short fur, the cloth isn't a measured fabric, and the checks for fur, meshes and shots name what they didn't look at.
 - **SYNAPSE can cancel a TOP cook, but not pause or resume it,** and it can't set up a frame range or several shots in TOPs from one request. Use the panel's Render window for a frame range.
+- **Don't work on one scene in two Houdinis at once.** One can overwrite what the other saved, decisions among it, and nothing tells you.
 - **Stop ends the panel's current turn.** So does opening another scene, or File > New: the request adds nothing to the new scene. Stop does not end a cook or render already running. [Three ways to stop](../README.md#three-ways-to-stop).
 
 ## Who can do what

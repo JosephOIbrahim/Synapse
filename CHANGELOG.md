@@ -2,6 +2,29 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.115.0 - Ask the scene
+
+Evidence and limits: [docs/releases/v5.115.0.md](docs/releases/v5.115.0.md).
+
+- **The scene.** Typed questions about where a value comes from, why nothing changed, what a node reaches and which
+  ONNX models fit are answered without a model. "Check this shot", "mark this look" and "what changed since the mark"
+  read the stage.
+- **Taking back.** "Undo that" takes back SYNAPSE's steps for a request, newest first, and stops at an edit of the
+  artist's. "Who touched this?" and `/take-back` work per setting.
+- **Decisions.** Typed decisions are saved, listed, guarded and taken back without a model.
+- **Setups.** Fur and a fur check, glass, bottle and bowl, cut and bevel, a mesh check, Vellum cloth, smoke and fire,
+  one plain light.
+- **Saving and counting.** "Save the scene" asks before it writes over another file. "How many" is counted in the
+  finished scene.
+- **Panel.** Offers, buttons, Attach and Send in the prompt box, Commands in the order of the work, node links under a
+  reply.
+- **Local models.** A line that clearly only asks changes no setting. The lookup finds nodes and settings from
+  artists' words.
+- **Repaired.** Fresh simulation caches called out of date, request words in the scene's notes, "localhost" under
+  Local only on Windows, a running request that went on in the next scene.
+- **License.** Apache 2.0 in place of MIT, from this version on. Parts made by others are listed in
+  THIRD_PARTY_NOTICES.md. The 15 "Joy of VEX" pages are gone.
+
 ## v5.111.0 - No dead ends
 
 Evidence and limits: [docs/releases/v5.111.0.md](docs/releases/v5.111.0.md).

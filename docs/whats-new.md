@@ -4,7 +4,7 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
-## Not released yet
+## 5.115.0
 
 **Ask the scene.** SYNAPSE reads it and answers, with no model, and the answer changes nothing in the scene.
 
@@ -21,12 +21,18 @@ Newest first. Each block is the short version. The linked note has the detail an
 - **Fur on your mesh, and a groom check:** `add fur to this`, then `check this fur`.
 - **Modeling, and a mesh check:** `make a glass`, bottle or bowl, `cut and bevel these`, and `check this mesh`.
 - **Vellum cloth:** `make a cloth sim`, or `make this a cloth` on your own mesh.
+- **Smoke and fire:** `make this smoke` or `set this on fire`.
+- **One plain light:** `add a rim light`, aimed and wired in.
+
+**Saving and counting.** `save the scene` saves the open file, and asks before it writes over another. `how many points are left in the end?` is counted in the finished scene.
 
 **The panel.** The offers, the buttons, Attach and Send are all in the prompt box. Commands is in the order of the work. The last reply that changed the scene has its nodes as links, and "Undo that".
 
 **Repaired.** A fresh cache of a Pyro, Vellum, FLIP, RBD Bullet or Whitewater simulation is no longer called out of date. SYNAPSE no longer writes the words of a request into the scene's yellow notes. 5.111.0 has both faults.
 
-**Limits.** With a local model, many requests still go wrong. The answers about the scene can be wrong, or say they can't tell. Fur suits short fur, and shows one hair in ten, in renders too, until you set Preview Fraction to 1. The cut is tested on one curved body only. The mesh check reads up to 200,000 faces, can’t tell a missing face from a small hole that is meant, and can miss a point that was moved a little. The cloth is a starting point, not a measured fabric.
+**Limits.** With a local model, many requests still go wrong. The answers about the scene can be wrong, or say they can't tell. Fur suits short fur, and shows one hair in ten, in renders too, until you set Preview Fraction to 1. The cut is tested on one curved body only. The mesh check reads up to 200,000 faces, can’t tell a missing face from a small hole that is meant, and can miss a point that was moved a little. The cloth, the smoke and the fire are starting points. Don't work on one scene in two Houdinis at once: one can overwrite what the other saved.
+
+[Full notes and limits](releases/v5.115.0.md).
 
 ## 5.111.0
 
