@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, groom, loose, modeling, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, groom, loose, modeling, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1069,8 +1069,30 @@ def _answers(action: str, line: str, world: World = World(read=False)) -> bool:
     return pages.read(line) == action or pages.only(action, line)
 
 
+#: The answers that SYNAPSE reads from the scene by itself. Each answers one question and nothing beside it.
+_SCENE_ANSWERS = frozenset(("dive_trace", "dive_why", "dive_reach", "dive_model", "dive_learn", "cache_check", "cache_status", "render_status", "spatial_read", "scene_report"))
+#: Here a plain sentence can be the complaint that is meant: "the cloth slides off the table".
+_ALSO_TOLD = frozenset(("identify_selected", "groom_check", "cloth_check", "cloth_explain", "smoke_check", "smoke_explain", "model_check"))
+
+
 def read(line: str, world: World) -> Reading:
-    """What one typed line asks for. It never raises on odd text, and never runs anything.
+    """What one typed line asks for, when that is all of the line."""
+    got = _found(line, world)
+    if got.route == PASS or commands.match(line):
+        return got
+    if got.action in _SCENE_ANSWERS and whole.states(line) or got.action in (*_ALSO_TOLD, *_BUILDS) and whole.holds(line):
+        return _pass("it tells something, and asks nothing")
+    if got.action in _BUILDS and whole.asks_how_it_is(line):
+        return _pass("it asks how things are")
+    if got.action == "spatial_read":                # the path and how near it comes are one picture, and _answers knows its words
+        return _pass("it asks two things") if whole.asks_past_the_path(line) else got
+    if (got.action in _SCENE_ANSWERS or got.action in _ALSO_TOLD or got.action == "cache_start") and whole.asks_twice(line) and (pages.read(line) != got.action or whole.COUNTS.search(line)):
+        return _pass("it asks two things")
+    return got
+
+
+def _found(line: str, world: World) -> Reading:
+    """What the line asks for, whole or in part. It never raises on odd text, and never runs anything.
 
     A line that says nothing plainly is read again in plainer words (``loose``), then by what
     it holds (``evidence``). What those find is always a question, never something to act on."""

@@ -23,8 +23,8 @@ _PAGE = {
     "new_conversation": "new_chat", "restore_session": "restore", "scene_report": "report", "identify_selected": "selected",
     "spatial_read": "camera_path", "flow": "flow", "flow_across": "flow", "flow_down": "flow", "flow_compact": "flow",
     "wires_smooth": "wires", "wires_straight": "wires"}
-_THINGS = (Known("/set/crate", PRIM, "Mesh"), Known("/set/tree", PRIM, "Mesh"), Known("/obj/geo1", NODE, "geo"),
-           Known("/obj/geo1/filecache1", NODE, "filecache"), Known("/obj/geo1/box1", NODE, "box"))
+_THINGS = (Known("/set/crate", "Mesh", PRIM), Known("/set/tree", "Mesh", PRIM), Known("/obj/geo1", "geo", NODE),
+           Known("/obj/geo1/filecache1", "filecache", NODE), Known("/obj/geo1/box1", "box", NODE))
 _WORLDS = (World(things=_THINGS, network="/obj/geo1", selection=("/obj/geo1/box1",)),
            World(things=_THINGS, network="/stage", caches=("/obj/geo1/filecache1",), running=("/obj/geo1/filecache1",), cache_news=True))
 _UNREAD = World(read=False)
@@ -85,9 +85,9 @@ def test_a_slip_in_the_name_of_a_page_is_read():
     assert pages.read("show me the updraft") is None
 
 
-@pytest.mark.parametrize("line,node", [("make the text bigger", Known("/obj/geo1/font1", NODE, "font")),
-                                       ("clean up the tree", Known("/obj/tree1", NODE, "geo")),
-                                       ("smooth wires", Known("/obj/wire_bundle", NODE, "geo"))])
+@pytest.mark.parametrize("line,node", [("make the text bigger", Known("/obj/geo1/font1", "font", NODE)),
+                                       ("clean up the tree", Known("/obj/tree1", "geo", NODE)),
+                                       ("smooth wires", Known("/obj/wire_bundle", "geo", NODE))])
 def test_a_name_the_scene_has_too_is_the_scenes(line, node):
     assert reader.read(line, World(things=(), network="/obj")).route == reader.ACT
     assert reader.read(line, World(things=(node,), network="/obj")).route == reader.PASS

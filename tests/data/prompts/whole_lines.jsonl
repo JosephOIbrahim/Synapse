@@ -1,0 +1,1687 @@
+{"set": "practice", "kind": "said", "want": "work", "line": "the key stays at exposure 4"}
+{"set": "practice", "kind": "said", "want": "work", "line": "rim is approved, leave it"}
+{"set": "practice", "kind": "said", "want": "work", "line": "fill intensity remains 0.6 for the whole sequence"}
+{"set": "practice", "kind": "said", "want": "work", "line": "we're at 85mm on shotcam and thats final"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the dome color is what the client wants, dont touch it"}
+{"set": "practice", "kind": "said", "want": "work", "line": "keep the seed on scatter1 at 12"}
+{"set": "practice", "kind": "said", "want": "work", "line": "CTRL height is locked at 2.4"}
+{"set": "practice", "kind": "said", "want": "work", "line": "from now on the brass_mtl roughness is 0.25"}
+{"set": "practice", "kind": "said", "want": "work", "line": "supe signed off on the oak base color yesterday"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the desk is our hero prop for this shot"}
+{"set": "practice", "kind": "said", "want": "work", "line": "shotcam focus distance never changes, the actor is marked there"}
+{"set": "practice", "kind": "said", "want": "work", "line": "resolution is 2048x858 because delivery wants scope"}
+{"set": "practice", "kind": "said", "want": "work", "line": "im happy with the noise amplitude as it is"}
+{"set": "practice", "kind": "said", "want": "work", "line": "samples per pixel goes at 256 no matter what"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the lamp is just set dressing"}
+{"set": "practice", "kind": "said", "want": "work", "line": "softness on the key was settled in dailies"}
+{"set": "practice", "kind": "said", "want": "work", "line": "nah the rim colour temperature is already right"}
+{"set": "practice", "kind": "said", "want": "work", "line": "tint is what drives the colour of the drawers, fyi"}
+{"set": "practice", "kind": "said", "want": "work", "line": "i fixed the frame range on usdrender1 earlier and its good now"}
+{"set": "practice", "kind": "said", "want": "work", "line": "leave CTRL density alone please"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the floor is a shadow catcher for comp"}
+{"set": "practice", "kind": "said", "want": "work", "line": "dome exposure stays at -1 while everything else gets tweaked"}
+{"set": "practice", "kind": "said", "want": "work", "line": "that brass metalness of 1 is intentional"}
+{"set": "practice", "kind": "said", "want": "work", "line": "engine remains karma xpu on this one"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the output picture path was agreed with editorial"}
+{"set": "practice", "kind": "said", "want": "work", "line": "whatever happens the key color temp is 5600"}
+{"set": "practice", "kind": "said", "want": "work", "line": "element size 0.35 was the look we all liked"}
+{"set": "practice", "kind": "said", "want": "work", "line": "correction, the fill is the soft one and the key is the hard one"}
+{"set": "practice", "kind": "said", "want": "work", "line": "OUT is the node the rest of the pipeline reads from"}
+{"set": "practice", "kind": "said", "want": "work", "line": "fyi the mask attribute is there for the dust pass later"}
+{"set": "practice", "kind": "said", "want": "work", "line": "smoke_cache is the approved sim, we're not redoing it"}
+{"set": "practice", "kind": "said", "want": "work", "line": "cloth_cache was signed off last friday"}
+{"set": "practice", "kind": "said", "want": "work", "line": "dont recook anything in smoke_cache, fx lead wants it frozen"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the camera is matched to plate so it doesnt move, ever"}
+{"set": "practice", "kind": "said", "want": "work", "line": "btw the lens on shotcam came from the on set notes"}
+{"set": "practice", "kind": "said", "want": "work", "line": "oak_mtl roughness sits at 0.55, i like it there"}
+{"set": "practice", "kind": "said", "want": "work", "line": "when we do the closeups the key still stays where it is"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the director asked for a warm rim, so warm it is"}
+{"set": "practice", "kind": "said", "want": "work", "line": "we always render this shot with the dome on"}
+{"set": "practice", "kind": "said", "want": "work", "line": "never lower the samples on rendersettings1 below 128"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the count on scatter1 is 500 and it should stay that way"}
+{"set": "practice", "kind": "said", "want": "work", "line": "just so you know, assignmaterial1 handles both oak and brass"}
+{"set": "practice", "kind": "said", "want": "work", "line": "pscale variation is part of the art direction"}
+{"set": "practice", "kind": "said", "want": "work", "line": "that noise on the desk is deliberate, it sells the age"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the fill was killed on purpose for the night version"}
+{"set": "practice", "kind": "said", "want": "work", "line": "rim intensity is good. really good actually"}
+{"set": "practice", "kind": "said", "want": "work", "line": "aperture f2.8, per the dp"}
+{"set": "practice", "kind": "said", "want": "work", "line": "final answer on the focal length: 50"}
+{"set": "practice", "kind": "said", "want": "work", "line": "in the last pass i bumped dome intensity to 1.2 and it looks great"}
+{"set": "practice", "kind": "said", "want": "work", "line": "no changes to brass_mtl, the supervisor loves it"}
+{"set": "practice", "kind": "said", "want": "work", "line": "exposure on fill goes down half a stop in every later version, thats the rule"}
+{"set": "practice", "kind": "said", "want": "work", "line": "if anyone asks, the key is exposure 3.5"}
+{"set": "practice", "kind": "said", "want": "work", "line": "for the night shots the dome turns blue and the key stays warm"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the lamp's position is locked to the layout publish"}
+{"set": "practice", "kind": "said", "want": "work", "line": "that softness value is a house standard"}
+{"set": "practice", "kind": "said", "want": "work", "line": "quick note: CTRL is the only place i want people changing things on the desk"}
+{"set": "practice", "kind": "said", "want": "work", "line": "seed 7 was picked because it keeps the scatter off the front edge"}
+{"set": "practice", "kind": "said", "want": "work", "line": "tint stays that muted green"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the floor material is placeholder and thats fine for now"}
+{"set": "practice", "kind": "said", "want": "work", "line": "render camera is shotcam. full stop."}
+{"set": "practice", "kind": "said", "want": "work", "line": "approved: key, rim, fill. all three"}
+{"set": "practice", "kind": "said", "want": "work", "line": "my preference is to hold the rim exactly where it is"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the client is paying for this look, the oak stays dark"}
+{"set": "practice", "kind": "said", "want": "work", "line": "height 1.8 matches the real desk we measured"}
+{"set": "practice", "kind": "said", "want": "work", "line": "ok so the frame range is 1001-1096 and thats locked by cut"}
+{"set": "practice", "kind": "said", "want": "work", "line": "today we only touch materials, lights are done"}
+{"set": "practice", "kind": "said", "want": "work", "line": "i've already set the output to the v003 folder"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the focus pull is finished, thank you"}
+{"set": "practice", "kind": "said", "want": "work", "line": "lighting on the desk is signed off"}
+{"set": "practice", "kind": "said", "want": "work", "line": "we keep metalness 0 on the oak obviously, its wood"}
+{"set": "practice", "kind": "said", "want": "work", "line": "scatter1 gives us the crumbs on the tabletop"}
+{"set": "practice", "kind": "said", "want": "work", "line": "N on the points points outward which is what we want"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the Cd values are art directed, hands off"}
+{"set": "practice", "kind": "said", "want": "work", "line": "intensity on the key is 1, we drive brightness with exposure only"}
+{"set": "practice", "kind": "said", "want": "work", "line": "same as always, color temperature does the warming, color stays white"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the dome hdri light is only for reflections"}
+{"set": "practice", "kind": "said", "want": "work", "line": "nothing on shotcam gets touched after today"}
+{"set": "practice", "kind": "said", "want": "work", "line": "i like the dof right now, aperture stays wide"}
+{"set": "practice", "kind": "said", "want": "work", "line": "that roughness change was mine and it was on purpose"}
+{"set": "practice", "kind": "said", "want": "work", "line": "note for later: brass is polished not brushed"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the desk scatter density of 0.4 is what was in the concept"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the key is coming from camera left and it'll stay camera left"}
+{"set": "practice", "kind": "said", "want": "work", "line": "rim exposure 2.5 cos the hair needs to read against the wall"}
+{"set": "practice", "kind": "said", "want": "work", "line": "im done with noise1, its good"}
+{"set": "practice", "kind": "said", "want": "work", "line": "supervisor wants the dome soft and dim throughout"}
+{"set": "practice", "kind": "said", "want": "work", "line": "rendersettings1 is the one we publish with"}
+{"set": "practice", "kind": "said", "want": "work", "line": "frame range: whole shot, every time, even for tests"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the fill color was taken from the plate reference"}
+{"set": "practice", "kind": "said", "want": "work", "line": "as discussed, CTRL seed is 42"}
+{"set": "practice", "kind": "said", "want": "work", "line": "keeping the lamp mesh as is, modelling is happy"}
+{"set": "practice", "kind": "said", "want": "work", "line": "OUT should never have anything wired after it"}
+{"set": "practice", "kind": "said", "want": "work", "line": "just flagging that cloth_cache is the version with the tablecloth fix"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the engine stays on cpu for finals because of the noise"}
+{"set": "practice", "kind": "said", "want": "work", "line": "oak base color remains untouched while i try brass options"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the key light is doing its job perfectly"}
+{"set": "practice", "kind": "said", "want": "work", "line": "fill is basically a bounce card, thats all it is"}
+{"set": "practice", "kind": "said", "want": "work", "line": "producer says 1920x1080 for the review dailies"}
+{"set": "practice", "kind": "said", "want": "work", "line": "count was 800 before, its 600 now and 600 is right"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the softness stays high so the shadows are gentle"}
+{"set": "practice", "kind": "said", "want": "work", "line": "focus is on the lamp, intentionally, not the desk front"}
+{"set": "practice", "kind": "said", "want": "work", "line": "anything warmer than 3200 on the rim was rejected, so we're at 3200"}
+{"set": "practice", "kind": "said", "want": "work", "line": "i dont want the denoiser discussion again, samples are 512"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the current assignment of materials is correct"}
+{"set": "practice", "kind": "said", "want": "work", "line": "ta, the dome rotation and level are sorted"}
+{"set": "practice", "kind": "said", "want": "work", "line": "when the smoke comes in the key exposure still doesnt move"}
+{"set": "practice", "kind": "said", "want": "work", "line": "lets call the brass done"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the tint node is just for lookdev variations"}
+{"set": "practice", "kind": "said", "want": "work", "line": "pscale of 0.02 is small on purpose, its dust"}
+{"set": "practice", "kind": "said", "want": "work", "line": "that mask covers only the drawer fronts, thats by design"}
+{"set": "practice", "kind": "said", "want": "work", "line": "our look is high contrast, so the fill stays weak"}
+{"set": "practice", "kind": "said", "want": "work", "line": "shot is at 24mm now after notes, and it'll stay at 24"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the floor doesnt need to be anything more than grey"}
+{"set": "practice", "kind": "said", "want": "work", "line": "CTRL sliders were set up by me and theyre final"}
+{"set": "practice", "kind": "said", "want": "work", "line": "keeping everything on the key exactly as published"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the drawers stay closed in this shot"}
+{"set": "practice", "kind": "said", "want": "work", "line": "i went with 3 degrees more aperture opening after the test, happy now"}
+{"set": "practice", "kind": "said", "want": "work", "line": "lamp material is brass and should be, cheers"}
+{"set": "practice", "kind": "said", "want": "work", "line": "dont worry about the floor, comp replaces it"}
+{"set": "practice", "kind": "said", "want": "work", "line": "our fill never casts shadows, thats a choice"}
+{"set": "practice", "kind": "said", "want": "work", "line": "the sim start frame is correct, leave the caches be"}
+{"set": "practice", "kind": "two", "want": "work", "line": "whats the key exposure and color temp?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what are the rim and fill intensities?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where does pscale on OUT come from and who else uses it?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "resolution and samples on rendersettings1 please"}
+{"set": "practice", "kind": "two", "want": "work", "line": "which camera is rendering, and whats its focal length"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what depends on CTRL height and what is it set to now?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is smoke_cache up to date, and how far is the render"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where is Cd set, and is that the colour im seeing from tint?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "frame range? output path?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what engine are we on also how many samples"}
+{"set": "practice", "kind": "two", "want": "work", "line": "i changed density and nothing happened, whats it at right now"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how close does the camera get to the lamp and is that too close?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what is noise1 and what breaks if i bypass it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "give me a scene summary plus tell me if anything looks off"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is cloth_cache current? smoke too?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what's the fill color, and can you warm it a bit?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where does the seed on scatter1 come from, and if i change it what moves"}
+{"set": "practice", "kind": "two", "want": "work", "line": "dome exposure, dome softness?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how far is the render and when will it finish?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what is this node and why is it here"}
+{"set": "practice", "kind": "two", "want": "work", "line": "which lights will the render pick up, and are any of them off?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "whats on assignmaterial1 and whats the oak roughness"}
+{"set": "practice", "kind": "two", "want": "work", "line": "why is brass not showing up, also is its metalness 1?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "focal length plus aperture plus focus distance on shotcam"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what sets mask on the points as well as what reads it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "if i touch noise1 amplitude what changes, and is 0.8 too high?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what res are we rendering at and do you think its enough for delivery"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is the render going to use shotcam? if not, set it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where is pscale coming from. also where is N coming from?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "key softness and rim softness, what are they"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what's the count on scatter1 along with the seed"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how far along is cloth_cache and does it need recooking?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where's the output going and whats the frame range on usdrender1"}
+{"set": "practice", "kind": "two", "want": "work", "line": "whats the camera path look like, and does it clip the desk anywhere?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "does anything use tint, and can i delete it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what is brass_mtl's base color as well as its roughness?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "summarise the scene, and tell me how many samples we have"}
+{"set": "practice", "kind": "two", "want": "work", "line": "which material is on the desk and which one is on the lamp?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is the key brighter than the fill, and by how much"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what does CTRL seed drive, what does CTRL density drive?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "whats this and what depends on it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "render status? also is the smoke cache stale"}
+{"set": "practice", "kind": "two", "want": "work", "line": "why does the rim do nothing, what exposure is it on?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "camera focal length? resolution?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what engine will it use and will the dome be included"}
+{"set": "practice", "kind": "two", "want": "work", "line": "who reads OUT, where does OUT get its Cd?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "can you tell me the noise element size and then halve it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "are the samples high enough, and what are they?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what color temp is the key, do you reckon its too warm"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how near does shotcam pass to the floor and on which frame?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where does the key intensity come from, is anything overriding it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what are oak and brass set to for roughness?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "i moved height and the lamp didnt follow, why, and what does height actually drive"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what's selected rn and is it cooked"}
+{"set": "practice", "kind": "two", "want": "work", "line": "dome color and dome intensity pls"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is oak_mtl assigned to anything, and what roughness is it?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how long has the render got left, and what frame is it on"}
+{"set": "practice", "kind": "two", "want": "work", "line": "tell me the frame range and the camera the render uses"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what happens if i delete CTRL and is there a safer way?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is my cache current and where is it being written"}
+{"set": "practice", "kind": "two", "want": "work", "line": "whats driving count on scatter1 and whats it currently?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "does the output picture have a version number and which version"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what is the fill exposure, and drop the rim by one stop?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "could you check the render camera plus the render resolution"}
+{"set": "practice", "kind": "two", "want": "work", "line": "which lights are linked to the lamp and whats their exposure?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is anything wired after OUT, also what colour is tint"}
+{"set": "practice", "kind": "two", "want": "work", "line": "when i change tint what updates and will the cache go stale"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what aperture is on shotcam and will that give us shallow dof?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "why cant i see the scatter points, is the count zero?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what's the mask attribute for, who made it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "do the materials render in karma and which engine is set?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "softness on the dome? color temp on the fill?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "list the lights, and say which is strongest"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how far is smoke_cache, how far is cloth_cache"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what sets the floor colour and what sets the desk colour?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is the frame range right for the shot and is the camera animated over all of it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where does amplitude come from, can i keyframe it?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what does assignmaterial1 affect and what would break without it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "roughness, metalness and base colour of the brass?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "which engine, which camera, what resolution?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "is usdrender1 done yet and where did the picture go"}
+{"set": "practice", "kind": "two", "want": "work", "line": "the dome looks flat, whats its intensity and should i raise it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what are CTRL's sliders at and which of them actually do something?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how many points are on OUT and do they all have pscale"}
+{"set": "practice", "kind": "two", "want": "work", "line": "will the render include the smoke, and is that cache fresh?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "does the key feed anything else, also is its colour white"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what's the output resolution, and could we go to 4k without raising samples?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "anything wrong with the scene? and whats the sample count"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what focus distance is set, is the desk inside it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "if i lower samples to 64 what changes and how noisy will it be?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "where is height defined + what uses it"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what material does the floor have, what light hits it most?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "whats the rim doing and why is it blue"}
+{"set": "practice", "kind": "two", "want": "work", "line": "can you say where Cd comes from and then make it redder?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what camera does usdrender1 point at, and does rendersettings1 agree"}
+{"set": "practice", "kind": "two", "want": "work", "line": "did the last render finish and were all the frames written?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "element size and amplitude on noise1, both please"}
+{"set": "practice", "kind": "two", "want": "work", "line": "how close is the camera to the desk at the start and at the end"}
+{"set": "practice", "kind": "two", "want": "work", "line": "what is scatter1 scattering onto and how many points?"}
+{"set": "practice", "kind": "two", "want": "work", "line": "are all three lights on for the render and whats the exposure on each"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where does pscale on OUT come from?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what is setting the Cd on these points?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where's the key color temperature coming from?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "which node writes the mask attribute?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what sets N on OUT, i cant find it"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "the count on scatter1, is that typed in or coming from somewhere?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where does the desk get its colour from?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "who is setting the seed on scatter1?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "trace the amplitude on noise1 back for me"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what's driving shotcam focal length?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where is the render resolution actually being set"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "why is there a value on the dome exposure that i never typed, where's it from?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "which layer or node gives the rim its intensity?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "could you tell me what sets the output picture on usdrender1?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where does this colour originate"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "whats feeding the density value into the scatter?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "is the frame range on usdrender1 coming from the playbar or somewhere else?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what node assigns brass to the lamp?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where did the oak roughness value come from"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "pscale source?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "the height on CTRL, does something else set it or just me"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what determines the render camera?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "show me where element size gets its number"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "which wrangle or node is responsible for the point colours?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "the fill softness, where is that set"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what is overriding samples per pixel?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "where'd the aperture value come from"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "im curious what supplies N to the OUT node"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "what sets the focus distance on shotcam?"}
+{"set": "practice", "kind": "one", "want": "trace", "line": "track down where mask first appears, please"}
+{"set": "practice", "kind": "one", "want": "why", "line": "i changed the seed on scatter1 and nothing moved"}
+{"set": "practice", "kind": "one", "want": "why", "line": "turned up the key exposure and the render looks identical"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why isnt brass showing on the lamp?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "i added a noise and the surface is still dead flat"}
+{"set": "practice", "kind": "one", "want": "why", "line": "dragged the height slider, desk didnt budge"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why does tint do nothing?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "my new colour on oak_mtl isnt appearing anywhere"}
+{"set": "practice", "kind": "one", "want": "why", "line": "the rim is there but it lights nothing"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why cant i see any change after editing element size?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "i set focus distance and the image is still sharp all over"}
+{"set": "practice", "kind": "one", "want": "why", "line": "upped samples to 1024, noise looks exactly the same"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why is assignmaterial1 not assigning anything"}
+{"set": "practice", "kind": "one", "want": "why", "line": "CTRL density has zero effect"}
+{"set": "practice", "kind": "one", "want": "why", "line": "i put a new fill in and i dont see it at all"}
+{"set": "practice", "kind": "one", "want": "why", "line": "how come the dome colour change didnt come through?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "changed the frame range but it still renders one frame"}
+{"set": "practice", "kind": "one", "want": "why", "line": "the mask isnt doing anything to the scatter"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why is noise1 in there if it has no effect?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "swapped the engine and got nothing different, how come?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "set pscale bigger. points look the same size"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why did my softness tweak not do anything"}
+{"set": "practice", "kind": "one", "want": "why", "line": "typed a new output path and no file showed up there"}
+{"set": "practice", "kind": "one", "want": "why", "line": "the lamp ignores the material i gave it"}
+{"set": "practice", "kind": "one", "want": "why", "line": "amplitude is at 5 and the desk hasnt changed one bit"}
+{"set": "practice", "kind": "one", "want": "why", "line": "i edited the focal length on the camera but the view is the same"}
+{"set": "practice", "kind": "one", "want": "why", "line": "why is this node having no effect?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "lowered the fill intensity and saw no difference whatsoever"}
+{"set": "practice", "kind": "one", "want": "why", "line": "tint node sits there and the colour stays grey"}
+{"set": "practice", "kind": "one", "want": "why", "line": "any reason my color temperature change on the key does nothing?"}
+{"set": "practice", "kind": "one", "want": "why", "line": "the count went from 100 to 10000 and i still see the same amount"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what depends on CTRL seed?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "about to delete noise1, what breaks"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "if i change the height slider what else moves?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what uses OUT"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "who is referencing tint?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what would be affected by bypassing scatter1?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "if i rename CTRL will anything fall over"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "which things change when i touch density?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what's downstream of noise1?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "does anything read the mask attribute?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "if i nudge the key exposure does anything else follow it?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "which objects use oak_mtl"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what gets assigned brass, i want to change it and need to know the blast radius?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "is it safe to delete assignmaterial1, what would lose out?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "whats hanging off this node"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what relies on the desk?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "if rendersettings1 goes away who cares?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "list everything driven by CTRL"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "who else is using the shotcam"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "when i edit pscale what picks that up"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "anything connected to smoke_cache further down?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what would i be affecting by moving the dome?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "how far does a change to scatter1 count travel?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "before i touch the seed, what will it alter"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "does the lamp feed anything"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "what else updates if i swap cloth_cache?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "which lights or nodes point at the floor geo?"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "tell me what follows from changing element size"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "can i remove OUT or does something need it"}
+{"set": "practice", "kind": "one", "want": "reach", "line": "whats linked to the rim?"}
+{"set": "practice", "kind": "one", "want": "cache", "line": "is smoke_cache up to date?"}
+{"set": "practice", "kind": "one", "want": "cache", "line": "how far along is cloth_cache?"}
+{"set": "practice", "kind": "one", "want": "cache", "line": "is the cloth sim stale?"}
+{"set": "practice", "kind": "one", "want": "cache", "line": "did smoke finish caching all its frames"}
+{"set": "practice", "kind": "one", "want": "cache", "line": "can i trust what's on disk for smoke_cache or has something upstream changed?"}
+{"set": "practice", "kind": "one", "want": "cache", "line": "what frame is the smoke cache up to?"}
+{"set": "practice", "kind": "one", "want": "render_status", "line": "how far is the render"}
+{"set": "practice", "kind": "one", "want": "render_status", "line": "what frame are we on with usdrender1?"}
+{"set": "practice", "kind": "one", "want": "render_status", "line": "is it done rendering yet?"}
+{"set": "practice", "kind": "one", "want": "render_status", "line": "hows the render going?"}
+{"set": "practice", "kind": "one", "want": "render_status", "line": "any idea how much of the sequence has rendered so far"}
+{"set": "practice", "kind": "one", "want": "render_status", "line": "render progress please"}
+{"set": "practice", "kind": "one", "want": "camera_path", "line": "how close does shotcam get to the lamp?"}
+{"set": "practice", "kind": "one", "want": "camera_path", "line": "whats the path of the camera through the shot?"}
+{"set": "practice", "kind": "one", "want": "camera_path", "line": "does the camera ever go through the desk?"}
+{"set": "practice", "kind": "one", "want": "camera_path", "line": "show me where shotcam travels"}
+{"set": "practice", "kind": "one", "want": "camera_path", "line": "on the move, what is the nearest the lens comes to any object"}
+{"set": "practice", "kind": "one", "want": "camera_path", "line": "im worried about the push in. how near is the floor to the camera at its lowest"}
+{"set": "practice", "kind": "one", "want": "report", "line": "give me a rundown of the whole scene"}
+{"set": "practice", "kind": "one", "want": "report", "line": "summary please"}
+{"set": "practice", "kind": "one", "want": "report", "line": "what have we got in here?"}
+{"set": "practice", "kind": "one", "want": "report", "line": "i just opened this file, walk me through everything thats in it"}
+{"set": "practice", "kind": "one", "want": "report", "line": "can i get an overview of the setup"}
+{"set": "practice", "kind": "one", "want": "report", "line": "scene report"}
+{"set": "practice", "kind": "one", "want": "selected", "line": "what is this?"}
+{"set": "practice", "kind": "one", "want": "selected", "line": "whats the node i have selected?"}
+{"set": "practice", "kind": "one", "want": "selected", "line": "no idea what this thing is, can you explain it"}
+{"set": "practice", "kind": "one", "want": "selected", "line": "this one, what is it?"}
+{"set": "practice", "kind": "one", "want": "selected", "line": "tell me about the selected node"}
+{"set": "practice", "kind": "one", "want": "selected", "line": "what am i looking at with this selection"}
+{"set": "1", "kind": "said", "want": "work", "line": "key exposure stays at 0.5, supe signed it off this morning"}
+{"set": "1", "kind": "said", "want": "work", "line": "the rim is meant to be that cold, dont warm it up"}
+{"set": "1", "kind": "said", "want": "work", "line": "we settled on 35mm for shotcam"}
+{"set": "1", "kind": "said", "want": "work", "line": "fill is basically just there to lift the shadow side of the desk"}
+{"set": "1", "kind": "said", "want": "work", "line": "from now on the dome sits at intensity 0.2"}
+{"set": "1", "kind": "said", "want": "work", "line": "client loves the brass as it is"}
+{"set": "1", "kind": "said", "want": "work", "line": "leave roughness on oak_mtl alone"}
+{"set": "1", "kind": "said", "want": "work", "line": "resolution is final, 1920 by 1080 for the whole sequence"}
+{"set": "1", "kind": "said", "want": "work", "line": "i already fixed the scatter seed, its good now"}
+{"set": "1", "kind": "said", "want": "work", "line": "tint stays that dusty orange no matter what"}
+{"set": "1", "kind": "said", "want": "work", "line": "OUT is the node the lighters pull from, fyi"}
+{"set": "1", "kind": "said", "want": "work", "line": "the key is our sun in this setup"}
+{"set": "1", "kind": "said", "want": "work", "line": "dont touch the camera, layout locked it"}
+{"set": "1", "kind": "said", "want": "work", "line": "samples are at 64 because the farm is slammed this week"}
+{"set": "1", "kind": "said", "want": "work", "line": "focus distance 4.2, on the lamp, approved"}
+{"set": "1", "kind": "said", "want": "work", "line": "noise1 amplitude is where i want it"}
+{"set": "1", "kind": "said", "want": "work", "line": "correction: the rim is 6500 kelvin, not 5600"}
+{"set": "1", "kind": "said", "want": "work", "line": "floor doesnt get any scatter, thats on purpose"}
+{"set": "1", "kind": "said", "want": "work", "line": "desk height in CTRL is signed off"}
+{"set": "1", "kind": "said", "want": "work", "line": "engine stays on xpu"}
+{"set": "1", "kind": "said", "want": "work", "line": "whatever else we tweak tonight the fill exposure does not move"}
+{"set": "1", "kind": "said", "want": "work", "line": "btw the lamp is only set dressing"}
+{"set": "1", "kind": "said", "want": "work", "line": "we're keeping metalness at 1 on the brass, its brass"}
+{"set": "1", "kind": "said", "want": "work", "line": "when we go to the closeup the aperture stays at 2.8"}
+{"set": "1", "kind": "said", "want": "work", "line": "supervisor wants softness on the key high, so its high"}
+{"set": "1", "kind": "said", "want": "work", "line": "smoke_cache was baked last night and i checked it, all fine"}
+{"set": "1", "kind": "said", "want": "work", "line": "that density value is perfect, locking it in my head"}
+{"set": "1", "kind": "said", "want": "work", "line": "the dome colour is matched to the plate, never change it"}
+{"set": "1", "kind": "said", "want": "work", "line": "frame range is 1001 to 1096, confirmed with editorial"}
+{"set": "1", "kind": "said", "want": "work", "line": "pscale variation looks right to me now"}
+{"set": "1", "kind": "said", "want": "work", "line": "mask is only there so the artists can paint where dust goes"}
+{"set": "1", "kind": "said", "want": "work", "line": "i like the oak a bit darker like this"}
+{"set": "1", "kind": "said", "want": "work", "line": "the output picture goes into the comp folder as usual"}
+{"set": "1", "kind": "said", "want": "work", "line": "key color stays warm. rim stays cool. thats the look"}
+{"set": "1", "kind": "said", "want": "work", "line": "approved: fill at minus one"}
+{"set": "1", "kind": "said", "want": "work", "line": "shotcam is the only camera anyone renders from"}
+{"set": "1", "kind": "said", "want": "work", "line": "the cloth sim is done and dusted, director saw it"}
+{"set": "1", "kind": "said", "want": "work", "line": "just so you know scatter1 drives all the crumbs on the desk"}
+{"set": "1", "kind": "said", "want": "work", "line": "element size 0.3 was the winner from yesterdays wedge"}
+{"set": "1", "kind": "said", "want": "work", "line": "nothing changes on brass_mtl, it passed review"}
+{"set": "1", "kind": "said", "want": "work", "line": "the softness is staying put because the shadow edge matches the reference"}
+{"set": "1", "kind": "said", "want": "work", "line": "i set the rim intensity to 8 and im happy with it"}
+{"set": "1", "kind": "said", "want": "work", "line": "CTRL is where the art director likes to play, keep the sliders as they are"}
+{"set": "1", "kind": "said", "want": "work", "line": "for the whole show the floor stays matte"}
+{"set": "1", "kind": "said", "want": "work", "line": "we are not going back to karma cpu, end of discussion"}
+{"set": "1", "kind": "said", "want": "work", "line": "thats the final grey for the tint node"}
+{"set": "1", "kind": "said", "want": "work", "line": "assignmaterial1 just hands out the two materials"}
+{"set": "1", "kind": "said", "want": "work", "line": "usdrender1 is what the farm submits, its set up right"}
+{"set": "1", "kind": "said", "want": "work", "line": "the count on the scatter remains 500"}
+{"set": "1", "kind": "said", "want": "work", "line": "lighting note from dailies: key direction and power are both good"}
+{"set": "1", "kind": "said", "want": "work", "line": "oak roughness 0.45 is sacred"}
+{"set": "1", "kind": "said", "want": "work", "line": "if anyone opens this later, the dome is off on purpose"}
+{"set": "1", "kind": "said", "want": "work", "line": "my lead said 24mm felt wrong so 35 it is"}
+{"set": "1", "kind": "said", "want": "work", "line": "seed 12 gave the nicest layout so seed 12 lives"}
+{"set": "1", "kind": "said", "want": "work", "line": "camera move is approved as is, including the slow push at the end"}
+{"set": "1", "kind": "said", "want": "work", "line": "the lamp doesnt cast anything important, its fine"}
+{"set": "1", "kind": "said", "want": "work", "line": "keep samples low while we're blocking, thats intentional"}
+{"set": "1", "kind": "said", "want": "work", "line": "i've done the colour temp pass on all the lights"}
+{"set": "1", "kind": "said", "want": "work", "line": "the desk stays where it is even if the camera gets changed"}
+{"set": "1", "kind": "said", "want": "work", "line": "fill is never to be brighter than the key"}
+{"set": "1", "kind": "said", "want": "work", "line": "height 0.75, same as the real prop"}
+{"set": "1", "kind": "said", "want": "work", "line": "hands off the focus distance please"}
+{"set": "1", "kind": "said", "want": "work", "line": "the noise on the desk surface is subtle on purpose"}
+{"set": "1", "kind": "said", "want": "work", "line": "rendersettings1 is correct, i double checked it against the delivery sheet"}
+{"set": "1", "kind": "said", "want": "work", "line": "going forward the rim color is that teal"}
+{"set": "1", "kind": "said", "want": "work", "line": "yes the key really is that bright, its supposed to blow out a little on the brass"}
+{"set": "1", "kind": "said", "want": "work", "line": "oh and the cloth cache is frozen until the animators are finished"}
+{"set": "1", "kind": "said", "want": "work", "line": "exposure on dome: zero. thats where it lives"}
+{"set": "1", "kind": "said", "want": "work", "line": "the brass base color came from the art dept swatch"}
+{"set": "1", "kind": "said", "want": "work", "line": "we print at 2048x858 on this one"}
+{"set": "1", "kind": "said", "want": "work", "line": "Cd on the points is just for debugging, ignore it"}
+{"set": "1", "kind": "said", "want": "work", "line": "desk geo is final"}
+{"set": "1", "kind": "said", "want": "work", "line": "i'm keeping the aperture wide open for that soft background, love it"}
+{"set": "1", "kind": "said", "want": "work", "line": "when the lamp is switched on in the story the key drops, but for this shot it stays up"}
+{"set": "1", "kind": "said", "want": "work", "line": "producer signed off the frame range"}
+{"set": "1", "kind": "said", "want": "work", "line": "amplitude back to 0.1, that was right all along"}
+{"set": "1", "kind": "said", "want": "work", "line": "the tint is doing its job"}
+{"set": "1", "kind": "said", "want": "work", "line": "light levels are approved, only materials are still open"}
+{"set": "1", "kind": "said", "want": "work", "line": "no one needs to adjust scatter1 again"}
+{"set": "1", "kind": "said", "want": "work", "line": "rim at 6 not 8, i misspoke earlier"}
+{"set": "1", "kind": "said", "want": "work", "line": "intensity on the fill is parked at 1"}
+{"set": "1", "kind": "said", "want": "work", "line": "thats a hero lamp so it gets its own material later"}
+{"set": "1", "kind": "said", "want": "work", "line": "shotcam focal length 50, per the lens notes from set"}
+{"set": "1", "kind": "said", "want": "work", "line": "dome is only for reflections in the brass"}
+{"set": "1", "kind": "said", "want": "work", "line": "for the record the seed in CTRL stays 7 until picture lock"}
+{"set": "1", "kind": "said", "want": "work", "line": "the floor is a shadow catcher basically"}
+{"set": "1", "kind": "said", "want": "work", "line": "keeping xpu since it matches what we showed the client"}
+{"set": "1", "kind": "said", "want": "work", "line": "density stays low, the director hates clutter"}
+{"set": "1", "kind": "said", "want": "work", "line": "i've already re-baked the smoke, it looks great"}
+{"set": "1", "kind": "said", "want": "work", "line": "this one is just the old test tint, leaving it in deliberately"}
+{"set": "1", "kind": "said", "want": "work", "line": "happy with the metal, moving on"}
+{"set": "1", "kind": "said", "want": "work", "line": "warm key cool fill, same as every other shot in the sequence"}
+{"set": "1", "kind": "said", "want": "work", "line": "please consider the camera locked from this point on"}
+{"set": "1", "kind": "said", "want": "work", "line": "OUT is clean and ready for layout"}
+{"set": "1", "kind": "said", "want": "work", "line": "softness 1.5 is my happy place"}
+{"set": "1", "kind": "said", "want": "work", "line": "the oak color is right, its the monitor in room two that lies"}
+{"set": "1", "kind": "said", "want": "work", "line": "do not, under any circumstances, rename the lights"}
+{"set": "1", "kind": "said", "want": "work", "line": "final pass had samples at 256, thats what we deliver with"}
+{"set": "1", "kind": "said", "want": "work", "line": "crumbs are meant to be uneven, thats the point of the noise"}
+{"set": "1", "kind": "said", "want": "work", "line": "the key temperature got approved at 4300"}
+{"set": "1", "kind": "said", "want": "work", "line": "resolution stays half res for now because we're iterating"}
+{"set": "1", "kind": "said", "want": "work", "line": "nah the fill is good, leave it"}
+{"set": "1", "kind": "said", "want": "work", "line": "everything on the lamp is how it should be"}
+{"set": "1", "kind": "said", "want": "work", "line": "i set roughness on the brass to 0.2 and the supe smiled, so there it stays"}
+{"set": "1", "kind": "said", "want": "work", "line": "output name keeps the v003 suffix"}
+{"set": "1", "kind": "said", "want": "work", "line": "with the new plate the dome goes to 0.35, everything else holds"}
+{"set": "1", "kind": "said", "want": "work", "line": "the scatter is art directed, its not random anymore as far as im concerned"}
+{"set": "1", "kind": "said", "want": "work", "line": "rim light is there to separate the lamp from the background"}
+{"set": "1", "kind": "said", "want": "work", "line": "aperture is at 4 and thats that"}
+{"set": "1", "kind": "said", "want": "work", "line": "we agreed nobody animates the lights"}
+{"set": "1", "kind": "said", "want": "work", "line": "the frame range already includes handles"}
+{"set": "1", "kind": "said", "want": "work", "line": "all good on cloth_cache, checked it frame by frame"}
+{"set": "1", "kind": "said", "want": "work", "line": "base colour on oak stays untouched for the whole sequence, grade will handle warmth"}
+{"set": "1", "kind": "said", "want": "work", "line": "the cloth looks lovely as baked, nobody resim it"}
+{"set": "1", "kind": "said", "want": "work", "line": "i'd call the lighting on the lamp finished"}
+{"set": "1", "kind": "said", "want": "work", "line": "by the way the dome softness is left at default deliberately"}
+{"set": "1", "kind": "said", "want": "work", "line": "shotcam is our hero angle and it isnt up for discussion"}
+{"set": "1", "kind": "said", "want": "work", "line": "if the grade goes darker the key still stays at its current value"}
+{"set": "1", "kind": "said", "want": "work", "line": "the crumbs were scattered on purpose near the lamp base"}
+{"set": "1", "kind": "said", "want": "work", "line": "ok so the fill color is neutral white and thats final"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats the key exposure and the rim exposure?"}
+{"set": "1", "kind": "two", "want": "work", "line": "where is focus distance set on shotcam and what is it at"}
+{"set": "1", "kind": "two", "want": "work", "line": "which camera is rendersettings1 using and at what resolution"}
+{"set": "1", "kind": "two", "want": "work", "line": "how many samples are we rendering, and is that enough for the smoke?"}
+{"set": "1", "kind": "two", "want": "work", "line": "is smoke_cache up to date and what about cloth_cache"}
+{"set": "1", "kind": "two", "want": "work", "line": "what drives scatter1 count and what else uses that slider?"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats the frame range on usdrender1 also where does the picture get written"}
+{"set": "1", "kind": "two", "want": "work", "line": "why is the rim not showing up, and whats its intensity"}
+{"set": "1", "kind": "two", "want": "work", "line": "where does pscale on OUT come from and where does Cd come from?"}
+{"set": "1", "kind": "two", "want": "work", "line": "if i change density what updates, and can you bump it to 0.6 after"}
+{"set": "1", "kind": "two", "want": "work", "line": "which engine is set plus how many samples"}
+{"set": "1", "kind": "two", "want": "work", "line": "what material is on the desk and what roughness does it have"}
+{"set": "1", "kind": "two", "want": "work", "line": "key color and key temperature please"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is this and what depends on it?"}
+{"set": "1", "kind": "two", "want": "work", "line": "how far is the render, and whats the output path again"}
+{"set": "1", "kind": "two", "want": "work", "line": "what sets the tint color, is it too saturated in your opinion"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the fill on, how bright is it"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats oak_mtl roughness. brass too"}
+{"set": "1", "kind": "two", "want": "work", "line": "resolution? and frame range?"}
+{"set": "1", "kind": "two", "want": "work", "line": "where is the seed for scatter1 coming from and who else reads it"}
+{"set": "1", "kind": "two", "want": "work", "line": "what happens if i move CTRL height, will the cloth cache need a redo?"}
+{"set": "1", "kind": "two", "want": "work", "line": "give me the focal length along with the aperture"}
+{"set": "1", "kind": "two", "want": "work", "line": "did the smoke cache finish, can i start the render now"}
+{"set": "1", "kind": "two", "want": "work", "line": "i changed noise1 amplitude and nothing happened, whats the element size at anyway?"}
+{"set": "1", "kind": "two", "want": "work", "line": "does the camera clip through the lamp and how close does it get to the desk"}
+{"set": "1", "kind": "two", "want": "work", "line": "summarise the scene and tell me if anything looks off"}
+{"set": "1", "kind": "two", "want": "work", "line": "which lights are in there and which one is strongest"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats feeding the mask attribute, also can you set it to zero on the floor"}
+{"set": "1", "kind": "two", "want": "work", "line": "what does usdrender1 render and through which camera"}
+{"set": "1", "kind": "two", "want": "work", "line": "dome intensity and dome exposure, what are they"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is selected, what is its count"}
+{"set": "1", "kind": "two", "want": "work", "line": "why didnt the roughness change do anything and where is brass_mtl assigned?"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the key warmer than the fill? by how much"}
+{"set": "1", "kind": "two", "want": "work", "line": "render progress? also is the cloth cache stale"}
+{"set": "1", "kind": "two", "want": "work", "line": "samples per pixel and the engine, what have we got"}
+{"set": "1", "kind": "two", "want": "work", "line": "where does the brass base color get set as well as the metalness"}
+{"set": "1", "kind": "two", "want": "work", "line": "who depends on noise1 and is it safe to bypass it"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats the softness on the key, make it 2 if its under 1"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is the frame range and does the smoke cache cover all of it"}
+{"set": "1", "kind": "two", "want": "work", "line": "camera path for shotcam, plus the focus distance over it"}
+{"set": "1", "kind": "two", "want": "work", "line": "which materials will the render use and are they assigned to the right things?"}
+{"set": "1", "kind": "two", "want": "work", "line": "where are the rim settings and what are they currently"}
+{"set": "1", "kind": "two", "want": "work", "line": "can you tell me what tint does and why its orange"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats scatter1 seed, whats CTRL seed, are they linked?"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the output going to the right folder and is the range right"}
+{"set": "1", "kind": "two", "want": "work", "line": "how high is the desk set, where is that controlled from"}
+{"set": "1", "kind": "two", "want": "work", "line": "what changes if i delete dome, will the brass go dull?"}
+{"set": "1", "kind": "two", "want": "work", "line": "key or fill, which has the higher exposure and what temperature is each"}
+{"set": "1", "kind": "two", "want": "work", "line": "where does density go, what does height touch"}
+{"set": "1", "kind": "two", "want": "work", "line": "did my noise tweak take? and how long till the render is done"}
+{"set": "1", "kind": "two", "want": "work", "line": "what resolution comes out, is it enough for delivery"}
+{"set": "1", "kind": "two", "want": "work", "line": "list the lights with their colours and tell me which looks wrong"}
+{"set": "1", "kind": "two", "want": "work", "line": "when i change the key color does the oak pick it up, and what colour is it now"}
+{"set": "1", "kind": "two", "want": "work", "line": "shotcam focal length, and whether rendersettings1 points at shotcam"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the cloth cache current, if not recache it"}
+{"set": "1", "kind": "two", "want": "work", "line": "what lens are we on and how far is the focus"}
+{"set": "1", "kind": "two", "want": "work", "line": "why is there a noise1 if the desk looks flat, and what amplitude has it got"}
+{"set": "1", "kind": "two", "want": "work", "line": "rim intensity and fill intensity side by side"}
+{"set": "1", "kind": "two", "want": "work", "line": "where is Cd written and can you make it red"}
+{"set": "1", "kind": "two", "want": "work", "line": "what uses oak_mtl plus what uses brass_mtl"}
+{"set": "1", "kind": "two", "want": "work", "line": "how many points does scatter1 make and whats the pscale range on them"}
+{"set": "1", "kind": "two", "want": "work", "line": "samples? engine? camera?"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is this node, and why is it greyed out"}
+{"set": "1", "kind": "two", "want": "work", "line": "roughness of brass and is it making the fireflies"}
+{"set": "1", "kind": "two", "want": "work", "line": "where does the key temperature come from, is it an expression or typed in"}
+{"set": "1", "kind": "two", "want": "work", "line": "how far along is cloth_cache and smoke_cache"}
+{"set": "1", "kind": "two", "want": "work", "line": "if i raise the count whats affected and how much slower will it render"}
+{"set": "1", "kind": "two", "want": "work", "line": "what's the fill exposure also the fill softness"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats the output picture called and what format is it"}
+{"set": "1", "kind": "two", "want": "work", "line": "does the camera ever hit the floor, and what's its height at the start"}
+{"set": "1", "kind": "two", "want": "work", "line": "is anything driving the dome, or the rim for that matter"}
+{"set": "1", "kind": "two", "want": "work", "line": "what are the CTRL sliders at and what do they control"}
+{"set": "1", "kind": "two", "want": "work", "line": "i moved the fill and saw no change, why, and is it even enabled"}
+{"set": "1", "kind": "two", "want": "work", "line": "render time left and current frame?"}
+{"set": "1", "kind": "two", "want": "work", "line": "which frame range renders and which range did we cache"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the engine cpu or xpu and can you switch it to the faster one"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is assignmaterial1 assigning and to which prims"}
+{"set": "1", "kind": "two", "want": "work", "line": "what resolution and what aspect"}
+{"set": "1", "kind": "two", "want": "work", "line": "does anything read pscale, and where is it made"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats the aperture doing to my depth of field, what value is it"}
+{"set": "1", "kind": "two", "want": "work", "line": "can i get a scene report and also the render status"}
+{"set": "1", "kind": "two", "want": "work", "line": "why is the floor black and what material has it got"}
+{"set": "1", "kind": "two", "want": "work", "line": "whats on the key: exposure, softness"}
+{"set": "1", "kind": "two", "want": "work", "line": "where do lamp and floor get their materials"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the dome textured, and what colour is it"}
+{"set": "1", "kind": "two", "want": "work", "line": "what reads the mask and what writes it"}
+{"set": "1", "kind": "two", "want": "work", "line": "how close does shotcam get to the lamp, and is that inside the focus distance"}
+{"set": "1", "kind": "two", "want": "work", "line": "did usdrender1 pick up the new resolution and the new samples"}
+{"set": "1", "kind": "two", "want": "work", "line": "tint colour and noise element size pls"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is driving amplitude, should it be that high?"}
+{"set": "1", "kind": "two", "want": "work", "line": "what will render if i hit go right now, which camera which frames"}
+{"set": "1", "kind": "two", "want": "work", "line": "is the key still the brightest, and did anyone change the rim"}
+{"set": "1", "kind": "two", "want": "work", "line": "where is samples set and where is resolution set"}
+{"set": "1", "kind": "two", "want": "work", "line": "dome softness, what is it, and does softness even matter on a dome"}
+{"set": "1", "kind": "two", "want": "work", "line": "where is the camera set for the render and where is the engine set"}
+{"set": "1", "kind": "two", "want": "work", "line": "who uses the CTRL seed and when did the cache last write"}
+{"set": "1", "kind": "two", "want": "work", "line": "what is roughness on the floor material, is that brass_mtl"}
+{"set": "1", "kind": "two", "want": "work", "line": "exposure of all three lights?"}
+{"set": "1", "kind": "two", "want": "work", "line": "how long is the frame range and how far through it is the render"}
+{"set": "1", "kind": "two", "want": "work", "line": "can you check the output path and also the samples before i submit"}
+{"set": "1", "kind": "one", "want": "trace", "line": "where does pscale on OUT come from"}
+{"set": "1", "kind": "one", "want": "trace", "line": "what sets the key exposure?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "whats driving scatter1 count"}
+{"set": "1", "kind": "one", "want": "trace", "line": "where is the Cd on the points being made?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "the tint colour on the desk, where does it originate"}
+{"set": "1", "kind": "one", "want": "trace", "line": "which node gives OUT its normals"}
+{"set": "1", "kind": "one", "want": "trace", "line": "who sets resolution here, is it rendersettings1 or something above it?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "trace the mask attrib back for me"}
+{"set": "1", "kind": "one", "want": "trace", "line": "where's the seed on scatter1 coming from?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "is noise1 amplitude typed in or coming from somewhere else"}
+{"set": "1", "kind": "one", "want": "trace", "line": "shotcam focus distance, what is setting it?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "where did brass_mtl get its base color from"}
+{"set": "1", "kind": "one", "want": "trace", "line": "how does the desk end up with that height"}
+{"set": "1", "kind": "one", "want": "trace", "line": "what is putting that warm colour on the key?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "find me the source of the pscale values"}
+{"set": "1", "kind": "one", "want": "trace", "line": "oak roughness. where is it actually set"}
+{"set": "1", "kind": "one", "want": "trace", "line": "i cant tell where the frame range on usdrender1 comes from"}
+{"set": "1", "kind": "one", "want": "trace", "line": "which light setting is making the floor go blue, where is it set?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "hm, /obj/desk/tint color, is that an expression from CTRL?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "what controls element size on noise1"}
+{"set": "1", "kind": "one", "want": "trace", "line": "where does the output picture path come from?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "the material on the lamp, what assigns it"}
+{"set": "1", "kind": "one", "want": "trace", "line": "whats upstream of the density value"}
+{"set": "1", "kind": "one", "want": "trace", "line": "could you show me where rim intensity is being set please"}
+{"set": "1", "kind": "one", "want": "trace", "line": "where'd this value come from"}
+{"set": "1", "kind": "one", "want": "trace", "line": "does rendersettings1 get its camera from somewhere or is it hard set"}
+{"set": "1", "kind": "one", "want": "trace", "line": "who is feeding Cd into OUT"}
+{"set": "1", "kind": "one", "want": "trace", "line": "source of the dome colour temperature?"}
+{"set": "1", "kind": "one", "want": "trace", "line": "how is the point count being decided"}
+{"set": "1", "kind": "one", "want": "trace", "line": "whats overriding the fill softness, something is setting it"}
+{"set": "1", "kind": "one", "want": "why", "line": "turned the rim up to 20, frame looks identical"}
+{"set": "1", "kind": "one", "want": "why", "line": "why isnt the tint showing in the render?"}
+{"set": "1", "kind": "one", "want": "why", "line": "noise1 is in the network but the desk is still perfectly flat"}
+{"set": "1", "kind": "one", "want": "why", "line": "cranked the dome exposure and got nothing"}
+{"set": "1", "kind": "one", "want": "why", "line": "my roughness edit on oak_mtl did nothing at all"}
+{"set": "1", "kind": "one", "want": "why", "line": "how come the height slider isnt doing anything"}
+{"set": "1", "kind": "one", "want": "why", "line": "made the key blue. its still warm in the viewport"}
+{"set": "1", "kind": "one", "want": "why", "line": "bumped density, same number of points as before"}
+{"set": "1", "kind": "one", "want": "why", "line": "there's an assignmaterial1 but the desk renders default grey"}
+{"set": "1", "kind": "one", "want": "why", "line": "why does changing focus distance have no effect?"}
+{"set": "1", "kind": "one", "want": "why", "line": "i swapped the engine and the image looks exactly the same"}
+{"set": "1", "kind": "one", "want": "why", "line": "fill softness from 0 to 5 and the shadows havent budged"}
+{"set": "1", "kind": "one", "want": "why", "line": "edited pscale upstream but the crumbs are the same size"}
+{"set": "1", "kind": "one", "want": "why", "line": "the mask i painted is being ignored"}
+{"set": "1", "kind": "one", "want": "why", "line": "upped samples to 512 and its still just as noisy, how come"}
+{"set": "1", "kind": "one", "want": "why", "line": "set a new frame range and the render still stops at the old one"}
+{"set": "1", "kind": "one", "want": "why", "line": "changed the focal length on shotcam and the render framing didnt change"}
+{"set": "1", "kind": "one", "want": "why", "line": "this node does nothing and i dont get why"}
+{"set": "1", "kind": "one", "want": "why", "line": "brass still looks like plastic even with metalness at 1"}
+{"set": "1", "kind": "one", "want": "why", "line": "cant see any smoke even though smoke_cache is loaded"}
+{"set": "1", "kind": "one", "want": "why", "line": "lowered amplitude to zero, bumps are still there"}
+{"set": "1", "kind": "one", "want": "why", "line": "why is noise1 having zero effect"}
+{"set": "1", "kind": "one", "want": "why", "line": "the key temperature slider does nothing for me"}
+{"set": "1", "kind": "one", "want": "why", "line": "new output path, but the images are still landing in the old place"}
+{"set": "1", "kind": "one", "want": "why", "line": "is there a reason my aperture change gave no depth of field?"}
+{"set": "1", "kind": "one", "want": "why", "line": "deleted the old material and reassigned oak, floor hasnt changed"}
+{"set": "1", "kind": "one", "want": "why", "line": "CTRL seed, i've tried like ten values, no difference"}
+{"set": "1", "kind": "one", "want": "why", "line": "why didnt anything happen when i raised the rim exposure"}
+{"set": "1", "kind": "one", "want": "why", "line": "moved the count slider and OUT looks untouched"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what depends on the CTRL height slider?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "if i change the seed in CTRL what else moves"}
+{"set": "1", "kind": "one", "want": "reach", "line": "who uses brass_mtl"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what would touching tint affect downstream?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "is it safe to remove the dome, what relies on it"}
+{"set": "1", "kind": "one", "want": "reach", "line": "which things pick up the density value"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what changes when i edit scatter1 count"}
+{"set": "1", "kind": "one", "want": "reach", "line": "anything reading the mask attribute?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "if the shotcam focal length goes to 85 what else is affected"}
+{"set": "1", "kind": "one", "want": "reach", "line": "i want to rename OUT, will anything lose it"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what gets hit if i tweak oak roughness"}
+{"set": "1", "kind": "one", "want": "reach", "line": "who is referencing the key intensity"}
+{"set": "1", "kind": "one", "want": "reach", "line": "before i mute the rim, does anything else follow its value"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what does element size on noise1 end up influencing?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "list whatever is downstream of scatter1"}
+{"set": "1", "kind": "one", "want": "reach", "line": "does anything else listen to the CTRL sliders"}
+{"set": "1", "kind": "one", "want": "reach", "line": "bypassing assignmaterial1, what loses its look?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what will need recooking if i move the height"}
+{"set": "1", "kind": "one", "want": "reach", "line": "where else is that tint colour used?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "if rendersettings1 goes away what stops working"}
+{"set": "1", "kind": "one", "want": "reach", "line": "which nodes care about pscale"}
+{"set": "1", "kind": "one", "want": "reach", "line": "changing Cd upstream, what does it flow into"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what relies on shotcam being there"}
+{"set": "1", "kind": "one", "want": "reach", "line": "the dome temperature, is anything linked to it?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "how far does a change to amplitude travel"}
+{"set": "1", "kind": "one", "want": "reach", "line": "i'm going to unwire cloth_cache, what needs it?"}
+{"set": "1", "kind": "one", "want": "reach", "line": "what else would change if i change this"}
+{"set": "1", "kind": "one", "want": "reach", "line": "if i swap out oak_mtl which objects are affected?"}
+{"set": "1", "kind": "one", "want": "cache", "line": "how far has cloth_cache got"}
+{"set": "1", "kind": "one", "want": "cache", "line": "is the cloth sim on disk stale"}
+{"set": "1", "kind": "one", "want": "cache", "line": "smoke cache, do i need to rewrite it?"}
+{"set": "1", "kind": "one", "want": "cache", "line": "what frame is the smoke caching on"}
+{"set": "1", "kind": "one", "want": "cache", "line": "are both caches current with the latest changes"}
+{"set": "1", "kind": "one", "want": "cache", "line": "did cloth_cache finish writing or not"}
+{"set": "1", "kind": "one", "want": "render_status", "line": "render done yet?"}
+{"set": "1", "kind": "one", "want": "render_status", "line": "what frame are we on with usdrender1"}
+{"set": "1", "kind": "one", "want": "render_status", "line": "any idea how much of the sequence has rendered"}
+{"set": "1", "kind": "one", "want": "render_status", "line": "is it still rendering"}
+{"set": "1", "kind": "one", "want": "render_status", "line": "progress on the render please"}
+{"set": "1", "kind": "one", "want": "camera_path", "line": "show me the path shotcam takes"}
+{"set": "1", "kind": "one", "want": "camera_path", "line": "how close does the camera get to the lamp?"}
+{"set": "1", "kind": "one", "want": "camera_path", "line": "does shotcam go through the desk at any point"}
+{"set": "1", "kind": "one", "want": "camera_path", "line": "whats the nearest the camera comes to anything"}
+{"set": "1", "kind": "one", "want": "camera_path", "line": "where does the camera travel over the shot"}
+{"set": "1", "kind": "one", "want": "camera_path", "line": "is the move going to clip the floor"}
+{"set": "1", "kind": "one", "want": "report", "line": "give me a rundown of this scene"}
+{"set": "1", "kind": "one", "want": "report", "line": "whats in this file, quick overview"}
+{"set": "1", "kind": "one", "want": "report", "line": "can you summarise the whole setup for me, just opened it"}
+{"set": "1", "kind": "one", "want": "report", "line": "full scene report pls"}
+{"set": "1", "kind": "one", "want": "report", "line": "catch me up on what this scene contains"}
+{"set": "1", "kind": "one", "want": "selected", "line": "what node have i got selected"}
+{"set": "1", "kind": "one", "want": "selected", "line": "tell me what this one does"}
+{"set": "1", "kind": "one", "want": "selected", "line": "whats the thing i just clicked on"}
+{"set": "1", "kind": "one", "want": "selected", "line": "im not sure what this node is"}
+{"set": "1", "kind": "one", "want": "selected", "line": "identify the selected node for me"}
+{"set": "2", "kind": "said", "want": "work", "line": "morning all, the key is staying where i left it yesterday"}
+{"set": "2", "kind": "said", "want": "work", "line": "quite pleased with the rim now, thank you"}
+{"set": "2", "kind": "said", "want": "work", "line": "the director has asked for the fill to remain subtle and i agree with them"}
+{"set": "2", "kind": "said", "want": "work", "line": "we shan't be altering the colour on the tint node"}
+{"set": "2", "kind": "said", "want": "work", "line": "dome sits at a quarter stop under, by design"}
+{"set": "2", "kind": "said", "want": "work", "line": "the lens is a 40 and it'll stay a 40"}
+{"set": "2", "kind": "said", "want": "work", "line": "brass is meant to read as aged, not polished, hence the roughness"}
+{"set": "2", "kind": "said", "want": "work", "line": "ive had a word with comp and they're happy with 960 by 540 for the previews"}
+{"set": "2", "kind": "said", "want": "work", "line": "please treat the oak material as read only"}
+{"set": "2", "kind": "said", "want": "work", "line": "scatter count of 320 is deliberate, any more and it looks like a bakery floor"}
+{"set": "2", "kind": "said", "want": "work", "line": "noise amplitude remains at 0.04, cheers"}
+{"set": "2", "kind": "said", "want": "work", "line": "that softness value took me all afternoon, it stays"}
+{"set": "2", "kind": "said", "want": "work", "line": "the supervisor prefers the warmer key, so warmer it is"}
+{"set": "2", "kind": "said", "want": "work", "line": "just noting that shotcam was matched to the reference photo by hand"}
+{"set": "2", "kind": "said", "want": "work", "line": "smoke looks smashing, no further work needed on it"}
+{"set": "2", "kind": "said", "want": "work", "line": "the frame range ends at 1150 because the shot got extended last week"}
+{"set": "2", "kind": "said", "want": "work", "line": "engine choice is settled, karma xpu for the duration"}
+{"set": "2", "kind": "said", "want": "work", "line": "whilst we're here, the floor roughness is exactly where it wants to be"}
+{"set": "2", "kind": "said", "want": "work", "line": "the CTRL node is my little dashboard for the desk"}
+{"set": "2", "kind": "said", "want": "work", "line": "density, height, seed: all agreed in the review"}
+{"set": "2", "kind": "said", "want": "work", "line": "dont let anyone talk you into brightening the dome"}
+{"set": "2", "kind": "said", "want": "work", "line": "the rim is what sells the silhouette, so it remains strong"}
+{"set": "2", "kind": "said", "want": "work", "line": "i've checked the output picture path with production and it is correct"}
+{"set": "2", "kind": "said", "want": "work", "line": "lamp stays off centre, the art director was quite firm"}
+{"set": "2", "kind": "said", "want": "work", "line": "temperature of 3200 on the key is for the tungsten practical look"}
+{"set": "2", "kind": "said", "want": "work", "line": "ta, the fill is perfect like that"}
+{"set": "2", "kind": "said", "want": "work", "line": "aperture 5.6, because the whole desk needs to be sharp"}
+{"set": "2", "kind": "said", "want": "work", "line": "no changes to the camera for the pickups either"}
+{"set": "2", "kind": "said", "want": "work", "line": "when the night version comes round the key gets dimmed, the day one stays as is"}
+{"set": "2", "kind": "said", "want": "work", "line": "OUT is what gets handed to the groom team, as it were"}
+{"set": "2", "kind": "said", "want": "work", "line": "the grain of the oak comes from the texture, the colour swatch is just a base"}
+{"set": "2", "kind": "said", "want": "work", "line": "i'm rather fond of seed 41, leaving it"}
+{"set": "2", "kind": "said", "want": "work", "line": "client feedback: love the light, hate nothing"}
+{"set": "2", "kind": "said", "want": "work", "line": "that pscale range is intended, big crumbs near the front"}
+{"set": "2", "kind": "said", "want": "work", "line": "the mask marks where the coffee ring sits"}
+{"set": "2", "kind": "said", "want": "work", "line": "we render at 128 samples and denoise, that's house practice here"}
+{"set": "2", "kind": "said", "want": "work", "line": "usdrender1 is the only thing that should ever go to the farm"}
+{"set": "2", "kind": "said", "want": "work", "line": "nudged the focus to 2.75 and that's where it shall live"}
+{"set": "2", "kind": "said", "want": "work", "line": "the brass metalness is at one, as nature intended"}
+{"set": "2", "kind": "said", "want": "work", "line": "for every shot in this sequence the dome colour is identical"}
+{"set": "2", "kind": "said", "want": "work", "line": "right, so the lamp material is brass and remains brass"}
+{"set": "2", "kind": "said", "want": "work", "line": "hero frame is signed off with the key at this level"}
+{"set": "2", "kind": "said", "want": "work", "line": "the second cache is for the tablecloth, simmed and approved"}
+{"set": "2", "kind": "said", "want": "work", "line": "not fussed about the floor, nobody sees it"}
+{"set": "2", "kind": "said", "want": "work", "line": "we're sticking with half float exrs as before"}
+{"set": "2", "kind": "said", "want": "work", "line": "the tint is a placeholder until the textures arrive, thats expected"}
+{"set": "2", "kind": "said", "want": "work", "line": "if the producer asks, the lights are locked"}
+{"set": "2", "kind": "said", "want": "work", "line": "element size stays chunky, it reads better from camera"}
+{"set": "2", "kind": "said", "want": "work", "line": "my preference is a cooler fill and ive set it accordingly"}
+{"set": "2", "kind": "said", "want": "work", "line": "resolution goes to 4k only for the poster frame, otherwise 2k"}
+{"set": "2", "kind": "said", "want": "work", "line": "the key casts the one shadow we care about"}
+{"set": "2", "kind": "said", "want": "work", "line": "seed stays untouched even if the count changes"}
+{"set": "2", "kind": "said", "want": "work", "line": "happy for the camera to sit still for the first twelve frames, thats intended"}
+{"set": "2", "kind": "said", "want": "work", "line": "the height of the desk matches the set measurements, spot on"}
+{"set": "2", "kind": "said", "want": "work", "line": "you'll find the dome is rather dim, which is correct for an interior"}
+{"set": "2", "kind": "said", "want": "work", "line": "keeping the rim narrow and hard on purpose"}
+{"set": "2", "kind": "said", "want": "work", "line": "final answer on the fill: intensity 0.6"}
+{"set": "2", "kind": "said", "want": "work", "line": "the assign node is set up properly and can be left be"}
+{"set": "2", "kind": "said", "want": "work", "line": "grade is warm so the lights stay neutral"}
+{"set": "2", "kind": "said", "want": "work", "line": "this shot inherits its lighting from the master, and rightly so"}
+{"set": "2", "kind": "said", "want": "work", "line": "nobody has to fiddle with the noise again, sorted"}
+{"set": "2", "kind": "said", "want": "work", "line": "dof is gentle by choice"}
+{"set": "2", "kind": "said", "want": "work", "line": "the oak is a touch glossy because it's a varnished desk"}
+{"set": "2", "kind": "said", "want": "work", "line": "colour on the rim is pale cyan and jolly good too"}
+{"set": "2", "kind": "said", "want": "work", "line": "from here on the focal length is frozen"}
+{"set": "2", "kind": "said", "want": "work", "line": "just to flag, the cloth cache took nine hours so we are not redoing it"}
+{"set": "2", "kind": "said", "want": "work", "line": "the scatter node is where the set dresser placed the crumbs"}
+{"set": "2", "kind": "said", "want": "work", "line": "i like how little the fill does, leave it little"}
+{"set": "2", "kind": "said", "want": "work", "line": "the camera setting in rendersettings1 is correct"}
+{"set": "2", "kind": "said", "want": "work", "line": "exposure stays at 1.25 on the key regardless of what the fill does"}
+{"set": "2", "kind": "said", "want": "work", "line": "we've agreed with the supe that the dome carries no colour"}
+{"set": "2", "kind": "said", "want": "work", "line": "the lamp is the brightest thing in frame and it's supposed to be"}
+{"set": "2", "kind": "said", "want": "work", "line": "thats a lovely shade of brass, no notes"}
+{"set": "2", "kind": "said", "want": "work", "line": "points carry Cd so the viewport reads nicely, nothing more"}
+{"set": "2", "kind": "said", "want": "work", "line": "roughness 0.6 on the oak per the material bible"}
+{"set": "2", "kind": "said", "want": "work", "line": "the shadow softness is matched to the live action"}
+{"set": "2", "kind": "said", "want": "work", "line": "we always leave a bit of headroom in the key, standard stuff"}
+{"set": "2", "kind": "said", "want": "work", "line": "i've done the handles, 991 to 1110, job done"}
+{"set": "2", "kind": "said", "want": "work", "line": "leaving aperture be, it was fine before and it's fine now"}
+{"set": "2", "kind": "said", "want": "work", "line": "the dome stays in even though you can barely tell"}
+{"set": "2", "kind": "said", "want": "work", "line": "it was decided that the lamp never moves"}
+{"set": "2", "kind": "said", "want": "work", "line": "honestly the density is bang on"}
+{"set": "2", "kind": "said", "want": "work", "line": "the fill shouldnt cast shadows and it doesnt, grand"}
+{"set": "2", "kind": "said", "want": "work", "line": "rim colour approved by the director at tuesdays review"}
+{"set": "2", "kind": "said", "want": "work", "line": "i'll be keeping the same seed for the sequel shot"}
+{"set": "2", "kind": "said", "want": "work", "line": "the render camera is shotcam, as it has always been"}
+{"set": "2", "kind": "said", "want": "work", "line": "no matter the revision, the oak keeps its colour"}
+{"set": "2", "kind": "said", "want": "work", "line": "softness of 2 on the rim for a gentle wrap"}
+{"set": "2", "kind": "said", "want": "work", "line": "we want the crumbs sparse, it's a tidy character's desk"}
+{"set": "2", "kind": "said", "want": "work", "line": "the tint node does the colour and the material does the shine, thats the setup"}
+{"set": "2", "kind": "said", "want": "work", "line": "intensity on the key is frozen until the client has seen it"}
+{"set": "2", "kind": "said", "want": "work", "line": "cool fill, warm practical, sorted, moving on to layout"}
+{"set": "2", "kind": "said", "want": "work", "line": "ah, scrap what i said before, the dome is at 0.8 and staying there"}
+{"set": "2", "kind": "said", "want": "work", "line": "pixel samples are generous on purpose given the glassy highlights"}
+{"set": "2", "kind": "said", "want": "work", "line": "the brass had its turn, it's done"}
+{"set": "2", "kind": "said", "want": "work", "line": "that focus is meant to be on the front edge of the desk, not the lamp"}
+{"set": "2", "kind": "said", "want": "work", "line": "we'll carry this exposure across to shot twenty"}
+{"set": "2", "kind": "said", "want": "work", "line": "lights are named properly now, long may it last"}
+{"set": "2", "kind": "said", "want": "work", "line": "the low resolution is for tonight's test only and that's fine"}
+{"set": "2", "kind": "said", "want": "work", "line": "smoke cache lives on the fast drive, as agreed"}
+{"set": "2", "kind": "said", "want": "work", "line": "i've muted nothing, all four lights are meant to be on"}
+{"set": "2", "kind": "said", "want": "work", "line": "the amplitude is small because real oak isnt lumpy"}
+{"set": "2", "kind": "said", "want": "work", "line": "CTRL height is what layout asked for"}
+{"set": "2", "kind": "said", "want": "work", "line": "keep the warm bounce, it was a happy accident"}
+{"set": "2", "kind": "said", "want": "work", "line": "the floor colour is pulled from the plate and stays so"}
+{"set": "2", "kind": "said", "want": "work", "line": "alright, the key is approved at its present softness"}
+{"set": "2", "kind": "said", "want": "work", "line": "a note for the night crew: these settings are good to go"}
+{"set": "2", "kind": "said", "want": "work", "line": "we're shooting on a long lens for this one, flattering compression"}
+{"set": "2", "kind": "said", "want": "work", "line": "the output goes to the dailies folder, which is right for today"}
+{"set": "2", "kind": "said", "want": "work", "line": "the rim exposure is correct, the plate is just dark"}
+{"set": "2", "kind": "said", "want": "work", "line": "i'm not touching the colour temperature, it was signed off twice"}
+{"set": "2", "kind": "said", "want": "work", "line": "tablecloth folds are chef's kiss, cache is a keeper"}
+{"set": "2", "kind": "said", "want": "work", "line": "pscale stays tiny, they're breadcrumbs not croutons"}
+{"set": "2", "kind": "said", "want": "work", "line": "the lighting setup is complete as far as im concerned"}
+{"set": "2", "kind": "said", "want": "work", "line": "i've parked the dome rotation chat, lighting stays as it stands"}
+{"set": "2", "kind": "said", "want": "work", "line": "the lamp's the focal point and the levels reflect that, happy days"}
+{"set": "2", "kind": "said", "want": "work", "line": "for what it's worth the fill was raised by the lead and it's staying raised"}
+{"set": "2", "kind": "said", "want": "work", "line": "crumb size is signed off by the food stylist, so to speak"}
+{"set": "2", "kind": "said", "want": "work", "line": "brass roughness is locked, whatever the oak ends up doing"}
+{"set": "2", "kind": "said", "want": "work", "line": "cracking job on the cloth, it's in the edit already"}
+{"set": "2", "kind": "two", "want": "work", "line": "could you tell me the key's temperature and also the rim's, please?"}
+{"set": "2", "kind": "two", "want": "work", "line": "what colour is the fill, and who decided the exposure"}
+{"set": "2", "kind": "two", "want": "work", "line": "where does the resolution get set, and does anything override the samples"}
+{"set": "2", "kind": "two", "want": "work", "line": "is the cloth cache fresh and is the render finished"}
+{"set": "2", "kind": "two", "want": "work", "line": "hiya, which lens is on shotcam and what's the focus distance"}
+{"set": "2", "kind": "two", "want": "work", "line": "what would break if i removed scatter1, and how many points is it making"}
+{"set": "2", "kind": "two", "want": "work", "line": "why is the tint doing nothing, and what colour is it set to anyway?"}
+{"set": "2", "kind": "two", "want": "work", "line": "could you confirm the frame range as well as the output picture for me"}
+{"set": "2", "kind": "two", "want": "work", "line": "where's the dome exposure coming from, and do you reckon it's too low"}
+{"set": "2", "kind": "two", "want": "work", "line": "which camera will it render through, and is that camera animated?"}
+{"set": "2", "kind": "two", "want": "work", "line": "how rough is the brass and how rough is the oak"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's the softness on fill and rim"}
+{"set": "2", "kind": "two", "want": "work", "line": "sorry to bother, what depends on CTRL seed and what depends on CTRL density"}
+{"set": "2", "kind": "two", "want": "work", "line": "is the smoke cached to the end? also what's the render up to"}
+{"set": "2", "kind": "two", "want": "work", "line": "what engine are we on, i need the sample count too"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's this thing and can i delete it"}
+{"set": "2", "kind": "two", "want": "work", "line": "the key's intensity, where is it set and what else reads it?"}
+{"set": "2", "kind": "two", "want": "work", "line": "are the materials assigned and what colour is each"}
+{"set": "2", "kind": "two", "want": "work", "line": "what resolution will usdrender1 spit out plus which frames"}
+{"set": "2", "kind": "two", "want": "work", "line": "why has the rim vanished, has someone changed its exposure?"}
+{"set": "2", "kind": "two", "want": "work", "line": "how many crumbs have we got, and where is that number from"}
+{"set": "2", "kind": "two", "want": "work", "line": "mind telling me the path of the camera and how near it gets to the lamp"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's amplitude at, and what happens if i double it"}
+{"set": "2", "kind": "two", "want": "work", "line": "where do Cd and pscale get authored"}
+{"set": "2", "kind": "two", "want": "work", "line": "lights and camera: what are they set to"}
+{"set": "2", "kind": "two", "want": "work", "line": "could i have the roughness and metalness on brass_mtl"}
+{"set": "2", "kind": "two", "want": "work", "line": "i changed the height and the cloth didnt follow, why, and is the cache out of date"}
+{"set": "2", "kind": "two", "want": "work", "line": "where is the output path set and can you change it to a new version"}
+{"set": "2", "kind": "two", "want": "work", "line": "what is the seed on scatter1 plus what's the count"}
+{"set": "2", "kind": "two", "want": "work", "line": "is anything linked to the key colour or the dome colour"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's the focal length and is it too long for this room"}
+{"set": "2", "kind": "two", "want": "work", "line": "render status and cache status, if you'd be so kind"}
+{"set": "2", "kind": "two", "want": "work", "line": "what renders: which engine, which camera?"}
+{"set": "2", "kind": "two", "want": "work", "line": "does the mask get used anywhere, and who creates it"}
+{"set": "2", "kind": "two", "want": "work", "line": "how bright is the dome, how bright is the key"}
+{"set": "2", "kind": "two", "want": "work", "line": "what drives height and what does height drive"}
+{"set": "2", "kind": "two", "want": "work", "line": "can you summarise the lighting and suggest what to fix"}
+{"set": "2", "kind": "two", "want": "work", "line": "whats the element size, also the amplitude"}
+{"set": "2", "kind": "two", "want": "work", "line": "are we at full resolution, and are the samples high enough for final"}
+{"set": "2", "kind": "two", "want": "work", "line": "where is the fill's colour set, and the rim's"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's selected and what does it feed into"}
+{"set": "2", "kind": "two", "want": "work", "line": "do i need to recache smoke after changing the seed, and how long did the last one take"}
+{"set": "2", "kind": "two", "want": "work", "line": "which material is on the lamp, is it the right one do you think"}
+{"set": "2", "kind": "two", "want": "work", "line": "what are the frame range and fps looking like, and is the camera keyed across all of it"}
+{"set": "2", "kind": "two", "want": "work", "line": "why won't the metalness change show, where is that material even used"}
+{"set": "2", "kind": "two", "want": "work", "line": "tell me the dome's settings and whether it's affecting the render"}
+{"set": "2", "kind": "two", "want": "work", "line": "whats density set to and whats it connected to"}
+{"set": "2", "kind": "two", "want": "work", "line": "ta, can you find where shotcam focus is driven from and what value it's at"}
+{"set": "2", "kind": "two", "want": "work", "line": "how far along is the render and which camera is it using"}
+{"set": "2", "kind": "two", "want": "work", "line": "how many samples per pixel, and what would halving them save"}
+{"set": "2", "kind": "two", "want": "work", "line": "is the rim or the fill causing that hotspot, what are their exposures"}
+{"set": "2", "kind": "two", "want": "work", "line": "where do the normals come from and are they used by the scatter"}
+{"set": "2", "kind": "two", "want": "work", "line": "does the lamp get light from the dome, and how strong is it"}
+{"set": "2", "kind": "two", "want": "work", "line": "what aperture and what focus, quickly"}
+{"set": "2", "kind": "two", "want": "work", "line": "could you say what rendersettings1 holds for resolution and camera"}
+{"set": "2", "kind": "two", "want": "work", "line": "if i change noise1 who is affected, and is the cache one of them"}
+{"set": "2", "kind": "two", "want": "work", "line": "what is assigned to the floor and what colour is that material"}
+{"set": "2", "kind": "two", "want": "work", "line": "when was smoke_cache written and does it still match the scene"}
+{"set": "2", "kind": "two", "want": "work", "line": "what are the key and fill softness values, and which looks harsher"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's the colour of tint and where's it being set"}
+{"set": "2", "kind": "two", "want": "work", "line": "report on the scene please, and flag any stale caches"}
+{"set": "2", "kind": "two", "want": "work", "line": "why is the output empty, is the frame range wrong?"}
+{"set": "2", "kind": "two", "want": "work", "line": "who's driving the rim exposure, and what's it sitting at"}
+{"set": "2", "kind": "two", "want": "work", "line": "which lights are linked together, and what is the master value"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's the render engine, and is denoising on"}
+{"set": "2", "kind": "two", "want": "work", "line": "does shotcam pass through the lamp anywhere, and what lens is it on"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's in the desk network and which bit makes the bumps"}
+{"set": "2", "kind": "two", "want": "work", "line": "how much does the count slider change, points and memory"}
+{"set": "2", "kind": "two", "want": "work", "line": "resolution please, and also who sets it"}
+{"set": "2", "kind": "two", "want": "work", "line": "can you check if both caches are good and then tell me the frame range"}
+{"set": "2", "kind": "two", "want": "work", "line": "why does oak look grey and is its base color actually set"}
+{"set": "2", "kind": "two", "want": "work", "line": "whats the dome temperature. and the key one"}
+{"set": "2", "kind": "two", "want": "work", "line": "where is the scatter seed set, and should it match CTRL"}
+{"set": "2", "kind": "two", "want": "work", "line": "what will the render use for materials and lights"}
+{"set": "2", "kind": "two", "want": "work", "line": "is pscale coming from scatter1 and what else reads it"}
+{"set": "2", "kind": "two", "want": "work", "line": "could you tell me the height, the seed and the density on CTRL"}
+{"set": "2", "kind": "two", "want": "work", "line": "how long left on the render, and where will the frames end up"}
+{"set": "2", "kind": "two", "want": "work", "line": "who uses this and why is it here"}
+{"set": "2", "kind": "two", "want": "work", "line": "is the camera in rendersettings1 the same one i'm looking through, and what's its focal length"}
+{"set": "2", "kind": "two", "want": "work", "line": "whats the fill intensity and can you halve it"}
+{"set": "2", "kind": "two", "want": "work", "line": "what sets the samples and is it being overridden anywhere"}
+{"set": "2", "kind": "two", "want": "work", "line": "are the normals fine on OUT, and where's Cd from"}
+{"set": "2", "kind": "two", "want": "work", "line": "what touches base color on brass, and what touches roughness"}
+{"set": "2", "kind": "two", "want": "work", "line": "can you say which frames are cached and which frames will render"}
+{"set": "2", "kind": "two", "want": "work", "line": "rim: exposure? colour?"}
+{"set": "2", "kind": "two", "want": "work", "line": "any idea why the focus looks soft, what's the focus distance and aperture"}
+{"set": "2", "kind": "two", "want": "work", "line": "which node sets the engine, and what else does it set"}
+{"set": "2", "kind": "two", "want": "work", "line": "how close does the camera get to the desk and at which frame"}
+{"set": "2", "kind": "two", "want": "work", "line": "what does the lamp's material look like, and is it shared with anything"}
+{"set": "2", "kind": "two", "want": "work", "line": "is the tint applied before or after the scatter, and what colour is it"}
+{"set": "2", "kind": "two", "want": "work", "line": "what depends on the fill, if anything, and what's its exposure"}
+{"set": "2", "kind": "two", "want": "work", "line": "do the render settings point at the right camera and the right size"}
+{"set": "2", "kind": "two", "want": "work", "line": "whats going on with noise1, what does it affect"}
+{"set": "2", "kind": "two", "want": "work", "line": "when does the render finish, and is it at full samples"}
+{"set": "2", "kind": "two", "want": "work", "line": "where's the key softness set, and is 0.1 too crisp"}
+{"set": "2", "kind": "two", "want": "work", "line": "oak and brass base colours, please"}
+{"set": "2", "kind": "two", "want": "work", "line": "did the cloth cache update and has the render picked it up"}
+{"set": "2", "kind": "two", "want": "work", "line": "why are there two caches and which one is stale"}
+{"set": "2", "kind": "two", "want": "work", "line": "could you check the fill's softness and tell me whether it matters"}
+{"set": "2", "kind": "two", "want": "work", "line": "what's the output path, and has anything been written to it yet"}
+{"set": "2", "kind": "one", "want": "trace", "line": "could you tell me where the rim's colour comes from, please?"}
+{"set": "2", "kind": "one", "want": "trace", "line": "what's dictating the number of crumbs"}
+{"set": "2", "kind": "one", "want": "trace", "line": "where on earth is the key softness set"}
+{"set": "2", "kind": "one", "want": "trace", "line": "the Cd values on OUT, which node writes them?"}
+{"set": "2", "kind": "one", "want": "trace", "line": "i'd like to know what sets the focal length on shotcam"}
+{"set": "2", "kind": "one", "want": "trace", "line": "is the dome intensity driven by something, and by what"}
+{"set": "2", "kind": "one", "want": "trace", "line": "where does the fill get its temperature from"}
+{"set": "2", "kind": "one", "want": "trace", "line": "who writes N on these points"}
+{"set": "2", "kind": "one", "want": "trace", "line": "hiya, what's the origin of the amplitude value on noise1?"}
+{"set": "2", "kind": "one", "want": "trace", "line": "the samples per pixel figure, where does it originate"}
+{"set": "2", "kind": "one", "want": "trace", "line": "which node puts the mask on the points?"}
+{"set": "2", "kind": "one", "want": "trace", "line": "how has CTRL density got to that value, is something feeding it"}
+{"set": "2", "kind": "one", "want": "trace", "line": "where's the engine chosen"}
+{"set": "2", "kind": "one", "want": "trace", "line": "chase down the oak base colour for me would you"}
+{"set": "2", "kind": "one", "want": "trace", "line": "what gives the floor its material"}
+{"set": "2", "kind": "one", "want": "trace", "line": "why this pscale? i mean what's setting it"}
+{"set": "2", "kind": "one", "want": "trace", "line": "where is usdrender1 getting its picture name"}
+{"set": "2", "kind": "one", "want": "trace", "line": "is the tint hard coded or coming from elsewhere?"}
+{"set": "2", "kind": "one", "want": "trace", "line": "what decides the camera that gets rendered"}
+{"set": "2", "kind": "one", "want": "trace", "line": "mind finding where metalness on brass_mtl is authored"}
+{"set": "2", "kind": "one", "want": "trace", "line": "where does this colour actually come from"}
+{"set": "2", "kind": "one", "want": "trace", "line": "i haven't a clue what's setting the key intensity, can you find it"}
+{"set": "2", "kind": "one", "want": "trace", "line": "the desk height, is it an expression? from where"}
+{"set": "2", "kind": "one", "want": "trace", "line": "what's behind the aperture value on shotcam"}
+{"set": "2", "kind": "one", "want": "trace", "line": "which layer or node sets the rim softness"}
+{"set": "2", "kind": "one", "want": "trace", "line": "where's the frame range inherited from"}
+{"set": "2", "kind": "one", "want": "trace", "line": "seed on scatter1, typed by hand or wired up?"}
+{"set": "2", "kind": "one", "want": "trace", "line": "who set the dome colour, which node i mean"}
+{"set": "2", "kind": "one", "want": "trace", "line": "point me to whatever controls the pscale variation"}
+{"set": "2", "kind": "one", "want": "trace", "line": "from where does assignmaterial1 pick its material"}
+{"set": "2", "kind": "one", "want": "why", "line": "i've dimmed the fill right down and the picture hasn't changed a jot"}
+{"set": "2", "kind": "one", "want": "why", "line": "why is the rim having no effect on the lamp"}
+{"set": "2", "kind": "one", "want": "why", "line": "set the camera focus to the lamp and it's still blurry, any idea why"}
+{"set": "2", "kind": "one", "want": "why", "line": "the noise node is there but i see no bumps whatsoever"}
+{"set": "2", "kind": "one", "want": "why", "line": "changed tint to green. desk is still orange"}
+{"set": "2", "kind": "one", "want": "why", "line": "any reason the count change didnt show up?"}
+{"set": "2", "kind": "one", "want": "why", "line": "i doubled the key intensity and it looks no brighter"}
+{"set": "2", "kind": "one", "want": "why", "line": "why has nothing happened after raising metalness"}
+{"set": "2", "kind": "one", "want": "why", "line": "i moved the density slider all the way and the crumbs look identical"}
+{"set": "2", "kind": "one", "want": "why", "line": "edited the oak colour, render came out the same as before"}
+{"set": "2", "kind": "one", "want": "why", "line": "the resolution change hasn't taken, images are still small"}
+{"set": "2", "kind": "one", "want": "why", "line": "how is it that the dome colour does nothing"}
+{"set": "2", "kind": "one", "want": "why", "line": "switched focal length from 35 to 85, view didnt budge"}
+{"set": "2", "kind": "one", "want": "why", "line": "my new seed isn't doing anything, sorry, why?"}
+{"set": "2", "kind": "one", "want": "why", "line": "the mask is set to zero there yet crumbs still appear"}
+{"set": "2", "kind": "one", "want": "why", "line": "there's a brass material in the scene and nothing looks brass"}
+{"set": "2", "kind": "one", "want": "why", "line": "adjusted softness on the key, shadows exactly as crisp"}
+{"set": "2", "kind": "one", "want": "why", "line": "fewer samples and the render takes just as long, why is that"}
+{"set": "2", "kind": "one", "want": "why", "line": "the CTRL node seems to do absolutely nothing"}
+{"set": "2", "kind": "one", "want": "why", "line": "i added a tint and the desk doesnt care"}
+{"set": "2", "kind": "one", "want": "why", "line": "raised amplitude massively, not a ripple"}
+{"set": "2", "kind": "one", "want": "why", "line": "for some reason the temperature slider on the rim is dead"}
+{"set": "2", "kind": "one", "want": "why", "line": "what's stopping the roughness change from showing?"}
+{"set": "2", "kind": "one", "want": "why", "line": "pscale bumped to double and nothing got bigger"}
+{"set": "2", "kind": "one", "want": "why", "line": "updated the frame range yet it rendered the old frames"}
+{"set": "2", "kind": "one", "want": "why", "line": "the fill's on but you'd never know, why"}
+{"set": "2", "kind": "one", "want": "why", "line": "swapped the camera in rendersettings1 and got the same view, odd"}
+{"set": "2", "kind": "one", "want": "why", "line": "i keep tweaking element size to no avail"}
+{"set": "2", "kind": "one", "want": "why", "line": "is there any reason this node isnt doing anything"}
+{"set": "2", "kind": "one", "want": "why", "line": "recached the smoke and it still looks like the old one"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what would be affected if i changed the desk height"}
+{"set": "2", "kind": "one", "want": "reach", "line": "who's relying on scatter1, roughly speaking"}
+{"set": "2", "kind": "one", "want": "reach", "line": "could you list what uses oak_mtl"}
+{"set": "2", "kind": "one", "want": "reach", "line": "i'm tempted to delete CTRL, what would fall over"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what does the key exposure feed into"}
+{"set": "2", "kind": "one", "want": "reach", "line": "if i bypass tint what goes with it?"}
+{"set": "2", "kind": "one", "want": "reach", "line": "anything depending on pscale further down"}
+{"set": "2", "kind": "one", "want": "reach", "line": "changing the seed, which parts of the desk shift"}
+{"set": "2", "kind": "one", "want": "reach", "line": "does anything inherit the rim colour"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what's on the receiving end of noise1"}
+{"set": "2", "kind": "one", "want": "reach", "line": "before i touch density, what will it change"}
+{"set": "2", "kind": "one", "want": "reach", "line": "which prims would lose their material without assignmaterial1"}
+{"set": "2", "kind": "one", "want": "reach", "line": "if the focus distance moves, does anything follow it?"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what's connected downstream of OUT"}
+{"set": "2", "kind": "one", "want": "reach", "line": "would renaming shotcam upset anything"}
+{"set": "2", "kind": "one", "want": "reach", "line": "who else reads the frame range from usdrender1"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what happens elsewhere when i alter the resolution"}
+{"set": "2", "kind": "one", "want": "reach", "line": "is the mask used by anything at all"}
+{"set": "2", "kind": "one", "want": "reach", "line": "removing the fill, is anything tied to it"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what's this feeding, if anything"}
+{"set": "2", "kind": "one", "want": "reach", "line": "count slider on scatter1, how many things does it move"}
+{"set": "2", "kind": "one", "want": "reach", "line": "which caches depend on the height"}
+{"set": "2", "kind": "one", "want": "reach", "line": "tell me what brass_mtl is applied to, i want to change it"}
+{"set": "2", "kind": "one", "want": "reach", "line": "does anything hang off the dome intensity?"}
+{"set": "2", "kind": "one", "want": "reach", "line": "i fancy rewiring noise1, who'd notice"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what takes its value from the CTRL seed"}
+{"set": "2", "kind": "one", "want": "reach", "line": "the aperture, would altering it affect anything besides the camera"}
+{"set": "2", "kind": "one", "want": "reach", "line": "whats linked to the key temperature"}
+{"set": "2", "kind": "one", "want": "reach", "line": "which nodes dirty when i nudge element size"}
+{"set": "2", "kind": "one", "want": "reach", "line": "what follows if Cd changes"}
+{"set": "2", "kind": "one", "want": "cache", "line": "would you mind checking whether the cloth cache is current?"}
+{"set": "2", "kind": "one", "want": "cache", "line": "how many frames of smoke have been written so far"}
+{"set": "2", "kind": "one", "want": "cache", "line": "is what's on disk for the cloth older than my last edit"}
+{"set": "2", "kind": "one", "want": "cache", "line": "smoke_cache: finished or still going"}
+{"set": "2", "kind": "one", "want": "cache", "line": "can i trust the smoke cache or is it out of date"}
+{"set": "2", "kind": "one", "want": "cache", "line": "where's the cloth sim got to, frame wise"}
+{"set": "2", "kind": "one", "want": "cache", "line": "are any of my caches stale"}
+{"set": "2", "kind": "one", "want": "render_status", "line": "how's the render getting on?"}
+{"set": "2", "kind": "one", "want": "render_status", "line": "has usdrender1 finished its frames"}
+{"set": "2", "kind": "one", "want": "render_status", "line": "how many frames are left to render"}
+{"set": "2", "kind": "one", "want": "render_status", "line": "is the render nearly there"}
+{"set": "2", "kind": "one", "want": "render_status", "line": "what's the render up to at the moment"}
+{"set": "2", "kind": "one", "want": "render_status", "line": "did my render complete overnight?"}
+{"set": "2", "kind": "one", "want": "camera_path", "line": "could you plot where shotcam goes across the shot"}
+{"set": "2", "kind": "one", "want": "camera_path", "line": "does the camera ever get uncomfortably close to anything"}
+{"set": "2", "kind": "one", "want": "camera_path", "line": "how much clearance is there between shotcam and the lamp on its move"}
+{"set": "2", "kind": "one", "want": "camera_path", "line": "what route does the camera take"}
+{"set": "2", "kind": "one", "want": "camera_path", "line": "at its nearest, how far is the camera from the desk"}
+{"set": "2", "kind": "one", "want": "camera_path", "line": "i'm worried the move scrapes the desk edge, does it?"}
+{"set": "2", "kind": "one", "want": "report", "line": "might i have an overview of the scene, please"}
+{"set": "2", "kind": "one", "want": "report", "line": "what have we got in this scene overall"}
+{"set": "2", "kind": "one", "want": "report", "line": "sum it all up for me, i've inherited this file"}
+{"set": "2", "kind": "one", "want": "report", "line": "quick health check of the whole scene would be lovely"}
+{"set": "2", "kind": "one", "want": "report", "line": "give us the big picture on this hip"}
+{"set": "2", "kind": "one", "want": "selected", "line": "sorry, what am i looking at here"}
+{"set": "2", "kind": "one", "want": "selected", "line": "what's this node i've highlighted"}
+{"set": "2", "kind": "one", "want": "selected", "line": "can you explain the selected one"}
+{"set": "2", "kind": "one", "want": "selected", "line": "what sort of node is this then"}
+{"set": "2", "kind": "one", "want": "selected", "line": "what is it that i have selected right now"}
+{"set": "2", "kind": "one", "want": "selected", "line": "this one, what is it"}
+{"set": "3", "kind": "said", "want": "work", "line": "key stays at exposure 4.5, the sup signed it off this morning"}
+{"set": "3", "kind": "said", "want": "work", "line": "just so you know the rim is meant to be that cold, its the moonlight"}
+{"set": "3", "kind": "said", "want": "work", "line": "dome intensity is final"}
+{"set": "3", "kind": "said", "want": "work", "line": "we settled on 35mm for shotcam last thursday and im not revisiting it"}
+{"set": "3", "kind": "said", "want": "work", "line": "fill is only there to lift the shadow side of the lamp, nothing more"}
+{"set": "3", "kind": "said", "want": "work", "line": "please leave brass_mtl roughness where it is"}
+{"set": "3", "kind": "said", "want": "work", "line": "the oak looks right now"}
+{"set": "3", "kind": "said", "want": "work", "line": "from now on the frame range on usdrender1 is 1001 to 1096"}
+{"set": "3", "kind": "said", "want": "work", "line": "scatter1 seed 12 is the layout the director fell in love with, so thats the one forever"}
+{"set": "3", "kind": "said", "want": "work", "line": "noise1 element size remains at 0.4 for the whole sequence"}
+{"set": "3", "kind": "said", "want": "work", "line": "tint is the brand colour, hands off"}
+{"set": "3", "kind": "said", "want": "work", "line": "i already fixed the softness on the key and its sitting nicely"}
+{"set": "3", "kind": "said", "want": "work", "line": "2k is what we deliver. always has been"}
+{"set": "3", "kind": "said", "want": "work", "line": "the height slider on CTRL is locked because matchmove built the desk to that number"}
+{"set": "3", "kind": "said", "want": "work", "line": "dome temperature 6500, matching the hdri notes"}
+{"set": "3", "kind": "said", "want": "work", "line": "FYI geo OUT is the thing lookdev picks up, thats its whole job"}
+{"set": "3", "kind": "said", "want": "work", "line": "client wants the lamp warm"}
+{"set": "3", "kind": "said", "want": "work", "line": "no matter what happens with the rest, the focus distance doesnt budge"}
+{"set": "3", "kind": "said", "want": "work", "line": "correction: the fill colour is meant to be slightly green, not neutral"}
+{"set": "3", "kind": "said", "want": "work", "line": "ok cool, 128 samples it is"}
+{"set": "3", "kind": "said", "want": "work", "line": "the floor never gets a material change on this show"}
+{"set": "3", "kind": "said", "want": "work", "line": "rim exposure was bumped to 2 during dailies and everybody was happy"}
+{"set": "3", "kind": "said", "want": "work", "line": "smoke_cache is done and approved, treat it as frozen"}
+{"set": "3", "kind": "said", "want": "work", "line": "cloth_cache holds the take we like"}
+{"set": "3", "kind": "said", "want": "work", "line": "when we go to final the engine stays on xpu"}
+{"set": "3", "kind": "said", "want": "work", "line": "shotcam aperture is deliberately wide open because we want that soft background"}
+{"set": "3", "kind": "said", "want": "work", "line": "btw i renamed nothing and moved nothing, the desk is as you left it"}
+{"set": "3", "kind": "said", "want": "work", "line": "density on CTRL: 0.8. thats the number"}
+{"set": "3", "kind": "said", "want": "work", "line": "the mask attribute is what drives where the dust settles"}
+{"set": "3", "kind": "said", "want": "work", "line": "pscale variation is intentional, dont smooth it out"}
+{"set": "3", "kind": "said", "want": "work", "line": "assignmaterial1 puts oak on the desk and brass on the lamp, which is how it should be"}
+{"set": "3", "kind": "said", "want": "work", "line": "amplitude of noise1 is staying tiny because anything bigger reads as damage"}
+{"set": "3", "kind": "said", "want": "work", "line": "the sup likes the key slightly to camera left and i agree, position is done"}
+{"set": "3", "kind": "said", "want": "work", "line": "dont touch rendersettings1"}
+{"set": "3", "kind": "said", "want": "work", "line": "im happy with the dome at half a stop down"}
+{"set": "3", "kind": "said", "want": "work", "line": "the warm key against the cool rim is the look of this sequence"}
+{"set": "3", "kind": "said", "want": "work", "line": "resolution is 2048x858 and thats not up for discussion"}
+{"set": "3", "kind": "said", "want": "work", "line": "for the overnight batch we're at 64 samples on purpose"}
+{"set": "3", "kind": "said", "want": "work", "line": "the count on scatter1 went from 500 to 800 and that was the right call"}
+{"set": "3", "kind": "said", "want": "work", "line": "nobody changes brass metalness, its a metal, its 1"}
+{"set": "3", "kind": "said", "want": "work", "line": "shotcam focal length stays 50 even when we punch in for the insert"}
+{"set": "3", "kind": "said", "want": "work", "line": "lamp is the hero prop here"}
+{"set": "3", "kind": "said", "want": "work", "line": "CTRL is where i expose the desk sliders for the anim team"}
+{"set": "3", "kind": "said", "want": "work", "line": "had lunch, came back, decided the fill at 0.3 is perfect"}
+{"set": "3", "kind": "said", "want": "work", "line": "the colour temperature of the key is 3200 as per the on set notes"}
+{"set": "3", "kind": "said", "want": "work", "line": "whatever else moves, oak base color holds"}
+{"set": "3", "kind": "said", "want": "work", "line": "for the record the rim is off to the back right by design"}
+{"set": "3", "kind": "said", "want": "work", "line": "softness 0.6 on the fill. signed, sealed"}
+{"set": "3", "kind": "said", "want": "work", "line": "the desk tint was approved in the colour session"}
+{"set": "3", "kind": "said", "want": "work", "line": "frame 1001 is our first frame, always"}
+{"set": "3", "kind": "said", "want": "work", "line": "i want the dome to remain untextured-looking and dim, it only fills reflections"}
+{"set": "3", "kind": "said", "want": "work", "line": "shotcam is the render camera"}
+{"set": "3", "kind": "said", "want": "work", "line": "that noise on the desk is there to break up the edges"}
+{"set": "3", "kind": "said", "want": "work", "line": "the points carry Cd for a preview only so dont read anything into it"}
+{"set": "3", "kind": "said", "want": "work", "line": "were keeping karma"}
+{"set": "3", "kind": "said", "want": "work", "line": "my lead said the key intensity of 1.2 is good, so it lives there"}
+{"set": "3", "kind": "said", "want": "work", "line": "locked off: camera. unlocked: everything else"}
+{"set": "3", "kind": "said", "want": "work", "line": "the brass can stay shiny, production designer asked for it"}
+{"set": "3", "kind": "said", "want": "work", "line": "if anyone asks, the output picture path is correct as it stands"}
+{"set": "3", "kind": "said", "want": "work", "line": "seed 7 on CTRL gives the arrangement from the boards, leave it be"}
+{"set": "3", "kind": "said", "want": "work", "line": "the cloth sim cache is meant to stop at 1080, the flag is out of shot after that"}
+{"set": "3", "kind": "said", "want": "work", "line": "fill light = bounce from the floor, thats what its pretending to be"}
+{"set": "3", "kind": "said", "want": "work", "line": "ive checked the roughness on oak_mtl three times, its right"}
+{"set": "3", "kind": "said", "want": "work", "line": "since the grade will crush it anyway, the dome blue is fine"}
+{"set": "3", "kind": "said", "want": "work", "line": "scatter count is approved"}
+{"set": "3", "kind": "said", "want": "work", "line": "rim intensity, unchanged, please and thank you"}
+{"set": "3", "kind": "said", "want": "work", "line": "the floor is just a shadow catcher"}
+{"set": "3", "kind": "said", "want": "work", "line": "every shot in this scene uses the same exposure on the key"}
+{"set": "3", "kind": "said", "want": "work", "line": "a note for later, the lamp material is brass not copper even though it looks coppery"}
+{"set": "3", "kind": "said", "want": "work", "line": "we are not going higher than 256 samples, farm budget"}
+{"set": "3", "kind": "said", "want": "work", "line": "focus sits on the front edge of the desk, where it belongs"}
+{"set": "3", "kind": "said", "want": "work", "line": "the warmer tint goes, the old one is history"}
+{"set": "3", "kind": "said", "want": "work", "line": "quick update: supervisor signed off dome exposure -1"}
+{"set": "3", "kind": "said", "want": "work", "line": "OUT is the display node"}
+{"set": "3", "kind": "said", "want": "work", "line": "the height of 1.1 stays because the actor's hand has to land on it"}
+{"set": "3", "kind": "said", "want": "work", "line": "aperture 2.8, final answer"}
+{"set": "3", "kind": "said", "want": "work", "line": "as discussed the key remains unsoftened, hard shadows are the point"}
+{"set": "3", "kind": "said", "want": "work", "line": "i tried three rim colours and went back to the first, which is where it now lives"}
+{"set": "3", "kind": "said", "want": "work", "line": "assume the render camera is correct"}
+{"set": "3", "kind": "said", "want": "work", "line": "the dust motes are meant to be subtle"}
+{"set": "3", "kind": "said", "want": "work", "line": "keeping the mask as painted, comp relies on it"}
+{"set": "3", "kind": "said", "want": "work", "line": "metalness on the oak is zero and shall be zero forever"}
+{"set": "3", "kind": "said", "want": "work", "line": "happy with the framing"}
+{"set": "3", "kind": "said", "want": "work", "line": "during turntables only, the dome goes to 1.0, thats expected"}
+{"set": "3", "kind": "said", "want": "work", "line": "lighting is wrapped on the lamp"}
+{"set": "3", "kind": "said", "want": "work", "line": "the current scatter is what the client saw in the review and what they bought"}
+{"set": "3", "kind": "said", "want": "work", "line": "i dont want the fill brighter. ever"}
+{"set": "3", "kind": "said", "want": "work", "line": "resolution stays half for tests, full for finals, thats the deal we have"}
+{"set": "3", "kind": "said", "want": "work", "line": "desk colour: approved by the art department"}
+{"set": "3", "kind": "said", "want": "work", "line": "the key is our sun"}
+{"set": "3", "kind": "said", "want": "work", "line": "that 0.02 amplitude was chosen on purpose"}
+{"set": "3", "kind": "said", "want": "work", "line": "usdrender1 writes the exr sequence comp is waiting for"}
+{"set": "3", "kind": "said", "want": "work", "line": "this node is just a passthrough for publishing"}
+{"set": "3", "kind": "said", "want": "work", "line": "shotcam was delivered by layout and is not ours to edit"}
+{"set": "3", "kind": "said", "want": "work", "line": "remember the rim only exists to separate the lamp from the wall"}
+{"set": "3", "kind": "said", "want": "work", "line": "temperature on the rim is 9000, has been since tuesday, will be next tuesday"}
+{"set": "3", "kind": "said", "want": "work", "line": "all good with the cloth"}
+{"set": "3", "kind": "said", "want": "work", "line": "the samples setting is a compromise we agreed with the render wranglers"}
+{"set": "3", "kind": "said", "want": "work", "line": "brass stays."}
+{"set": "3", "kind": "said", "want": "work", "line": "im leaving density where the fx lead put it"}
+{"set": "3", "kind": "said", "want": "work", "line": "we ship at 24fps and the frame range already reflects that"}
+{"set": "3", "kind": "said", "want": "work", "line": "oak roughness 0.55 because anything glossier looked like plastic"}
+{"set": "3", "kind": "said", "want": "work", "line": "the softbox feel on the key is what they asked for"}
+{"set": "3", "kind": "said", "want": "work", "line": "no changes to CTRL until anim has finished blocking"}
+{"set": "3", "kind": "said", "want": "work", "line": "the lamp casting that long shadow is intentional"}
+{"set": "3", "kind": "said", "want": "work", "line": "oh and the 1 in brass metalness, leave it at 1"}
+{"set": "3", "kind": "said", "want": "work", "line": "denoiser or not, our sample count is settled"}
+{"set": "3", "kind": "said", "want": "work", "line": "the dome rotates nowhere, its parked"}
+{"set": "3", "kind": "said", "want": "work", "line": "i consider the oak finished"}
+{"set": "3", "kind": "said", "want": "work", "line": "when anim hands over, the camera keeps its current lens"}
+{"set": "3", "kind": "said", "want": "work", "line": "no notes on the rim from anyone, so its staying put"}
+{"set": "3", "kind": "said", "want": "work", "line": "the key colour is a gel match to the practical on set"}
+{"set": "3", "kind": "said", "want": "work", "line": "scatter1 makes the crumbs on the desktop, thats its purpose"}
+{"set": "3", "kind": "said", "want": "work", "line": "desk height = 0.95 m, per the survey"}
+{"set": "3", "kind": "said", "want": "work", "line": "ignore the floor, its fine"}
+{"set": "3", "kind": "said", "want": "work", "line": "the seed stays 42 cos it was funny and then it looked great"}
+{"set": "3", "kind": "said", "want": "work", "line": "just telling you the output goes to the dailies folder and thats intended"}
+{"set": "3", "kind": "said", "want": "work", "line": "for the hero frames only we go up to 4k, rest of the time what we have is right"}
+{"set": "3", "kind": "said", "want": "work", "line": "the fill doesnt cast shadows on purpose"}
+{"set": "3", "kind": "said", "want": "work", "line": "pscale 0.01 reads as sand, which is the brief"}
+{"set": "3", "kind": "two", "want": "work", "line": "where is the key exposure set and whats it at"}
+{"set": "3", "kind": "two", "want": "work", "line": "what resolution and how many samples is this going out at"}
+{"set": "3", "kind": "two", "want": "work", "line": "who drives pscale on OUT, and is that a sensible size"}
+{"set": "3", "kind": "two", "want": "work", "line": "which camera renders, also what focal length is it on"}
+{"set": "3", "kind": "two", "want": "work", "line": "is smoke_cache current and how far does it get"}
+{"set": "3", "kind": "two", "want": "work", "line": "frame range + output path pls"}
+{"set": "3", "kind": "two", "want": "work", "line": "what feeds Cd, what else reads it"}
+{"set": "3", "kind": "two", "want": "work", "line": "rim colour and fill colour, side by side"}
+{"set": "3", "kind": "two", "want": "work", "line": "if i change height what moves, and whats height now"}
+{"set": "3", "kind": "two", "want": "work", "line": "dome intensity and exposure?"}
+{"set": "3", "kind": "two", "want": "work", "line": "why did my new seed do nothing, and where is that seed actually read"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats this node. anything depending on it?"}
+{"set": "3", "kind": "two", "want": "work", "line": "render progress, and is it on xpu or cpu"}
+{"set": "3", "kind": "two", "want": "work", "line": "where does the lamp get its material from plus how rough is it"}
+{"set": "3", "kind": "two", "want": "work", "line": "is the cloth cache stale, is the smoke one"}
+{"set": "3", "kind": "two", "want": "work", "line": "what are the key and rim temperatures"}
+{"set": "3", "kind": "two", "want": "work", "line": "engine? resolution?"}
+{"set": "3", "kind": "two", "want": "work", "line": "what does noise1 amplitude affect and do you think 0.4 is overkill"}
+{"set": "3", "kind": "two", "want": "work", "line": "give me the aperture along with the focus distance on shotcam"}
+{"set": "3", "kind": "two", "want": "work", "line": "which lights are on and which of them is brightest"}
+{"set": "3", "kind": "two", "want": "work", "line": "desk colour: whats behind it, and could you darken it a touch"}
+{"set": "3", "kind": "two", "want": "work", "line": "shotcam to lamp clearance, and which lens is on"}
+{"set": "3", "kind": "two", "want": "work", "line": "scatter1 count, scatter1 seed. what are they"}
+{"set": "3", "kind": "two", "want": "work", "line": "is the render done yet and where is it writing to"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats using oak_mtl? and brass_mtl?"}
+{"set": "3", "kind": "two", "want": "work", "line": "where does the mask come from, is it even used by anything"}
+{"set": "3", "kind": "two", "want": "work", "line": "summarise the scene for me, then tell me if the lighting is too flat"}
+{"set": "3", "kind": "two", "want": "work", "line": "what material will the desk render with, and whats its base color"}
+{"set": "3", "kind": "two", "want": "work", "line": "i moved the fill and see no change, why, and how bright is it compared to the key"}
+{"set": "3", "kind": "two", "want": "work", "line": "before i delete tint, who uses it. also what colour is it set to"}
+{"set": "3", "kind": "two", "want": "work", "line": "how many frames are we rendering and at what samples per pixel"}
+{"set": "3", "kind": "two", "want": "work", "line": "softness on the key as well as on the fill"}
+{"set": "3", "kind": "two", "want": "work", "line": "trace the density on CTRL for me and say whether scatter1 is picking it up"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats selected, where do its inputs come from"}
+{"set": "3", "kind": "two", "want": "work", "line": "camera path, any clipping through the desk? and is the focus distance right for it"}
+{"set": "3", "kind": "two", "want": "work", "line": "is rendersettings1 pointing at shotcam, is usdrender1 pointing at the right frames"}
+{"set": "3", "kind": "two", "want": "work", "line": "brass roughness, brass metalness, ta"}
+{"set": "3", "kind": "two", "want": "work", "line": "did the smoke cache finish, can i start the render"}
+{"set": "3", "kind": "two", "want": "work", "line": "what would change if i swapped the rim colour and would that hurt the mood"}
+{"set": "3", "kind": "two", "want": "work", "line": "where is element size coming from, who else listens to that slider"}
+{"set": "3", "kind": "two", "want": "work", "line": "rim exposure? fill exposure?"}
+{"set": "3", "kind": "two", "want": "work", "line": "how long until the render finishes and how long did the sim cache take to get to where it is"}
+{"set": "3", "kind": "two", "want": "work", "line": "does anything read pscale, and does anything read N"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats the output file name, is it going to overwrite yesterdays"}
+{"set": "3", "kind": "two", "want": "work", "line": "will the dome show up in the render, what intensity is it at"}
+{"set": "3", "kind": "two", "want": "work", "line": "why is the tint node there if the desk looks the same, and can we bin it"}
+{"set": "3", "kind": "two", "want": "work", "line": "report on the scene, plus flag anything that looks off"}
+{"set": "3", "kind": "two", "want": "work", "line": "is the key warmer than the dome, by how much"}
+{"set": "3", "kind": "two", "want": "work", "line": "what drives the scatter seed, could you also bump it by one"}
+{"set": "3", "kind": "two", "want": "work", "line": "which material is on the floor, which on the lamp"}
+{"set": "3", "kind": "two", "want": "work", "line": "full picture of the render settings and the light settings please"}
+{"set": "3", "kind": "two", "want": "work", "line": "where does the desk height come from, whats downstream of it"}
+{"set": "3", "kind": "two", "want": "work", "line": "cache status, render status"}
+{"set": "3", "kind": "two", "want": "work", "line": "what does this depend on and what depends on this"}
+{"set": "3", "kind": "two", "want": "work", "line": "the samples, are they enough for that soft key, and where are they set"}
+{"set": "3", "kind": "two", "want": "work", "line": "are we framing with the 35 or the 50, rendering 2k or 4k"}
+{"set": "3", "kind": "two", "want": "work", "line": "what happens to the desk if i zero the amplitude, and if i double it"}
+{"set": "3", "kind": "two", "want": "work", "line": "is cloth_cache up to date and does the render even use it"}
+{"set": "3", "kind": "two", "want": "work", "line": "where do i set the frame range and whats the current one"}
+{"set": "3", "kind": "two", "want": "work", "line": "fill looks dead even though i cranked it, how come, and what else lights that side"}
+{"set": "3", "kind": "two", "want": "work", "line": "how near is the camera to the floor at its lowest, also how high is the desk"}
+{"set": "3", "kind": "two", "want": "work", "line": "point colour source and point size source"}
+{"set": "3", "kind": "two", "want": "work", "line": "tell me what oak_mtl is assigned to, along with its roughness"}
+{"set": "3", "kind": "two", "want": "work", "line": "render camera, resolution, engine, in one go"}
+{"set": "3", "kind": "two", "want": "work", "line": "is that key intensity coming from somewhere else or typed in, and should it be that hot"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats the dome colour or is it just the temperature doing the tint"}
+{"set": "3", "kind": "two", "want": "work", "line": "which frame is the render on and how many are left, plus where are the finished ones"}
+{"set": "3", "kind": "two", "want": "work", "line": "what changes if i touch CTRL, and who touches CTRL"}
+{"set": "3", "kind": "two", "want": "work", "line": "did my edit to noise1 take, what is the amplitude now"}
+{"set": "3", "kind": "two", "want": "work", "line": "samples on the usd render, does it match what rendersettings says"}
+{"set": "3", "kind": "two", "want": "work", "line": "who sets the lamp's roughness, is it the material or something upstream"}
+{"set": "3", "kind": "two", "want": "work", "line": "key softness vs rim softness which is higher"}
+{"set": "3", "kind": "two", "want": "work", "line": "where does tint get its colour and why is the desk not showing it"}
+{"set": "3", "kind": "two", "want": "work", "line": "is anything out of date, and is anything still cooking"}
+{"set": "3", "kind": "two", "want": "work", "line": "aperture, is it animated, what value"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats on the stage right now and which camera is active"}
+{"set": "3", "kind": "two", "want": "work", "line": "can i delete assignmaterial1, what breaks, and whats it assigning"}
+{"set": "3", "kind": "two", "want": "work", "line": "how bright is the rim, how blue is the rim"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats the frame range, and do the caches cover all of it"}
+{"set": "3", "kind": "two", "want": "work", "line": "exposure on every light and the temperatures too"}
+{"set": "3", "kind": "two", "want": "work", "line": "walk me through where N comes from and if the scatter respects it"}
+{"set": "3", "kind": "two", "want": "work", "line": "i changed the engine and renders look identical, why is that, also what engine are we on"}
+{"set": "3", "kind": "two", "want": "work", "line": "selected node, what is it, is it safe to bypass"}
+{"set": "3", "kind": "two", "want": "work", "line": "resolution please, and also the aspect"}
+{"set": "3", "kind": "two", "want": "work", "line": "does the camera pass through the lamp anywhere, when"}
+{"set": "3", "kind": "two", "want": "work", "line": "desk material and floor material and whether either is metal"}
+{"set": "3", "kind": "two", "want": "work", "line": "rim intensity or exposure, which one is doing the work, what are they both set to"}
+{"set": "3", "kind": "two", "want": "work", "line": "what picture comes out of this, at which size"}
+{"set": "3", "kind": "two", "want": "work", "line": "whats upstream of OUT, anything unused hanging around"}
+{"set": "3", "kind": "two", "want": "work", "line": "where is the softness for the dome, does it even have an effect"}
+{"set": "3", "kind": "two", "want": "work", "line": "how far along is smoke, how far along is cloth"}
+{"set": "3", "kind": "two", "want": "work", "line": "does scatter1 borrow the CTRL seed or keep its own? numbers for both"}
+{"set": "3", "kind": "two", "want": "work", "line": "where is aperture set, and what about focal length"}
+{"set": "3", "kind": "two", "want": "work", "line": "did cloth bake fully and is it what the desk is using"}
+{"set": "3", "kind": "two", "want": "work", "line": "what renders if i hit go now: range, camera"}
+{"set": "3", "kind": "two", "want": "work", "line": "tint colour now, and what would a warmer one affect"}
+{"set": "3", "kind": "two", "want": "work", "line": "the lamp, is it brass_mtl, and how shiny is that"}
+{"set": "3", "kind": "two", "want": "work", "line": "why no shadow from the rim, is softness too high or is it something else"}
+{"set": "3", "kind": "two", "want": "work", "line": "sample count and engine before i submit"}
+{"set": "3", "kind": "two", "want": "work", "line": "who reads count and who reads seed on scatter1"}
+{"set": "3", "kind": "one", "want": "trace", "line": "what sets the desk colour?"}
+{"set": "3", "kind": "one", "want": "trace", "line": "whos driving the count on scatter1"}
+{"set": "3", "kind": "one", "want": "trace", "line": "the key exposure, is that typed in or coming from somewhere"}
+{"set": "3", "kind": "one", "want": "trace", "line": "trace Cd back for me"}
+{"set": "3", "kind": "one", "want": "trace", "line": "where is N being created"}
+{"set": "3", "kind": "one", "want": "trace", "line": "the lamp is picking up a brass material from somewhere, from where"}
+{"set": "3", "kind": "one", "want": "trace", "line": "how did the desk end up this tall"}
+{"set": "3", "kind": "one", "want": "trace", "line": "source of the scatter seed pls"}
+{"set": "3", "kind": "one", "want": "trace", "line": "desk roughness, whats the origin"}
+{"set": "3", "kind": "one", "want": "trace", "line": "follow the noise1 amplitude value up to whatever controls it"}
+{"set": "3", "kind": "one", "want": "trace", "line": "something is setting element size, what"}
+{"set": "3", "kind": "one", "want": "trace", "line": "could you find where the focal length of shotcam gets its value?"}
+{"set": "3", "kind": "one", "want": "trace", "line": "origin of the point colour on geo OUT"}
+{"set": "3", "kind": "one", "want": "trace", "line": "what gives the points their size"}
+{"set": "3", "kind": "one", "want": "trace", "line": "does the fill temperature come from a reference or was it just keyed by hand"}
+{"set": "3", "kind": "one", "want": "trace", "line": "hey, where's that 4k resolution being set from"}
+{"set": "3", "kind": "one", "want": "trace", "line": "the dome is blue and i didnt do that. who did"}
+{"set": "3", "kind": "one", "want": "trace", "line": "which thing decides what camera usdrender1 looks through"}
+{"set": "3", "kind": "one", "want": "trace", "line": "samples per pixel: who decides that number"}
+{"set": "3", "kind": "one", "want": "trace", "line": "rim color, set where"}
+{"set": "3", "kind": "one", "want": "trace", "line": "im looking at tint and wondering what feeds its color"}
+{"set": "3", "kind": "one", "want": "trace", "line": "where does the oak material assignment on the desk originate"}
+{"set": "3", "kind": "one", "want": "trace", "line": "upstream of the density on scatter1 there's something, what is it"}
+{"set": "3", "kind": "one", "want": "trace", "line": "who authored the focus distance value on the stage"}
+{"set": "3", "kind": "one", "want": "trace", "line": "key light softness. source?"}
+{"set": "3", "kind": "one", "want": "trace", "line": "walk back the pscale for me, start to finish"}
+{"set": "3", "kind": "one", "want": "trace", "line": "the frame range on usdrender1 keeps saying 1001-1048, where does it get that"}
+{"set": "3", "kind": "one", "want": "trace", "line": "what is brass_mtl's base color wired to"}
+{"set": "3", "kind": "one", "want": "why", "line": "turned the key up two stops, render looks exactly the same"}
+{"set": "3", "kind": "one", "want": "why", "line": "why does noise1 have no effect on the desk"}
+{"set": "3", "kind": "one", "want": "why", "line": "the tint node is in there but the desk is still grey"}
+{"set": "3", "kind": "one", "want": "why", "line": "dialled height on CTRL and the desk hasnt budged"}
+{"set": "3", "kind": "one", "want": "why", "line": "how come the rim isnt showing"}
+{"set": "3", "kind": "one", "want": "why", "line": "new roughness on oak_mtl, zero difference"}
+{"set": "3", "kind": "one", "want": "why", "line": "assignmaterial1 is right there and the lamp still renders default, whats the reason?"}
+{"set": "3", "kind": "one", "want": "why", "line": "my count change got ignored"}
+{"set": "3", "kind": "one", "want": "why", "line": "why is nothing happening when i drag density"}
+{"set": "3", "kind": "one", "want": "why", "line": "swapped the dome temperature and the picture didnt care"}
+{"set": "3", "kind": "one", "want": "why", "line": "mask is painted yet the scatter goes everywhere"}
+{"set": "3", "kind": "one", "want": "why", "line": "the brass metalness edit did diddly squat"}
+{"set": "3", "kind": "one", "want": "why", "line": "i added a noise and i see no noise"}
+{"set": "3", "kind": "one", "want": "why", "line": "any idea why the fill makes no difference to the shot"}
+{"set": "3", "kind": "one", "want": "why", "line": "set focus distance, depth of field never changed"}
+{"set": "3", "kind": "one", "want": "why", "line": "changed resolution and the output came out the old size"}
+{"set": "3", "kind": "one", "want": "why", "line": "pscale is set but the points look identical in size??"}
+{"set": "3", "kind": "one", "want": "why", "line": "whats stopping the new base color showing up"}
+{"set": "3", "kind": "one", "want": "why", "line": "moved softness all the way, shadows are just as crisp"}
+{"set": "3", "kind": "one", "want": "why", "line": "the seed slider seems to be decorative"}
+{"set": "3", "kind": "one", "want": "why", "line": "upped samples to 512 and its as noisy as before"}
+{"set": "3", "kind": "one", "want": "why", "line": "why is scatter1 not doing anything"}
+{"set": "3", "kind": "one", "want": "why", "line": "edited amplitude. nada."}
+{"set": "3", "kind": "one", "want": "why", "line": "the engine switch had no result, explain"}
+{"set": "3", "kind": "one", "want": "why", "line": "i keyed a new aperture and the background is still tack sharp"}
+{"set": "3", "kind": "one", "want": "why", "line": "color on tint is red now but nothing downstream turned red"}
+{"set": "3", "kind": "one", "want": "why", "line": "the frame range change didnt take"}
+{"set": "3", "kind": "one", "want": "why", "line": "can you tell me why my edit on rim exposure isnt visible"}
+{"set": "3", "kind": "one", "want": "why", "line": "exposure on the dome went to -10 and the room is still lit the same from it"}
+{"set": "3", "kind": "one", "want": "reach", "line": "what depends on the height slider?"}
+{"set": "3", "kind": "one", "want": "reach", "line": "if i touch CTRL seed, what else changes"}
+{"set": "3", "kind": "one", "want": "reach", "line": "who uses the mask"}
+{"set": "3", "kind": "one", "want": "reach", "line": "what would removing tint affect"}
+{"set": "3", "kind": "one", "want": "reach", "line": "anything hanging off scatter1?"}
+{"set": "3", "kind": "one", "want": "reach", "line": "list everything that reads pscale"}
+{"set": "3", "kind": "one", "want": "reach", "line": "which objects end up wearing oak_mtl"}
+{"set": "3", "kind": "one", "want": "reach", "line": "i want to mute the dome, whats going to feel it"}
+{"set": "3", "kind": "one", "want": "reach", "line": "is geo OUT feeding anything else"}
+{"set": "3", "kind": "one", "want": "reach", "line": "how much stuff moves when density moves"}
+{"set": "3", "kind": "one", "want": "reach", "line": "before i rename CTRL, who's referencing it"}
+{"set": "3", "kind": "one", "want": "reach", "line": "whats downstream of smoke_cache"}
+{"set": "3", "kind": "one", "want": "reach", "line": "changing the key exposure, does that ripple anywhere"}
+{"set": "3", "kind": "one", "want": "reach", "line": "which things look at shotcam"}
+{"set": "3", "kind": "one", "want": "reach", "line": "who cares about the Cd attribute"}
+{"set": "3", "kind": "one", "want": "reach", "line": "im gonna bypass assignmaterial1, what gets affected"}
+{"set": "3", "kind": "one", "want": "reach", "line": "the element size slider, what does it touch"}
+{"set": "3", "kind": "one", "want": "reach", "line": "would tweaking brass_mtl change more than the lamp"}
+{"set": "3", "kind": "one", "want": "reach", "line": "does anything depend on N?"}
+{"set": "3", "kind": "one", "want": "reach", "line": "consequences of zeroing scatter1 count, as in which nodes feel it"}
+{"set": "3", "kind": "one", "want": "reach", "line": "rendersettings1: who relies on it"}
+{"set": "3", "kind": "one", "want": "reach", "line": "show me what cloth_cache is supplying"}
+{"set": "3", "kind": "one", "want": "reach", "line": "if the focus distance changes is anything else tied to it"}
+{"set": "3", "kind": "one", "want": "reach", "line": "wondering what follows the key intensity around"}
+{"set": "3", "kind": "one", "want": "reach", "line": "whats connected to the amplitude value on noise1"}
+{"set": "3", "kind": "one", "want": "reach", "line": "could deleting floor knock anything over"}
+{"set": "3", "kind": "one", "want": "reach", "line": "which nodes will recook if i nudge the height"}
+{"set": "3", "kind": "one", "want": "reach", "line": "what inherits the colour from the desk tint"}
+{"set": "3", "kind": "one", "want": "reach", "line": "tell me the dependents of usdrender1"}
+{"set": "3", "kind": "one", "want": "cache", "line": "is the smoke cache up to date"}
+{"set": "3", "kind": "one", "want": "cache", "line": "how far has cloth_cache got?"}
+{"set": "3", "kind": "one", "want": "cache", "line": "cloth cache, stale or fine"}
+{"set": "3", "kind": "one", "want": "cache", "line": "did smoke_cache bake all its frames"}
+{"set": "3", "kind": "one", "want": "cache", "line": "are the sim caches still good after this mornings changes"}
+{"set": "3", "kind": "one", "want": "cache", "line": "smoke_cache: last frame written?"}
+{"set": "3", "kind": "one", "want": "cache", "line": "do i need to recache the cloth"}
+{"set": "3", "kind": "one", "want": "cache", "line": "smoke_cache current?"}
+{"set": "3", "kind": "one", "want": "render_status", "line": "render done?"}
+{"set": "3", "kind": "one", "want": "render_status", "line": "what frame are we on with the render"}
+{"set": "3", "kind": "one", "want": "render_status", "line": "how much of the sequence has rendered so far"}
+{"set": "3", "kind": "one", "want": "render_status", "line": "any idea if the overnight render finished"}
+{"set": "3", "kind": "one", "want": "render_status", "line": "progress on usdrender1 please"}
+{"set": "3", "kind": "one", "want": "render_status", "line": "is it still rendering or has it stopped"}
+{"set": "3", "kind": "one", "want": "camera_path", "line": "how close does shotcam come to the lamp"}
+{"set": "3", "kind": "one", "want": "camera_path", "line": "whats the camera path like, does it brush the desk"}
+{"set": "3", "kind": "one", "want": "camera_path", "line": "does the camera ever dip below the floor"}
+{"set": "3", "kind": "one", "want": "camera_path", "line": "nearest the lens gets to any object across the move?"}
+{"set": "3", "kind": "one", "want": "report", "line": "what have we got in here overall"}
+{"set": "3", "kind": "one", "want": "report", "line": "scene summary pls"}
+{"set": "3", "kind": "one", "want": "report", "line": "can i get a report on this file before i hand it over"}
+{"set": "3", "kind": "one", "want": "report", "line": "catch me up on everything thats in the scene"}
+{"set": "3", "kind": "one", "want": "selected", "line": "whats this"}
+{"set": "3", "kind": "one", "want": "selected", "line": "what is this node i've got highlighted?"}
+{"set": "3", "kind": "one", "want": "selected", "line": "tell me about the selected one"}
+{"set": "3", "kind": "one", "want": "selected", "line": "this thing, what does it do"}
+{"set": "3", "kind": "one", "want": "selected", "line": "identify my current selection"}
+{"set": "4", "kind": "said", "want": "work", "line": "nothing to do on the key, it earned its 5.2"}
+{"set": "4", "kind": "said", "want": "work", "line": "sup walked past, pointed at the rim, said yes. so thats that"}
+{"set": "4", "kind": "said", "want": "work", "line": "honestly the dome at 0.25 is the best its looked all week"}
+{"set": "4", "kind": "said", "want": "work", "line": "shotcam has an 85 on it for compression, very much on purpose"}
+{"set": "4", "kind": "said", "want": "work", "line": "our delivery spec says 3840x1600"}
+{"set": "4", "kind": "said", "want": "work", "line": "CTRL belongs to me, the sliders in there are the only ones anim should ever grab"}
+{"set": "4", "kind": "said", "want": "work", "line": "the desk tint being that muddy green is the period look"}
+{"set": "4", "kind": "said", "want": "work", "line": "when the lamp switches on in shot 3 the fill stays put regardless"}
+{"set": "4", "kind": "said", "want": "work", "line": "consider oak_mtl frozen"}
+{"set": "4", "kind": "said", "want": "work", "line": "i spoke with comp, they want the frames numbered from 1001 and that is what they're getting"}
+{"set": "4", "kind": "said", "want": "work", "line": "roughness of 0.2 on the brass gives the glint we were after"}
+{"set": "4", "kind": "said", "want": "work", "line": "do not, under any circumstances, reseed the scatter"}
+{"set": "4", "kind": "said", "want": "work", "line": "smoke looks great, cache is the keeper"}
+{"set": "4", "kind": "said", "want": "work", "line": "everything on the floor is how i intend it"}
+{"set": "4", "kind": "said", "want": "work", "line": "the aperture was opened up a third and im satisfied"}
+{"set": "4", "kind": "said", "want": "work", "line": "warm key, neutral fill, cool rim. standard three point and it's staying"}
+{"set": "4", "kind": "said", "want": "work", "line": "density lives at 1.4 now"}
+{"set": "4", "kind": "said", "want": "work", "line": "one thing to know about noise1: its subtle because the desk is supposed to be new furniture"}
+{"set": "4", "kind": "said", "want": "work", "line": "assignmaterial1 handles both props in one place which is why its there"}
+{"set": "4", "kind": "said", "want": "work", "line": "heads up, the engine for this job is cpu because the card is busy with sims"}
+{"set": "4", "kind": "said", "want": "work", "line": "were not touching softness again after that last session"}
+{"set": "4", "kind": "said", "want": "work", "line": "yeah the 96 samples are enough for a previs"}
+{"set": "4", "kind": "said", "want": "work", "line": "the director wants the lens long, always has"}
+{"set": "4", "kind": "said", "want": "work", "line": "rim temperature = window light, thats what its imitating"}
+{"set": "4", "kind": "said", "want": "work", "line": "i nailed the focus distance on the lamp switch, so it remains there"}
+{"set": "4", "kind": "said", "want": "work", "line": "the scatter is the sawdust"}
+{"set": "4", "kind": "said", "want": "work", "line": "good news, the intensity values got approved as a set"}
+{"set": "4", "kind": "said", "want": "work", "line": "OUT, being the final node, is the one to reference"}
+{"set": "4", "kind": "said", "want": "work", "line": "pscale stays uniform on the desk bits"}
+{"set": "4", "kind": "said", "want": "work", "line": "let the dome be dim, the night is the point"}
+{"set": "4", "kind": "said", "want": "work", "line": "for anyone picking this up tomorrow: height is final, seed is not my concern, it works"}
+{"set": "4", "kind": "said", "want": "work", "line": "the fill at exposure 1 is non negotiable"}
+{"set": "4", "kind": "said", "want": "work", "line": "brass_mtl was copied from the library and is meant to stay vanilla"}
+{"set": "4", "kind": "said", "want": "work", "line": "i measured the real desk and the slider now matches"}
+{"set": "4", "kind": "said", "want": "work", "line": "the producer is fine with half res for the client wip"}
+{"set": "4", "kind": "said", "want": "work", "line": "yellow key. yes, really"}
+{"set": "4", "kind": "said", "want": "work", "line": "my preference is to hold the frame range as is until the edit locks"}
+{"set": "4", "kind": "said", "want": "work", "line": "the cloth on this take drapes the way they wanted"}
+{"set": "4", "kind": "said", "want": "work", "line": "colour temp on the dome is warm because we're indoors, not a mistake"}
+{"set": "4", "kind": "said", "want": "work", "line": "shotcam is the only camera anyone should render through"}
+{"set": "4", "kind": "said", "want": "work", "line": "i intentionally set metalness to 0.1 on the oak for a hint of varnish"}
+{"set": "4", "kind": "said", "want": "work", "line": "the count of 250 keeps the viewport usable and looks no different in the final"}
+{"set": "4", "kind": "said", "want": "work", "line": "lamp stays where it is"}
+{"set": "4", "kind": "said", "want": "work", "line": "that exposure on rim? leave it, it reads beautifully on the small monitor and the big one"}
+{"set": "4", "kind": "said", "want": "work", "line": "xpu from here on out"}
+{"set": "4", "kind": "said", "want": "work", "line": "usdrender1 is our one output node"}
+{"set": "4", "kind": "said", "want": "work", "line": "the mask keeps the drawer fronts clean, by design"}
+{"set": "4", "kind": "said", "want": "work", "line": "amplitude 0.05 has been agreed"}
+{"set": "4", "kind": "said", "want": "work", "line": "theres no reason to revisit the lamp material"}
+{"set": "4", "kind": "said", "want": "work", "line": "key at 3 stops over fill is the ratio the dp asked for"}
+{"set": "4", "kind": "said", "want": "work", "line": "im calling the desk done"}
+{"set": "4", "kind": "said", "want": "work", "line": "random seed 101 forever, its tradition on this team"}
+{"set": "4", "kind": "said", "want": "work", "line": "the tint is applied late on purpose so lookdev can override it"}
+{"set": "4", "kind": "said", "want": "work", "line": "were rendering straight to exr, no changes there"}
+{"set": "4", "kind": "said", "want": "work", "line": "intensity 0.8 on the fill, same as the reference plate"}
+{"set": "4", "kind": "said", "want": "work", "line": "the floor roughness thing got resolved yesterday, all fine now"}
+{"set": "4", "kind": "said", "want": "work", "line": "focal length 28, because the room is small and we want to feel that"}
+{"set": "4", "kind": "said", "want": "work", "line": "in the night version everything dims except the rim, which holds"}
+{"set": "4", "kind": "said", "want": "work", "line": "smoke_cache was signed off by the fx sup"}
+{"set": "4", "kind": "said", "want": "work", "line": "leave CTRL alone while i get coffee"}
+{"set": "4", "kind": "said", "want": "work", "line": "the sampling is deliberately low on this wip pass"}
+{"set": "4", "kind": "said", "want": "work", "line": "brass, not gold. the colour as it is now is brass"}
+{"set": "4", "kind": "said", "want": "work", "line": "the rim is hitting only the lamp edge, exactly what i was going for"}
+{"set": "4", "kind": "said", "want": "work", "line": "dome exposure is the one number i will defend with my life"}
+{"set": "4", "kind": "said", "want": "work", "line": "oh btw the f stop is meant to be 1.4"}
+{"set": "4", "kind": "said", "want": "work", "line": "all three lights are approved, ship it"}
+{"set": "4", "kind": "said", "want": "work", "line": "the desk sits on the floor at zero and thats correct"}
+{"set": "4", "kind": "said", "want": "work", "line": "as per notes, no depth of field changes"}
+{"set": "4", "kind": "said", "want": "work", "line": "noise is good"}
+{"set": "4", "kind": "said", "want": "work", "line": "we'll keep the scatter clumpy because tidy desks look fake"}
+{"set": "4", "kind": "said", "want": "work", "line": "the 1096 end frame includes handles, so its long intentionally"}
+{"set": "4", "kind": "said", "want": "work", "line": "the softer fill was requested by the client and they signed it"}
+{"set": "4", "kind": "said", "want": "work", "line": "hero material is the oak, everything else supports it"}
+{"set": "4", "kind": "said", "want": "work", "line": "im done fiddling with element size, 2 it is"}
+{"set": "4", "kind": "said", "want": "work", "line": "saturation aside, that colour on the rim is what we promised"}
+{"set": "4", "kind": "said", "want": "work", "line": "for reference the key is motivated by the desk lamp practical"}
+{"set": "4", "kind": "said", "want": "work", "line": "render settings are as the pipeline template ships them, and should remain so"}
+{"set": "4", "kind": "said", "want": "work", "line": "happy where the camera ends its move"}
+{"set": "4", "kind": "said", "want": "work", "line": "the pscale multiplier stays at 1 across every variant"}
+{"set": "4", "kind": "said", "want": "work", "line": "no more exposure tweaks today"}
+{"set": "4", "kind": "said", "want": "work", "line": "dome is for reflections, key is for shape, thats the split"}
+{"set": "4", "kind": "said", "want": "work", "line": "lamp brass, desk oak, floor whatever it already has"}
+{"set": "4", "kind": "said", "want": "work", "line": "tested a 24mm and hated it, we're back where we belong"}
+{"set": "4", "kind": "said", "want": "work", "line": "the Cd on the points is just leftover, harmless, leave it"}
+{"set": "4", "kind": "said", "want": "work", "line": "rim intensity tripled for the trailer version and that is the intended trailer look"}
+{"set": "4", "kind": "said", "want": "work", "line": "last weeks look is this weeks look on the dome"}
+{"set": "4", "kind": "said", "want": "work", "line": "i gave shotcam a slightly long lens so the desk feels heavy"}
+{"set": "4", "kind": "said", "want": "work", "line": "for what its worth the seed currently on CTRL is the approved one"}
+{"set": "4", "kind": "said", "want": "work", "line": "the key has been at that angle since blocking and its earned it"}
+{"set": "4", "kind": "said", "want": "work", "line": "oak_mtl came from the asset team and we use it untouched"}
+{"set": "4", "kind": "said", "want": "work", "line": "when we cut to the closeup the fill remains at the wide shot value"}
+{"set": "4", "kind": "said", "want": "work", "line": "a little grain at this sample level is fine, its stylistic"}
+{"set": "4", "kind": "said", "want": "work", "line": "lamp metalness full, roughness low, job done"}
+{"set": "4", "kind": "said", "want": "work", "line": "engineering say karma xpu for all jobs, so be it"}
+{"set": "4", "kind": "said", "want": "work", "line": "the scatter lives under desk because it travels with the desk"}
+{"set": "4", "kind": "said", "want": "work", "line": "im signing off the rim"}
+{"set": "4", "kind": "said", "want": "work", "line": "resolution 1920 wide, thats the broadcast master"}
+{"set": "4", "kind": "said", "want": "work", "line": "noise1 does the worn edge. thats all"}
+{"set": "4", "kind": "said", "want": "work", "line": "for the night shot the key drops and i have no quarrel with that"}
+{"set": "4", "kind": "said", "want": "work", "line": "the density number came from the director in person"}
+{"set": "4", "kind": "said", "want": "work", "line": "our convention is that OUT never gets edited directly"}
+{"set": "4", "kind": "said", "want": "work", "line": "cloth is baked and good, moving on"}
+{"set": "4", "kind": "said", "want": "work", "line": "dont let anyone talk you into a brighter dome"}
+{"set": "4", "kind": "said", "want": "work", "line": "the colour on tint is picked from the concept painting"}
+{"set": "4", "kind": "said", "want": "work", "line": "fill softness high on purpose so it casts basically no shadow"}
+{"set": "4", "kind": "said", "want": "work", "line": "the camera height was eyeballed and then approved, so eyeballed it stays"}
+{"set": "4", "kind": "said", "want": "work", "line": "i like the floor matte"}
+{"set": "4", "kind": "said", "want": "work", "line": "rim: 7500K. locked in the lighting bible"}
+{"set": "4", "kind": "said", "want": "work", "line": "that 1001 start is studio convention"}
+{"set": "4", "kind": "said", "want": "work", "line": "ok so the smoke sim is finalised"}
+{"set": "4", "kind": "said", "want": "work", "line": "the count is lower on this variant intentionally"}
+{"set": "4", "kind": "said", "want": "work", "line": "brass colour matches the photo of the real lamp, spot on"}
+{"set": "4", "kind": "said", "want": "work", "line": "the key should never go above 6, and it sits at 5.5 comfortably"}
+{"set": "4", "kind": "said", "want": "work", "line": "aperture stays where the dp put it even if the background gets mushy"}
+{"set": "4", "kind": "said", "want": "work", "line": "not changing the output path, downstream scripts depend on the spelling"}
+{"set": "4", "kind": "said", "want": "work", "line": "the desk seed is 3 because three is what tested best"}
+{"set": "4", "kind": "said", "want": "work", "line": "mask covers the top surface only and thats the intention"}
+{"set": "4", "kind": "said", "want": "work", "line": "everyone agreed the lamp size is good"}
+{"set": "4", "kind": "said", "want": "work", "line": "on reflection the softness was right the first time and ive put it back"}
+{"set": "4", "kind": "said", "want": "work", "line": "grey floor forever"}
+{"set": "4", "kind": "two", "want": "work", "line": "key and fill, what exposure are they each on"}
+{"set": "4", "kind": "two", "want": "work", "line": "who sets the camera focal length and is it keyed"}
+{"set": "4", "kind": "two", "want": "work", "line": "resolution, frame range. read them to me"}
+{"set": "4", "kind": "two", "want": "work", "line": "im about to farm this. which camera, which engine, which output?"}
+{"set": "4", "kind": "two", "want": "work", "line": "where does density come from and is 0.8 too dense"}
+{"set": "4", "kind": "two", "want": "work", "line": "rim: colour and softness"}
+{"set": "4", "kind": "two", "want": "work", "line": "is the desk tint the thing affecting Cd, or is Cd coming from elsewhere and tint overwritten"}
+{"set": "4", "kind": "two", "want": "work", "line": "report on the lights only, and are any of them redundant"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats the shotcam path look like and does it ever get too close to the desk for that aperture"}
+{"set": "4", "kind": "two", "want": "work", "line": "smoke and cloth caches, both current?"}
+{"set": "4", "kind": "two", "want": "work", "line": "tell me the oak base color then push it a bit redder"}
+{"set": "4", "kind": "two", "want": "work", "line": "how many samples, and is that why its grainy"}
+{"set": "4", "kind": "two", "want": "work", "line": "what reads height, what reads density"}
+{"set": "4", "kind": "two", "want": "work", "line": "seed on scatter1 changed with no result, is it even wired to anything, and what value does it have"}
+{"set": "4", "kind": "two", "want": "work", "line": "where is the output picture going plus what frames"}
+{"set": "4", "kind": "two", "want": "work", "line": "does the lamp use brass and is brass also on the desk somewhere"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats selected and why does it have no effect"}
+{"set": "4", "kind": "two", "want": "work", "line": "dome temp as well as dome softness pls"}
+{"set": "4", "kind": "two", "want": "work", "line": "how long left on the render, also remind me the resolution its running at"}
+{"set": "4", "kind": "two", "want": "work", "line": "which of the lights contributes most, and where is that one's exposure set"}
+{"set": "4", "kind": "two", "want": "work", "line": "pscale: source, range"}
+{"set": "4", "kind": "two", "want": "work", "line": "the render is through which camera? with what aperture?"}
+{"set": "4", "kind": "two", "want": "work", "line": "if i swap oak for brass on the desk what else is affected, and would it look silly"}
+{"set": "4", "kind": "two", "want": "work", "line": "trace the rim temperature and the fill temperature"}
+{"set": "4", "kind": "two", "want": "work", "line": "is the cache out of date because i moved CTRL, and if so how far did it get before"}
+{"set": "4", "kind": "two", "want": "work", "line": "scatter1 count now vs what the render will actually see"}
+{"set": "4", "kind": "two", "want": "work", "line": "exposure on rendersettings or on the lights, which one is making it dark, and whats the key at"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats noise1 doing, whats tint doing"}
+{"set": "4", "kind": "two", "want": "work", "line": "could you check the frame range matches the cloth cache"}
+{"set": "4", "kind": "two", "want": "work", "line": "are samples set on rendersettings1 or on usdrender1, and how high"}
+{"set": "4", "kind": "two", "want": "work", "line": "floor roughness and floor colour?"}
+{"set": "4", "kind": "two", "want": "work", "line": "who drives the lamp's metalness along with its roughness"}
+{"set": "4", "kind": "two", "want": "work", "line": "engine set to what, and does it matter for the softness"}
+{"set": "4", "kind": "two", "want": "work", "line": "where's the key aimed from and how hot is it"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats depending on geo OUT and whats OUT depending on"}
+{"set": "4", "kind": "two", "want": "work", "line": "sum up the scene and then suggest a fix for the flat shadows"}
+{"set": "4", "kind": "two", "want": "work", "line": "is rim even on, and what intensity"}
+{"set": "4", "kind": "two", "want": "work", "line": "focus distance: location and value"}
+{"set": "4", "kind": "two", "want": "work", "line": "did the render finish, did all frames write out"}
+{"set": "4", "kind": "two", "want": "work", "line": "camera in rendersettings, camera in usdrender, same one?"}
+{"set": "4", "kind": "two", "want": "work", "line": "i edited brass_mtl and the lamp didnt change, is it assigned at all, and by which node"}
+{"set": "4", "kind": "two", "want": "work", "line": "the mask, what makes it, what consumes it"}
+{"set": "4", "kind": "two", "want": "work", "line": "final res and final samples for the delivery sheet"}
+{"set": "4", "kind": "two", "want": "work", "line": "material on the desk plus who assigns it"}
+{"set": "4", "kind": "two", "want": "work", "line": "how blue is the dome and why does it look orange"}
+{"set": "4", "kind": "two", "want": "work", "line": "value of height, source of height"}
+{"set": "4", "kind": "two", "want": "work", "line": "is element size linked to amplitude in any way, and what are they"}
+{"set": "4", "kind": "two", "want": "work", "line": "what will happen to the cache if i change the seed, and is it fresh right now"}
+{"set": "4", "kind": "two", "want": "work", "line": "fill intensity, fill exposure, and while youre there the rim too"}
+{"set": "4", "kind": "two", "want": "work", "line": "rendering 1001 to what, at what size, into which folder"}
+{"set": "4", "kind": "two", "want": "work", "line": "which lights cast soft shadows, which hard"}
+{"set": "4", "kind": "two", "want": "work", "line": "selected thing: name, and who relies on it"}
+{"set": "4", "kind": "two", "want": "work", "line": "can you get the focal length and also tell me if the camera crosses the desk"}
+{"set": "4", "kind": "two", "want": "work", "line": "does tint change the render or only the viewport, and whats its colour"}
+{"set": "4", "kind": "two", "want": "work", "line": "why is the oak so dark, is it the base color or the key being weak"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats the pixel samples value, should i double it"}
+{"set": "4", "kind": "two", "want": "work", "line": "camera, lights, materials. whats the render going to use"}
+{"set": "4", "kind": "two", "want": "work", "line": "lamp material roughness and whether the fill catches it"}
+{"set": "4", "kind": "two", "want": "work", "line": "where is the dome intensity set and can you halve it"}
+{"set": "4", "kind": "two", "want": "work", "line": "how far did the sim get and how far did the render get"}
+{"set": "4", "kind": "two", "want": "work", "line": "who uses pscale or Cd downstream"}
+{"set": "4", "kind": "two", "want": "work", "line": "is shotcam animated, and whats its aperture across the shot"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats the frame count, whats the fps"}
+{"set": "4", "kind": "two", "want": "work", "line": "any idea what sets the amplitude, or what it feeds"}
+{"set": "4", "kind": "two", "want": "work", "line": "rim or key, which has the higher temperature and by how many kelvin"}
+{"set": "4", "kind": "two", "want": "work", "line": "a breakdown of render settings, with a note on anything that seems wasteful"}
+{"set": "4", "kind": "two", "want": "work", "line": "brass_mtl base color and also where its used"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats this and can i get rid of it"}
+{"set": "4", "kind": "two", "want": "work", "line": "where does the count come from, and where does the seed come from"}
+{"set": "4", "kind": "two", "want": "work", "line": "did changing resolution do anything, what does usdrender1 think it is"}
+{"set": "4", "kind": "two", "want": "work", "line": "softbox question: what softness on key, what softness on fill, are they equal"}
+{"set": "4", "kind": "two", "want": "work", "line": "upstream of the tint, is there anything, and downstream of it"}
+{"set": "4", "kind": "two", "want": "work", "line": "engine check and camera check please"}
+{"set": "4", "kind": "two", "want": "work", "line": "my height edit isnt showing, what is height currently set to and who listens to it"}
+{"set": "4", "kind": "two", "want": "work", "line": "when the render's done where do the frames land"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats the roughness on everything that has a material"}
+{"set": "4", "kind": "two", "want": "work", "line": "dome on or off in the render, and at what exposure"}
+{"set": "4", "kind": "two", "want": "work", "line": "what made N, and do the scatter copies use it for orientation"}
+{"set": "4", "kind": "two", "want": "work", "line": "list the lights plus the current exposure of each, then which id turn down first"}
+{"set": "4", "kind": "two", "want": "work", "line": "cloth cache: finished? matching the current sliders?"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats driving focus distance and is it actually on the lamp"}
+{"set": "4", "kind": "two", "want": "work", "line": "output path, also is there anything already in it"}
+{"set": "4", "kind": "two", "want": "work", "line": "frame range please, and is the camera animated over all of it"}
+{"set": "4", "kind": "two", "want": "work", "line": "is the desk colour from oak_mtl or from tint and which wins at render"}
+{"set": "4", "kind": "two", "want": "work", "line": "rendersettings1 camera and resolution, confirm both"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats the key casting, and would raising its softness change the render time"}
+{"set": "4", "kind": "two", "want": "work", "line": "element size — where is it set, what is it set to"}
+{"set": "4", "kind": "two", "want": "work", "line": "who else reads CTRL density and does raising it slow the scatter down"}
+{"set": "4", "kind": "two", "want": "work", "line": "rim exposure now, and was it different in the shared settings"}
+{"set": "4", "kind": "two", "want": "work", "line": "are the lamp and desk on separate materials, and are either of those materials unused elsewhere"}
+{"set": "4", "kind": "two", "want": "work", "line": "any stale caches, any broken inputs"}
+{"set": "4", "kind": "two", "want": "work", "line": "when would the render finish and can i change the dome while it runs"}
+{"set": "4", "kind": "two", "want": "work", "line": "traces for height and seed please"}
+{"set": "4", "kind": "two", "want": "work", "line": "what picture name, what format"}
+{"set": "4", "kind": "two", "want": "work", "line": "whats on usdrender1 for the camera and for the range"}
+{"set": "4", "kind": "two", "want": "work", "line": "is noise1 bypassed, and what would it move if it werent"}
+{"set": "4", "kind": "two", "want": "work", "line": "key colour or key temperature, which is actually in use and what are the numbers"}
+{"set": "4", "kind": "two", "want": "work", "line": "is anything driving the softness, and what number is it showing"}
+{"set": "4", "kind": "two", "want": "work", "line": "how big are the points and what colour"}
+{"set": "4", "kind": "two", "want": "work", "line": "name the render camera and the end frame"}
+{"set": "4", "kind": "one", "want": "trace", "line": "the fill's exposure, where is that being set"}
+{"set": "4", "kind": "one", "want": "trace", "line": "quick one, which node is responsible for the colour the tint ends up giving geo OUT"}
+{"set": "4", "kind": "one", "want": "trace", "line": "whats the upstream of the desk height number"}
+{"set": "4", "kind": "one", "want": "trace", "line": "pscale seems to be coming from somewhere weird, find the source"}
+{"set": "4", "kind": "one", "want": "trace", "line": "can you track down what defines the focal length"}
+{"set": "4", "kind": "one", "want": "trace", "line": "who put that mask on the points"}
+{"set": "4", "kind": "one", "want": "trace", "line": "amplitude on noise1, is that referenced from somewhere"}
+{"set": "4", "kind": "one", "want": "trace", "line": "the oak base color, does it come from the material itself or an override"}
+{"set": "4", "kind": "one", "want": "trace", "line": "which layer or node gives the dome its intensity"}
+{"set": "4", "kind": "one", "want": "trace", "line": "1200 samples?? set by what"}
+{"set": "4", "kind": "one", "want": "trace", "line": "scatter1's count: origin story please"}
+{"set": "4", "kind": "one", "want": "trace", "line": "i need to know what determines the key's colour temperature"}
+{"set": "4", "kind": "one", "want": "trace", "line": "output picture path, generated by what"}
+{"set": "4", "kind": "one", "want": "trace", "line": "help me find where the engine gets chosen"}
+{"set": "4", "kind": "one", "want": "trace", "line": "whats feeding N on OUT"}
+{"set": "4", "kind": "one", "want": "trace", "line": "the brass roughness, sourced from where exactly"}
+{"set": "4", "kind": "one", "want": "trace", "line": "hunting for the thing that sets rim intensity"}
+{"set": "4", "kind": "one", "want": "trace", "line": "is the seed on scatter1 coming off CTRL or is it local"}
+{"set": "4", "kind": "one", "want": "trace", "line": "this aperture number has a parent somewhere, show me"}
+{"set": "4", "kind": "one", "want": "trace", "line": "what node creates the Cd on the points?"}
+{"set": "4", "kind": "one", "want": "trace", "line": "chase the lamp's colour back to its source for me"}
+{"set": "4", "kind": "one", "want": "trace", "line": "the softness on the dome, from what"}
+{"set": "4", "kind": "one", "want": "trace", "line": "how is resolution ending up square, where is it defined"}
+{"set": "4", "kind": "one", "want": "trace", "line": "scale per point: which operator hands it out"}
+{"set": "4", "kind": "one", "want": "trace", "line": "something upstream overrides the fill colour. which?"}
+{"set": "4", "kind": "one", "want": "trace", "line": "who is setting the render camera on rendersettings1"}
+{"set": "4", "kind": "one", "want": "trace", "line": "point me to where the density value originates"}
+{"set": "4", "kind": "one", "want": "trace", "line": "the focus distance, what writes it"}
+{"set": "4", "kind": "one", "want": "trace", "line": "what gives brass_mtl its metalness"}
+{"set": "4", "kind": "one", "want": "trace", "line": "frame range source?"}
+{"set": "4", "kind": "one", "want": "why", "line": "the key is rotated round the other side and the shadows never followed"}
+{"set": "4", "kind": "one", "want": "why", "line": "element size: three different numbers, zilch"}
+{"set": "4", "kind": "one", "want": "why", "line": "gave the floor a new material and it looks untouched"}
+{"set": "4", "kind": "one", "want": "why", "line": "i cranked scatter1 to 5000, still looks like a few hundred"}
+{"set": "4", "kind": "one", "want": "why", "line": "how is it that the dome colour makes no visible difference"}
+{"set": "4", "kind": "one", "want": "why", "line": "the lamp ignores my brass edits"}
+{"set": "4", "kind": "one", "want": "why", "line": "tint set to bright pink, desk remains brown"}
+{"set": "4", "kind": "one", "want": "why", "line": "why dont i see the mask doing anything"}
+{"set": "4", "kind": "one", "want": "why", "line": "shotcam focal length went from 35 to 85, the framing is identical"}
+{"set": "4", "kind": "one", "want": "why", "line": "CTRL seed at 1, 2, 99, identical layout every time"}
+{"set": "4", "kind": "one", "want": "why", "line": "new sample number yet the image is identical to before, whats going on"}
+{"set": "4", "kind": "one", "want": "why", "line": "rim colour changed to red. no red anywhere."}
+{"set": "4", "kind": "one", "want": "why", "line": "is there a reason oak roughness has no effect"}
+{"set": "4", "kind": "one", "want": "why", "line": "put a value in for pscale and the dots stayed the same"}
+{"set": "4", "kind": "one", "want": "why", "line": "my amplitude tweak is invisible"}
+{"set": "4", "kind": "one", "want": "why", "line": "the fill is at exposure 8 and it still isnt blowing out"}
+{"set": "4", "kind": "one", "want": "why", "line": "typed a new output path, it still writes to the old place"}
+{"set": "4", "kind": "one", "want": "why", "line": "the noise node sits there doing absolutely nothing"}
+{"set": "4", "kind": "one", "want": "why", "line": "why didnt the desk get taller"}
+{"set": "4", "kind": "one", "want": "why", "line": "i turned on the key softness and the edge stayed razor sharp"}
+{"set": "4", "kind": "one", "want": "why", "line": "assigned oak to the floor, floor didnt change"}
+{"set": "4", "kind": "one", "want": "why", "line": "aperture change, zero effect on the blur"}
+{"set": "4", "kind": "one", "want": "why", "line": "cant work out why density has no influence"}
+{"set": "4", "kind": "one", "want": "why", "line": "the dome light is in the scene but contributes nothing"}
+{"set": "4", "kind": "one", "want": "why", "line": "frame range says 1001-1200 and only one frame came out, how so"}
+{"set": "4", "kind": "one", "want": "why", "line": "changed the colour temperature, the light stayed the exact same white"}
+{"set": "4", "kind": "one", "want": "why", "line": "rim intensity edit seems to have been swallowed"}
+{"set": "4", "kind": "one", "want": "why", "line": "explain to me why the count slider is dead"}
+{"set": "4", "kind": "one", "want": "why", "line": "the camera assignment i made isnt what renders"}
+{"set": "4", "kind": "one", "want": "why", "line": "tweaked brass base color, shrug, same as before"}
+{"set": "4", "kind": "one", "want": "reach", "line": "what breaks if tint goes away"}
+{"set": "4", "kind": "one", "want": "reach", "line": "who is listening to the CTRL height"}
+{"set": "4", "kind": "one", "want": "reach", "line": "if i kill scatter1 what goes with it"}
+{"set": "4", "kind": "one", "want": "reach", "line": "is the key exposure referenced anywhere else"}
+{"set": "4", "kind": "one", "want": "reach", "line": "brass_mtl as of now: which prims carry it"}
+{"set": "4", "kind": "one", "want": "reach", "line": "what would a new seed reshuffle"}
+{"set": "4", "kind": "one", "want": "reach", "line": "give me everything downstream from noise1"}
+{"set": "4", "kind": "one", "want": "reach", "line": "the mask, once its made, has any reader?"}
+{"set": "4", "kind": "one", "want": "reach", "line": "editing oak_mtl affects which geometry"}
+{"set": "4", "kind": "one", "want": "reach", "line": "im tempted to change pscale, whats going to react"}
+{"set": "4", "kind": "one", "want": "reach", "line": "which lights or cameras follow that focus value"}
+{"set": "4", "kind": "one", "want": "reach", "line": "whats the knock on effect of raising the count"}
+{"set": "4", "kind": "one", "want": "reach", "line": "can i safely disconnect geo OUT, who needs it"}
+{"set": "4", "kind": "one", "want": "reach", "line": "who else is pointed at rendersettings1"}
+{"set": "4", "kind": "one", "want": "reach", "line": "total footprint of CTRL across the scene, whats wired to it"}
+{"set": "4", "kind": "one", "want": "reach", "line": "the lamp object, is anything constrained to it or reading from it"}
+{"set": "4", "kind": "one", "want": "reach", "line": "removing assignmaterial1 would strip materials from what"}
+{"set": "4", "kind": "one", "want": "reach", "line": "does the dome intensity get reused by another light"}
+{"set": "4", "kind": "one", "want": "reach", "line": "where does element size end up"}
+{"set": "4", "kind": "one", "want": "reach", "line": "whats relying on N downstream"}
+{"set": "4", "kind": "one", "want": "reach", "line": "changing shotcam, which render nodes notice"}
+{"set": "4", "kind": "one", "want": "reach", "line": "how far does a tweak to the desk height ripple"}
+{"set": "4", "kind": "one", "want": "reach", "line": "what touches the smoke_cache output"}
+{"set": "4", "kind": "one", "want": "reach", "line": "if the floor gets renamed, whats affected"}
+{"set": "4", "kind": "one", "want": "reach", "line": "i want to nuke noise1, dependencies?"}
+{"set": "4", "kind": "one", "want": "reach", "line": "which nodes dirty when i move the density slider"}
+{"set": "4", "kind": "one", "want": "reach", "line": "anyone referencing the rim temperature"}
+{"set": "4", "kind": "one", "want": "reach", "line": "what takes its input from scatter1"}
+{"set": "4", "kind": "one", "want": "reach", "line": "amplitude changes, what changes with it"}
+{"set": "4", "kind": "one", "want": "reach", "line": "everything that uses Cd, list it"}
+{"set": "4", "kind": "one", "want": "cache", "line": "has the smoke sim gone stale"}
+{"set": "4", "kind": "one", "want": "cache", "line": "whats cached so far on the cloth"}
+{"set": "4", "kind": "one", "want": "cache", "line": "is cloth_cache complete"}
+{"set": "4", "kind": "one", "want": "cache", "line": "smoke cache, how many frames are on it"}
+{"set": "4", "kind": "one", "want": "cache", "line": "did my upstream edit invalidate the cloth cache"}
+{"set": "4", "kind": "one", "want": "cache", "line": "are both caches fresh"}
+{"set": "4", "kind": "one", "want": "cache", "line": "where is smoke_cache up to"}
+{"set": "4", "kind": "one", "want": "cache", "line": "can i trust whats in cloth_cache or is it old"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "hows the render coming along"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "which frames have rendered"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "still waiting on the render, what percentage"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "did the render get to the end"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "is frame 1050 rendered yet"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "where has the render got to"}
+{"set": "4", "kind": "one", "want": "render_status", "line": "eta on the render?"}
+{"set": "4", "kind": "one", "want": "camera_path", "line": "does shotcam clip anything on its move"}
+{"set": "4", "kind": "one", "want": "camera_path", "line": "trace out the camera's route through the shot for me"}
+{"set": "4", "kind": "one", "want": "camera_path", "line": "whats the tightest gap between the camera and the desk"}
+{"set": "4", "kind": "one", "want": "camera_path", "line": "how near the lamp does the lens pass"}
+{"set": "4", "kind": "one", "want": "camera_path", "line": "where does the camera travel over the sequence"}
+{"set": "4", "kind": "one", "want": "report", "line": "overview of this hip pls"}
+{"set": "4", "kind": "one", "want": "report", "line": "i just opened this, summarise it"}
+{"set": "4", "kind": "one", "want": "report", "line": "whats in the scene"}
+{"set": "4", "kind": "one", "want": "report", "line": "quick status of the whole setup"}
+{"set": "4", "kind": "one", "want": "report", "line": "brief me on this file"}
+{"set": "4", "kind": "one", "want": "selected", "line": "what am i on right now"}
+{"set": "4", "kind": "one", "want": "selected", "line": "explain the node i have selected"}
+{"set": "4", "kind": "one", "want": "selected", "line": "whats the selected thing"}
+{"set": "4", "kind": "one", "want": "selected", "line": "what kind of node is this one"}
+{"set": "4", "kind": "one", "want": "selected", "line": "this is?"}
