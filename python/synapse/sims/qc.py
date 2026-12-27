@@ -135,6 +135,28 @@ def check_not_stuck(before: Sequence[Sequence[float]], after: Sequence[Sequence[
     return _check("not_stuck", moved > eps, f"max displacement={moved:.4g} eps={eps:.3g}")
 
 
+def check_spreads_both_ways(before: Sequence[Sequence[float]], after: Sequence[Sequence[float]],
+                            up: int = 1, share: float = 0.25, eps: float = 1e-4) -> Check:
+    """Fails when points move sideways along one level axis and not along the other.
+
+    For a source and ground that are the same along both level axes, such as a cube over
+    a flat slab. ``check_not_stuck`` can't see this: falling alone is movement. Compares
+    the distance that 95 percent of the points stay under; the shorter one must be at
+    least ``share`` of the longer one.
+    """
+    if len(before) != len(after) or not before:
+        return _check("spreads_both_ways", False,
+                      f"needs the same points on both frames: {len(before)} and {len(after)}")
+    far = {}
+    for axis in (a for a in range(3) if a != up):
+        moved = sorted(abs(p1[axis] - p0[axis]) for p0, p1 in zip(before, after))
+        far["xyz"[axis]] = moved[int(0.95 * (len(moved) - 1))]
+    low, high = min(far.values()), max(far.values())
+    ok = math.isfinite(high) and high > eps and low >= share * high
+    return _check("spreads_both_ways", ok, "moved sideways: " + ", ".join(
+        f"{k}={v:.4g}" for k, v in far.items()) + f" (shorter must be >= {share:g} of longer)")
+
+
 def check_within_budget(elapsed_s: float, budget_s: float) -> Check:
     return _check("time_budget", elapsed_s <= budget_s,
                   f"elapsed={elapsed_s:.2f}s budget={budget_s:.0f}s")

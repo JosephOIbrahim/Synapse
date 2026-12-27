@@ -233,6 +233,10 @@ class NodeHandlerMixin:
 
                 capture.made(new_node, "create_node", hou)
 
+            from ..sims import mpm_device
+            device = mpm_device.note_for([new_node], hou)
+            if device:
+                result["simulation_warning"] = device
             result.update(wiring.not_in_view(new_node))
             # TRUST-2: the receipt names the group above; it never opens one.
             result.update(undo_receipt("synapse_node_create"))

@@ -357,7 +357,8 @@ EXPECTED_PARMS: Dict[str, Tuple[str, ...]] = {
                   "e", "eexp", "initialvelocity"),
     "mpmcollider": ("type", "response", "voxelsizeoverride", "voxelsize", "friction"),
     "mpmsolver": ("groundactive", "groundpos", "substeprange", "exportv", "exportid",
-                  "exportpscale", "exportjp", "exportsubstepcount", "deterministic"),
+                  "exportpscale", "exportjp", "exportsubstepcount", "deterministic",
+                  "kerneloptions"),
     "filecache": ("filemethod", "basedir", "basename", "enableversion", "version",
                   "timedependent", "trange", "cachesim", "initsim", "f", "filetype",
                   "missingframe", "mkpath", "loadfromdisk", "hardenbasename",
@@ -374,6 +375,11 @@ EXPECTED_PARMS: Dict[str, Tuple[str, ...]] = {
     "waitforall": (),
     "null": (),
 }
+
+# Kernel Options for every MPM solver a recipe makes: a single space, so no option at all. Its
+# default on the processor, -cl-opt-disable, leaves all grains standing still along Z
+# (22.0.508). Without options processor and graphics card agree. An empty text does the same.
+MPM_KERNEL_OPTIONS = " "
 
 # Point attributes the QC requires on every MPM recipe (solver Output toggles we set on).
 MPM_REQUIRED_POINT_ATTRIBS = ("P", "v", "id")
@@ -393,6 +399,7 @@ def _mpm_core(parent, rec: _Recorder, *, name: str, particlesep: float,
              "mpmcontainer.no_input_uses_size_center)")
     solver = create(parent, "mpmsolver", f"{name}_solver", rec, "solver", hou_module)
     set_parm(solver, "substeprange", [1, int(substep_max)], rec.parms)
+    set_parm(solver, "kerneloptions", MPM_KERNEL_OPTIONS, rec.parms)
     for toggle in ("exportv", "exportid", "exportpscale", "exportjp", "exportsubstepcount",
                    "deterministic"):
         set_parm(solver, toggle, 1, rec.parms)

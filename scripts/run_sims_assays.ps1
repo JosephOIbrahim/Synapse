@@ -6,8 +6,8 @@
 .DESCRIPTION
   Never starts the Houdini GUI: only the given hython runs.
   Never touches the user's prefs: HOUDINI_USER_PREF_DIR points at a temp folder.
-  Never asks for a GPU: HOUDINI_OCL_DEVICETYPE=CPU (and HOUDINI_USE_HFS_OCL=1 for the
-  CPU OpenCL driver that ships with Houdini). Both variables are UNVERIFIED against the
+  Asks for the processor unless -Device GPU is given: HOUDINI_OCL_DEVICETYPE (and
+  HOUDINI_USE_HFS_OCL=1 for the CPU OpenCL driver that ships with Houdini). Both variables are UNVERIFIED against the
   local H22 help; the cook assay records the device the session actually reports (before
   and after the cooks) and fails the MPM cook items if it is not a CPU. MPM runs on
   OpenCL: if this machine has no CPU OpenCL device, pass -AllowNonCpu to let it use the
@@ -48,7 +48,8 @@
   smart_cache_hip_growth_<build>.json.
 
 .PARAMETER Device
-  With -SmartCacheOnly: CPU (default) or GPU OpenCL. GPU needs the card free.
+  CPU (default) or GPU OpenCL. GPU needs the card free. The sand and soft-body cooks have
+  to pass on both.
 
 .PARAMETER CompareWith
   With -SmartCacheOnly: the other device's live samples file, to compare against.
@@ -175,7 +176,7 @@ $HTemp = Join-Path $Root "htemp"
 New-Item -ItemType Directory -Force -Path $Work, $HTemp | Out-Null
 
 $EnvSet = [ordered]@{
-    HOUDINI_OCL_DEVICETYPE  = $(if ($SmartCacheOnly) { $Device } else { "CPU" })  # recorded in the receipt
+    HOUDINI_OCL_DEVICETYPE  = $Device        # recorded in the receipt
     HOUDINI_USE_HFS_OCL     = "1"            # UNVERIFIED: Houdini's bundled CPU OpenCL
     HOUDINI_USER_PREF_DIR   = $Prefs         # throwaway prefs, never the user's
     HOUDINI_TEMP_DIR        = $HTemp
@@ -244,13 +245,13 @@ try {
             "--out", $ProbeOut) `
             $ProbeTimeoutSeconds "probe"
 
-        Write-Host "== cook (CPU OpenCL, temp `$HIP) =="
+        Write-Host "== cook ($Device OpenCL, temp `$HIP) =="
         $cookArgs = @($Cook, "--run-root", $Root, "--tmp", $Work, "--out", $CookOut,
             "--frames", "$Frames", "--wedge-frames", "$WedgeFrames", "--wedge-values", $WedgeValues,
             "--budget", "$BudgetSeconds", "--cache-timeout", "$CacheTimeoutSeconds",
             "--run-id", $RunId)
         if ($KeepTemp) { $cookArgs += "--keep-temp" }
-        if ($AllowNonCpu) { $cookArgs += "--allow-non-cpu" }
+        if ($AllowNonCpu -or $Device -eq "GPU") { $cookArgs += "--allow-non-cpu" }
         $codes.cook = Invoke-Hython $cookArgs $CookTimeoutSeconds "cook"
     }
 }

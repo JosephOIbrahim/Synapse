@@ -1790,6 +1790,11 @@ class SolarisGraphMixin:
                                    "; ".join("%s: %s" % (p, m) for p, m in fatal)))
                         badge_report["checked"] = True
 
+                    from ..sims import mpm_device
+                    device = mpm_device.note_for([id_to_hou[entry["id"]] for entry in nodes_created], hou)
+                    if device:
+                        warnings.append(device)
+
                     # Later layout/display/cook callbacks can change a wire.
                     # Build the success receipt from the final observed sockets,
                     # while a failure still follows the existing undo boundary.

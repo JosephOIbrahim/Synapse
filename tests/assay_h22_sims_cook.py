@@ -16,7 +16,8 @@ Runs in a real hython (never plain python). In order:
 4. ``mpm_sand_pile`` and ``mpm_jello_drop``: build in a disposable container, cook frame by
    frame from the start frame (<= 24 frames), run ``synapse.sims.qc`` every frame
    (point count, NaN in P/v, bounds, floor, max speed, attributes), then a stuck-sim
-   check first -> last frame. Wall time is recorded against a per-recipe budget.
+   check first -> last frame, and a check that the grains moved along X and Z alike, on
+   the processor and on a graphics card (``-Device GPU``). Wall time is recorded against a per-recipe budget.
 5. ``cache_sim_versioned`` on the sand sim, written through ``synapse.sims.cache_control``
    (the one write path): ``start`` without a yes must ask and write nothing; ``start``
    with ``confirmed=True`` (this assay is the artist-run test, so it gives the artist's
@@ -83,6 +84,13 @@ from synapse.sims import receipt as RC  # noqa: E402
 SCHEMA = "sims_h22_cook_assay/v1"
 MAX_FRAMES = 24
 SUPPORTED_BUILD = "22.0.508"
+# How alike the grains must move along X and Z: the shorter way as a share of the longer.
+# Both limits are read from the graphics card in 22.0.508, not from the processor. Five sand
+# piles gave 0.97 to 0.99. A soft body wobbles and hardly moves sideways, so four drops gave
+# 0.31 to 0.60, 0.53 for the one cooked here; its limit sits just under the lowest.
+# With Houdini's own Kernel Options the processor gives 0 for all nine.
+SPREAD = {"mpm_sand_pile": 0.8, "mpm_jello_drop": 0.3}
+
 ENV_KEYS = ("HOUDINI_OCL_DEVICETYPE", "HOUDINI_USE_HFS_OCL", "HOUDINI_USER_PREF_DIR",
             "HOUDINI_TEMP_DIR")
 
@@ -156,7 +164,7 @@ def _node_errors(*nodes):
     return errs
 
 
-def _cook_frames(out_node, solver_path, limits, frames, budget):
+def _cook_frames(out_node, solver_path, limits, frames, budget, spread):
     """Cook ``out_node`` frame by frame; QC each frame. Returns (ok, detail)."""
     solver = hou.node(solver_path)
     per_frame, first_p, last_p, last_sample = [], None, None, None
@@ -186,6 +194,7 @@ def _cook_frames(out_node, solver_path, limits, frames, budget):
             break
     elapsed = time.perf_counter() - t_start
     tail = [Q.check_not_stuck(first_p or [], last_p or [], limits.get("stuck_eps", 1e-6)),
+            Q.check_spreads_both_ways(first_p or [], last_p or [], share=spread),
             Q.check_within_budget(elapsed, budget),
             {"check": "all_frames_cooked", "ok": len(per_frame) == len(frames),
              "detail": f"{len(per_frame)}/{len(frames)} frames"}]
@@ -234,10 +243,11 @@ def _run_all(a, work, env_report, run_root, checkpoint=None):
             return items           # never cook with $HIP outside the temp folder
 
         # --- 2: runner environment ---
-        it = new("runner environment: HOUDINI_OCL_DEVICETYPE=CPU and a temp "
-                 "HOUDINI_USER_PREF_DIR were set before hython started")
+        it = new("runner environment: HOUDINI_OCL_DEVICETYPE (CPU, or GPU with --allow-non-cpu) and "
+                 "a temp HOUDINI_USER_PREF_DIR were set before hython started")
         pref = os.environ.get("HOUDINI_USER_PREF_DIR") or ""
-        env_ok = (os.environ.get("HOUDINI_OCL_DEVICETYPE", "").upper() == "CPU"
+        env_ok = (os.environ.get("HOUDINI_OCL_DEVICETYPE", "").upper()
+                  in (("CPU", "GPU") if a.allow_non_cpu else ("CPU",))
                   and bool(pref) and RC.is_under(pref.replace("__HVER__", ""), run_root))
         (it.passed if env_ok else it.failed)(env_report)
         if not env_ok:
@@ -298,7 +308,7 @@ def _run_all(a, work, env_report, run_root, checkpoint=None):
                 continue
             try:
                 ok, detail = _cook_frames(hou.node(res["sim_node"]), res["nodes"]["solver"],
-                                          res["qc"], frames, a.budget)
+                                          res["qc"], frames, a.budget, SPREAD[recipe_name])
                 detail["opencl_device"] = device_log["before"]
                 (it.passed if ok else it.failed)(detail)
             except Exception:

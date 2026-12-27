@@ -155,6 +155,7 @@ class Plan:
         self.kept = 0                           # files already there that this run keeps
         self.bytes: Optional[int] = None
         self.bytes_basis = ""
+        self.device_note = ""                   # set when the simulation comes out wrong on this device
 
     def files(self) -> Stamp:
         """The cache files on disk now, at this plan's target."""

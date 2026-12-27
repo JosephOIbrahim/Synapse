@@ -72,12 +72,14 @@ powershell -ExecutionPolicy Bypass -File scripts\run_sims_assays.ps1 -OutDir har
 ```
 
 - Default hython: `C:\Program Files\Side Effects Software\Houdini 22.0.508\bin\hython.exe`. Other builds are refused.
-- Sets `HOUDINI_OCL_DEVICETYPE=CPU` and temp prefs for its own process only.
+- Sets `HOUDINI_OCL_DEVICETYPE=CPU` and temp prefs for its own process only. `-Device GPU` cooks on the graphics card.
 - Runs the probe (read-only), then the cook assay. Writes two receipts. Deletes its temp folder unless `-KeepTemp`.
 
-**MPM is OpenCL.** The cook receipt records the device before and after the cooks.
+**MPM is OpenCL.** On the processor the MPM Solver's own Kernel Options keep every grain from moving along Z (22.0.508). The recipes leave the options blank, and the cook checks that grains move along X and Z alike. `mpm_device.py` tells the artist about other solvers.
+
+The cook receipt records the device before and after the cooks.
 - Not a CPU → the MPM cook items **fail** with the reason (never a silent skip).
-- No CPU OpenCL on the machine → re-run with `-AllowNonCpu` to use the graphics card. Free the GPU first.
+- No CPU OpenCL on the machine → re-run with `-Device GPU` to use the graphics card. Free the GPU first.
 
 ---
 

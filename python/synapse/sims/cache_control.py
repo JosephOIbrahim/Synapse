@@ -39,6 +39,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from . import cache_job as J
+from . import mpm_device
 from ..touched import capture
 from . import smart_cache as S
 
@@ -130,7 +131,8 @@ def _describe(p: J.Plan) -> str:
         old = f"This can replace {p.overwrites} cache {files} already there."
     else:
         old = "No existing files are replaced."
-    return f"It writes {what} to {p.shown_folder}. {size} {old}"
+    device = f" {p.device_note}" if p.device_note else ""
+    return f"It writes {what} to {p.shown_folder}. {size} {old}{device}"
 
 
 def _question(p: J.Plan) -> Dict[str, Any]:
@@ -466,6 +468,7 @@ def _plan(node, hou) -> J.Plan:
     170 MB, which can defeat the disk check.
     """
     p = J.plan(node, hou)
+    p.device_note = mpm_device.note_above(node, hou)
     if p.bytes_basis != "the last cache":
         return p
     try:
@@ -603,6 +606,7 @@ def precook(node_path: str, confirmed: bool = False, *, frames: int = PRECOOK_FR
             return _reply("needs_yes", f"Pre-cook {p.node_path}? It writes frames {p.frames[0]} "
                                        f"to {p.frames[-1]} to {p.shown_folder} and measures each "
                                        f"one's time and size.{old} The files stay there. "
+                                       f"{p.device_note + ' ' if p.device_note else ''}"
                                        f"Start it?", **_facts(p))
         return _begin(node, p, hou, kind="precook", full_frames=full)
     except J.CacheRefusal as exc:

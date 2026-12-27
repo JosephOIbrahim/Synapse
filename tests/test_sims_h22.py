@@ -444,6 +444,7 @@ def test_mpm_sand_pile_builds_against_h22_catalogue(fh):
     assert src.parm("materialtype").evalAsString() == "sandy"
     assert src.parm("emissiontype").evalAsString() == "once"
     assert solver.parm("groundactive").eval() == 0
+    assert solver.parm("kerneloptions").eval() == R.MPM_KERNEL_OPTIONS == " "
     assert solver.parmTuple("substeprange").parms[1].eval() == 200
     assert res["sim_node"].endswith("/OUT_sand_pile")
     assert res["qc"]["required_point_attribs"] == ["P", "v", "id"]
@@ -459,6 +460,7 @@ def test_mpm_jello_drop_builds_against_h22_catalogue(fh):
     assert src.parm("eexp").evalAsString() == "4"
     solver = h.registry[res["nodes"]["solver"]]
     assert solver.parm("groundactive").eval() == 1
+    assert solver.parm("kerneloptions").eval() == " "
     assert "collider" not in res["nodes"]
     _parm_names_ok(res)
 
