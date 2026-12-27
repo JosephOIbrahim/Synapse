@@ -13,7 +13,9 @@ Degrades gracefully:
 
 import json
 import logging
+import math
 import os
+import re
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +54,81 @@ DENSE_MATCH_FLOOR = 0.5
 # build the process is actually running on, and to stamp the agent_hint - so the
 # hint reports the corpus's OWN build, never a hardcoded literal.
 EXPECTED_HOUDINI_VERSION: Optional[str] = None
+
+
+# How much of a reference page a topic answer carries. Every character costs a local
+# model reading time, and the compact reply is cut at 1,500 characters in all.
+PART_LEAST = 500
+PART_MOST = 700
+ANSWER_ROOM = 1250          # the topic's own text and the part of the page together
+_ENDINGS = re.compile(r"(?:ings?|iest|ier|ness|ers?|est|ed|es|s|ly|y|e)$")
+
+
+# Words of almost any request. "make" in a heading says nothing about which section fits.
+_FILLER = frozenset("make made making give want need set add use more less much very too look looks into".split())
+
+
+def _stems(text: str) -> set:
+    """Words cut to their beginnings, so "stiffer" meets "stiffness" and "pinned" meets "pinning"."""
+    out = set()
+    for word in re.findall(r"[a-z][a-z0-9]+", text.lower()):
+        stem = _ENDINGS.sub("", word)
+        stem = stem if len(stem) > 2 else word
+        out.add(stem[:-1] if len(stem) > 3 and stem[-1] == stem[-2] else stem)
+    return out
+
+
+def _sections(page: str) -> List[Tuple[str, str]]:
+    """(heading, text with its heading) for each ## or ### part. A # line inside a code block is no heading."""
+    parts: List[List[str]] = []
+    fenced = False
+    for line in page.split("\n"):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        if not fenced and re.match(r"#{2,3} ", line):
+            parts.append([line])
+        elif parts:
+            parts[-1].append(line)
+    return [(p[0].lstrip("# "), "\n".join(p).strip()) for p in parts
+            if p[0].lstrip("# ").strip().lower() != "triggers"]
+
+
+def _best_section(page: str, query_words: set) -> Tuple[float, str]:
+    """(how well it fits, text) of the section that fits the request best; (0, "") when none does.
+
+    A word counts for more the fewer sections it appears in, and three times as much in a heading. One
+    word somewhere in the text is no fit: that needs a word in a heading, or two in the text.
+    """
+    sections = _sections(page)
+    wanted = _stems(" ".join(w for w in query_words if w not in _FILLER))
+    seen = [(_stems(heading), _stems(text)) for heading, text in sections]
+    weight = {w: math.log((1 + len(seen)) / (1 + sum(w in text for _, text in seen))) for w in wanted}
+    best, score = "", 0.0
+    for (_, text), (in_heading, in_text) in zip(sections, seen):
+        told = {w for w in wanted & in_text if weight[w] > 0}
+        points = sum(weight[w] * (3 if w in in_heading else 1) for w in told)
+        if points > score and (told & in_heading or len(told) > 1):
+            best, score = text, points
+    return score, best
+
+
+def _page_part(page: str, query_words: set, room: int) -> str:
+    """The section of a page that fits the request, or else the page's opening, in ``room`` characters."""
+    best = _best_section(page, query_words)[1]
+    if not best:
+        sections = _sections(page)
+        title = page.split("\n", 1)[0]
+        best = "\n".join([title, *(text for _, text in sections)]) if sections else page
+    return _cut(best, room)
+
+
+def _cut(text: str, room: int) -> str:
+    """At most ``room`` characters, ending on a whole line where there is one, with a code block closed."""
+    if len(text) <= room:
+        return text
+    kept = text[:room - 4]
+    kept = kept[:kept.rfind("\n")] if "\n" in kept else kept
+    return kept + "\n```" if kept.count("```") % 2 else kept
 
 
 @dataclass
@@ -564,7 +641,7 @@ class KnowledgeIndex:
         if not ref_dir.exists():
             return
 
-        for md_file in ref_dir.glob("*.md"):
+        for md_file in sorted(ref_dir.glob("*.md")):
             try:
                 content = md_file.read_text(encoding="utf-8")
                 self._reference_files[md_file.stem] = content
@@ -690,7 +767,7 @@ class KnowledgeIndex:
         # Each match contributes 1.0 (count) + IDF bonus (rare keywords score higher)
         # Count remains the primary signal; IDF disambiguates equal-count ties
         topic_scores: Dict[str, float] = {}
-        for word in query_words:
+        for word in sorted(query_words):
             matching_topics = self._keyword_to_topics.get(word, [])
             idf = self._keyword_idf.get(word, 0.0)
             for topic in matching_topics:
@@ -699,9 +776,12 @@ class KnowledgeIndex:
         if not topic_scores:
             return None
 
-        # Best topic by overlap count
-        best_topic = max(topic_scores, key=lambda k: topic_scores[k])
-        best_score = topic_scores[best_topic]
+        # Best topic by overlap count. On a tie the page with the better section wins, then the name:
+        # a set's order changes with every start of Houdini, and the answer must not.
+        best_score = max(topic_scores.values())
+        tied = sorted(t for t, score in topic_scores.items() if best_score - score < 1e-9)
+        best_topic = tied[0] if len(tied) == 1 else max(
+            tied, key=lambda t: _best_section(self._page_of(t), query_words)[0])
 
         # Require at least 1 keyword match; confidence scales with overlap
         if best_score < 1:
@@ -721,9 +801,10 @@ class KnowledgeIndex:
             # Enrich with reference file content if topic maps to one
             ref_key = topic_data.get("reference_file", best_topic)
             if ref_key in self._reference_files:
-                # Include first section (up to 500 chars)
-                ref_content = self._reference_files[ref_key][:500]
-                answer_parts.append(f"\n---\nReference:\n{ref_content}")
+                room = ANSWER_ROOM - sum(len(p) + 1 for p in answer_parts)
+                part = _page_part(self._reference_files[ref_key], query_words,
+                                  max(PART_LEAST, min(PART_MOST, room)))
+                answer_parts.append(f"\n---\nReference:\n{part}")
 
         answer = "\n".join(answer_parts) if answer_parts else f"Topic: {best_topic}"
 
@@ -752,6 +833,11 @@ class KnowledgeIndex:
             reference_file=ref_file,
         )
 
+    def _page_of(self, topic: str) -> str:
+        data = self._semantic_index.get(topic)
+        name = data.get("reference_file", topic) if isinstance(data, dict) else topic
+        return self._reference_files.get(name, "")
+
     def _match_reference_sections(
         self, query_lower: str, query_words: set
     ) -> Optional[KnowledgeLookupResult]:
@@ -763,7 +849,7 @@ class KnowledgeIndex:
         candidates: Dict[tuple, int] = {}  # (file_stem, line_idx) -> overlap count
         candidate_lines: Dict[tuple, list] = {}  # (file_stem, line_idx) -> lines ref
 
-        for word in query_words:
+        for word in sorted(query_words):
             for file_stem, line_idx, lines in self._section_index.get(word, []):
                 key = (file_stem, line_idx)
                 candidates[key] = candidates.get(key, 0) + 1

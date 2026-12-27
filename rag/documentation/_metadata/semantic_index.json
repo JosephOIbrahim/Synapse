@@ -375,7 +375,7 @@
     "summary": "Houdini Crowd simulation: agent setup, crowd source, DOP solver, states/triggers/transitions, terrain following, agent variations, and rendering."
   },
   "flip_simulation": {
-    "description": "FLIP fluids use the flipsolver SOP. Chain: source geometry -> fluidsource -> flipsolver -> particlefluidsurface (meshing). Key parms: 'particlesep' (particle separation, 0.1 preview / 0.03-0.05 final), 'gridscale' (2.0 default), 'viscosity' (0=water, 50+=honey), 'surfacetension'. Velocity transfer: FLIP (splashy), PIC (smooth), blend (picflip=0.05 for best results). Enable 'narrowband' for open-surface sims (5-10x faster). VDB collisions preferred. Whitewater: flipsolver -> whitewatersource -> whitewatersolver for spray/foam/bubbles.",
+    "description": "SOP FLIP water: flipcontainer -> flipboundary (source) -> flipcollide -> flipsolver -> particlefluidsurface. Outputs 1,2,3 wire straight to inputs 1,2,3; source or collider shape goes in input 4. Set particlesep on the container. Viscosity and surface tension are on the container (viscosity, default_viscosity, dosurfacetension). Waterline: dowaterline. Whitewater: whitewatersource -> whitewatersolver, streams straight across. Cache with filecache; import with sopimport.",
     "keywords": [
       "flip",
       "fluid",
@@ -885,7 +885,7 @@
     "summary": "MaterialX shader creation in Solaris MaterialLibrary"
   },
   "ocean_fx": {
-    "description": "Ocean system: oceanspectrum (wave frequency data) -> oceanevaluate (displaced geometry). For interaction: add oceanflat -> flipsolver for FLIP tank blended with spectral ocean. Key spectrum parms: speed (wind m/s), direction, spread, chop (wave peakiness), gridsize, depth. Stack 2-3 spectrums for realism (swell + chop + ripples). Whitewater: flipsolver -> whitewatersource -> whitewatersolver for spray/foam/bubbles. Emission from cusp (wave crests), velocity, acceleration. Ocean shader: IOR 1.33, very low roughness, deep blue-green absorption color.",
+    "description": "Ocean waves: oceanspectrum -> oceanevaluate input 2; geometry to deform in input 1. Merge several spectra for layers. Spectrum parms: windspeed, gridsize, chopscale, res, winddir. FLIP ocean: flipcontainer outputs 1-3 -> flipsolver inputs 1-3, oceanevaluate with surface and vel volumes -> solver input 4, waterline off; mesh with particlefluidsurface. Foam without a sim: oceanfoam. Solaris render: houdinioceanprocedural with spectrumfile.",
     "keywords": [
       "ocean",
       "water",
@@ -950,7 +950,7 @@
     "summary": "PXR_PLUGINPATH_NAME, Houdini packages, plugin discovery mechanism, and path priority"
   },
   "pyro_simulation": {
-    "description": "Modern Houdini pyro uses SOP-level pyrosolver. Chain: source geometry -> scatter (5000+ points) -> attribwrangle (set density=1, temperature=2, flame=1, v=upward velocity, pscale=0.05) -> volumerasterizeattributes (set 'attributes' parm to 'density temperature flame') -> pyrosolver. Key solver parms: 'divsize' (voxel size, 0.05 for detail), 'tempcooling' (0.5-0.8), 'dissipation' (0.1-0.2), 'enable_disturbance' (1 for turbulence). Import to Solaris via 'sopimport' LOP. Cook frame-by-frame for simulation (needs sequential frames).",
+    "description": "Smoke and fire in SOPs, no DOP network: mesh -> pyrosource (mode \"0\" scatters; attributes density, temperature, burn) -> volumerasterizeattributes (attributes \"density temperature burn\") -> pyrosolver input 1; input 2 is the collider. Set numsources, source_volume#, source_vfield#: burn feeds flame. Look: divsize (detail and cost), buoyancylift, tempcooling, dissipation, flames_lifespan, enable_disturbance, enable_shredding, enable_turbulence, enable_wind. Floor: closeystatus. Then filecache, pyrobakevolume, sopimport.",
     "keywords": [
       "pyro",
       "fire",
@@ -967,7 +967,7 @@
     "reference_file": "pyro_fx"
   },
   "rbd_simulation": {
-    "description": "RBD in modern Houdini: geometry -> rbdmaterialfracture (Voronoi fracture) -> assemble (pack primitives) -> rigidsolver SOP. Constraint types: Glue (break on impact), Hard (unbreakable), Hinge (rotate), Cone Twist (limited rotation), Soft (spring). Setup: rbdconstraintsfromrules -> rbdconstraintproperties -> solver constraint input. For progressive destruction: vary strength by height or group. Impact data: f@impulse for collision force. Secondary effects: debris via POP solver, dust via pyro at impact points.",
+    "description": "RBD destruction in SOPs: rbdmaterialfracture -> rbdconstraintproperties -> rbdbulletsolver; geometry, constraint, proxy streams go straight across (inputs 1,2,3). No ground by default: useground 1. materialtype concrete/glass/wood/custom/metal; glue_strength (-1 never breaks); substeps; active pieces with rbdconfigure; collision geometry on solver input 4; rbdconstraintsfromrules; useimpact; filecache; sopimport.",
     "keywords": [
       "rbd",
       "rigid",
@@ -1264,7 +1264,7 @@
     "reference_file": "uv_workflows"
   },
   "vellum_simulation": {
-    "description": "Vellum is Houdini's unified SOP-based solver. Chain: source -> vellumconfigure* -> vellumsolver. Types: vellumcloth (fabric), vellumhair (cables/hair), vellumgrains (sand/snow), vellumsoftbody (jelly/rubber), vellumballoon (inflatable). Configure nodes have TWO outputs: geometry (solver input 1) and constraints (solver input 3). Key cloth parms: stretchstiffness (10000), bendstiffness (0.001), thickness (0.01). Draping: vellumdrape pre-settles garments. Collision: vellumcollider for external objects. Pin: i@stopped=1 on constrained points. Substrate guidelines: 5 substeps for cloth, 1-3 for grains.",
+    "description": "Vellum SOP sims: vellumconstraints (set constrainttype cloth, hair, string, distance, tetvolume, pressure) into vellumsolver: input 1 geometry, 2 constraints, 3 collision. From Python set domass and dothickness or density and thickness do nothing. Stiffness = value x power of ten from its exp menu. Pin with pingroup, pintype. Solver substeps, niter, useground. Grains: vellumconstraints_grain. Soft body: tetconform. Cache: vellumio::2.0. Solaris: sopimport LOP. No vellumcollider or vellumhair node.",
     "keywords": [
       "vellum",
       "cloth",
@@ -1411,7 +1411,7 @@
     "summary": "VEX data types: int, float, vector, matrix, quaternion, string; conversions and operations"
   },
   "wire_dynamics": {
-    "description": "Wire dynamics via Vellum Hair (recommended) or DOP Wire Solver (legacy). Chain: curve_geo -> vellumhair -> vellumsolver. Key parms: stretchstiffness (50000 for cable), bendstiffness (1.0 for cable, 0.001 for fishing line), density. Presets: thin cable (stretch=50000, bend=1.0), heavy rope (stretch=100000, bend=10.0), power line (stretch=200000, bend=0.01). Pin endpoints: i@stopped=1. Catenary curve: lerp + parabolic sag approximation. Rendering: @width attribute for curve thickness, material per wire type. Wind: vellumconstraintproperty with Wind type or custom VEX force.",
+    "description": "Cable, rope, vine, strand sims: polyline curves into vellumconstraints (constrainttype hair or string), set domass and dothickness, then vellumsolver (input 1 geometry, 2 constraints, 3 collision). Stiffness: bendstiffness x bendstiffnessexp. Pin ends with pingroup, pintype, matchanimation. Wind: solver wind, windspeed, winddrag. Tubes: vellumpostprocess doextrude, wire_div. Cache vellumio::2.0. No vellumhair or vellumcollider node. DOP wiresolver with wireobject for old scenes.",
     "keywords": [
       "wire",
       "cable",
@@ -1580,7 +1580,7 @@
     "summary": "Material error diagnostics: grey shader, invisible material, matlib cook, path mismatch"
   },
   "rag_dop_wiring_order": {
-    "description": "DOP node wiring conventions. DOPs use merge-based connections (NOT SOP-style direct wiring). Objects first, then forces, then solvers via merge nodes. enforceWiringOrder, findOrCreateMergeInput pattern.",
+    "description": "DOP wiring: object into solver input 1, then forces (gravity, windforce) after it, each taking objects on input 1. On merge, ordered = lower inputs affect higher, so ground on input 1. rigidbodysolver inputs: Objects, Pre-Solve, Post-Solve. pyrosolver::2.0, flipsolver and vellumsolver DOP input order.",
     "keywords": [
       "dop wiring",
       "dop merge",
@@ -1592,10 +1592,10 @@
       "connect dop nodes"
     ],
     "reference_file": "rag_dop_wiring_order",
-    "summary": "DOP merge-based wiring conventions: objects → forces → solver via merge"
+    "summary": "DOP wiring: object into solver, forces after it; ground on the first merge input"
   },
   "rag_dop_simulation_guard": {
-    "description": "ALWAYS wrap DOP network creation/modification in simulation-enabled guard. hou.setSimulationEnabled(False) try/finally pattern prevents crashes and incorrect initial state.",
+    "description": "Pause simulation updates while editing: hou.setSimulationEnabled(False), restore hou.simulationEnabled() state in finally; context manager; DOP network resimulate button to start over.",
     "keywords": [
       "simulation guard",
       "setSimulationEnabled",
@@ -1606,10 +1606,10 @@
       "simulation enabled"
     ],
     "reference_file": "rag_dop_simulation_guard",
-    "summary": "Simulation-enabled guard pattern for safe DOP network editing"
+    "summary": "Pausing a DOP simulation while its network is edited"
   },
   "rag_dop_solver_creation": {
-    "description": "Creating solvers in DOP networks. Bullet RBD, Pyro, FLIP, Vellum solver setup. Substep guidelines, solver wiring from merge output, solver configuration.",
+    "description": "Which solver: rbdbulletsolver, pyrosolver, flipsolver, vellumsolver, mpmsolver SOPs first. DOP forms: rigidbodysolver with rbdpackedobject, flipobject into flipsolver::2.0, pyrosolver::2.0 inputs; smokeobject deprecated. Where substeps and substep live.",
     "keywords": [
       "dop solver",
       "create solver",
@@ -1621,10 +1621,10 @@
       "solver substeps"
     ],
     "reference_file": "rag_dop_solver_creation",
-    "summary": "DOP solver creation: Bullet, Pyro, FLIP, Vellum with substep guidelines"
+    "summary": "DOP solvers and the object each one needs, with SOP solvers first"
   },
   "rag_dop_data_tree": {
-    "description": "DopData hierarchy navigation. Simulation → objects → subdata (geometry, forces, solver). freeze() for extracting geometry, DOP records for metadata, recursive subdata listing.",
+    "description": "Read DOP data in Python: dopnet.simulation().objects(), obj.geometry().freeze(), recordTypes/record/fieldNames/field, subData/findSubData tree walk, dopimport importstyle points.",
     "keywords": [
       "dop data",
       "DopData",
@@ -1639,7 +1639,7 @@
     "summary": "DOP data tree navigation, freeze() pattern, and record access"
   },
   "rag_dop_rbd_setup": {
-    "description": "Complete RBD simulation setup via Python. Packed Object workflow, Bullet solver, constraint networks, collision geometry, activation/deactivation, ground plane.",
+    "description": "DOP rigid bodies: assemble with pack_geo, rbdpackedobject soppath, rigidbodysolver, groundplane on merge input 1, gravity after. bullet_georep, density, friction, bounce, substeps, overwritefromsop active, dopimport fetch. SOP RBD Bullet Solver is preferred.",
     "keywords": [
       "rbd",
       "rigid body",
@@ -1655,7 +1655,7 @@
     "summary": "RBD packed object setup: fracture, constraints, Bullet solver, collision"
   },
   "rag_dop_checkpoint": {
-    "description": "DOP checkpoint and recovery. .sim file caching, checkpoint intervals, resume from checkpoints, File Cache SOP for geometry output, disk space management.",
+    "description": "Simulation checkpoints and caching: dopnet explicitcache, explicitcachename with $SF, explicitcachecheckpointspacing; rbdbulletsolver savecheckpoints; cachemaxsize, cachetodisk; filecache trange normal, delete f keyframes, execute, loadfromdisk.",
     "keywords": [
       "dop checkpoint",
       "simulation cache",
@@ -1666,10 +1666,10 @@
       "simulation recovery"
     ],
     "reference_file": "rag_dop_checkpoint",
-    "summary": "DOP checkpoint configuration, .sim caching, and simulation recovery"
+    "summary": "Saving a simulation to disk and reading it back"
   },
   "rag_dop_python_pattern": {
-    "description": "Complete end-to-end DOP network creation pattern. Source geometry verification, DOP network creation, objects, forces, constraints, solver, output, caching. Master pattern tying all DOP RAG entries together.",
+    "description": "Build a DOP simulation from Python: check source SOP and name attribute, dopnet, rbdpackedobject into rigidbodysolver, gravity, groundplane on merge input 1, windforce vel, dopimport fetch, filecache.",
     "keywords": [
       "dop python",
       "create dop network",
@@ -1684,7 +1684,7 @@
     "summary": "Master DOP creation pattern: end-to-end RBD network via Python"
   },
   "rag_dop_common_errors": {
-    "description": "Consolidated DOP error patterns. Frame-1 explosion, fall-through, no-object-to-solve, unexpected reset, freeze requirement, substep instability. Diagnostic functions for each.",
+    "description": "Simulation problems: pieces fall through ground (useground, merge order), pass through walls (substeps), nothing moves (active, glue strength -1, solver input), collision shape convexhull vs concave, node errors(), stale result (resetsim, resimulate, loadfromdisk), simulation off.",
     "keywords": [
       "dop error",
       "simulation error",
@@ -2051,7 +2051,7 @@
     "summary": "GPU compositing in Copernicus (Houdini 21's COP replacement): AOV beauty rebuild, grade, tonemap, denoise, and cryptomatte via Python."
   },
   "mpm_production_workflows": {
-    "description": "Covers eight production MPM scenarios from the SideFX H21 Masterclass driven by the MPM solver and mpmobject DOP with presets (rubber, water, metal, clay) and type surface vs solid fill. Core techniques include using the Jp plastic-deformation attribute to detect fracture zones, the close_gaps VEX wrangle blending point-based vs piece-based deformation, and a 100x scale-up workflow that compensates by multiplying timescale and dividing gravity for sub-centimeter sims. Solver tuning covers surfacetension_method (point), minsubsteps/substeps for tension stability, sleepthreshold auto-sleep for snow, compressionhardening for metal tearing, and a two-pass multi-resolution setup (particlesep 0.11 lo-res vs 0.06 hi-res). Also includes narrow-band render-cloud erosion via VDB dilate/smooth/erode, the freeze-deleted-particles pattern for stable point indices during retargeting, and disabling \"Assume Unchanging Material Properties\" for staggered mid-sim projectile emission.",
+    "description": "After the MPM sim: fracture a model along its cracks (mpmpostfracture, mpmdeformpieces, exportf), dust and debris (mpmdebrissource), mesh or VDB with mpmsurface, surface tension (stenable), auto sleep (enablesleep), mixed materials, sticky colliders, caching before surfacing.",
     "keywords": [
       "MPM",
       "material point method",
@@ -2071,10 +2071,10 @@
       "particle count optimization"
     ],
     "reference_file": "mpm_production_workflows",
-    "summary": "Production MPM (Material Point Method) destruction and effects workflows in DOPs"
+    "summary": "MPM (Material Point Method) after the basic setup: fracture, debris, meshing, snow, surface tension, in SOPs"
   },
   "mpm_solver": {
-    "description": "Builds an MPM sim via the SOP chain source_geo -> mpmconfigure -> mpmsource -> mpmcollider -> mpmsolver -> post-sim nodes. mpmconfigure exposes materialpreset (0=Water, 1=Snow, 2=Sand, 3=Soil, 4=Rubber, 5=Metal, 6=Concrete) plus particlesep, stiffness, density, viscosity, and friction; mpmsolver controls minsubsteps/maxsubsteps, materialcondition, gravity, and the assumeunchanging toggle that must be OFF when emitting mixed materials mid-sim. Covers H21 features: surfacetension (point vs grid method, strength, multiphase phaseid), autosleep (velocity threshold, sleepdelay), and per-voxel collider friction/stickiness via createvdbfromattrib. Post-sim nodes mpmsurface (SDF/Density VDB/Polygon Mesh, NPS models), mpmdebrissource, mpmpostfracture (Jp-based reverse fracture), and mpmdeformpieces handle meshing, debris, and destruction.",
+    "description": "Build an MPM sim in SOPs: mpmsource and mpmcollider plus mpmcontainer into mpmsolver (solver inputs: sources, colliders, container). Sand pile and soft jello networks; material behavior (materialtype elastic, chunky, liquid, viscous, sandy), stiffness e and eexp, particlesep resolution, static or moving colliders, substeprange and materialcondition for stability.",
     "keywords": [
       "material point method",
       "mpm sim",

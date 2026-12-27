@@ -550,6 +550,25 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
     return _reply(_fit(header, lines, footer, total, "matches"), True)
 
 
+# Words an artist uses for a simulation. Several are node types as well (Fire, Smoke, Ocean are VOPs).
+_SIM_WORDS = frozenset(
+    "vellum cloth fabric grains balloon pyro smoke fire flame flames flip fluid water splash whitewater ocean "
+    "waves rbd fracture debris mpm snow rope cable wire sim simulation".split())
+
+
+def _asks_about_a_simulation(index_obj, tokens: List[str]) -> bool:
+    """A plain question ("the fire makes no smoke") and not a node type with a few words after it.
+
+    Without this, the first word that is also a node type wins, and the question gets the Fire VOP's
+    parameters. A simulation node's own name (pyrosolver) keeps its parameter list.
+    """
+    plain = {t.strip("?!.,;:'\"") for t in tokens}
+    if index_obj is None or not plain & _SIM_WORDS or len(index_obj._tokenize(" ".join(tokens))) < 3:
+        return False
+    return not any(t not in _SIM_WORDS and any(t.startswith(w) or t.endswith("solver") for w in _SIM_WORDS)
+                   for t in plain)
+
+
 def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                    words: Optional[str] = None) -> Dict[str, Any]:
     """The compact reply for ``knowledge_lookup``: a node type's matching parms,
@@ -584,6 +603,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                 tokens = []
         except Exception as exc:  # noqa: BLE001 - the recipe check is advisory
             logger.debug("compact lookup: recipe match skipped: %s", exc)
+    if not words and ctx is None and _asks_about_a_simulation(index_obj, tokens):
+        tokens = []
     rest: List[str] = []
     elsewhere = ""
     if root is not None and root.is_dir():

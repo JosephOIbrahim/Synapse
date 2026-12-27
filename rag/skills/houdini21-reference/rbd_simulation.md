@@ -1,283 +1,124 @@
-# RBD (Rigid Body) Simulation
+# RBD (Rigid Body) Destruction
 
-## Triggers
-rbd, rigid body, fracture, destruction, constraint, glue, bullet solver, collision,
-rbdmaterialfracture, assemble, packed primitive, debris, impact data
-
-## Context
-RBD simulation pipeline in Houdini: fracture geometry, set up constraints, simulate
-with Bullet solver, extract impact data, and import to Solaris. Includes the simulation
-guard pattern for safe DOP operations.
-
-## Code
-
+## Fracture, glue and simulate in SOPs
+Streams go straight across: output 1 geometry, 2 constraints, 3 proxy into the same input (indexes 0, 1, 2).
 ```python
-# Full RBD pipeline: fracture -> assemble -> simulate
-import hou
-
-# Simulation guard -- disable live sim during setup
-hou.setSimulationEnabled(False)
-try:
-    geo = hou.node("/obj/destruction")
-    if not geo:
-        geo = hou.node("/obj").createNode("geo", "destruction")
-
-    # Step 1: Source geometry (box to destroy)
-    box = geo.createNode("box", "source_geo")
-    box.parm("sizex").set(4)
-    box.parm("sizey").set(6)
-    box.parm("sizez").set(2)
-    box.parm("ty").set(3)  # Lift above ground
-
-    # Step 2: Fracture with material-aware cuts
-    fracture = geo.createNode("rbdmaterialfracture", "fracture")
-    fracture.setInput(0, box)
-    fracture.parm("fracturepoints").set(30)    # Number of pieces
-    fracture.parm("materialtype").set(0)       # 0=Concrete, 1=Glass, 2=Wood
-    fracture.parm("noise_amp").set(0.2)        # Surface noise on cuts
-    fracture.parm("intdetail").set(1)          # Interior detail
-
-    # Step 3: Pack pieces for efficient simulation
-    assemble = geo.createNode("assemble", "pack_pieces")
-    assemble.setInput(0, fracture)
-    # Creates name attribute per piece, centers pivot at center of mass
-
-    # Step 4: Create DOP network for simulation
-    dopnet = geo.createNode("dopnet", "sim")
-
-    # Step 5: RBD objects inside DOP
-    rbdpacked = dopnet.createNode("rbdpackedobject", "pieces")
-    rbdpacked.parm("soppath").set(assemble.path())
-
-    # Step 6: Bullet solver
-    solver = dopnet.createNode("bulletrbdsolver", "solver")
-    solver.parm("substeps").set(2)  # 2-4 for fast impacts
-
-    # Step 7: Ground plane
-    ground = dopnet.createNode("groundplane", "ground")
-    ground.parm("position").set(0)
-    ground.parm("friction").set(0.5)
-    ground.parm("bounce").set(0.3)
-
-    # Step 8: Gravity
-    gravity = dopnet.createNode("gravity", "gravity")
-
-    # Wire DOP network: objects + solver + forces
-    merge = dopnet.createNode("merge", "sim_merge")
-    merge.setInput(0, rbdpacked)
-    merge.setInput(1, solver)
-    merge.setInput(2, ground)
-    merge.setInput(3, gravity)
-    merge.setDisplayFlag(True)
-
-    dopnet.layoutChildren()
-    geo.layoutChildren()
-    print(f"RBD pipeline created at {geo.path()}")
-
-finally:
-    hou.setSimulationEnabled(True)
+g = hou.node("/obj").createNode("geo", "crate_break")
+box = g.createNode("box")
+box.parmTuple("size").set((2, 2, 2))
+box.parmTuple("t").set((0, 3, 0))
+frac = g.createNode("rbdmaterialfracture")
+frac.setInput(0, box)
+glue = g.createNode("rbdconstraintproperties")
+sim = g.createNode("rbdbulletsolver")
+for i in range(3):
+    glue.setInput(i, frac, i)
+    sim.setInput(i, glue, i)
+sim.parm("useground").set(1)  # ground
 ```
 
+## Choose the material: concrete, glass, wood
+`materialtype` tokens: `concrete`, `glass`, `wood`, `custom`, `metal`. The node also builds glue constraints (output 2). Inputs, from 1: geometry (index 0), constraint geometry (1), proxy geometry (2), extra points or cutters (3).
 ```python
-# Constraint setup for controlled destruction
-import hou
-
-hou.setSimulationEnabled(False)
-try:
-    geo = hou.node("/obj/destruction")
-    fracture = geo.node("fracture")
-    assemble = geo.node("pack_pieces")
-
-    if fracture and assemble:
-        # Auto-generate constraints by proximity
-        constraints = geo.createNode("rbdconstraintsfromrules", "constraints")
-        constraints.setInput(0, assemble)
-        constraints.parm("searchradius").set(0.5)     # Max distance between pieces
-        constraints.parm("maxconstraints").set(6)      # Max connections per piece
-
-        # Set constraint properties
-        props = geo.createNode("rbdconstraintproperties", "glue_props")
-        props.setInput(0, constraints)
-        props.parm("constraint_type").set(0)           # 0=Glue
-        props.parm("strength").set(500)                # Breaking force threshold
-
-        geo.layoutChildren()
-        print("Constraints created")
-
-finally:
-    hou.setSimulationEnabled(True)
+# frac: rbdmaterialfracture
+frac.parm("materialtype").set("wood")
 ```
 
-```vex
-// Progressive destruction: weaken pieces based on height
-// Run on constraint geometry (Points mode)
-float height = point(0, "P", @ptnum).y;
-
-// Pieces higher up break first (lower strength at top)
-f@strength = fit(height, 0, 10, 1000, 50);
-
-// Alternatively: weaken pieces near an impact point
-vector impact_pos = chv("impact_center");
-float dist = distance(v@P, impact_pos);
-f@strength = fit(dist, 0, ch("radius"), 0, 1000);  // weak near impact
-```
-
-```vex
-// Impact data extraction (run on simulated RBD output)
-// Read collision information from Bullet solver
-
-f@impact_force = f@impulse;  // Magnitude of collision force
-i@hit_object = i@hittable;   // ID of what was hit
-
-// Use impact data to trigger secondary effects
-if (f@impact_force > ch("dust_threshold")) {
-    i@emit_dust = 1;         // Flag for dust emission
-    f@dust_amount = f@impact_force / 1000.0;
-}
-
-// Color pieces by impact force for visualization
-float normalized = clamp(f@impact_force / 500.0, 0, 1);
-v@Cd = set(normalized, 1.0 - normalized, 0);  // Green->Red
-```
-
+## More or fewer concrete pieces
+`concrete_scatterpts1` is Scatter Points for the first fracture level (default 5). `randomseed` changes the random result.
 ```python
-# Collision source setup for animated colliders
-import hou
-
-hou.setSimulationEnabled(False)
-try:
-    geo = hou.node("/obj/destruction")
-
-    # Create collision source (VDB for faster, more stable collisions)
-    collider_geo = hou.node("/obj").createNode("geo", "collider")
-
-    # Animated sphere as wrecking ball
-    sphere = collider_geo.createNode("sphere", "ball")
-    sphere.parm("radx").set(1)
-
-    # Animate position
-    sphere.parm("tx").setKeyframe(hou.Keyframe(1, -5))
-    sphere.parm("tx").setKeyframe(hou.Keyframe(24, 0))
-
-    # Convert to VDB collision volume
-    vdb = collider_geo.createNode("vdbfrompolygons", "collision_vdb")
-    vdb.setInput(0, sphere)
-    vdb.parm("voxelsize").set(0.05)
-    vdb.setDisplayFlag(True)
-    vdb.setRenderFlag(True)
-
-    collider_geo.layoutChildren()
-    print("Collision source created")
-
-finally:
-    hou.setSimulationEnabled(True)
+# frac: rbdmaterialfracture
+frac.parm("concrete_scatterpts1").set(20)
+frac.parm("randomseed").set(3)
 ```
 
+## Glue strength
+On RBD Constraint Properties, glue holds two pieces until the force exceeds the strength; -1 never breaks (default 10000). Inputs, from 1: geometry, constraint geometry, proxy (indexes 0, 1, 2).
 ```python
-# Debris and secondary effects setup
-import hou
-
-hou.setSimulationEnabled(False)
-try:
-    geo = hou.node("/obj/destruction")
-
-    # Scatter particles on fracture surfaces at impact time
-    debris_geo = hou.node("/obj").createNode("geo", "debris")
-
-    # Read RBD simulation output
-    obj_merge = debris_geo.createNode("object_merge", "rbd_output")
-    obj_merge.parm("objpath1").set("/obj/destruction/sim")
-
-    # Scatter small particles on surfaces
-    scatter = debris_geo.createNode("scatter", "debris_pts")
-    scatter.setInput(0, obj_merge)
-    scatter.parm("npts").set(500)
-
-    # Inherit velocity from RBD pieces
-    attrib_transfer = debris_geo.createNode("attribtransfer", "inherit_vel")
-    attrib_transfer.setInput(0, scatter)
-    attrib_transfer.setInput(1, obj_merge)
-    attrib_transfer.parm("pointattribs").set("v")
-
-    debris_geo.layoutChildren()
-    print("Debris setup created")
-
-finally:
-    hou.setSimulationEnabled(True)
+# glue: rbdconstraintproperties
+glue.parm("constrainttype").set("glue")  # glue, hard, soft
+glue.parm("doglue_strength").set(1)
+glue.parm("glue_strength").set(5000)
 ```
 
+## Unbreakable base: edit strength per constraint
+Constraint geometry is one two-point line per constraint, with a `strength` attribute. Wrangle the constraint stream (output 2, index 1) and feed the solver's input 2 (index 1).
 ```python
-# Cache simulation and import to Solaris
-import hou
-
-def cache_rbd_to_solaris(sim_path, cache_path="$HIP/cache/rbd.$F4.bgeo.sc"):
-    """Cache RBD sim to disk, then import to Solaris."""
-    sim_node = hou.node(sim_path)
-    if not sim_node:
-        print(f"Sim node not found: {sim_path}")
-        return
-
-    geo = sim_node.parent()
-
-    # File cache for disk caching
-    cache = geo.createNode("filecache", "rbd_cache")
-    cache.setInput(0, sim_node)
-    cache.parm("sopoutput").set(cache_path)
-    cache.parm("trange").set(1)  # Render Frame Range
-
-    # In Solaris: import cached geometry
-    stage = hou.node("/stage")
-    if stage:
-        sop_import = stage.createNode("sopimport", "rbd_import")
-        sop_import.parm("soppath").set(cache.path())
-        print(f"Cached to {cache_path}, imported to /stage")
-
-    geo.layoutChildren()
-    return cache
-
-cache_rbd_to_solaris("/obj/destruction/sim")
+# g: geo
+w = g.createNode("attribwrangle", "hold_base")
+w.setInput(0, glue, 1)
+w.parm("class").set("primitive")
+w.parm("snippet").set("if (@P.y < 2.5) f@strength = -1;")
+sim.setInput(1, w)
 ```
 
+## Ground, substeps and gravity
+RBD Bullet Solver: `useground` 0 none, 1 ground plane, 2 height field. `substeps` are Bullet substeps (default 10); more of them catch fast-moving pieces better. `substep` is Global Substeps. `gravity` is on by default.
 ```python
-# RBD solver tuning reference
-SOLVER_SETTINGS = {
-    "preview": {
-        "substeps": 1,
-        "fracturepoints": 10,
-        "description": "Fast preview, low accuracy",
-    },
-    "production": {
-        "substeps": 3,
-        "fracturepoints": 50,
-        "description": "Production quality, good accuracy",
-    },
-    "high_detail": {
-        "substeps": 4,
-        "fracturepoints": 200,
-        "description": "High detail, slow but accurate",
-    },
-}
-
-for preset, settings in SOLVER_SETTINGS.items():
-    print(f"{preset}: substeps={settings['substeps']}, "
-          f"pieces={settings['fracturepoints']} -- {settings['description']}")
+# sim: rbdbulletsolver
+sim.parm("useground").set(1)
+sim.parm("substeps").set(20)
+sim.parm("startframe").set(1)
 ```
 
-## Expected DOP Tree
-```
-dopnet/
-  rbdpackedobject (SOP path -> assemble output)
-  bulletrbdsolver (substeps=2)
-  groundplane (position=0, friction=0.5)
-  gravity (-9.81)
-  merge (wires: objects + solver + ground + gravity)
+## Hold some pieces still (inactive)
+RBD Configure writes the `active` point attribute; inactive pieces don't react. Its streams also go straight across. Put it between the constraint properties and the solver; a strength wrangle then reads its output 2.
+```python
+cfg = g.createNode("rbdconfigure")
+for i in range(3):
+    cfg.setInput(i, glue, i)
+    sim.setInput(i, cfg, i)
+cfg.parm("attributes").set(1)
+cfg.parm("group1").set("@P.y<2.5")
+cfg.parm("addactive1").set(1)
+cfg.parm("active1").set(0)
 ```
 
-## Common Mistakes
-- Not using assemble node before simulation -- unpacked geo is 10-100x slower
-- Overlapping pieces on frame 1 -- add small gap or increase substeps to 4
-- Constraint strength too low (< 100) -- pieces fall apart immediately
-- Using polygon colliders instead of VDB -- less stable, slower
-- Forgetting simulation guard (hou.setSimulationEnabled) during DOP setup
-- Not caching RBD to disk before Solaris import -- re-simulates every frame
-- Setting friction=0 -- pieces slide like ice (use 0.3-0.8 for realistic behavior)
+## Collide with a wall or a moving object
+Solver input 4 (Python index 3) takes packed collision geometry. Input 5 (index 4) is guide geometry. `collision_initialstate`: `static`, `animatedstatic` (moving), `deformingstatic`. Shape default is convex hull.
+```python
+# g: geo, sim: rbdbulletsolver
+ball = g.createNode("sphere")
+pack = g.createNode("pack")
+pack.setInput(0, ball)
+sim.setInput(3, pack)
+sim.parm("collision_initialstate").set("animatedstatic")
+```
+
+## Constraints for pieces you already have
+RBD Constraints from Rules inputs, from 1: geometry, constraint geometry, proxy, bounding geometry (indexes 0 to 3). Pieces are told apart by a piece attribute such as `name`. `connectiontype`: `surface`, `hinge`, `centroid`. `rule_searchradius` is the largest distance searched.
+```python
+# pieces: assemble
+rules = g.createNode("rbdconstraintsfromrules")
+rules.setInput(0, pieces)
+rules.parm("rule_searchradius").set(0.1)
+```
+
+## Impact points for debris and dust
+Turn on Add Impact Data; the solver offers the points at its `OUT_IMPACT_POINTS` null, and `impacts_fetchimpacts` makes an Object Merge for them. `impacts_impactthreshold` filters weak hits (default 100).
+```python
+# sim: rbdbulletsolver
+sim.parm("useimpact").set(1)
+sim.parm("impacts_fetchimpacts").pressButton()
+```
+
+## Cache the result to disk
+File Cache after the solver's geometry output. Delete the frame keyframes before setting a range. Save to Disk then turns Load from Disk on. There is also an RBD I/O node (`rbdio`).
+```python
+c = g.createNode("filecache")
+c.setInput(0, sim)
+c.parm("trange").set("normal")
+c.parmTuple("f").deleteAllKeyframes()
+c.parmTuple("f").set((1, 120, 1))
+c.parm("execute").pressButton()
+```
+
+## Bring the cache into Solaris
+Point a SOP Import LOP at the File Cache, so the stage reads saved files and not the live simulation.
+```python
+imp = hou.node("/stage").createNode("sopimport", "crate_import")
+imp.parm("soppath").set(c.path())
+```
+
+## Rigid bodies in a DOP network
+Use the SOP solver above first. For a DOP build (RBD Packed Object, Rigid Body Solver, merge, gravity) see the DOP rigid body setup page.
