@@ -17,6 +17,7 @@ from typing import Any, List
 
 from synapse.dive.material_entries import LIKELY, cap
 from synapse.panel import read_first
+from synapse.panel.sure_of_it import leaves_it_open
 
 logger = logging.getLogger(__name__)
 
@@ -175,11 +176,16 @@ def likely(found: Any) -> str:
 
 
 _FLAG = re.compile(r"\bmaterial[\s_-]+flags?\b", re.I)
-#: The reply says itself that it isn't sure, or what it would take to know.
-_OPEN = re.compile(r"\b(?:not (?:yet )?(?:confirmed|known|certain|sure|cooked)|unconfirmed|(?:ha|is|do|ca)(?:s|es)?n['\u2019]?t (?:been )?(?:yet )?(?:confirm\w*|known?|cook\w*|certain|sure|tell)|"
-                   r"(?:can ?not|can['\u2019]?t|could ?n['\u2019]?t) (?:yet )?(?:tell|say|confirm|know|be sure)|(?:no|any) way (?:to (?:tell|know|say)|of (?:telling|knowing))|\bunknown\b|"
-                   r"(?:need|have|want) to (?:check|look|cook)\b[^.]*\b(?:first|before)|nothing (?:has|is|was) (?:been )?(?:yet )?cooked|too early|won['\u2019]?t guess|(?:unable|not able) to (?:tell|say|pin|confirm|know)|no (?:cause|reason) (?:is )?confirmed|"
-                   r"(?:have|has)(?:n['\u2019]?t| not) (?:yet )?(?:found|worked out|seen) (?:the|a|any) (?:reason|cause)|can(?:['\u2019]?t|not| not) be (?:determined|told|confirmed|known)|before i can (?:say|tell)|before (?:it|houdini|the stage) (?:has )?cook\w*|until (?:it|houdini|the stage) (?:has )?cook\w*)\b", re.I)
+_FLAGGED = re.compile(r"\b(?:flag\w*|toggle\w*|tick\w*|checkbox|marked)\b", re.I)
+_OTHER_FLAG = re.compile(r"\b(?:display|render|template|bypass)[\s_-]+(?:flag|toggle)\w*", re.I)
+
+
+def _names_the_flag(reply: str) -> bool:
+    """ "The flag that tags gold as a material is off" names it too. Another flag of a node isn't it."""
+    if _FLAG.search(reply):
+        return True
+    rest = _OTHER_FLAG.sub(" ", reply)
+    return bool(_FLAGGED.search(rest) and re.search(r"\bshader\b|\bmaterial\b(?! (?:library|path|assign\w*|lop))", rest, re.I))
 
 
 def unsettled(found: Any, reply: str) -> str:
@@ -188,7 +194,7 @@ def unsettled(found: Any, reply: str) -> str:
     if found is None or not found.cook or not (reply or "").strip():
         return ""
     reason = likely(found)
-    if _FLAG.search(reply) if reason else _OPEN.search(reply):
+    if _names_the_flag(reply) if reason else leaves_it_open(reply):
         return ""
     said = "%s. That is the likely reason, but it isn't confirmed" % cap(reason) if reason else "No reason is confirmed"
     return "\n\nCheck: %s, because the stage has not cooked. Type \"/why %s\" and SYNAPSE offers to cook it and check." % (said, found.ask)
