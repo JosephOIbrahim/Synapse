@@ -225,4 +225,4 @@ def test_the_reply_is_plain_and_says_what_is_not_known(hou, monkeypatch):
     assert "—" not in said and " - " not in said and not any(w in said.lower() for w in ("good", "perfect", "realistic"))
     monkeypatch.setattr(pyro, "SECONDS_PER_FRAME", 0.5)
     assert "about 36 seconds" in pyro.words(made) and "small ring" in pyro.words(pyro.make(hou))
-    assert pyro.PROVEN_IN_HOUDINI is False
+    assert pyro.PROVEN_IN_HOUDINI is True

@@ -212,6 +212,14 @@ def test_a_step_moves_one_value_in_one_undo_step(home, key, up, name, was, now):
     assert "Houdini may already be simulating" not in done["says"]
 
 
+def test_faster_smoke_that_can_outgrow_its_box_is_told_so(home):
+    rise = home.made["solver"].parm("buoyancylift")
+    for was, up, told in ((0.1, True, False), (0.2, True, True), (0.8, False, False)):
+        rise.set(was)
+        assert (pyro_guide.OUTGROWS in pyro_guide.step(home, home.hou, "rise", up)["says"]) is told
+    assert "reached the top of its limit box" in pyro_guide.OUTGROWS and "check the smoke" in pyro_guide.OUTGROWS
+
+
 def test_churn_turns_on_and_says_it_was_off(home):
     assert "already at nothing" in pyro_guide.step(home, home.hou, "churn", False)["says"] and not home.hou.steps
     said = pyro_guide.step(home, home.hou, "churn", True)["says"]

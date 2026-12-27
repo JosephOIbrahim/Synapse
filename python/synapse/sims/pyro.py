@@ -26,9 +26,9 @@ from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
 from ..touched import capture
 
-#: True puts the row in Commands. The network ran in Houdini 22.0.508 on 2026-12-27; the starting values wait
-#: until an artist has seen them side by side.
-PROVEN_IN_HOUDINI = False
+#: True puts the row in Commands. The network and the starting values ran in Houdini 22.0.508 on 2026-12-27, and an
+#: artist picked those values from previews drawn side by side.
+PROVEN_IN_HOUDINI = True
 KEY = "synapse_smoke"                   # userData on the object :func:`make` builds
 FRAMES = 72
 SOURCE_FRAMES = 48                      # then it stops, so the smoke is also seen to fade

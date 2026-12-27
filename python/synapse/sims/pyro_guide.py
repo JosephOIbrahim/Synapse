@@ -29,6 +29,11 @@ ROW = ("Smoke", "make a smoke test", "A small ring on the floor gives off smoke.
 PROVEN_ROWS: Dict[str, bool] = dict.fromkeys(("rise", "fade", "half_life", "churn", "cooling", "heat", "cost"), True)
 
 
+#: Measured in 22.0.508 on 2026-12-27 (scripts/pyro_probe.py, step o). At 0.2 it ends well inside the box.
+OUTGROWS = ("At a Rise of 0.4 the test ring's smoke reached the top of its limit box at frame 66 and was cut off there. Once yours "
+            "has played, say \u201ccheck the smoke\u201d: it tells you whether yours does, and where to give it room.")
+
+
 @dataclass(frozen=True)
 class Control:
     """Sentences are ``(probe row, text)``. ``more`` is what "faster", "more" or "finer" asks for."""
@@ -209,6 +214,8 @@ def step(home: Any, hou: Any, key: str, up: bool, book: "Book | None" = None) ->
         size = notes(home.userData(book.mark)).get("size")
         if size and size / new < 10:
             parts.append(f"The source is now only about {size / new:.0f} voxels long. Below 10 its shape can't show.")
+    if key == "rise" and up and book.mark == MARK and new >= 2 * c.start:
+        parts.append(OUTGROWS)
     first = notes(home.userData(book.mark)).get("start", 1)
     shown = home.isDisplayFlagSet()
     parts.append(f"Go back to frame {first}{'' if shown else ', turn on the display flag of ' + home.path()} and play again to see it." + (
