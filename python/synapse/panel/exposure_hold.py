@@ -44,7 +44,17 @@ _CHANGE = re.compile(
     r"reduce|apply|repeat|retry|bump|boost|turn|push|pull|reset|write|keyframe)\b")
 _INTENSITY_IS = re.compile(r"\bintensity\b[^.!?;\d]{0,30}\d")      # "set the intensity to 4"
 _COMPARATIVE = re.compile(r"\b(?:brighter|darker|brighten|darken)\b")
-_STOPS = re.compile(r"(?<!\bf-)(?<!\bf )\bstops?\b")
+# A stop of light is counted ("two stops", "a stop and a half") or said of a light ("stop down the
+# rim"). Anything else that stops is a motion: "roll up to the wall and stop there".
+_STOPS = re.compile(
+    r"(?<!\bf-)(?<!\bf )(?:"
+    r"\b(?:\d[\d.]*|half|third|quarter|two|three|four|five|six|seven|eight|nine|ten|few|couple(?: of)?|many|several|some|more|less|fewer|extra)[ -]+stops?\b"
+    r"|(?<!\bto )\b(?:an?|one|another|single|full|whole)[ -]+stop\b(?! (?:sign|motion|frame|watch|light|button)\b)"
+    r"|\bto (?:an?|one) stop (?:under|over|below|above|down|up|less|more|brighter|darker|hotter|dimmer)\b"
+    r"|\bstop and a (?:half|third|quarter)\b"
+    r"|\bstop (?:up|down) (?:on )?(?:(?:the|my|our|this|that|all) )*%(light)s\b"
+    r"|\bstop (?:(?:the|my|our|this|that|all) )*%(light)s (?:light )?(?:up|down)\b"
+    r")" % {"light": r"(?:\w*_?lights?_?\d*|key|fill|rim|backlight|lamp|dome|hdri|sun|sky|kicker|exposure)"})
 # What a bare "brighter" can be about: a light, the picture as a whole, or whatever "it" is.
 _LIT = re.compile(r"\b(?:(?:spot|key|fill|rim|back|dome|sky|sun|area|rect|disk|sphere|distant|top|kick)_?lights?\d*|lights?_?\d+|overhead|lights?|lighting|key|fill|rim|backlight|lamp|dome|hdri|sun|sky|kicker|soft ?box|spot|bounce|it|this|that|them|these|those|one|everything|scene|shot|render|image|picture)\b")
 _PADDING = re.compile(r"\b(?:brighter|darker|brighten|darken|up|down|a|bit|little|slightly|touch|much|more|lot|even|still|please|pls|now|just|and|so|ok|okay|"
@@ -144,7 +154,7 @@ def _light_level(text):
 
 
 # "It stops the render", "the camera's fstop up a stop": no light level. "Build ... key brighter than fill" is new light.
-_NO_LEVEL = re.compile(r"\b(?:it|that|this|which|he|she) stops\b|\b(?:f-?stops?|aperture)\b|^(?:please )?(?:build|create) (?:me )?(?:a|an|two|three|some|new)\b"
+_NO_LEVEL = re.compile(r"\b(?:it|that|this|which|he|she) stops\b|\b(?:f-?stops?|aperture)\b|^(?:please )?(?:build|create|set up) (?:me )?(?:a|an|two|three|some|new)\b"
                        r"|\b(?:darker|brighter) (?:\w+ ){0,2}(?:textures?|maps?|materials?|shaders?|hdris?|versions?|images?)\b")
 
 

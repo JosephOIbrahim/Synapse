@@ -21,8 +21,16 @@ BUDGET = 12_000
 #: Artist lines read, newest first, so "now the same for frame 48" keeps its topic.
 LINES = 2
 
+# TOPs, and not the top of a table. "TOPs" counts as it is spelled; "top" and "tops" only beside a word
+# about the network or its work.
+_WORK = r"(?:net(?:work)?s?|graphs?|contexts?|schedulers?|nodes? in /|cook\w*|jobs?|tasks?|wedg\w*|errors?|fail\w*|stuck|hang\w*|hung|finish\w*|done|runn?\w*|start\w*|percent)"
+_FARM = (
+    r"(?-i:\bTOPs\b)(?! of\b)", r"(?-i:^(?=.*[a-z]).*(?<!(?i:on ))(?<!(?i:on the ))(?<!(?i:at the ))(?<!(?i:from the ))\bTOPS?\b)(?! of\b)",
+    r"\btop (?:net(?:work)?|cook|context|graph|scheduler)s?\b", r"\btops\b(?! of\b)(?=.*\b%s)" % _WORK,
+    r"\b(?:in|cook|cancel|start|run|restart|stop|pause|check|kill|debug|use|using|via|with) (?:my |the |our |all )?tops\b(?! of\b)",
+    r"/tasks\b", r"\bpdg\b", r"\bwork ?items?\b", r"\btopnet\w*\b", r"\bwedges?\b")
 _TOPICS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (r"\btops?\b(?! (?:of|left|right|down|to bottom|view|light|half|edge|part|one|two|three|\d))|\bpdg\b|\bwork ?items?\b|\btopnet\w*\b|\bwedges?\b",
+    ("|".join(_FARM),
      ("tops_diagnose", "tops_pipeline_status", "tops_get_work_items", "tops_get_cook_stats", "tops_cancel_cook", "tops_dirty_node")),
     # SYNAPSE's own Copernicus builds: the build and the network it goes in, before the general
     # tools. Pixel sort and reaction-diffusion aren't here: their tools write a placeholder kernel.
@@ -70,7 +78,7 @@ def wanted(lines, known=()) -> tuple[str, ...]:
     """
     for line in lines:
         names = [n for n in re.findall(r"\w+", line) if n in known]
-        names += [n for pattern, tools in _TOPICS if re.search(pattern, line.lower()) for n in tools]
+        names += [n for pattern, tools in _TOPICS if re.search(pattern, line, re.I) for n in tools]
         if names:
             return tuple(dict.fromkeys(names))
     return ()
