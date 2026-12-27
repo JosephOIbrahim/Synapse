@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional, Tuple
 
+from ..core import lens
 from .files import said_in
 
 ASK_EVERY = .1             # seconds between two questions whether the artist pressed Esc
@@ -265,14 +266,7 @@ class _Reader:
             api = self.Lux.LightFilter(prim)
             entry["links"] = {"filter link": self._links(api.GetFilterLinkCollectionAPI())}
         if kind == CAMERA:
-            entry["mm"] = self._millimetres(prim)
-
-    def _millimetres(self, prim) -> float:
-        """USD counts a lens in tenths of a scene unit, an artist in millimetres. A camera brought in
-        from a scene with other units keeps its numbers, so the film back tells which it is."""
-        factor = 100 * self.Geom.GetStageMetersPerUnit(self.stage)
-        back = self.Geom.Camera(prim).GetHorizontalApertureAttr().Get(self.when) or 0
-        return factor if 1 <= back * factor <= 200 else 1.0
+            entry["mm"] = lens.factor(prim, self.when)
 
     def _links(self, collection) -> str:
         """What a light reaches, in words that are the same for every way to write it."""

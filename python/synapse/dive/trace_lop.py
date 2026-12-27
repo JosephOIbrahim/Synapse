@@ -12,9 +12,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..core import lens
 from . import walk
 from .facts import (CANNOT_TELL, CHANGED, CREATED, IMPORT, INSIDE, NEEDS_COOK, NOT_FOUND, OPAQUE,
                     PARTLY, PASSED, PROVEN, UNKNOWN, WIRE, Answer, Step)
@@ -81,6 +82,7 @@ class Seen:
     text: str = ""
     opinions: Tuple[Opinion, ...] = ()
     rows: Any = field(default=None, compare=False)      # numpy, for arrays
+    mm: Any = field(default=None, compare=False)        # a lens in millimetres, as its parameter holds it
 
     @property
     def read(self) -> bool:
@@ -252,13 +254,20 @@ def look(stage: Any, ask: Ask, frame: float) -> Seen:
     if wires:                           # whatever number stands there too isn't used
         key, text = _fed(wires)
         return Seen(there=True, set=True, key=key, text=text, opinions=_opinions(attr, time, wired=True))
-    key, text, rows = _key(attr.Get(time))
+    value = attr.Get(time)
+    key, text, rows = _key(value)
+    mm = lens.millimetres(prim, ask.name, value, time)
+    if mm is not None:
+        text = f"{_num(mm)} mm"
     opinions = _opinions(attr, time)
+    if mm is not None:
+        opinions = tuple(o if (one := lens.millimetres(prim, ask.name, o.key, time)) is None
+                         else replace(o, text=f"{_num(one)} mm") for o in opinions)
     blocked = bool(opinions) and opinions[0].key == "blocked"
     if blocked:
         text = f"blocked, so it falls back to {text}"
     return Seen(there=True, set=bool(attr.HasAuthoredValue()) or blocked, key=("blocked", key) if blocked else key,
-                text=text, opinions=opinions, rows=rows)
+                text=text, opinions=opinions, rows=rows, mm=mm)
 
 
 # ------------------------------------------------------------------ what was asked
@@ -953,7 +962,8 @@ class LopTrace:
             if any(v is None for v in typed):
                 continue
             now = here.key if isinstance(here.key, tuple) else (here.key,)
-            if len(now) == len(typed) and all(_close(a, b) for a, b in zip(now, typed)):
+            if len(now) == len(typed) and all(_close(a, b) for a, b in zip(now, typed)) or (
+                    here.mm is not None and len(typed) == 1 and _close(here.mm, typed[0])):
                 return _held_by(parms, group)
         return ""
 

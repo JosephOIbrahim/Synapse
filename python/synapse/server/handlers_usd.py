@@ -480,6 +480,11 @@ class UsdHandlerMixin:
                     "property_kind": "attribute",
                 }
                 result.update(_bound_array(value))
+                from ..core import lens
+                mm = lens.millimetres(prim, attr_name, value, frame)
+                if mm is not None and mm != value:
+                    result["millimetres"] = mm
+                    result["note"] = f"USD stores a lens in tenths of a scene unit. This is {mm:g} mm."
                 return result
 
             # Not an attribute -- fall back to a USD relationship before we can

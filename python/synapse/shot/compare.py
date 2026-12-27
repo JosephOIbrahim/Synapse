@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from typing import Dict, List, NamedTuple, Tuple
 
+from ..core.lens import NAMES as LENS
 from . import mark as M
 from .compare_shaders import Materials
 from .report import ADDED, BOUND_TO, GONE, MOVED, VALUE, Change
@@ -16,7 +17,6 @@ from .same import Scene, apart, place, shown, words
 
 COUNTS = (M.OBJECT, M.LIGHT, M.FILTER, M.CAMERA, M.MATERIAL, M.RENDER, M.PASS)        # a new empty group is no change
 STILL = [1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]
-LENS = ("focalLength", "horizontalAperture", "verticalAperture", "horizontalApertureOffset", "verticalApertureOffset")
 # Settings that every kind of light has. The others go with the kind: a sphere has no width.
 ANY_LIGHT = ("inputs:color", "inputs:intensity", "inputs:exposure", "inputs:diffuse", "inputs:specular", "inputs:normalize",
              "inputs:enableColorTemperature", "inputs:shaping", "inputs:shadow", "karma:", "primvars:")
