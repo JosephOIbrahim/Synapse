@@ -1488,12 +1488,18 @@ class SynapsePanel(QtWidgets.QWidget):
         # Identify left the rail on 10/2 (Joe): it sits in the footer's last
         # row beside Spatial and Render (_build_input), so this row carries the
         # sentence and the two remedies, in the cells _fit_panel_chrome uses.
+        # What SYNAPSE remembers for this scene. Hidden while that is nothing.
+        self._decisions_btn = c.Button("", variant="ghost")
+        self._decisions_btn.clicked.connect(self._list_decisions)
+        self._decisions_btn.hide()
         bot.addWidget(self._header_status, 0, 0)
         bot.setColumnStretch(1, 1)
-        bot.addWidget(self._connect_btn, 0, 2)
-        bot.setColumnMinimumWidth(3, t.scaled(t.SPACE_12, self._chrome_scale))
-        bot.addWidget(self._doctor_btn, 0, 4)
-        bot.addWidget(overflow, 0, 5)
+        bot.addWidget(self._decisions_btn, 0, 1, Qt.AlignmentFlag.AlignRight)
+        bot.addWidget(self._connect_btn, 0, 3)
+        for between in (2, 4):
+            bot.setColumnMinimumWidth(between, t.scaled(t.SPACE_12, self._chrome_scale))
+        bot.addWidget(self._doctor_btn, 0, 5)
+        bot.addWidget(overflow, 0, 6)
         col.addWidget(row)
 
         # -- hidden owners: constructed, written to, read by the overflow;
@@ -1551,7 +1557,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # verbs and take the LABEL tracked font (mono) - the same applier as
         # _verb and the CHAT / TOKEN pills - so the chrome siblings match
         # byte-for-byte; no rhythm_role="label" on top of it.
-        for control in (self._doctor_btn, self._connect_btn, self._corpus_btn, self._help_btn, overflow):
+        for control in (self._doctor_btn, self._connect_btn, self._decisions_btn, self._corpus_btn, self._help_btn, overflow):
             control.setObjectName("DsVerb")
             # PNL-L4 (ruling R2-A1): quiet by FORM. This read as words in a
             # typewriter face; mono is for data the eye aligns character by
@@ -2670,7 +2676,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 top.addWidget(label, 0, 4)
         controls_width = sum(w.sizeHint().width() for w in
                              (self._header_status, self._connect_btn, self._doctor_btn, self._overflow_btn))
-        controls_width += t.scaled(t.SPACE_12, self._chrome_scale) + 4 * gap
+        controls_width += 2 * t.scaled(t.SPACE_12, self._chrome_scale) + 5 * gap
         status_compact = controls_width > available
         bot = self._rail_status_layout
         state_row = 1 if status_compact else 0
@@ -2678,13 +2684,16 @@ class SynapsePanel(QtWidgets.QWidget):
             self._status_compact = status_compact
             for widget in (self._header_status, self._connect_btn, self._doctor_btn, self._overflow_btn):
                 bot.removeWidget(widget)
-            bot.addWidget(self._header_status, 0, 0, 1, 6 if status_compact else 1)
+            bot.addWidget(self._header_status, 0, 0, 1, 7 if status_compact else 1)
             # Alone at the left, Connect also uses the empty cells beside it.
-            bot.addWidget(self._connect_btn, state_row, 0 if status_compact else 2, 1, 4 if status_compact else 1,
+            bot.addWidget(self._connect_btn, state_row, 0 if status_compact else 3, 1, 5 if status_compact else 1,
                           Qt.AlignmentFlag.AlignLeft if status_compact else Qt.AlignmentFlag(0))
-            bot.addWidget(self._doctor_btn, state_row, 4)
-            bot.addWidget(self._overflow_btn, state_row, 5)
+            bot.addWidget(self._doctor_btn, state_row, 5)
+            bot.addWidget(self._overflow_btn, state_row, 6)
         self._doctor_btn.setVisible(not status_compact)
+        # It is the first to go when the row is short. Commands lists them too.
+        self._decisions_btn.setVisible(bool(self._decisions_btn.text()) and not status_compact and
+                                       controls_width + self._decisions_btn.sizeHint().width() + gap <= available)
         self._compact_chrome = compact
         if hasattr(self, "_inset_footer"):
             # Enlarged text can need more than the token's 280.
@@ -2692,6 +2701,35 @@ class SynapsePanel(QtWidgets.QWidget):
                         + 2 * rhythm.edge_inset(0, self._chrome_scale))
             if self.minimumWidth() != least:
                 self.setMinimumWidth(least)
+
+    def _count_decisions(self):
+        """Read again how many decisions stand. After a turn, a typed decision or a change of scene, never on a timer."""
+        button = getattr(self, "_decisions_btn", None)
+        if button is None:
+            return
+        from synapse.panel import decision_action
+        try:
+            found = decision_action.count()
+        except Exception as exc:  # noqa: BLE001 -- never costs a finished turn or a scene change anything
+            logger.warning("the decisions were not counted", exc_info=True)
+            found = "%s: %s" % (type(exc).__name__, exc)
+        if isinstance(found, str):
+            words, tip = "Decisions not available", "The saved decisions could not be read: " + found
+        else:
+            words = "" if not found else "1 decision" if found == 1 else "%d decisions" % found
+            tip = "Kept with this scene and its project. Click to list them."
+        button.setText(words)
+        button.setToolTip(tip)
+        button.setAccessibleName(words)
+        button.setAccessibleDescription(tip)
+        self._fit_panel_chrome()
+
+    def _list_decisions(self):
+        from synapse.panel import decision_action
+        if getattr(self, "_worker", None) is not None:      # not in the middle of a reply
+            self._chat.append_system_message(self._busy_message())
+            return
+        decision_action.listed(self, "what have we decided so far?")
 
     def _refresh_sight(self):
         """The Sight button shows the saved switch, however it was changed."""
@@ -5179,11 +5217,13 @@ class SynapsePanel(QtWidgets.QWidget):
             elif (event == getattr(kinds, "AfterClear", None)
                   and not getattr(self, "_hip_loading", False)):
                 self._rebind_conversation()
+                self._count_decisions()
             elif event == getattr(kinds, "AfterSave", None):
                 # No save happens mid-load: a load that failed or was cancelled
                 # without an AfterLoad no longer keeps File > New from rebinding.
                 self._hip_loading = False
                 self._follow_save_as()
+                self._count_decisions()
         except Exception as exc:  # noqa: BLE001 -- a scene event must never break
             logger.warning("Conversation did not follow the scene change: %s", exc)
 
@@ -5196,6 +5236,9 @@ class SynapsePanel(QtWidgets.QWidget):
             decision_action.scene_opened(self)
         except Exception as exc:  # noqa: BLE001 -- the decisions still hold, as before
             logger.warning("Decisions that came along with this scene were not asked about: %s", exc)
+        count = getattr(self, "_count_decisions", None)
+        if count is not None:
+            count()
 
     def _ask_about_merged_decisions(self):
         try:
@@ -5642,6 +5685,9 @@ class SynapsePanel(QtWidgets.QWidget):
         elif getattr(finished, "_save_offer", ""):
             from synapse.panel import decision_action
             decision_action.offer(self, finished._save_offer)
+        count = getattr(self, "_count_decisions", None)
+        if count is not None:
+            count()                             # the model can save one too
         if getattr(self, "_conversation_rebind_pending", False):
             # PUX-01b: the scene changed during this turn; the turn is saved
             # to its own scene above, so the panel can follow now.

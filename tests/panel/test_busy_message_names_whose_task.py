@@ -60,4 +60,4 @@ def test_this_panel_never_ran_one(panel_mod, monkeypatch):
 def test_the_old_wording_is_gone(panel_mod):
     src = open(panel_mod.__file__, encoding="utf-8").read()
     assert "still running on this workstation" not in src
-    assert src.count("self._chat.append_system_message(self._busy_message())") == 2
+    assert src.count("self._chat.append_system_message(self._busy_message())") == 3    # a click on the decisions says it too

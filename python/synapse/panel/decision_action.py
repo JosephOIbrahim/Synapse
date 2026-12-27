@@ -148,6 +148,9 @@ def _show(panel, line: str, text: str, heard: bool = True) -> None:
     remember = getattr(panel, "_spatial_remember", None)
     if callable(remember):
         remember("OK.", ask=line, line=text)
+    count = getattr(panel, "_count_decisions", None)
+    if callable(count):
+        count()                                 # saved, taken back or read again
 
 
 # -- saving --------------------------------------------------------------------------------
@@ -429,6 +432,15 @@ def _row(d: dict) -> str:
     more = "; and %d more" % (len(guards) - 3) if len(guards) > 3 else ""
     where = "Whole project. " if d["scope"] == "project" else ""
     return "%s  \n%s%s" % (head, where, "Guards %s%s." % ("; ".join(guards[:3]), more) if guards else "Only a note.")
+
+
+def count():
+    """How many decisions stand for the open scene, or why that can't be said."""
+    from synapse.host.memory_lifecycle import may_have_decisions
+    if not may_have_decisions(prompt_drive._hou()):
+        return 0                                    # and no memory folder is made for a scene without any
+    found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
+    return str(found["error"]) if found.get("error") else len(found.get("decisions") or ())
 
 
 def listed(panel, line: str) -> bool:
