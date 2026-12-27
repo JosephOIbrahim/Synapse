@@ -1241,7 +1241,7 @@ QWidget#DsConversationInvitation {{ background: {t.PANEL}; }}
 /* The turn receipt is type on the panel, under one hairline. */
 QWidget#DsTurnReceipt {{ background: {t.PANEL}; border-top: 1px solid {t.BORDER_STRONG}; }}
 QLabel#DsReceiptStamp {{ color: {t.TEXT_PRIMARY}; }}
-QLabel#DsReceiptSource {{ color: {t.TEXT_TERTIARY}; }}
+QLabel#DsReceiptSource, QLabel#DsReceiptNodes, QLabel#DsReceiptChecks {{ color: {t.TEXT_TERTIARY}; }}
 QScrollArea#DsConnectionScroll, QWidget#DsConnectionViewport,
 QWidget#DsConnectionPage, QGroupBox#DsJevRouting {{
     background: {t.PANEL}; color: {t.TEXT_PRIMARY};

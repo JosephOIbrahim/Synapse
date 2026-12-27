@@ -498,6 +498,27 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         self._last_sender = sender
         self._last_message_time = time.time()
 
+    def show_reply(self):
+        """Scroll to the start of the newest reply, or to the end when all of it fits."""
+        at, bar = getattr(self, "_reply_at", None), self.verticalScrollBar()
+        if at is None or at.isNull():
+            bar.setValue(bar.maximum())
+            return
+        top = self.document().documentLayout().blockBoundingRect(at.block()).top()
+        bar.setValue(min(bar.maximum(), round(top) - t.SPACE_SM))
+
+    def show_last(self, begins):
+        """Scroll to the last line that begins so, or to the first of several in a row."""
+        block, found = self.document().lastBlock(), None
+        while block.isValid() and (found is None or not block.text().strip()
+                                   or block.text().lstrip().startswith(begins)):
+            if block.text().lstrip().startswith(begins):
+                found = block
+            block = block.previous()
+        if found is not None:
+            top = self.document().documentLayout().blockBoundingRect(found).top()
+            self.verticalScrollBar().setValue(round(top) - t.SPACE_LG)
+
     # -- Anchor clicks -------------------------------------------------------
 
     def _on_anchor_clicked(self, url):
@@ -839,6 +860,8 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         cursor = self.textCursor()
         cursor.movePosition(QtGui.QTextCursor.End)
         start = cursor.position()
+        self._reply_at = QtGui.QTextCursor(cursor)
+        self._reply_at.setKeepPositionOnInsert(True)
         cursor.insertHtml(html_str or "")
         cursor.insertBlock()
         self.setTextCursor(cursor)

@@ -31,12 +31,12 @@ _QSS = os.path.join(_ROOT, "python", "synapse", "panel", "designsystem", "qss.py
 # Re-taken Dec 2026 for the header hairline, caption tracking and turn receipt,
 # for the footer's focus outline and its quiet line.
 GOLDEN = {
-    1.0: "57afe21439344ab123742c6eaabac733680515ba01bc13892570be9e951eb9db",
-    1.15: "1efc6ab8a0e57cac423b5921401e6020f3252b1b04c5812b5e7af9af6a4e493f",
-    1.25: "f4748db403ff7656208f49a1f94dcee1ef6b22dbc56b4957201b3ea3bc39a029",
-    1.4: "3f3a90e5f544f97b9e434d09e0732a43df5582a3cf8332304b6c2b9a72a8b2fc",
-    1.6: "aa221dadc193bc9d069861763028abd22fd5159c57b341dd7fc33500d5a68c88",
-    2.25: "01d729732afd2f7435238563e49d65771922d6feaef56ff77254eae2741af8b9",
+    1.0: "549210750c3fa28845ba04321b37a5469ea7bf21576a49e5213be2810b5b4feb",
+    1.15: "7e7a7114e22ecf656aa4a05ef2038e26585ce0aeb0309f410d19c036904c577b",
+    1.25: "5b4c876782c54c0bdbbefdaa0e16672a13299d57f55ba623541c82d063524fbf",
+    1.4: "feddc5d62faa493274a92352086435285380f3f52ca48f987ff05a7db6e51f4c",
+    1.6: "b981e27f16a8bbae13f95ae98c4ae02494dc0a8d99845a4fd26f2dcb89b13e3d",
+    2.25: "0e413a4e9e26ad4c67bc373e0779def676c07b786d66513bd1a97c5398e26904",
 }
 
 

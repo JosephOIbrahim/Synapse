@@ -141,6 +141,20 @@ def _elsewhere(panel, request):
         return False
 
 
+def would_take(request) -> bool:
+    """Whether "undo that" would take back this very request now, and not another one."""
+    if request is None:
+        return False
+    plan = record.look(getattr(_hou(), "undos", None))
+    return plan.how == record.TAKEN and plan.request is request
+
+
+def is_last(request) -> bool:
+    """No other request is meant by "undo that", whether or not it can be taken back now."""
+    known = record.requests(getattr(_hou(), "undos", None))
+    return bool(known) and known[-1] is request
+
+
 def take(panel, line):
     """None: the line is no order to take back the last request. True: it was, and was dealt with.
     False: it was, but not now, so the line stays in the box.

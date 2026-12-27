@@ -100,6 +100,12 @@ def just_now(request) -> bool:
     return request.turn == _lines
 
 
+def latest() -> "Request | None":
+    """The request that began last, also one that changed nothing."""
+    with _lock:
+        return _requests[-1] if _requests else None
+
+
 def requests(undos=None) -> "list[Request]":
     """The requests that can still be meant by "undo that", the oldest first. One that was taken
     back counts again once the artist has redone it."""

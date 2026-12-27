@@ -1943,15 +1943,85 @@ class SynapsePanel(QtWidgets.QWidget):
         self._receipt_source.setObjectName("DsReceiptSource")
         self._receipt_source.setWordWrap(True)
         self._receipt_source.hide()
+        # The nodes the turn changed, and what to look at in the reply: links.
+        self._receipt_nodes = self._receipt_links("DsReceiptNodes")
+        self._receipt_checks = self._receipt_links("DsReceiptChecks")
         row.addWidget(self._receipt_stamp, 0, 0)
-        row.addWidget(self._receipt_source, 1, 0, 1, 2)
+        for at, line in enumerate((self._receipt_nodes, self._receipt_checks, self._receipt_source), 1):
+            row.addWidget(line, at, 0, 1, 3)
         from synapse.panel.turn_revert import history_note
         self._receipt_history = history_note()
         c.apply_font_role(self._receipt_history, "caption", self._chrome_scale)
         self._receipt_history.setWordWrap(False)
-        row.addWidget(self._receipt_history, 0, 1, Qt.AlignmentFlag.AlignTop)
+        self._receipt_history.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                                      | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+        self._receipt_history.linkActivated.connect(self._on_receipt_link)
+        self._receipt_undo_words = (self._receipt_history.text(), self._receipt_history.toolTip())
+        row.addWidget(self._receipt_history, 0, 2, Qt.AlignmentFlag.AlignTop)
         w.hide()
         return w
+
+    def _receipt_links(self, name):
+        label = c.label("", role="body", scale=self._chrome_scale)
+        label.setObjectName(name)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse
+                                      | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+        label.setWordWrap(True)
+        label.linkActivated.connect(self._on_receipt_link)
+        label.linkHovered.connect(lambda link, to=label: to.setToolTip(
+            "Show %s in the network editor" % link[5:] if link.startswith("node:") else ""))
+        label.hide()
+        return label
+
+    def _on_receipt_link(self, link):
+        from synapse.panel import result_block
+        if link == result_block.CHECKS:
+            self._chat.show_last("Check: ")
+        elif link.startswith("node:"):
+            self._on_node_clicked(link[5:])
+        elif link == result_block.UNDO:
+            # Another panel's newer request would be taken instead of this one: then only the note stays.
+            from synapse.panel import undo_request
+            if undo_request.is_last(self._receipt_request):
+                self._send("undo that")         # its reply says so if a newer edit is in the way
+            else:
+                self._offer_undo()
+
+    def _offer_undo(self, new=False):
+        """"Undo that" beside the result while it would work, else the note that it's Houdini's to undo.
+        ``new``: the result just shown is the last request's."""
+        from synapse.panel import result_block, undo_request
+        note = getattr(self, "_receipt_history", None)
+        words = getattr(self, "_receipt_undo_words", None)
+        if note is None or words is None:
+            return
+        if new:
+            from synapse.core import undo_record
+            self._receipt_request = undo_record.latest()
+        works = undo_request.would_take(getattr(self, "_receipt_request", None))
+        text = result_block.undo_html() if works else words[0]
+        if note.text() == text:
+            return
+        note.setText(text)
+        note.setToolTip("Takes back what this request did in the scene. The same as typing \"undo that\"."
+                        if works else words[1])
+        note.setAccessibleName("Undo that" if works else words[0])
+        note.setAccessibleDescription(note.toolTip())
+        self._fit_panel_chrome()
+
+    def _set_receipt_links(self, nodes=(), checks=0):
+        """The two lines of links under the result. Nothing given takes them away."""
+        from synapse.panel import result_block
+        changed = False
+        for label, words in ((getattr(self, "_receipt_nodes", None), result_block.nodes_html(nodes)),
+                             (getattr(self, "_receipt_checks", None), result_block.checks_html(checks))):
+            if label is not None and label.text() != words:
+                label.setText(words)
+                label.setVisible(bool(words))
+                changed = True
+        if changed:
+            self._fit_panel_chrome()
 
     def _fill_turn_receipt(self, credit, check=None, attempts=(0, 0)):
         """Badge and line for a finished turn; the row shows after
@@ -1970,6 +2040,7 @@ class SynapsePanel(QtWidgets.QWidget):
         count = len(credit or ())
         record = cv.turn_check(check)
         badge_count = count
+        readback = None
         if record is not None:
             # An unconfirmed write invalidates credit for the whole turn.
             self._turn_revert_held = any(
@@ -1978,7 +2049,6 @@ class SynapsePanel(QtWidgets.QWidget):
             if self._turn_revert_held:
                 self._turn_undo_after = None
                 count = 0
-            readback = None
             try:
                 import hou
                 readback = cv.scene_readback(record, hou)
@@ -2016,6 +2086,10 @@ class SynapsePanel(QtWidgets.QWidget):
             label.setProperty("tone", stamp[1] if stamp else "")
             label.setVisible(bool(words))
             c.repolish(label)
+        from synapse.panel import result_block
+        links = getattr(self, "_set_receipt_links", None)
+        if links is not None:
+            links(result_block.nodes(record, readback), result_block.checks(getattr(self, "_messages", None)))
         if count:
             self._show_turn_receipt(badge_count)
             return
@@ -2075,6 +2149,9 @@ class SynapsePanel(QtWidgets.QWidget):
         note = getattr(self, "_receipt_history", None)
         if note is not None:
             note.show()
+        offer = getattr(self, "_offer_undo", None)
+        if offer is not None:
+            offer(new=True)
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is not None:
             receipt.show()
@@ -2086,6 +2163,9 @@ class SynapsePanel(QtWidgets.QWidget):
             if label is not None:
                 label.clear()
                 label.hide()
+        links = getattr(self, "_set_receipt_links", None)
+        if links is not None:
+            links()
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is not None:
             receipt.hide()
@@ -2108,6 +2188,9 @@ class SynapsePanel(QtWidgets.QWidget):
         receipt = getattr(self, "_turn_receipt", None)
         if receipt is None or receipt.isHidden():
             return False
+        offer = getattr(self, "_offer_undo", None)
+        if offer is not None:
+            offer()                     # a newer edit of the artist's may stand in the way by now
         labels = ctx.get("undo_labels") if isinstance(ctx, dict) else None
         after = getattr(self, "_turn_undo_after", None)
         if labels is None or not isinstance(after, tuple):
@@ -2521,11 +2604,24 @@ class SynapsePanel(QtWidgets.QWidget):
         note = getattr(self, "_receipt_history", None)
         if note is None:
             return
-        row = 2 if 2 * note.sizeHint().width() > available else 0
+        row = 4 if 2 * note.sizeHint().width() > available else 0
+        # The names stand beside the count while all three fit on one line.
+        names, stamp = self._receipt_nodes, self._receipt_stamp
+        gap = t.scaled(t.SPACE_12, self._chrome_scale)
+        beside = row == 0 and gap * 3 + sum(
+            w.sizeHint().width() for w in (note, names)) + stamp.fontMetrics().horizontalAdvance(stamp.text()) <= available
         grid = self._turn_receipt.layout()
         if grid.getItemPosition(grid.indexOf(note))[0] != row:
             grid.removeWidget(note)
-            grid.addWidget(note, row, 0 if row else 1, 1, 2 if row else 1, Qt.AlignmentFlag.AlignTop)
+            grid.addWidget(note, row, 0 if row else 2, 1, 3 if row else 1, Qt.AlignmentFlag.AlignTop)
+        if (grid.getItemPosition(grid.indexOf(names))[0] == 0) != beside:
+            grid.removeWidget(names)
+            grid.addWidget(names, 0 if beside else 1, 1 if beside else 0, 1, 1 if beside else 3)
+        # Beside its names the count is as wide as its words; alone it wraps in the free width.
+        grid.setColumnStretch(0, 0 if beside else 1)
+        grid.setColumnStretch(1, 1 if beside else 0)
+        names.setIndent(gap if beside else 0)
+        stamp.setMinimumWidth(stamp.fontMetrics().horizontalAdvance(stamp.text()) + 2 if beside else 0)
 
     def _fit_panel_chrome(self):
         """Reflow enlarged host chrome inside a narrow dock, without scaling it.
@@ -4874,6 +4970,16 @@ class SynapsePanel(QtWidgets.QWidget):
         except (RuntimeError, AttributeError) as exc:  # view gone at teardown
             logger.debug("chat scroll skipped: %s", exc)
 
+    def _show_finished_reply(self, text):
+        """The end of the chat, but the start of a reply that a long list of changes would
+        push out of view. The block under the chat says what the list holds."""
+        from synapse.panel import result_block
+        show = getattr(self._chat, "show_reply", None)
+        if show is not None and result_block.has_change_list(text) and self._receipt_nodes.isVisible():
+            show()
+        else:
+            self._scroll_chat_to_end()
+
     def _replay_history(self, messages):
         """Draw a stored conversation in the chat view, so what the artist sees
         matches what the model holds: the artist's messages and SYNAPSE's
@@ -5447,6 +5553,10 @@ class SynapsePanel(QtWidgets.QWidget):
                 and sender is not getattr(self, "_worker", None)):
             return
         text = "".join(self._stream_buf).strip()
+        if getattr(getattr(self, "_worker", None), "_save_offer", ""):
+            # The offer under the reply says the same, with a way to do it.
+            from synapse.panel import result_block, save_claims
+            text = result_block.without(text, (save_claims.NOTHING_SAVED_YET,))
         connection = getattr(self, "_task_connection", None)
         if connection is not None:
             connection.revoke()
@@ -5515,7 +5625,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # The receipt row just shown takes height from the chat view, which
         # leaves the new reply below the fold: scroll once layout has settled.
         try:
-            QTimer.singleShot(0, self, self._scroll_chat_to_end)
+            # An offer or a question comes after the reply, so then the end has to show.
+            asks = any(getattr(self._worker, name, None) for name in ("_held_call", "_save_offer"))
+            QTimer.singleShot(0, self, partial(self._show_finished_reply, "" if asks else text))
         except (RuntimeError, AttributeError, TypeError, NameError) as exc:  # stub hosts
             logger.debug("chat scroll not scheduled: %s", exc)
         self._refresh_token_surfaces()
