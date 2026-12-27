@@ -72,6 +72,21 @@ def mended(text: str) -> str:
 _ASKED_NICELY = re.compile(r"[,.!?]*\s*\b(?:can|could|would|will) (?:you|u) (?:please )?(?:explain|tell me|help me|say)\b.*$", re.I)
 
 
+#: Told to SYNAPSE: look, and leave the scene alone. "The sliders move but don't change anything" is the complaint itself.
+_HANDS_OFF = re.compile(
+    r"(?:^|[,.;:!?(\u2014\u2013-]\s*|\b(?:please|just|only|and|so|then|you) )(?:please |just |but |and )*(?:don'?t|do not|never) (?:you )?(?:actually |yet )?(?:chang(?:e|ing)|touch(?:ing)?|edit(?:ing)?|modify(?:ing)?|mov(?:e|ing)|alter(?:ing)?|build(?:ing)?|mak(?:e|ing)) (?:any (?:changes?|edits?)|"
+    r"anything|a thing|nothing|it|the (?:scene|network|setup|nodes?)|my (?:scene|network|setup|nodes?))\b|\b(?:without|w/o|instead of) (?:chang|touch|edit|modify|mov|alter)ing (?:anything|a thing|the \w+|my \w+|it)\b|"
+    r"\b(?:leave|keep) (?:the |my )?(?:\w+ )?(?:scene|network|setup|everything|all of it|it|things) (?:exactly )?(?:as (?:it|they) (?:is|are|was|were)|as is|alone|untouched|unchanged|the same)\b|"
+    r"\b(?:change nothing|no (?:changes|edits),? please)\b|\b(?:read|look)[- ]only\b|"
+    r"\b(?:don'?t|do not) (?:touch|edit|modify|alter) (?:anything|a thing|the scene|my scene)\b", re.I)
+
+
+def without_hands_off(line: str) -> str:
+    """The line without its order to leave the scene alone."""
+    rest, found = _HANDS_OFF.subn(" ", (line or "").replace("\u2019", "'"))
+    return " ".join(rest.split()).strip(" ,;:") if found else line
+
+
 def hears(line: str) -> bool:
     """Whether the words could be the complaint, before anything in the scene is looked at."""
     from . import dive_plain
@@ -152,4 +167,4 @@ def read(line: str, world: World, known) -> "object | None":
     return plain.Plain(plain.WHY, node, thing[2] if thing and thing[3] else "", bool(thing and thing[3]), nodes=() if node else fits)
 
 
-__all__ = ["hears", "mended", "nameless", "read", "tried"]
+__all__ = ["hears", "mended", "nameless", "read", "tried", "without_hands_off"]

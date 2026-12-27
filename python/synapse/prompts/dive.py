@@ -637,6 +637,17 @@ def _in_plain_words(line: str, world: World) -> Found | None:
 
 
 def read(line: str, world: World) -> Found | None:
+    """The question that is all of the line. "Don't change anything" is an order, and no complaint that nothing changed."""
+    found = _read_whole(line, world)
+    if found and found.action == WHY:
+        rest = no_change.without_hands_off(line)
+        if rest != line:
+            found = _read_whole(rest, world) if rest else None
+            return found if found and found.action == WHY else None
+    return found
+
+
+def _read_whole(line: str, world: World) -> Found | None:
     line = dive_plain.placed(line, world)
     if line is None:
         return None
