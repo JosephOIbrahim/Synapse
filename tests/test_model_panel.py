@@ -73,6 +73,7 @@ def test_nothing_is_offered_until_it_is_proven(monkeypatch):
 
 @pytest.mark.parametrize("row", asked.rows())
 def test_a_picked_row_is_not_sent_to_the_model(row):
+    pytest.importorskip("PySide6.QtWidgets")
     from synapse.panel.synapse_panel import SynapsePanel
     sent = []
     SynapsePanel._on_tool_picked(types.SimpleNamespace(_send=lambda p, to_model: sent.append(to_model) or True), row[1])
