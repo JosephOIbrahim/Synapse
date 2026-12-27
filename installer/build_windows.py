@@ -11,7 +11,45 @@ import tempfile
 import zipfile
 
 from build_payload import ROOT, build
+from synapse_setup import native_policy
+from synapse_setup.moneta_grant import license_policy
 from synapse_setup.safety import SetupError, digest, json_bytes
+
+
+def license_window(payload, synapse_license):
+    """The text a person accepts in Setup: SYNAPSE's license, then what comes with it.
+
+    Build records (hashes, inventories, provenance) stay in the files that are installed.
+    """
+    parts = [synapse_license.rstrip()]
+    moneta, native = payload["moneta"], payload["native"]
+    if moneta or native:
+        parts.append("PARTS THAT COME WITH SYNAPSE UNDER THEIR OWN LICENSE\n\n"
+                     "File names below are inside SYNAPSE's folder, under versions, in the folder of the installed version.")
+    if moneta:
+        text = (f"Moneta {moneta['version']}, the memory library, with its USD schema\n\n"
+                f"License: {moneta['license']}, by its copyright holder's written grant of {moneta['grant_date']} "
+                "for the copy in SYNAPSE.\n")
+        if moneta["source_license"] != moneta["license"]:
+            text += (f"Moneta's own project file still says \"{moneta['source_license']}\". "
+                     "For the copy in SYNAPSE, the grant applies.\n")
+        parts.append(text + "License text: below, and in dependencies/moneta/LICENSE-NOTICE.txt")
+    if native:
+        folders = sorted({name.split("/")[1] for name in native_policy.policy()["manifest"]["files"]
+                          if name.startswith("third_party/")})
+        crates = ", ".join(" ".join(folder.rsplit("-", 1)) for folder in folders)
+        parts.append(f"Moneta native {native['version']}, a compiled part that Moneta can use\n\n"
+                     f"License: {native['license']}, by the same copyright holder's written grant of {native['grant_date']}. "
+                     f"Its own project file says \"{native['source_license']}\" too.\n"
+                     "License text: below, and in dependencies/moneta-native/owner-grant/moneta-MIT.txt\n\n"
+                     f"It was built with these Rust libraries by other authors: {crates}. "
+                     "Their license texts are in dependencies/moneta-native/third_party. "
+                     "Those of the Rust standard library are in dependencies/moneta-native/toolchain.")
+    if moneta or native:
+        parts.append(license_policy(ROOT / "installer")["license_text"].strip())
+    parts.append("The other parts by other authors, and their licenses, are listed in NOTICE, "
+                 "THIRD_PARTY_NOTICES.md and DEPENDENCIES.txt.")
+    return "\n\n\n".join(parts) + "\n"
 
 
 def main():
@@ -56,18 +94,13 @@ def main():
     (maintenance / "maintenance-manifest.json").write_bytes(json_bytes({"schema": "synapse-maintenance-1", "files": helper_files}))
     payload = build(stage / "payload.zip", args.downloads, args.moneta_bundle, args.moneta_sha256,
                     native_bundle=args.native_bundle, native_sha256=args.native_sha256)
-    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    license_text = license_window(payload, (ROOT / "LICENSE").read_text(encoding="utf-8"))
     tested = " and ".join(payload["tested_houdini_builds"])
-    if payload["moneta"]:
-        license_text += "\n\n" + payload["moneta"]["license_notice"]
-    if payload["native"]:
-        with zipfile.ZipFile(stage / "payload.zip") as bundle:
-            license_text += "\n\n" + bundle.read("dependencies/moneta-native/THIRD_PARTY_NOTICES.txt").decode("utf-8")
     (stage / "license.txt").write_text(license_text, encoding="utf-8-sig")
     (stage / "before.txt").write_text(
         f"SYNAPSE {payload['version']}{' test build ' + args.label if args.label else ''}\n\nValidation targets: Windows, Houdini {tested}, Python 3.13.\n\n"
         "This setup installs SYNAPSE for your Windows account. It includes the model SDK, WebSocket support and file locking. Houdini provides Qt and OpenUSD.\n\n"
-        + (f"Moneta {payload['moneta']['version']} memory and its USD schema are bundled under the {payload['moneta']['license']} License by the copyright holder's written grant ({payload['moneta']['grant_date']}). Upstream metadata still declares {payload['moneta']['source_license']}; see the included Moneta license notice.\n\n" if payload["moneta"] else "JSONL project memory is included. Optional Moneta is not bundled in this build.\n\n")
+        + (f"Moneta {payload['moneta']['version']} memory and its USD schema are bundled under the {payload['moneta']['license']} License by the copyright holder's written grant ({payload['moneta']['grant_date']}). Its license text is on the license page.\n\n" if payload["moneta"] else "JSONL project memory is included. Optional Moneta is not bundled in this build.\n\n")
         + ("A verified optional native artifact is included. Fresh supported installations enable it only after actual disposable headless Houdini checks. Existing OFF choices are preserved; unsupported hosts remain OFF. Failed native qualification does not activate an ON package.\n\n" if payload["native"] else "No native artifact is bundled. Fresh installations keep native mode OFF; an existing ON setting requires a verified compatible local artifact and execution checks.\n\n")
         + "Save and close Houdini before installing, upgrading or uninstalling. Setup never terminates Houdini.\n\n"
         "You will connect a model after installation. No model, API key or internet connection is required by Setup.\n\n"
