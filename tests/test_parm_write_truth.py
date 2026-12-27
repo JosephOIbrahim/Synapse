@@ -229,9 +229,25 @@ def test_replace_puts_the_keys_back_when_the_value_is_refused():
                  rejects=lambda v: not isinstance(v, (int, float)))
 
     with pytest.raises(TypeError):
-        author_parm_write([parm], ["not-a-number"], mode="replace")
+        author_parm_write([parm], [None], mode="replace")
 
     assert [(k.frame(), k.value()) for k in parm.keyframes()] == [(1.0, 1.0), (10.0, 100.0)]
+
+
+@pytest.mark.parametrize("mode", ["refuse", "replace"])
+def test_a_path_for_a_number_is_refused_before_the_keys_are_touched(mode):
+    """"Aim the camera at the crate" sent the path to lookatprimposx, and lookatprim was the one that takes it."""
+    text = _Parm("", name="lookatprim", string=True)
+    parm = _Parm(1.5, keys=[(1.0, 1.5)], name="lookatprimposx")
+    parm.node = lambda: SimpleNamespace(path=lambda: "/stage/camera", parms=lambda: (text, parm, _Parm(0.0, name="lookat")))
+    parm.deleteAllKeyframes = lambda: pytest.fail("the keys were touched")
+    with pytest.raises(parm_authored.ParmWriteRefused, match="holds a number, and '/crate' is not one. Nothing was written. .*'lookatprim'"):
+        parm_authored.author_parm_write([parm], ["/crate"], mode=mode)
+
+
+def test_a_number_in_words_and_a_menu_still_go_through():
+    assert parm_authored._refuse_words_for_a_number(_Parm(1.5), "2.5") is None
+    assert parm_authored._refuse_words_for_a_number(_Parm(1), "primitive") is None
 
 
 def test_replace_restores_a_cycle_channel_extrapolation():
@@ -242,7 +258,7 @@ def test_replace_restores_a_cycle_channel_extrapolation():
     parm.setKeyframeExtrapolation(False, "cycle")
 
     with pytest.raises(TypeError):
-        author_parm_write([parm], ["not-a-number"], mode="replace")
+        author_parm_write([parm], [None], mode="replace")
 
     assert [(k.frame(), k.value()) for k in parm.keyframes()] == [(1.0, 1.0), (10.0, 100.0)]
     assert parm.keyframeExtrapolation(True) == "cycle"
@@ -266,7 +282,7 @@ def test_partial_tuple_restores_the_authored_string():
     bad = _Parm(1.0, rejects=lambda v: not isinstance(v, (int, float)), name="tx")
 
     with pytest.raises(TypeError):
-        author_parm_write([picture, bad], ["$HIP/new.exr", "not-a-number"])
+        author_parm_write([picture, bad], ["$HIP/new.exr", None])
 
     assert picture.unexpandedString() == "$HIP/render/$OS.$F4.exr"
     assert bad.eval() == 1.0
@@ -281,7 +297,7 @@ def test_tuple_replace_restores_earlier_components():
                 rejects=lambda v: not isinstance(v, (int, float)))
 
     with pytest.raises(TypeError):
-        author_parm_write([good, bad], [7.0, "not-a-number"], mode="replace")
+        author_parm_write([good, bad], [7.0, None], mode="replace")
 
     assert [(k.frame(), k.value()) for k in good.keyframes()] == [(1.0, 1.0), (10.0, 100.0)]
     assert good.keyframeExtrapolation(True) == "cycle"

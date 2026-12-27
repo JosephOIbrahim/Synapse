@@ -351,6 +351,36 @@ def _link_refusal(parm, link, stays=True, value=None) -> str:
             f"for good, so ask the artist first. The expression: {link[:200]}")
 
 
+def _refuse_words_for_a_number(parm, value) -> None:
+    """A path sent to a setting that holds a decimal number is refused before its keys or its expression are
+    touched, with the text setting that was probably meant: "lookatprim" for "lookatprimposx"."""
+    if not isinstance(value, str):
+        return
+    try:
+        float(value)
+        return
+    except ValueError:
+        pass
+    try:
+        held = parm.eval()  # noqa: S307
+    except _READ_ERRORS:
+        return
+    if not isinstance(held, float):
+        return                              # whole numbers can be menus, which take words
+    meant = ""
+    try:
+        name = parm.name()
+        texts = [p.name() for p in parm.node().parms()
+                 if len(p.name()) > 3 and name != p.name() and name.startswith(p.name()) and isinstance(p.eval(), str)]  # noqa: S307
+        meant = max(texts, key=len, default="")
+    except _READ_ERRORS:
+        pass
+    raise ParmWriteRefused(
+        f"{_label(parm)} holds a number, and {value[:80]!r} is not one. Nothing was written."
+        + (f" The text setting on this node is {meant!r}." if meant else ""),
+        code="parm.not_a_number")
+
+
 def _plan_write(parm, mode, frame=None, keep_links=False, value=None):
     """Resolve what will actually be written, or refuse before any mutation.
 
@@ -383,6 +413,7 @@ def _plan_write(parm, mode, frame=None, keep_links=False, value=None):
                 "read. Nothing was written.",
                 code="parm.inspection_unknown")
 
+    _refuse_words_for_a_number(parm, value)
     keys = state["keyframe_count"] or 0
     # "replace" clears keys. An expression goes only when the artist's words ask for it.
     if keys and (mode == "refuse" or mode == "replace" and keep_links):
