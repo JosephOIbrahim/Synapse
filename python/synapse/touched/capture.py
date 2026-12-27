@@ -285,8 +285,9 @@ def after(token: Optional[dict], tool: str, hou: Any) -> None:
                 _log.debug("touched: a setting could not be read back", exc_info=True)
                 lost.append(_path_of(parm))
         if changed:
+            together = record.new_id() if len(changed) > 1 else ""
             for path, (node, settings, same) in changed.items():
-                if not _record(node, settings, False, tool, hou, same):
+                if not _record(node, settings, False, tool, hou, same, together):
                     lost.append(path)
         if lost:
             step(tool, [p for p in lost if p], hou)
@@ -305,8 +306,8 @@ def _path_of(parm) -> str:
 
 # -- nodes ----------------------------------------------------------------------------------------
 
-def made(node: Any, tool: str, hou: Any) -> None:
-    """SYNAPSE made this node: record the settings that aren't at their default."""
+def made(node: Any, tool: str, hou: Any, together: str = "") -> None:
+    """SYNAPSE made this node: record the settings that aren't at their default. ``together``: see _record."""
     try:
         path = node.path()
         settings, unread = {}, False
@@ -317,11 +318,25 @@ def made(node: Any, tool: str, hou: Any) -> None:
             except Exception:  # noqa: BLE001
                 _log.debug("touched: a setting of a new node could not be read", exc_info=True)
                 unread = True
-        if not _record(node, settings, True, tool, hou) or unread:
+        if not _record(node, settings, True, tool, hou, together=together) or unread:
             step(tool, [path], hou)
     except Exception:  # noqa: BLE001
         _log.warning("touched: a new node was not itemised", exc_info=True)
         step(tool, [], hou)
+
+
+def built(home: Any, tool: str, hou: Any, also: Iterable = ()) -> None:
+    """SYNAPSE built this setup without a tool call: a record for ``home`` and every node in it. Call it
+    inside the build's undo step. ``also``: paths outside it that the build touched."""
+    also, together = list(also), record.new_id()
+    try:
+        for node in (home, *home.allSubChildren(recurse_in_locked_nodes=False)):
+            made(node, tool, hou, together)
+    except Exception:  # noqa: BLE001 -- the setup stands; it is counted
+        _log.warning("touched: a setup was not itemised", exc_info=True)
+        also.insert(0, home.path())
+    if also:
+        step(tool, also, hou)
 
 
 def _in_asset(node) -> bool:
@@ -337,8 +352,10 @@ def _in_asset(node) -> bool:
     return False
 
 
-def _record(node, settings, was_made, tool, hou, same=()) -> bool:
-    """Log line first, node second. False when the edit has to be counted as a step instead."""
+def _record(node, settings, was_made, tool, hou, same=(), together="") -> bool:
+    """Log line first, node second. False when the edit has to be counted as a step instead.
+    ``together``: what one step on several nodes shares when no request came with it, so "your last
+    change" is all of it."""
     try:
         if _in_asset(node):
             return False
@@ -355,7 +372,7 @@ def _record(node, settings, was_made, tool, hou, same=()) -> bool:
         ledger.write(scene["id"], "change", id=change["id"], record=record.digest(change), when=change["when"], path=node.path(),
                      session=node.sessionId(), run=run(),
                      states={name: {"old": old, "new": new} for name, (old, new) in settings.items()},
-                     request=who["request"], words=who["words"], model=who["model"], **({"same": same} if same else {}))
+                     request=who["request"] or together, words=who["words"], model=who["model"], **({"same": same} if same else {}))
         tally(hou, scene["id"])
         record.add(node, change)
         return True

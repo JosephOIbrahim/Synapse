@@ -55,7 +55,9 @@ def add(path: str, hou: Any) -> Dict[str, Any]:
         step.made = undo_record.ids(cache)
         # The solver gave up the view, and what read it now reads the cache.
         changed = [solver] * bool(shown or rendered) + [n for n, _, stream in wires if stream < streams]
-        capture.step("cache_add", [cache.path()] + [n.path() for n in changed], hou)
+        capture.made(cache, "cache_add", hou)
+        if changed:
+            capture.step("cache_add", [n.path() for n in changed], hou)
     return {"cache": cache.path(), "sim": path, "frames": (start, end), "kind": "Vellum I/O" if vellum else "File Cache"}
 
 

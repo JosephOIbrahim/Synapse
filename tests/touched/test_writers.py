@@ -1,7 +1,7 @@
 """Every place that writes to nodes has been decided on. A new one fails here until somebody does.
 
 HANDLE: reached through the command handler (or writes one parm of a command that is), which records
-or counts it. STEP: its own entry point, which calls capture.step (or capture itself). NOT_SCENE:
+or counts it. STEP: its own entry point, which calls capture.step or capture.built (or capture itself). NOT_SCENE:
 nothing the artist would call a setting of their scene. Counts, so a new write in a listed file is
 looked at too. Source held in strings runs through execute_python, which the handler counts.
 """
@@ -106,4 +106,4 @@ def test_a_writer_listed_as_counting_itself_does():
         assert how in (HANDLE, STEP, NOT_SCENE) and why
         if how == STEP:
             source = (ROOT / name).read_text(encoding="utf-8")
-            assert "capture.step(" in source or "touched.step(" in source, name
+            assert any(call in source for call in ("capture.step(", "touched.step(", "capture.built(", "capture.after(")), name

@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from synapse.scene_recipes.names import NODE, PRIM
 
@@ -512,6 +512,13 @@ def named(at: str, world: World) -> tuple[tuple[str, ...], tuple[str, ...]]:
     return tuple(dict.fromkeys(nodes)), tuple(dict.fromkeys(prims))
 
 
+def spoken(names: Iterable[str], world: World) -> tuple[str, ...]:
+    """The nodes one of these names is said for: "key light" for key_light or keyLight."""
+    said = {re.sub(r"[ _.-]+", "", name).lower() for name in names if "/" not in name}
+    return tuple(dict.fromkeys(k.path for k in world.things if k.kind == NODE
+                               and re.sub(r"[_.-]+", "", k.path.rsplit("/", 1)[-1]).lower() in said))
+
+
 #: These work the node: it is cooked over and over, or something is added to the scene.
 _WRITES = (LEARN, BUILD)
 
@@ -571,6 +578,8 @@ def place(got: Form, world: World) -> Found | None:
             return None
         return Found(got.action, values, "node", world.selection[:9])
     nodes, prims = named(got.at, world)
+    if got.action == WHO and not nodes and not prims:       # the pattern leaves "light" out of "the key light"
+        nodes = spoken((got.at, got.at + " light", got.at + " camera"), world)
     if nodes:
         node = _meant(nodes, world, got.action)
         if node:

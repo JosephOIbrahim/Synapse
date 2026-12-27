@@ -42,6 +42,12 @@ _SCENE = re.compile(r"(?:(?:this|the|my) )?(?:whole )?(?:scene|file|shot|hip)")
 _PICKED = re.compile(r"(?:this|that|it|these|(?:the |my )?(?:selected|selection)(?: node| light| one)?|(?:this|that) (?:node|light|camera|one))")
 
 
+def _named(at: str, world: World) -> "tuple[str, ...]":
+    """The nodes these words can name: "key light" is key_light, and a node called key too."""
+    bare = re.sub(r" (?:node|light|camera)$", "", at)
+    return tuple(dict.fromkeys([*dive.named(at, world)[0], *dive.spoken((at, bare), world), *dive.named(bare, world)[0]]))
+
+
 def read(line: str, world: World) -> "tuple | None":
     """``(action, values, asks, options)``, or None when the line is about something else."""
     low = commands.plain(line)
@@ -65,8 +71,9 @@ def read(line: str, world: World) -> "tuple | None":
         at = re.sub(r"^(?:the|my|this|that|node) ", "", at)
         given = re.search(re.escape(at), words.norm(line), re.I)       # Houdini names keep their capitals
         at = given.group(0) if given else at
-        nodes = dive.named(at, world)[0] or dive.named(re.sub(r" (?:node|light|camera)$", "", at), world)[0]
-        nodes = nodes or ((at,) if at.startswith("/") else ())
+        nodes = _named(at, world) or ((at,) if at.startswith("/") else ())
+        if not nodes:                       # what is selected has another name, so it is only offered
+            return TAKE_BACK, values, "node", tuple(world.selection)[:9]
     if len(nodes) == 1:
         return TAKE_BACK, {**values, "node": nodes[0]}, None, ()
     return TAKE_BACK, values, "node", nodes[:9]

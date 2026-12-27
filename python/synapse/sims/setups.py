@@ -48,7 +48,7 @@ def make(which: str, hou: Any) -> Dict[str, Any]:
         except Exception:
             home.destroy()
             raise
-        capture.step("sim_setup", [home.path()], hou)
+        capture.built(home, which, hou)
         return {"home": home.path(), "sim": built["sim_node"], "cache": shown.path(), "frames": list(FRAMES),
                 "hidden": not shows}
 

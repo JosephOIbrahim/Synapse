@@ -524,7 +524,8 @@ def take(panel, line: str) -> "bool | None":
     if step.kind == SHOW:
         return _show(panel, step.question)
     done = _run(panel, step.action, dict(step.values), line)
-    if step.question is not None and talk(panel) is conversation and conversation.waiting is step.question:
+    if step.question is not None and talk(panel) is conversation and conversation.waiting is step.question \
+            and not (step.question.action == "take_back" and step.question.asks):    # it lists nothing yet, and a name still answers it
         _show(panel, step.question)                 # a look answered; the same question still waits in this chat
     return done
 

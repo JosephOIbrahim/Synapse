@@ -4,7 +4,10 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pxr")
 from synapse.core import undo_record  # noqa: E402
-from synapse.prompts import records  # noqa: E402
+from synapse.prompts import reader, records  # noqa: E402
+from synapse.prompts.world import World  # noqa: E402
+from synapse.scene_recipes.names import NODE as NODE_KIND  # noqa: E402
+from synapse.scene_recipes.names import Known  # noqa: E402
 from synapse.touched import record  # noqa: E402
 from tests.panel import dive_scenes as S  # noqa: E402
 from tests.panel.test_dive_action import TO_MODEL, open_scene, panel  # noqa: E402,F401
@@ -198,3 +201,52 @@ def test_with_a_request_in_the_undo_list_the_line_means_that_request(panel, shot
         listed.write("set", lambda: None, lambda: None)
     assert panel._send("take back your last change") is True
     assert panel.asked[-1].startswith('Took back "make it brighter"') and shot.value() == 6.0
+
+
+@pytest.mark.parametrize("line", ["take back what you did to the shot fix", "take back what synapse did to shot-fix",
+                                  "take back what you changed on the Shot Fix node"])
+def test_a_name_said_with_a_space_finds_its_node(panel, shot, line):
+    before = shot.fingerprint()
+    panel._send(line)
+    assert "goes from 6 back to" in panel.asked[-1] and "yes or no" in panel.asked[-1] and shot.fingerprint() == before
+
+
+def test_another_name_only_offers_what_is_selected(panel, shot):
+    before = shot.fingerprint()
+    panel._send("take back what you did to the hero lamp")
+    assert "Which node?\n1. " + NODE in panel.asked[-1] and shot.fingerprint() == before
+    panel._send("1")
+    assert "goes from 6 back to" in panel.asked[-1] and shot.fingerprint() == before
+
+
+def _world(*names):
+    things = tuple(Known("/stage/" + name, "light", NODE_KIND) for name in names)
+    return World(things=things, selection=("/stage/" + names[0],))
+
+
+@pytest.mark.parametrize("names, fits", [
+    (("key_light", "fill_light"), "/stage/key_light"), (("keyLight",), "/stage/keyLight"),
+    (("key_light", "key"), None), (("key_light", "keylight"), None), (("rim", "key"), "/stage/key")])
+def test_two_nodes_that_fit_are_asked_about(names, fits):
+    _, values, asks, options = records.read("take back what you did to the key light", _world(*names))
+    if fits:
+        assert values["node"] == fits and asks is None
+    else:
+        assert asks == "node" and set(options) == {"/stage/" + n for n in names} and "node" not in values
+
+
+def test_an_open_which_node_is_not_shown_under_the_next_answer(panel, shot, monkeypatch):
+    monkeypatch.setattr(shot.hou, "selectedNodes", lambda: (), raising=False)
+    panel._send("/take-back")
+    assert "Which node?" in panel.asked[-1]
+    monkeypatch.setattr(shot.hou, "selectedNodes", lambda: (shot.hou.node(NODE),), raising=False)
+    panel._send("who touched this?")
+    assert "Which node?" not in panel.asked[-1]
+    panel._send("yes")
+    assert shot.value() == 6.0
+
+
+@pytest.mark.parametrize("line", ["who touched the key light?", "who changed the key light", "who touched key_light"])
+def test_the_question_finds_the_same_name(line):
+    got = reader.read(line, _world("fill", "key_light"))
+    assert (got.action, dict(got.values)) == ("dive_who", {"node": "/stage/key_light"})

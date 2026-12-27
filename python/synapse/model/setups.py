@@ -81,7 +81,7 @@ def make(which: str, hou: Any, *, shape: str = "glass", selected: Optional[List[
             made["facing"] = _face_outwards(home, hou)
         else:
             made["edges_found"] = _edges_found(home)
-        capture.step(which, [home.path()], hou)
+        capture.built(home, which, hou)
     check_output(made, hou)
     return made
 

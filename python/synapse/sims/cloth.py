@@ -887,7 +887,7 @@ def _build(hou, name: str, nodes, *, edge: float, longest: float, points: int, g
                 hide.setDisplayFlag(True)
             home.destroy()
             raise
-        capture.step("cloth_make", [home.path()] + ([hide.path()] if hide is not None and shows else []), hou)
+        capture.built(home, "cloth_make", hou, also=[hide.path()] if hide is not None and shows else [])
         return {"home": home.path(), "source": source, "sim": solver.path(), "constraints": con.path(),
                 "solver": solver.path(), "cache": cache.path(), "check": "check the cloth", "frames": [start, end],
                 "hidden": not shows, "hid_source": hide is not None and shows, "ground": ground,

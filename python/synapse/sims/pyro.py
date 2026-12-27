@@ -323,7 +323,7 @@ def _build(hou, name: str, source: Source, nodes, start: int, end: int, notes: L
         except Exception:
             home.destroy()
             raise
-        capture.step(kind.name + "_make", [home.path()], hou)
+        capture.built(home, kind.name + "_make", hou)
         return {**{role: node.path() for role, node in built.items()}, "home": home.path(), "source": source.path,
                 "frames": [start, end], "source_until": until, "voxel": voxel, "box": [low, high], "floor": floor,
                 "notes": notes, "hidden": not shows, "hid_source": False, "check": "check the " + kind.name}

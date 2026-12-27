@@ -1,6 +1,6 @@
-"""What the panel builds without a tool call: every new node lies under a path that is recorded.
+"""What the panel builds without a tool call: every new node gets a record of its own.
 
-"/who" and "take back" only know what capture.step was told. Tools are compared in
+"/who" and "take back" only know what capture was told. Tools are compared in
 tests/touched/test_made_and_recorded.py; a new kind of panel build needs a row here.
 """
 import ast
@@ -12,7 +12,7 @@ from synapse.groom import setups as groom
 from synapse.model import setups as model
 from synapse.sims import cloth, fire, first_cache, pyro, pyro_guide
 from synapse.sims import setups as sims
-from synapse.touched import capture
+from synapse.touched import capture, read
 from test_5108_sim_setups import hou as sim_hou  # noqa: F401 -- fixture
 from test_first_cache import hou as cache_hou  # noqa: F401 -- fixture
 from test_groom_setups import FurHou
@@ -24,6 +24,10 @@ from test_vellum_cloth_build import box, sheet
 from test_vellum_cloth_build import hou as cloth_hou  # noqa: F401 -- fixture
 
 SYNAPSE = Path(__file__).resolve().parents[1] / "python" / "synapse"
+
+
+def _below(node, recurse_in_locked_nodes=True):
+    return tuple(n for child in node.children() for n in (child, *_below(child)))
 
 
 def _fur(_request):
@@ -84,27 +88,30 @@ BUILDS = {"fur": _fur, "cloth": _cloth, "cloth, test scene": _cloth_test,
 
 
 @pytest.mark.parametrize("which", BUILDS)
-def test_every_new_node_is_under_a_recorded_path(which, request, monkeypatch):
-    told = []
+def test_every_new_node_is_recorded(which, request, monkeypatch):
+    told, made = [], []
+    monkeypatch.setattr(capture, "made", lambda node, tool, hou, together="": made.append((node.path(), tool)))
     monkeypatch.setattr(capture, "step", lambda tool, paths, hou, busy=False: told.extend(paths))
     hou, make = BUILDS[which](request)
+    monkeypatch.setattr(type(hou.node("/obj")), "allSubChildren", _below, raising=False)
     before = {path: getattr(node, "display", None) for path, node in hou.registry.items()}
     make()
-    new = set(hou.registry) - set(before)
+    new = {p for p in set(hou.registry) - set(before) if hou.registry[p] in hou.registry[p].parent().children()}      # not a helper it removed
     assert new
     assert {p for p, shown in before.items() if getattr(hou.registry[p], "display", None) != shown} <= set(told)
-    assert not [p for p in new if not any((p + "/").startswith(t + "/") for t in told)]
+    assert not [p for p in new if p not in dict(made)] and len(made) == len(dict(made))
+    assert {tool for _, tool in made} <= {*read._SETUPS, "cache_add"}, "the answer has words for it"
 
 
 @pytest.mark.parametrize("key", pyro_guide.CONTROLS)
 def test_every_node_a_smoke_control_changes_is_recorded(home, key, monkeypatch):  # noqa: F811
-    told = []
-    monkeypatch.setattr(capture, "step", lambda tool, paths, hou, busy=False: told.extend(paths))
-    before = _values(home)
+    asked, closed = [], []
+    monkeypatch.setattr(capture, "before", lambda parms, hou: asked.append(({p.path() for p in parms}, _values(home))) or "token")
+    monkeypatch.setattr(capture, "after", lambda token, tool, hou: closed.append((token, tool, _values(home))))
     pyro_guide.step(home, home.hou, key, True)
-    after = _values(home)
-    changed = {home.made[role].path() for role, name in after if after[role, name] != before[role, name]}
-    assert changed and set(told) == changed
+    [(paths, before)], [(token, tool, after)] = asked, closed
+    changed = {"%s/%s" % (home.made[role].path(), name) for role, name in after if after[role, name] != before[role, name]}
+    assert changed and changed <= paths and (token, tool) == ("token", "smoke_step") and _values(home) == after
 
 
 def test_every_panel_build_is_tried():

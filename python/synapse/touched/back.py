@@ -58,7 +58,13 @@ def plan(hou: Any, node: Any = None, window: str = ALL, now: Optional[datetime] 
     wanted = _wanted(ctx, lines, window)
     for home in [node] if node is not None else _homes(ctx, [ln for ln in lines if ln["id"] in wanted], out):
         _plan_node(ctx, home, wanted, out)
+    made = {path for path, why in out.left if why == _MADE}
+    out.left[:] = [(path, why) for path, why in out.left        # a setup is one line, not one a node
+                   if why != _MADE or not any(path.startswith(above + "/") for above in made)]
     return out
+
+
+_MADE = "SYNAPSE made it, and other work may use it. Delete it by hand if you don't want it"
 
 
 def _wanted(ctx: Any, lines: list, window: str) -> set:
@@ -100,7 +106,7 @@ def _plan_node(ctx: Any, node: Any, wanted: set, out: Plan) -> None:
     made = next((change for change in held["changes"] if change["id"] in wanted and change.get("made")), None)
     if made is not None:
         sure = read._line(ctx, made, node)[0] is not None
-        out.left.append((node.path(), "SYNAPSE made it, and other work may use it. Delete it by hand if you don't want it" if sure
+        out.left.append((node.path(), _MADE if sure
                          else "a record says SYNAPSE made it, and I can't check that here"))
     for name in sorted(names):
         parm = node.parm(name)

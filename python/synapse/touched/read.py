@@ -121,6 +121,17 @@ def _by(change: dict) -> str:
     return {"local": ", with a local model", "cloud": ", with a cloud model"}.get(change.get("by"), "")
 
 
+#: What SYNAPSE builds as a whole, by the tool in its record.
+_SETUPS = {"smoke_make": "smoke setup", "fire_make": "fire setup", "cloth_make": "cloth setup", "fur_setup": "fur setup",
+           "sand_pile": "sand pile setup", "jello_drop": "jello drop setup", "vessel": "vessel model",
+           "cut_and_bevel": "cut and bevel model"}
+
+
+def _part(change: dict) -> str:
+    setup = _SETUPS.get(change.get("tool"))
+    return " as part of its %s" % setup if setup else ""
+
+
 def _count(n: int, thing: str) -> str:
     return "%d %s%s" % (n, thing, "" if n == 1 else "s")
 
@@ -278,7 +289,7 @@ def _sentence(ctx: _Scene, seen: _Seen, change: dict, name: str, named: str) -> 
     plain = new != record.HELD_BACK
     if seen.verdict == CHANGED_SINCE:
         if change.get("made"):
-            said = "SYNAPSE made this node %s, with %s%s. %s" % (when, named, " at %s" % new if plain else " set", seen.now)
+            said = "SYNAPSE made this node %s%s, with %s%s. %s" % (when, _part(change), named, " at %s" % new if plain else " set", seen.now)
         else:
             said = "SYNAPSE set %s%s %s. %s" % (named, " to %s" % new if plain else "", when, seen.now)
         if seen.later:
@@ -288,7 +299,7 @@ def _sentence(ctx: _Scene, seen: _Seen, change: dict, name: str, named: str) -> 
         return said + _after(ctx)
     holds = " It holds %s." % (new if plain else "what SYNAPSE set")
     if change.get("made"):
-        return "SYNAPSE made this node %s%s, with %s%s." % (when, _by(change), named, " at %s" % new if plain else " set") + holds
+        return "SYNAPSE made this node %s%s%s, with %s%s." % (when, _part(change), _by(change), named, " at %s" % new if plain else " set") + holds
     fromto = "" if not plain else " from %s to %s" % (old, new) if old not in ("", record.HELD_BACK) else " to %s" % new
     return "SYNAPSE set %s%s %s%s." % (named, fromto, when, _by(change)) + holds
 
@@ -448,7 +459,7 @@ def _records(ctx: _Scene, node: Any, parms: list, held: dict) -> Touched:
     maker, origin = None, ""
     if made is not None:
         line, maker = _line(ctx, made, node)
-        origin = ("SYNAPSE made this node %s%s." % (when_words(made.get("when"), ctx.now), _by(made)) if line is not None
+        origin = ("SYNAPSE made this node %s%s%s." % (when_words(made.get("when"), ctx.now), _part(made), _by(made)) if line is not None
                   else maker.why % "made this node")
 
     if not rows:

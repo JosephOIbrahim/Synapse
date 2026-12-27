@@ -12,7 +12,7 @@ from synapse.core import request_scope  # noqa: E402
 from synapse.mcp._tool_registry import TOOL_DEFS  # noqa: E402
 from synapse.panel import record_action  # noqa: E402
 from synapse.scene_recipes import reader  # noqa: E402
-from synapse.touched import layer  # noqa: E402
+from synapse.touched import capture, layer  # noqa: E402
 
 COMMAND = {d[0]: d[1] for d in TOOL_DEFS}
 AT, KEY = "/stage/OUT", "/lights/key"
@@ -149,3 +149,21 @@ def test_the_houdini_probe_passes_on_the_stand_in(scene, monkeypatch, capsys):
     code = probe["main"]()
     said = capsys.readouterr().out
     assert code == 0 and "ALL PASSED" in said, said
+
+
+def test_the_setup_probe_reads_its_answers_on_the_stand_in(scene, monkeypatch, capsys):
+    """Only the two setups the stand-in can build, and not their undo step: it doesn't join a group's steps."""
+    import runpy
+    from pathlib import Path
+    monkeypatch.setitem(sys.modules, "hou", scene.hou)
+    monkeypatch.setattr(scene.hou.hipFile, "clear", lambda **_: None, raising=False)
+    monkeypatch.setattr(capture, "built", capture.built)        # the probe times it, and doesn't put it back
+    monkeypatch.setattr(scene.hou.undos, "performUndo", lambda: scene._undo_log.clear(), raising=False)
+    probe = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts" / "setup_record_probe.py"))
+    builds = probe["main"].__globals__["BUILDS"]
+    for name in set(builds) - {"sand pile", "jello drop"}:
+        del builds[name]
+    probe["main"]()
+    said = capsys.readouterr().out
+    for name in builds:
+        assert "ok   %s: all " % name in said and "ok   %s: recording cooked nothing" % name in said, said

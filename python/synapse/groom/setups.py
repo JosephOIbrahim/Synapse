@@ -400,7 +400,7 @@ def make(which: str, hou: Any, mesh: Optional[Any] = None) -> Dict[str, Any]:
         except Exception:
             home.destroy()
             raise
-        capture.step("fur_setup", [home.path()], hou)
+        capture.built(home, "fur_setup", hou)
     made.update(home=home.path(), mesh=sop.path(), source=picked.path(), owner=holder.path(),
                 painted=painted, ignored=ignored, read_frame=float(hou.frame()))
     return made

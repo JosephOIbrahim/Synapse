@@ -189,13 +189,14 @@ def step(home: Any, hou: Any, key: str, up: bool, book: "Book | None" = None) ->
         return left(f"{c.title} is already at its highest, {value:.3g}.")
     with undo_record.build(f"SYNAPSE: {book.name} {c.title.lower()}", hou.undos) as step:
         step.words = f"{c.title} of the {book.name}"
+        written = capture.before([p for p in (switch, parm, *others) if p is not None], hou)
         if switch is not None and not on:
             switch.set(1)
         before = [p.eval() for p in others]
         parm.set(new)
         for p, old in zip(others, before):
             p.set(old * new / value)
-        capture.step(book.name + "_step", [p.path().rpartition("/")[0] for p in (parm, *others)], hou)
+        capture.after(written, book.name + "_step", hou)
     parts = [f"**{c.title}** was {was} and is now {_now(solver, c)}. It is {c.label} on {solver.path()}."]
     look = list(c.more if up else c.less)
     if key == "fade" and 0 < new < 1:
