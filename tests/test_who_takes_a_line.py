@@ -53,3 +53,23 @@ def test_undo_is_still_the_undo_order(both, line):  # noqa: F811
     "make a water sim", "make the key light dimmer", "make the lights brighter", "cache the sim"])
 def test_the_panels_own_lines_stay_with_the_panel(both, line):  # noqa: F811
     assert taker(both, line) == [PANEL], both.said[-1]
+
+
+@pytest.fixture
+def asked(both):  # noqa: F811
+    """A material's question waits: the chair, red, roughness 0.3."""
+    from dataclasses import replace
+
+    from test_setup_details import SCENE
+    both.world = replace(both.world, things=SCENE.things)
+    both._send("chair mat red .3 rough")
+    assert both._prompt_talk.waiting is not None, both.said[-1]
+    return both
+
+
+@pytest.mark.parametrize("line, who", [("grey, 0.8 rough", PANEL), ("softer", PANEL), ("yes", PANEL), ("no", PANEL),
+                                       ("why does the shot look so flat", MODEL)])
+def test_a_detail_belongs_to_the_question_that_waits(asked, line, who):
+    kept, said = len(standing(asked)), len(asked.said)
+    asked._send(line)
+    assert (NO_MODEL in asked.said[said:]) == (who == MODEL) and len(standing(asked)) == kept, asked.said[-1]
