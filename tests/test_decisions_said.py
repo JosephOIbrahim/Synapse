@@ -54,6 +54,12 @@ def test_naming_whose_decision_it_is_does_not_hide_it():
     assert not D.read("set the rim to 4, the lead set that cap").kind
 
 
+def test_where_cutting_the_name_loses_the_decision_the_whole_line_is_read():
+    for line in ("the key at 5.5, the sup made that call", "2048 wide, the client made that call"):
+        assert D.read(line).kind == D.SAVE, line
+    assert not D.read("can you lower the fill to 1.5, the client made that call").kind
+
+
 def test_asking_for_them_and_taking_one_back():
     assert [D.read(s).kind for s in LISTS] == [D.LIST] * 4
     assert [D.read(s).kind for s in BACK] == [D.UNDO] * 3
@@ -151,6 +157,10 @@ def test_what_would_guard_the_wrong_thing_guards_nothing(line):
     ("the hero camera stop is 4, settled", "/stage/shotcam", "fStop", {"value": 4.0}),
     ("the camera stop on the key light stays at 5", "/stage/key", EXPOSURE, {"value": 5.0}),
     ("the key stop stays at 5", "/stage/key", EXPOSURE, {"value": 5.0}),
+    ("the key stop is locked at 5 for this camera", "/stage/key", EXPOSURE, {"value": 5.0}),
+    ("the key stop stays at 5 on the shotcam", "/stage/key", EXPOSURE, {"value": 5.0}),
+    ("the lens stop stays at 5.6", "/stage/shotcam", "fStop", {"value": 5.6}),
+    ("we're keeping the camera at a 2.8 stop for the show", "/stage/shotcam", "fStop", {"value": 2.8}),
 ])
 def test_a_stop_is_the_cameras_only_when_the_line_is_about_a_camera(line, node, parm, rest):
     assert guards(line).targets == [{"node": node, "parm": parm, **rest}]
@@ -162,6 +172,11 @@ def test_a_stop_on_one_of_two_cameras_guards_no_light():
     assert guards("the camera stop stays at 2.8", scene).targets == []
 
 
+@pytest.mark.parametrize("line", ["the camera move has to stop at 48, that's final", "the camera push must stop on 90, locked"])
+def test_stop_as_a_verb_is_no_f_stop(line):
+    assert not [t for t in guards(line).targets if t.get("parm") == "fStop"]
+
+
 def test_the_value_that_was_not_picked_hides_nothing():
     """"The 64 is only for previews" is about the other value."""
     assert guards("final renders go at 96 samples, the 64 is only for previews").targets == [
@@ -169,9 +184,23 @@ def test_the_value_that_was_not_picked_hides_nothing():
     assert guards("final renders go at 96 samples only for the wides").targets == []
 
 
-def test_a_width_alone_guards_the_width():
-    assert guards("the final goes out 2048 wide, 1920 is only the offline cut").targets == [
-        {"node": "/stage/karma", "parm": "resolutionx", "value": 2048}]
+@pytest.mark.parametrize("line,rest", [
+    ("the final goes out 2048 wide, 1920 is only the offline cut", {"value": 2048}),
+    ("we deliver 2048 wide, that's final", {"value": 2048}),
+    ("never render under 2048 wide", {"low": 2048}),
+    ("renders are at least 2048 wide", {"low": 2048}),
+    ("no more than 2048 wide on renders", {"high": 2048}),
+])
+def test_a_width_alone_guards_the_width(line, rest):
+    assert guards(line).targets == [{"node": "/stage/karma", "parm": "resolutionx", **rest}]
+
+
+@pytest.mark.parametrize("line", [
+    "textures are 4096 wide on this show", "the hdri stays 8192 wide", "the set is 2000 wide, locked",
+    "slap comps go out 1280 wide", "proxy renders are 1024 wide", "the ground plane stays 500 wide",
+    "never render 1920 wide", "renders at 24 fps stay 2048 wide"])
+def test_a_width_of_something_else_or_refused_guards_nothing(line):
+    assert guards(line).targets == []
 
 
 def test_each_setting_gets_its_own_number():
@@ -430,6 +459,24 @@ def test_a_node_called_floor_can_be_named_when_taking_one_back(studio):
     studio._send("hero metal roughness stays at 0.3")
     studio._send("drop the floor roughness call, it's open again")
     assert "taken back" in studio.said[-1] and [d["decision"] for d in standing(studio)] == ["Hero metal roughness stays at 0.3"]
+
+
+@pytest.mark.parametrize("line,gone", [
+    ("drop the exposure floor", "Never below 3 on the key exposure"),
+    ("lift the floor on the key", "Never below 3 on the key exposure"),
+    ("lift the floor on the fill", None),
+    ("forget the decision about the floor", "The floor roughness stays at 0.6"),
+])
+def test_a_floor_that_is_a_limit_is_not_the_node_called_floor(studio, line, gone):
+    studio.scene.nodes["/stage/mats/floor"] = Node("/stage/mats/floor", "mtlxstandard_surface", specular_roughness=0.6)
+    studio._send("the floor roughness stays at 0.6")
+    studio._send("never below 3 on the key exposure")
+    if "could be" in studio.said[-1]:
+        studio._send("yes")
+    before = {d["decision"] for d in standing(studio)}
+    assert len(before) == 2
+    studio._send(line)
+    assert before - {d["decision"] for d in standing(studio)} == ({gone} if gone else set())
 
 
 @pytest.mark.parametrize("line", ["drop the key 1 stop and lock it in", "delete the key light note", "remove the sticky note on the key",

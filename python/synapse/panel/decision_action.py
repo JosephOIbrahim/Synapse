@@ -677,11 +677,18 @@ def _content(text: str, names: frozenset = frozenset()) -> set:
     return _words(D.fold(text)) - ((_TAKING | _words(" ".join(_TAKING))) - names)      # both: _words cuts "rule" to "rul"
 
 
-def _node_words(rows: list) -> frozenset:
-    """The words in the names of the nodes that these decisions guard."""
+def _node_words(rows: list, line: str) -> frozenset:
+    """Words of a guarded node's name, where the line means the node and not a limit: "the floor
+    roughness", "about the floor", but not "lift the floor on the key" or "the exposure floor"."""
     from synapse.memory.decision_links import _words
-    return frozenset().union(*(_words(node.rsplit("/", 1)[-1].replace("_", " ").lower())
-                               for d in rows for node, _, _, _ in _settings(d["guards"])))
+    low, found = D.fold(line), set()
+    for d in rows:
+        for node, name, _, _ in _settings(d["guards"]):
+            called = node.rsplit("/", 1)[-1].replace("_", " ").lower()
+            if re.search(r"(?<!exposure )\b%s (?:is|%s)\b|\babout (?:the |our )?%s\b(?! (?:on|of)\b)" % (
+                    re.escape(called), re.escape(str(name).split("_")[-1] or "is"), re.escape(called)), low):
+                found |= _words(called)
+    return frozenset(found)
 
 
 def _of(d: dict, names: frozenset = frozenset()) -> set:
@@ -741,7 +748,7 @@ def take_back(panel, line: str):
         return True
     work = D.has_work(line)
     rows = found.get("decisions") or []
-    names = _node_words(rows)
+    names = _node_words(rows, line)
     words = _content(D.without_work(line) if work else line, names)
     if not words or words <= {"previous", "latest", "newest", "just"}:
         if not named and _changed_since(panel):

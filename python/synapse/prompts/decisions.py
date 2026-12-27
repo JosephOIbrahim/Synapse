@@ -549,7 +549,11 @@ def read(line: str, *, taken_back: bool = True, after_edit: bool = False) -> Sai
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw.
     A correction of the last edit is work. It is a decision too only where it says that it is to stay."""
-    line = _WHOSE.sub("", line or "")
+    cut = _WHOSE.sub("", line or "")
+    if cut != (line or ""):
+        said = read(cut, taken_back=taken_back, after_edit=after_edit)
+        if said.kind in (SAVE, BOTH):
+            return said                             # else it was part of what was decided
     said = _read(line, taken_back)
     if (said.kind != LIST or _CHANGES.match(fold(line))) and mentions(line):
         return NONE

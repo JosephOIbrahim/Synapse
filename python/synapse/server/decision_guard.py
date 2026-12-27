@@ -78,7 +78,8 @@ _SETTINGS = tuple((key, re.compile(words), names, re.compile(home) if home else 
     ("volume limit", r"\bvolume (?:limit|bounces?|depth)\b", ("volumelimit",), _RENDERS),
     ("samples", r"\b(?:primary |pixel |path ?traced |render )?samples?(?: per pixel)?\b|\bspp\b", ("samplesperpixel", "pathtracedsamples", "samples"), _RENDERS),
     ("engine", r"\b(?:xpu|cpu|gpu)\b|\brender engine\b|\bengine\b", ("engine",), _RENDERS),
-    ("resolution", r"\b\d{3,5} ?(?:x|by|\*) ?\d{3,5}\b|\bresolution\b|\b(?:1080p|uhd|4k|2k)\b|\brender res\b|\bres\b|\b\d{3,5} ?(?:px |pixels? )?wide\b", ("resolution",), _RENDERS),
+    ("resolution", r"\b\d{3,5} ?(?:x|by|\*) ?\d{3,5}\b|\bresolution\b|\b(?:1080p|uhd|4k|2k)\b|\brender res\b|\bres\b|\b\d{3,5} ?(?:px |pixels? )?wide by \d{3,5}\b", ("resolution",), _RENDERS),
+    ("width", r"\b\d{3,5} ?(?:px |pixels? )?wide\b", ("resolutionx", "resx", "res1"), _RENDERS),
     ("substeps", r"\bsub ?-?steps?\b", ("substeps", "minsubsteps", "maxsubsteps"), r"solver"),
     ("constraint iterations", r"\bconstraint iterations\b", ("niter",), r"solver"),
     ("subdivision level", r"\b(?:subd|subdiv\w*|sub-?d)(?: levels?| iterations?)?\b|\biterations\b", ("iterations",), r"^subdivide"),
@@ -158,8 +159,10 @@ _LOW = re.compile(
 _RANGE = re.compile(r"\b(?:between|from|anywhere from|somewhere from|somewhere between)? ?(%s) ?(?:mm|k|%%)? ?(?:and|to|-|–|through) ?(%s)(?![\w.]*\d)" % (_NUM, _NUM))
 _RANGE_OPENS = re.compile(r"\b(?:between|from|range|anywhere|somewhere|outside|within|inside|lives?|sits?|stays? (?=%s))\b" % _NUM)
 _SHARE = re.compile(r"\b(half|a third|one third|third|a quarter|quarter|double|twice|triple|same as|equal to|matches|match)(?: of| as| the| that of| exposure| intensity)* (?:the |our )?([a-z]\w*)(?: (?:light|exposure|intensity))?")
-_TWO_SIZES = re.compile(r"\b(\d{3,5}) ?(?:x|by|\*) ?(\d{3,5})\b")
-_WIDTH = re.compile(r"\b(\d{3,5}) ?(?:px |pixels? )?wide\b")
+_TWO_SIZES = re.compile(r"\b(\d{3,5}) ?(?:x|by|\*|(?:px |pixels? )?wide by) ?(\d{3,5})\b")
+#: "2048 wide" is the render's width only when the line is about what gets rendered or delivered.
+_OUTPUT = re.compile(r"\b(?:render(?:s|ed|ing)?|finals|frames?|plates?|deliver\w*|goes out|karma)\b")
+_NOT_OUTPUT = re.compile(r"\b(?:textures?|hdris?|(?:the|our) set|slap|prox(?:y|ies)|playblasts?|viewport)\b")
 _SIZES = {"1080p": (1920, 1080), "uhd": (3840, 2160)}
 #: Numbers that name something, and values that were left behind.
 _NOT_VALUES = re.compile(r"\b(?:seq(?:uence)?|sc(?:ene)?|sh(?:ot)?|ep(?:isode)?|take|act|reel|camera|cam|light|frame range|v|ver|version|houdini|day|week|round|take) ?#?\d+\w*|\bv\d+\b|\bsh_?\d+\w*|\b\d{1,2}(?::\d\d)? ?(?:am|pm)\b|"
@@ -364,9 +367,6 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
     if key == "resolution":
         size = _TWO_SIZES.search(low)
         pair = (int(size.group(1)), int(size.group(2))) if size else next((s for w, s in _SIZES.items() if re.search(r"\b%s\b" % w, low)), None)
-        width = _WIDTH.search(low)
-        if pair is None and width:
-            pair = (int(width.group(1)), None)      # "2048 wide" says nothing of the height
         return {"value": pair} if pair else {}
     if key == "engine":
         said = re.findall(r"(?<!not )(?<!no )(?<!never )(?<!than )\b(xpu|cpu)\b", low)
@@ -380,6 +380,8 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
     went = _WENT.search(low)
     if went:
         return {"value": float(went.group(1))}
+    if key == "width":
+        low = re.sub(r"\b(go(?:es)?) out\b", r"\1", low)     # delivered, not turned down
     bare = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", low) if key != "count" else low)
     bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
     if key == "f-stop":
@@ -461,18 +463,29 @@ def find(nodes: Iterable[Any], decision: str, work: str = "") -> Guard:
     return guard
 
 
-#: The other value and what it is for: ", the 64 is only for previews". It limits nothing about the decided one.
-_THE_OTHER = re.compile(r"[,;] ?(?:and |but )?(?:the )?%s(?: ?[a-z]+)? (?:is|was|are|were) (?:only|just) [^.,;]*" % _NUM)
-#: A stop is the camera's when the line is about a camera, and a light's exposure otherwise.
-_LENS_STOP = re.compile(r"(?<![\w/-])stop(?= (?:is|stays?|remains?|at|locked|on|of|never|to|goes)\b)(?! (?:on|of) (?:the |our )?(?:\w+ )?(?:light|key|fill|rim|sun|dome|lamp))")
-_A_CAMERA = re.compile(r"\b(?:cam|camera|lens)s?\b|\b\w+_?cam\b")
-_A_LIGHT = re.compile(r"\b(?:light|lamp|exposure|ev|brightness|intensity)s?\b")
+#: The other value, when it was for a preview or a test: ", the 64 is only for previews".
+_THE_OTHER = re.compile(r"[,;] ?(?:and |but )?(?:the )?%s(?: ?[a-z]+)? (?:is|was|are|were) (?:only|just) (?:for )?(?:(?:a|the|our) )?(?:\w+ )?(?:previews?|playblasts?|tests?|temp)\b[^.,;]*" % _NUM)
+#: "The move has to stop at 48", "full stop": not a stop of anything.
+_HALT = re.compile(r"\b(?:(?<=to )|(?<=to a )|(?<=must )|(?<=will )|(?<=always )|(?<=full ))stop\b(?! of\b)")
+#: A stop is a camera's when the line calls it the camera's or the lens's, or is about a camera and names no light.
+_A_LIGHT = r"(?:light|lamp|key|fill|rim|sun|dome|ceiling|exposure|ev|brightness|intensity)s?\b"
+_ITS_STOP = re.compile(r"\b(lens|camera|\w*cam)(?:s)? stop\b(?! (?:on|of|for) (?:the |our )?(?:\w+ )?%s)" % _A_LIGHT)
+_A_STOP = re.compile(r"(?:(?<=\bthe )|(?<=\bour )|(?<=\bat )|(?<=\bat a )|(?<=\bon a )|(?<=\d ))stop\b")
+_A_CAMERA = re.compile(r"\b(?:camera|lens|\w*cam)s?\b")
+
+
+def _stops(scene: _Scene, low: str) -> str:
+    """The line with a camera's stop written as an f-stop."""
+    low = _HALT.sub("halt", low)
+    low = _ITS_STOP.sub(lambda m: "f-stop" if m.group(1) == "lens" else m.group(1) + " f-stop", low)
+    lights = [n for n in scene.nodes if re.search(_LIGHTS, _types(n))]
+    if _A_CAMERA.search(low) and not re.search(r"\b" + _A_LIGHT, low) and not _named(scene, low, lights, "")[0]:
+        low = _A_STOP.sub("f-stop", low)
+    return low
 
 
 def _find(scene: _Scene, low: str) -> Guard:
-    low = _THE_OTHER.sub("", low)
-    if _A_CAMERA.search(low) and not _A_LIGHT.search(low):
-        low = _LENS_STOP.sub("f-stop", low)
+    low = _stops(scene, _THE_OTHER.sub("", low))
     low = re.split(r"\b(?:because|bc|cause|otherwise|so that|reason being)\b", low)[0]
     if _EXCEPT.search(low):
         return Guard(why="exception")
@@ -510,6 +523,9 @@ def _one(scene: _Scene, low: str) -> Guard:
     for key, words, names, home in _SETTINGS:
         said = words.search(low)
         if not said or (seen and key in ("scale", "version", "start frame", "end frame", "count", "color")):
+            continue
+        if "wide" in said.group(0) and (_NOT_OUTPUT.search(low) or not (_OUTPUT.search(low) or any(
+                n.name().lower() in low for n in scene.nodes if _sizes(scene, n)))):
             continue
         holders = [n for n in scene.nodes if (key == "resolution" and _sizes(scene, n)) or scene.setting(n, names)]
         if not holders:
@@ -573,7 +589,7 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
         elsewhere = [n for n in scene.nodes if n not in holders and any(_same(w, t) for w in subject for t in _tokens(n.name()) if t not in _ANY_NODE)]
         if why != "none" and not (why == "subject" and at_home and not _strange(low, subject, key)) or elsewhere or not at_home:
             return Guard(why=why if why != "none" else "subject")
-        one_of_its_kind = key in ("samples", "engine", "resolution", "diffuse limit", "reflection limit", "refraction limit", "volume limit", "motion blur", "denoiser")
+        one_of_its_kind = key in ("samples", "engine", "resolution", "width", "diffuse limit", "reflection limit", "refraction limit", "volume limit", "motion blur", "denoiser")
         if len(at_home) > 1 and not one_of_its_kind and not _for_all(low):
             return Guard(why="two", options=tuple(n.path() for n in at_home[:5]))
         found = at_home
@@ -583,6 +599,8 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
     amount = _share(scene, share, names, found) if share else _amount(low, key)
     if share and not amount:
         return Guard(why="value")
+    if key == "width" and amount.get("value") not in (None, float(said.split()[0].rstrip("px"))):
+        amount = {}                             # another number than the width: "at 24 fps"
     if key == "color" and "value" in amount and not isinstance(amount["value"], tuple):
         amount = {}                             # a color isn't one number
     if not amount and _unused(low):
@@ -598,8 +616,6 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
             now = _value(node.parm(name))
             if amount and isinstance(amount.get("value"), tuple):
                 each = {"value": amount["value"][i]} if i < 2 else {}
-                if each and each["value"] is None:
-                    continue
             else:
                 each = amount
             if not each:
