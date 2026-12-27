@@ -346,7 +346,7 @@ def test_save_as_shows_the_new_name_of_synapses_layer(monkeypatch):
     hou = SimpleNamespace(hipFileEventType=EVENTS, hipFile=SimpleNamespace(path=lambda: name[0]))
     monkeypatch.setitem(sys.modules, "hou", hou)
     monkeypatch.setattr(record_action, "saved_as", lambda was, hou: "%s then %s" % (was, name[0]) if was != name[0] else "")
-    panel = SimpleNamespace(_chat=Mock(), _follow_save_as=Mock(), _rebind_conversation=Mock())
+    panel = SimpleNamespace(_chat=Mock(), _follow_save_as=Mock(), _rebind_conversation=Mock(), _count_decisions=Mock())
     timer = SimpleNamespace(singleShot=lambda ms, owner, call: waiting.append(call))
     for key, fn in _panel_methods("_on_hip_event", "_say_layer_file", namespace={"QTimer": timer}).items():
         setattr(panel, key, partial(fn, panel))
