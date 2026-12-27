@@ -63,8 +63,11 @@ def _fits(node: Any, left: float) -> bool:
     return bool(walk.ask(node, "cookCount", 0)) and isinstance(took, (int, float)) and took / 1000.0 <= left
 
 
-def _solver_in(node: Any, budget: List[int]) -> bool:
+def _solver_in(node: Any, budget: List[int], named: List[Any], unknown: List[str]) -> bool:
+    """``named`` collects the nodes outside ``node`` that an Object Merge or its like inside it brings in, and
+    ``unknown`` the paths in there that only a cook works out."""
     from ..dive import walk
+    own = node.path().rstrip("/") + "/"
     if walk.simulation(node) or "solver" in walk.type_name(node):   # its inside may not have loaded yet
         return True
     todo = [node]
@@ -77,6 +80,9 @@ def _solver_in(node: Any, budget: List[int]) -> bool:
             stop = _ends_houdini(child)
             if stop is not None:
                 raise stop
+            links, missing = walk.imports(child)
+            named += [link.node for link in links if not link.node.path().startswith(own)]
+            unknown += [text for text in missing if "`" in text]
             todo.append(child)
     return False
 
@@ -112,22 +118,48 @@ def _ends_houdini(node: Any) -> Optional[_Stop]:
     from ..dive import walk
     if walk.type_name(node) != "onnx" or walk.bypassed(node):
         return None
+    limited = node.parm("domaxbatch")
     for parm in walk.ask(node, "parms", ()) or ():
         name = str(walk.ask(parm, "name", ""))
         if re.fullmatch(r"output_data\d+", name):
-            value = walk.ask(parm, "evalAsString")
+            value = _typed(parm, "evalAsString")
             wrong = value is None or re.search(r":\s*0+(?!\d)", value)
             cure = "a size above 0"
         elif name == "maxbatch":
-            value = walk.ask(parm, "eval")
-            wrong = walk.ask(node.parm("domaxbatch"), "eval") != 0 and (value is None or value < 1)
+            value = _typed(parm, "eval")
+            wrong = _typed(limited, "eval") != 0 and (value is None or value < 1)
             cure = "1 or more"
         else:
             continue
         if wrong:
-            is_ = "can't be read without cooking" if value is None else "is %s" % value
+            is_ = "is worked out while Houdini cooks, or changes with the frame" if value is None else "is %s" % value
             return _Stop("%s on %s %s, and Houdini can crash or hang when an ONNX node cooks with a 0 there" % (name, node.path(), is_),
                          "give %s on %s %s, then ask again" % (name, node.path(), cure))
+    return None
+
+
+def _typed(parm: Any, read: str) -> Any:
+    """What somebody typed there. None for a key, an expression or a variable: at another frame it can be another."""
+    from ..dive import walk
+    text = walk.ask(parm, "unexpandedString", "")
+    if walk.ask(parm, "keyframes") or isinstance(text, str) and re.search(r"[$`]", text):
+        return None
+    return walk.ask(parm, read)
+
+
+def _one_ends_houdini(hou: Any) -> Optional[_Stop]:
+    """Such a node anywhere in the scene, for a path that isn't known before the cook."""
+    from ..dive import walk
+    todo, left = [hou.node("/")], MOST_INSIDE
+    while todo:
+        for child in walk.children(todo.pop(), hou):
+            left -= 1
+            if left < 0:
+                return _Stop("a path inside it is only known once it runs, and the scene is too big to look through first", "")
+            stop = _ends_houdini(child)
+            if stop is not None:
+                return stop
+            todo.append(child)
     return None
 
 
@@ -177,9 +209,14 @@ def _plan(asked: Any, hou: Any, kinds=("Sop",)) -> List[Any]:
         stop = _ends_houdini(node)
         if stop is not None:
             raise stop
-        if _solver_in(node, inside):
+        named: list = []
+        unknown: list = []
+        if _solver_in(node, inside, named, unknown):
             raise _Stop("it needs the simulation in %s, which SYNAPSE doesn't start" % path,
                         "play the timeline from the first frame to this one, then ask again")
+        stop = _one_ends_houdini(hou) if unknown else None
+        if stop is not None:
+            raise _Stop(stop.why, stop.step or _show(asked))
         if walk.category(node) not in kinds + ("Object",):
             raise _Stop("it needs %s, which has not cooked" % path, _show(asked))
         if (walk.type_name(node) in _CODE or walk.block_kind(node)) and not _fits(node, SECONDS):
@@ -193,6 +230,7 @@ def _plan(asked: Any, hou: Any, kinds=("Sop",)) -> List[Any]:
         above = _wired(node)
         # An Object Merge can name an object: what it shows is read then.
         above += [link.node if link.via == walk.REFERENCE else shown_inside(link.node) for link in links]
+        above += [shown_inside(each) for each in named]
         todo += [(n, False) for n in above if walk.category(n) in ("Sop", "Lop", "Dop", "Top", "Chop", "Cop2", "Cop")]
     return order
 

@@ -104,6 +104,48 @@ def test_any_other_onnx_node_is_cooked_as_before(scene, settings):
     assert [n.name() for n in order] == ["crate", "move", "net", "OUT"]
 
 
+@pytest.mark.parametrize("behind", [False, True])
+def test_an_onnx_node_that_an_asset_brings_in_from_outside_never_starts(scene, behind):
+    g, move = chain(scene)
+    net = onnx(scene, g, move, output_data1="Cd:0")
+    net = scene.node(g, "null", "TINTED", net) if behind else net
+    asset = scene.asset(scene.geo("geo2"), "bring", "studio::bring", lambda a: scene.node(a, "object_merge", "in", objpath1=net.path()))
+    said = ask(scene, asset, cook=False)
+    assert "/obj/geo1/net" in said["not_cooked"] and "crash" in said["not_cooked"] and not scene.cooks
+
+
+def test_an_asset_that_brings_in_a_plain_node_is_cooked_after_it(scene):
+    _g, move = chain(scene)
+    asset = scene.asset(scene.geo("geo2"), "bring", "studio::bring", lambda a: scene.node(a, "object_merge", "in", objpath1=move.path()))
+    with scene.read_only():
+        assert [n.name() for n in answer_cook._plan(asset, scene.hou)] == ["crate", "move", "bring"]
+
+
+@pytest.mark.parametrize("size, stops", [("Cd:0", True), ("Cd:3", False)])
+def test_a_path_in_an_asset_that_only_a_cook_knows_stops_beside_such_a_node(scene, size, stops):
+    g, move = chain(scene)
+    onnx(scene, g, move, output_data1=size)
+    def inside(a):
+        scene.node(a, "object_merge", "in").parm("objpath1").setExpression('opinputpath("..", 0)')
+    asset = scene.asset(scene.geo("geo2"), "bring", "studio::bring", inside)
+    with scene.read_only():
+        if stops:
+            with pytest.raises(answer_cook._Stop, match="crash"):
+                answer_cook._plan(asset, scene.hou)
+        else:
+            assert answer_cook._plan(asset, scene.hou)[-1] is asset
+
+
+@pytest.mark.parametrize("name", ["output_data1", "maxbatch", "domaxbatch"])
+def test_an_onnx_setting_that_changes_with_the_frame_never_starts(scene, name):
+    g, move = chain(scene)
+    net = onnx(scene, g, move, domaxbatch=int(name == "maxbatch"), maxbatch=0 if name == "domaxbatch" else 8)
+    with scene.building():
+        net.parm(name).setExpression("$F")
+    said = ask(scene, net, cook=False)
+    assert "/net" in said["not_cooked"] and "crash" in said["not_cooked"] and not scene.cooks
+
+
 def test_a_bypassed_onnx_node_stops_nothing(scene):
     g, move = chain(scene)
     net = onnx(scene, g, move, output_data1="Cd:0")
