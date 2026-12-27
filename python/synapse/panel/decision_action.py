@@ -16,7 +16,7 @@ from synapse.core import undo_record, undo_words
 from synapse.panel import prompt_drive
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
-from synapse.prompts import reader, reply
+from synapse.prompts import reader, reply, there_already
 from synapse.prompts.conversation import Question
 from synapse.prompts.world import World
 
@@ -121,7 +121,10 @@ def _just_edited(panel) -> bool:
 
 def _a_request(panel, line: str) -> bool:
     """The prompt reader knows this line as something to do: "lamps on the table, x25"."""
-    return reader.might(line) and reader.read(line, prompt_drive._world(panel, line)).action is not None
+    if not reader.might(line):
+        return False
+    got = reader.read(line, prompt_drive._world(panel, line))
+    return got.action is not None or got.why in there_already.WHYS     # a change to what the scene has: the model does it
 
 
 def _answers_a_question(panel, line: str) -> bool:

@@ -1,0 +1,120 @@
+{"kind": "change", "text": "make the chair blue instead"}
+{"kind": "change", "text": "table should be brushed copper, not steel"}
+{"kind": "change", "text": "can the chair paint be way less shiny?"}
+{"kind": "change", "text": "chiar needs to be a deep forest green"}
+{"kind": "change", "text": "push metalness on the table down to like 0.3"}
+{"kind": "change", "text": "that steel on the table is too mirror-like, rough it up"}
+{"kind": "change", "text": "swap the red on the chair for matte black"}
+{"kind": "change", "text": "I want the tabletop to read as polished brass"}
+{"kind": "change", "text": "chair roughness 0.6 please"}
+{"kind": "change", "text": "the table ought to feel more like gunmetal"}
+{"kind": "change", "text": "less fire engine, more oxblood on the chair paint"}
+{"kind": "change", "text": "table metal looks plasticky, metalness all the way to 1"}
+{"kind": "change", "text": "lights feel flat, give me more contrast across the whole rig"}
+{"kind": "change", "text": "rearrange the existing lights into a proper three point layout"}
+{"kind": "change", "text": "whole light setup should lean moody and low key"}
+{"kind": "change", "text": "rebalance key fill and rim, fill is way too hot"}
+{"kind": "change", "text": "can we go high key with these lights"}
+{"kind": "change", "text": "the rig needs to feel like late golden hour"}
+{"kind": "change", "text": "key to fill ratio should be nearer 4 to 1"}
+{"kind": "change", "text": "lighting is muddy, clean it up plz"}
+{"kind": "change", "text": "flip the light layout so the key comes from camera left"}
+{"kind": "change", "text": "dome is overpowering everything, balance it against the others"}
+{"kind": "change", "text": "make the lihgting cooler overall with a warm rim"}
+{"kind": "change", "text": "overall exposure on the lights should drop about a stop"}
+{"kind": "change", "text": "shotcam needs to be on a 50mm"}
+{"kind": "change", "text": "tighten the framing, too much empty space up top"}
+{"kind": "change", "text": "point the camera at the creature"}
+{"kind": "change", "text": "shotcam lens is too wide, go longer"}
+{"kind": "change", "text": "reframe so the chair sits on the left third"}
+{"kind": "change", "text": "camera should be looking at the flag"}
+{"kind": "change", "text": "drop the shot camera lower, more heroic angle"}
+{"kind": "change", "text": "zoom out a touch, the table is getting clipped"}
+{"kind": "change", "text": "aim shotcam at the crate pls"}
+{"kind": "change", "text": "can we get the framing centred on the creature"}
+{"kind": "change", "text": "85mm on the existing cam would flatten it nicely"}
+{"kind": "change", "text": "the view is crooked, level out the camera"}
+{"kind": "change", "text": "way too many rocks, thin them out"}
+{"kind": "change", "text": "double the rock count"}
+{"kind": "change", "text": "the rocks should be denser near the back"}
+{"kind": "change", "text": "scatter feels sparse, bump it up to 500"}
+{"kind": "change", "text": "cut the pebbles down to about 80"}
+{"kind": "change", "text": "spread the rocks out more, theyre clumping"}
+{"kind": "change", "text": "fewer stones around the chair please"}
+{"kind": "change", "text": "rock density needs to come down by half"}
+{"kind": "change", "text": "more rocks!! ground still looks bare"}
+{"kind": "change", "text": "take the existing scatter down to 150 points"}
+{"kind": "change", "text": "could the rocks be a bit less crowded"}
+{"kind": "change", "text": "rock cout should be closer to 300"}
+{"kind": "change", "text": "chair was meant to be navy like we agreed"}
+{"kind": "change", "text": "go back to the earlier rock density, this is too much"}
+{"kind": "change", "text": "put the lights back the way we had them before lunch"}
+{"kind": "change", "text": "we said the table would be aluminium, can you fix that"}
+{"kind": "change", "text": "camera framing from the previous version was better, restore it"}
+{"kind": "change", "text": "as discussed, rocks should be about half what they are"}
+{"kind": "change", "text": "that red isnt what we signed off, make it darker"}
+{"kind": "change", "text": "last version had a softer key, match that again"}
+{"kind": "change", "text": "you made the table too rough, ease it back a bit"}
+{"kind": "change", "text": "we agreed on a 35mm for shotcam, its drifted"}
+{"kind": "change", "text": "undo that last tweak to the rim, it was nicer before"}
+{"kind": "change", "text": "like I mentioned earlier, chair should be satin not gloss"}
+{"kind": "new", "text": "give the crate a weathered yellow paint material"}
+{"kind": "new", "text": "floor needs a shader, dark grey concrete feel"}
+{"kind": "new", "text": "creature has no material, make it a mossy green"}
+{"kind": "new", "text": "the flag should get a red cloth material"}
+{"kind": "new", "text": "build me a galvanized metal material for the crate"}
+{"kind": "new", "text": "assign something bronze to the creature"}
+{"kind": "new", "text": "crate is still default grey, do a rusty iron one"}
+{"kind": "new", "text": "can you texture the floor in off white"}
+{"kind": "new", "text": "flag wants a matte royal blue surface"}
+{"kind": "new", "text": "new copper material for the crate pls"}
+{"kind": "new", "text": "floor mateiral, polished black, slight reflections"}
+{"kind": "new", "text": "creature could use a silver metallic skin"}
+{"kind": "new", "text": "make a second material for the chair in teal"}
+{"kind": "new", "text": "I want another table shader, anodized red, keep the old one"}
+{"kind": "new", "text": "create a new gold material and put it on the chair"}
+{"kind": "new", "text": "add an alternate matte white look for the table"}
+{"kind": "new", "text": "new brass material for the table, separate from the steel"}
+{"kind": "new", "text": "spin up another paint variant for the chair, mustard yellow"}
+{"kind": "new", "text": "need an additional chair material, pearl white"}
+{"kind": "new", "text": "make a new oak-brown shader for the table"}
+{"kind": "new", "text": "second look for the chair please, glossy black"}
+{"kind": "new", "text": "build a fresh chrome material for the table"}
+{"kind": "new", "text": "chair needs a new material option in burnt orange"}
+{"kind": "new", "text": "one more table material, rough dark iron"}
+{"kind": "new", "text": "make a light rig just for the creature"}
+{"kind": "new", "text": "set up a new three point light setup around the chair"}
+{"kind": "new", "text": "I need a lighting rig for the flag, dramatic"}
+{"kind": "new", "text": "create a product style light setup for the table"}
+{"kind": "new", "text": "build lights for a night version of the scene"}
+{"kind": "new", "text": "can you make a soft studio rig for the crate"}
+{"kind": "new", "text": "new rim-heavy light rig for the creature please"}
+{"kind": "new", "text": "put together a sunset lighting setup for the whole scene"}
+{"kind": "new", "text": "make me a top light rig over the table"}
+{"kind": "new", "text": "lets have a turntable lighting setup for the chair"}
+{"kind": "new", "text": "whip up an overcast light rig for the scene"}
+{"kind": "new", "text": "create a horror style lightig setup for the creature"}
+{"kind": "new", "text": "add a camera with a 35mm lens"}
+{"kind": "new", "text": "new cam looking at the creature"}
+{"kind": "new", "text": "I want a second camera at 85mm on the chair"}
+{"kind": "new", "text": "create a closeup camera for the flag, 100mm"}
+{"kind": "new", "text": "give me an extra 24mm wide camera"}
+{"kind": "new", "text": "drop in another camera aimed at the crate"}
+{"kind": "new", "text": "make a top down cam over the table"}
+{"kind": "new", "text": "need a 50mm detail camera on the creature"}
+{"kind": "new", "text": "set up a new camera, low angle on the flag"}
+{"kind": "new", "text": "can we get an 18mm cam for the whole scene"}
+{"kind": "new", "text": "another camera pls, 70mm, pointed at the table"}
+{"kind": "new", "text": "new overhead camera, 28mm"}
+{"kind": "new", "text": "scatter 20 crates across the floor"}
+{"kind": "new", "text": "drop 50 little flags on the ground"}
+{"kind": "new", "text": "I want a dozen chairs scattered around the floor"}
+{"kind": "new", "text": "sprinkle 8 crates on the ground randomly"}
+{"kind": "new", "text": "scatter thirty flags over the floor"}
+{"kind": "new", "text": "put 5 small crates on the table, scattered"}
+{"kind": "new", "text": "throw 100 tiny chairs across the ground"}
+{"kind": "new", "text": "can you scatter 15 flags on the table"}
+{"kind": "new", "text": "need 40 crates strewn over the ground"}
+{"kind": "new", "text": "randomly place 6 chairs on the floor"}
+{"kind": "new", "text": "scater 25 crates around the floor plz"}
+{"kind": "new", "text": "populate the ground with 60 flags"}

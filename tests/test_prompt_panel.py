@@ -61,6 +61,18 @@ def test_an_ordinary_line_still_goes_to_the_model(panel):
     assert panel.said == [NO_MODEL] and not panel.built
 
 
+def test_a_change_to_what_the_scene_has_opens_no_card_and_saves_no_decision(panel):
+    from dataclasses import replace
+    from synapse.panel import decision_action
+    assert panel._send("make the chair blue") is True               # nothing on it yet: the setup makes one
+    assert [b[0] for b in panel.built] == ["material"] and NO_MODEL not in panel.said
+    panel.said[:], panel.built[:] = [], []
+    panel.world = replace(STAGE, bound={"/world/chair": "/materials/red"})
+    assert decision_action._a_request(panel, "make the chair blue")  # so a guess at a decision isn't offered
+    assert panel._send("make the chair blue") is False
+    assert panel.said == [NO_MODEL] and not panel.built
+
+
 def test_local_only_off_needs_the_yes_that_was_asked_for(panel):
     panel._send("turn off local only")
     assert panel.local == [] and "Turn Local only off?" in panel.said[-1]

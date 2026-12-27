@@ -1,0 +1,117 @@
+{"kind": "change", "text": "the paint on the chair is way too glossy, knock it back"}
+{"kind": "change", "text": "stick to what we decided for the steel and set its roughness to 0.35"}
+{"kind": "change", "text": "can the glass pick up a faint green tint?"}
+{"kind": "change", "text": "swap whatevers on the table over to brushed_steel"}
+{"kind": "change", "text": "Red paint -> deeper, more oxblood than fire engine."}
+{"kind": "change", "text": "give our glass a slightly higher ior, 1.52 like we said"}
+{"kind": "change", "text": "key is blowing out the chair, down half a stop pls"}
+{"kind": "change", "text": "Warm up that rim a touch."}
+{"kind": "change", "text": "the dome needs spinning about 40 degrees so the bright side lands camera left"}
+{"kind": "change", "text": "i cant see anything in the shadows, lift teh fill"}
+{"kind": "change", "text": "make the key light bigger so its shadows go soft"}
+{"kind": "change", "text": "Match the fill's colour temperature to the dome, they're fighting each other."}
+{"kind": "change", "text": "shotcam feels too wide, go to 65mm"}
+{"kind": "change", "text": "could you drop the camera lower, more of a kid's eye view"}
+{"kind": "change", "text": "add a bit of depth of field on shotcam, focus on the chair"}
+{"kind": "change", "text": "nudge our framing so the flag isnt cut off on the right"}
+{"kind": "change", "text": "The camera move is too quick, slow it to about half."}
+{"kind": "change", "text": "the render is noisy af in the glass, bump the samples"}
+{"kind": "change", "text": "set output to 2048x858 like the delivery spec we agreed"}
+{"kind": "change", "text": "switch karma over to XPU for this one"}
+{"kind": "change", "text": "Turn motion blur on in the render settings we've got."}
+{"kind": "change", "text": "renders take forever, cut the max secondary bounces down"}
+{"kind": "change", "text": "that scatter is too uniform. randomise the sizes more"}
+{"kind": "change", "text": "half as many rocks plz"}
+{"kind": "change", "text": "keep the stones from poking thru the chair legs"}
+{"kind": "change", "text": "give the scattering a different seed, theres an ugly clump near the crate"}
+{"kind": "change", "text": "The rocks should sit a bit sunk into the ground, they look like they're floating."}
+{"kind": "change", "text": "our smoke is rising too fast, tame it"}
+{"kind": "change", "text": "finer voxels on the smoke, 0.02 should do"}
+{"kind": "change", "text": "make the plume thinner and wispier"}
+{"kind": "change", "text": "Put more swirl into that smoke sim, it reads like a solid column."}
+{"kind": "change", "text": "smoke dissapates too quick, let it hang around longer"}
+{"kind": "change", "text": "flames a bit taller please"}
+{"kind": "change", "text": "the fire reads too yellow, push it toward deep orange"}
+{"kind": "change", "text": "Calm the flicker down, it's strobing."}
+{"kind": "change", "text": "have the burn start at frame 24 instead of right away"}
+{"kind": "change", "text": "use less fuel on the blaze, feels like a bonfire and it should be a campfire"}
+{"kind": "change", "text": "the flag is stretching like rubber, stiffen it up"}
+{"kind": "change", "text": "crank the wind on our cloth, it should really snap"}
+{"kind": "change", "text": "flag keeps passing through its own folds, fix the self collision"}
+{"kind": "change", "text": "Add a few more substeps to the flag sim."}
+{"kind": "change", "text": "make it feel like heavier canvas, not silk"}
+{"kind": "change", "text": "extend the flag cache out to frame 240"}
+{"kind": "change", "text": "point the file cache at the scratch drive instead"}
+{"kind": "change", "text": "bump the cache version before you overwrite anything"}
+{"kind": "change", "text": "Set that File Cache to load from disk rather than resimming every time."}
+{"kind": "change", "text": "cache is writing every frame, every 2nd would do for now"}
+{"kind": "change", "text": "the fur is too long on the back, trim it"}
+{"kind": "change", "text": "give the creature a bit more clumping, looks freshly blowdried"}
+{"kind": "change", "text": "double the hair density on the critter"}
+{"kind": "change", "text": "Make the fur darker at the roots, lighter at the tips."}
+{"kind": "change", "text": "less frizz pls, its fighting the silhouette"}
+{"kind": "change", "text": "the crate came in huge, scale it to 0.01 on the import"}
+{"kind": "change", "text": "chair is lying on its side since we brought it in. rotate it upright"}
+{"kind": "change", "text": "update the table import so it uses the newer version of the model"}
+{"kind": "change", "text": "set the floor geo's prim path to /set/floor, same as the others"}
+{"kind": "change", "text": "The crate import is faceted, switch on subdivision for it."}
+{"kind": "change", "text": "move the chair a bit closer to the table"}
+{"kind": "change", "text": "use glass on the crate instead of whats on it now, client-style ice box thing"}
+{"kind": "change", "text": "drop the render res to half while we're iterating"}
+{"kind": "new", "text": "i need a worn oak shader for the table top, built from scratch"}
+{"kind": "new", "text": "Create a matte black rubber material and put it on the chair's feet."}
+{"kind": "new", "text": "the floor is bare grey. can we get polished concrete on it"}
+{"kind": "new", "text": "make me a second glass, a frosted blue one, for a few of the rocks"}
+{"kind": "new", "text": "crate wants its own cardboard material, nothing fancy"}
+{"kind": "new", "text": "An emissive neon pink shader, separate from everything else, for a sign I'll add later."}
+{"kind": "new", "text": "set up a whole second lighting rig for a moonlit version"}
+{"kind": "new", "text": "another light please, a small practical sitting on the table, warm, like a candle"}
+{"kind": "new", "text": "Could you build a top-down area light over the crate only?"}
+{"kind": "new", "text": "new sun light, low angle, long shadows"}
+{"kind": "new", "text": "throw a blue kicker in behind the creature, its not one of the three we have"}
+{"kind": "new", "text": "i want a turntable camera going round the chair over 120 frames"}
+{"kind": "new", "text": "Add a top view cam for layout checks, leave shotcam alone."}
+{"kind": "new", "text": "need a macro camera for a closeup of the fur, 100mm"}
+{"kind": "new", "text": "can we have a second angle from behind the flag"}
+{"kind": "new", "text": "handheld style cam, chest height, looking at the fire"}
+{"kind": "new", "text": "make a separate karma setup for quick previews, 640x360 and low samples"}
+{"kind": "new", "text": "I'd like an additional render settings prim for finals at 4k, keep the current one as is."}
+{"kind": "new", "text": "new render config that outputs just a matte pass for the chair"}
+{"kind": "new", "text": "we'll want a stereo-free square format render setup for socials, 1080x1080"}
+{"kind": "new", "text": "another set of karma settings with depth and normal aovs for comp"}
+{"kind": "new", "text": "scatter dry leaves all over the floor, a few hundred"}
+{"kind": "new", "text": "sprinkle crumbs across the tabletop"}
+{"kind": "new", "text": "Could use some grass tufts poking up between the rocks."}
+{"kind": "new", "text": "nails!! loads of little nails dumped on top of the crate"}
+{"kind": "new", "text": "put moss clumps over the bigger stones, keep them sparse"}
+{"kind": "new", "text": "i want steam coming off a mug on the table, new sim"}
+{"kind": "new", "text": "Set up a second smoke source behind the crate, thick and black."}
+{"kind": "new", "text": "low ground fog rolling across the floor would be lovely"}
+{"kind": "new", "text": "add a little dust puff where the chair legs hit the ground"}
+{"kind": "new", "text": "incense stick style trail, very thin, rising from the corner of the table"}
+{"kind": "new", "text": "set the crate on fire"}
+{"kind": "new", "text": "another flame, tiny, on a candle wick by the edge of the table"}
+{"kind": "new", "text": "Build a torch fire I can stick next to the flag pole, separate from the one we have."}
+{"kind": "new", "text": "i need a burst of sparks and flame from under the chair, frame 50"}
+{"kind": "new", "text": "ring of fire round the creature, waist high pls"}
+{"kind": "new", "text": "drape a tablecloth over the table, red checks, let it settle"}
+{"kind": "new", "text": "Curtains. Two of them, linen, hanging behind the chair and moving gently."}
+{"kind": "new", "text": "can you sim a blanket thrown over the crate"}
+{"kind": "new", "text": "new cloth setup for a cape on the creature"}
+{"kind": "new", "text": "a second, much smaller pennant on a rope, triangle shaped, yellow"}
+{"kind": "new", "text": "the smoke has no cache yet, stick a File Cache after it"}
+{"kind": "new", "text": "write the fire sim out to disk with a fresh cache node"}
+{"kind": "new", "text": "We should cache the creature's groom sim too, set one up after it."}
+{"kind": "new", "text": "add caching for the fire so scrubbing doesnt kill my machine"}
+{"kind": "new", "text": "create a cache for the rock points downstream of the scatter, bgeo.sc"}
+{"kind": "new", "text": "give the seat cushion a short velvety fuzz"}
+{"kind": "new", "text": "grow fur on the floor to make a shag rug, cream colour"}
+{"kind": "new", "text": "peach fuzz on one of the rocks, just for a laugh"}
+{"kind": "new", "text": "The crate needs to be covered in long green hair, about 50k strands."}
+{"kind": "new", "text": "whiskers! separate groom on the critter's snout, it only has body fur so far"}
+{"kind": "new", "text": "pull the lamp i modelled in SOPs into the stage"}
+{"kind": "new", "text": "i built a vase at obj level, need it in solaris as usd"}
+{"kind": "new", "text": "Bring the new bookshelf geo across from SOPs and drop it behind the table."}
+{"kind": "new", "text": "theres a teapot in my sop network thats not in LOPs yet, import it"}
+{"kind": "new", "text": "sop import for the fence posts please, under /set/fence"}
+{"kind": "new", "text": "also grab the mug from geometry level and get it onto the stage"}

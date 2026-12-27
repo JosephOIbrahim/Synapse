@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, saved, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1097,6 +1097,9 @@ def read(line: str, world: World) -> Reading:
         return _pass("it tells something, and asks nothing")
     if got.action in _BUILDS and whole.asks_how_it_is(line):
         return _pass("it asks how things are")
+    there = there_already.says(line, got.action, got.values, world) if got.action in _SETUPS else ""
+    if there:
+        return _pass(there)
     unread = leftover.says(line, got.action, got.values, world, got.asks or "") if got.action in _SETUPS else ""
     if unread:
         return _pass("a setup would leave out: " + unread)
