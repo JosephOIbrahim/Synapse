@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional
 
-from .models import LinkType, Memory
+from .models import LinkType, Memory, MemoryTier
 
 # --- who decided -------------------------------------------------------------
 
@@ -347,10 +347,15 @@ def kept_by(decisions: Iterable[Memory], edits: Any) -> List[str]:
     return out
 
 
+def _origin(m: Memory) -> Dict[str, Any]:
+    """Which scene it was made in, for a decision that holds in others too."""
+    return {"scope": "project", "file": m.hip_file} if m.tier == MemoryTier.SHOW and m.hip_file else {}
+
+
 def _row(m: Memory, t: Dict[str, Any], edit: Dict[str, Any], op: Any, node: str) -> Dict[str, Any]:
     return {
         "id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning,
-        "date": m.created_at, "decided_by": m.decided_by, "op": op,
+        "date": m.created_at, "decided_by": m.decided_by, "op": op, **_origin(m),
         "node": t["node"], "parm": t.get("parm") or (edit.get("parm") if op == "set_parm" else "") or "",
         **({"on": edit.get("on") or node, "now": node} if "names" in edit else {}),
         **({"whole": True} if t.get("whole") else {}),

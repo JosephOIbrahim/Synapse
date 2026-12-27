@@ -86,6 +86,7 @@ def start_over(panel) -> None:
     A held change stays on record, so its question waits again once that chat is restored."""
     panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = panel._prompt_left = None
     panel._light_refused = None
+    panel._order_used = panel._decision_hint = panel._decision_just_saved = panel._just_offered = None
     panel._exposure_deferred = False        # its "state the value" was about a request in that chat
     panel._dive_plan = None
     from synapse.sight import last
@@ -1191,6 +1192,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return exposure_offer.run(panel, values, line)
     if action == "held_edit":
         return held(panel, values)
+    if action == "decision_apply":
+        from synapse.panel import decision_used
+        return decision_used.apply(panel, values)
     if action == "decision_save":
         from synapse.panel import decision_action
         return decision_action.save(panel, values["line"], heard=True)

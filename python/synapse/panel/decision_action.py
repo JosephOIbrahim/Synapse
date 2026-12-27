@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import logging
 import re
+from pathlib import Path
 
 from synapse.core import undo_record, undo_words
-from synapse.panel import prompt_drive
+from synapse.panel import decision_used, prompt_drive
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.prompts import reader, reply, scene_file, there_already
@@ -75,6 +76,7 @@ def spoken(line: str) -> str:
 def take(panel, line: str):
     """True or False: dealt with. ``GO_ON``: the model gets the line too. None: not a decision."""
     just_saved, panel._decision_just_saved = getattr(panel, "_decision_just_saved", None), None
+    panel._order_used = panel._decision_hint = None                 # of the line before
     if not prompt_drive.enabled() or (line or "").lstrip().startswith("/") or getattr(panel, "_pending_context", None):
         return None
     just_offered, panel._just_offered = getattr(panel, "_just_offered", None), None
@@ -88,6 +90,7 @@ def take(panel, line: str):
     said = D.read(line, after_edit=edited)
     if _answers_a_question(panel, line):
         return None
+    decision_used.heard(panel, line, unclear=said.kind == D.UNDO or said.kind == D.SAVE and not said.sure)
     panel._decision_hint, panel._asks_own_edit = None, Q.own_edit(line) if edited else ""
     if panel._asks_own_edit == Q.SURE:
         return None                     # the chat has the answer, and no record does
@@ -109,6 +112,11 @@ def take(panel, line: str):
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
             return None
+    if said.kind in (D.SAVE, D.BOTH) and decision_used.points_back(line):   # "back to the signed level" states nothing new
+        if _looked(panel, about(panel, line)) is None and panel._order_used:
+            return None
+    if said.kind == D.SAVE and decision_used.U.only_points_back(line):      # "the fill as agreed": nothing new to save
+        return None
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):
         open_question = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
@@ -254,7 +262,10 @@ def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> st
         out.append("Why: %s" % spoken(reason))
     if saved.get("replaces"):
         out.append("It replaces: \u201c%s\u201d" % spoken(saved["replaces"].get("summary")))
-    out.append("Holds for %s." % ("the whole project" if scope == "project" else "this scene, its Save As copies and its later versions"))
+    root = Path(saved["storage_dir"]).parent if saved.get("storage_dir") else None
+    # Houdini's project folder is the one it was started in when nobody set one, so the folder is named.
+    whole = "the whole project" + (": every scene under `%s`" % root if root else "")
+    out.append("Holds for %s." % (whole if scope == "project" else "this scene, its Save As copies and its later versions"))
     if scope != "project" and not _in_file():
         out.append("Save the scene once, so that a copy made outside SYNAPSE has it too.")
     out.append(_guard_words(saved, work))
@@ -263,6 +274,17 @@ def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> st
     out += ["Note: %s" % w for w in saved.get("warnings") or ()]
     out.append("To take it back, say \u201cforget that decision\u201d.")
     return "\n\n".join(out)
+
+
+def made_in(d: dict) -> str:
+    """The scene a project's decision was made in, when that lies in another folder than the open one."""
+    hou, file = prompt_drive._hou(), d.get("file") or ""
+    if d.get("scope") != "project" or hou is None or not file:
+        return ""
+    here, there = Path(hou.hipFile.path()), Path(file)
+    if there.parent == here.parent:
+        return ""
+    return "/".join(there.parts[-3:])
 
 
 def _in_file() -> bool:
@@ -410,7 +432,7 @@ def save_offered(panel, line: str) -> bool:
 # -- with work for the model ---------------------------------------------------------------
 
 def context(panel) -> list:
-    """What the model is told with a line whose decision is saved already."""
+    """What the model is told with this line about the saved decisions."""
     if getattr(panel, "_decision_taken", False) is True:
         return [TAKEN]
     if getattr(panel, "_decision_told", False) is True:
@@ -429,6 +451,7 @@ def bind(panel, worker) -> None:
     worker._saved_by_panel = getattr(panel, "_decision_told", False) is True
     worker._asks_own_edit = getattr(panel, "_asks_own_edit", "")
     worker._order_typed = getattr(panel, "_last_request_text", "") or ""
+    worker._handed = decision_used.handed(panel)
     worker._notes_asked = prompt_drive.notes_asked(panel)
     worker._not_to_save = getattr(panel, "_not_to_save", None)      # no was the answer: not asked again
 
@@ -487,6 +510,8 @@ def _row(d: dict) -> str:
               for n, name, value, _ in _settings(d["guards"])]
     more = "; and %d more" % (len(guards) - 3) if len(guards) > 3 else ""
     where = "Whole project. " if d["scope"] == "project" else ""
+    if made_in(d):
+        where += "Decided in `%s`. " % made_in(d)
     return "%s  \n%s%s" % (head, where, "Guards %s%s." % ("; ".join(guards[:3]), more) if guards else "Only a note.")
 
 
@@ -584,10 +609,18 @@ def about(panel, line: str):
     only when it has every word of the question. None: the model gets the line, with the saved
     decisions if it asks."""
     asked = Q.read(line)
-    if asked is None:
+    order = decision_used.U.might(line)
+    if asked is None and not order:
         return None
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
+    if order and rows:
+        needed = decision_used.hint(panel, line, rows)      # an order that needs a decided value
+        if needed:
+            panel._decision_hint = needed
+            return None
+    if asked is None:
+        return None
     called = [(" ".join([d["decision"], d["decided_by"]]), d, [(node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"])])
               for d in rows]
     fit = Q.match(asked.words, [(" ".join([text, *("%s %s" % g for g in guards)]), d) for text, d, guards in called])

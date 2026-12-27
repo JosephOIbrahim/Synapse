@@ -225,9 +225,11 @@ def _change(c: dict) -> str:
 
 def plan(found: list[dict]) -> str:
     """What was decided and why, and what would change, in the record's own words."""
+    from synapse.panel.decision_action import made_in
     parts = []
     for c in found[:_SHOWN]:
         by = " by %s" % _line(c["decided_by"]) if c.get("decided_by") else ""
+        by += " for the whole project, in %s" % made_in(c) if made_in(c) else ""
         parts.append("Decided%s%s: %s" % (" on %s" % str(c["date"])[:10] if c.get("date") else "", by, _line(c["decision"])))
         parts.append("Why: %s" % _line(c["reasoning"]) if c.get("reasoning") else "No reason was saved with it.")
         parts.append(_change(c))

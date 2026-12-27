@@ -708,8 +708,10 @@ class SynapseBridge:
         if not self._synapse:
             return {"decisions": [], "error": "Memory not available"}
         only, store = payload.get("only"), getattr(self._synapse, "store", None)
+        from ..host import memory_lifecycle as lifecycle
+        others = lifecycle.from_other_shots(self._synapse)
         found = {"storage_dir": str(self._synapse.storage_dir), "decisions": [
-            self._decision_row(m) for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+            {**self._decision_row(m), "came": lifecycle.FROM_ANOTHER_SHOT in m.tags or lifecycle._key(m.hip_file or "") in others} for m in self._synapse.standing_decisions() if only is None or m.id in only]}
         if getattr(store, "is_degraded", False) is True:
             found["damaged"] = str(getattr(store, "degraded_reason", "") or "its file is damaged")
         return found
@@ -719,7 +721,7 @@ class SynapseBridge:
         from ..memory.decision_links import _decision_text
         return {"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning or "", "date": _recall_date(m),
                 "decided_by": m.decided_by or "", "scope": "project" if m.tier == MemoryTier.SHOW else "scene",
-                "guards": list(m.targets or ()), "typed": m.source == "user"}
+                "guards": list(m.targets or ()), "typed": m.source == "user", "file": m.hip_file or ""}
 
     def handle_decisions_came_along(self, payload: Dict) -> Dict:
         """The decisions that a scene copied for another shot brought along, the first time this is
@@ -785,7 +787,7 @@ class SynapseBridge:
     def _notes_against(self, line: str, edits: List[Dict], known: set) -> List[Dict]:
         """The decisions that guard no node and still give another value for what these edits set
         (prompts/decision_notes.py). ``line``: the order the edits are for."""
-        from ..memory.decision_links import _decision_text
+        from ..memory.decision_links import _decision_text, _origin
         from ..prompts import decision_notes
         from ..server.decision_guard import as_said
         notes = [m for m in self._synapse.standing_decisions() if not m.targets and m.id not in known]
@@ -797,7 +799,7 @@ class SynapseBridge:
                 if m.id not in seen and decision_notes.breaks(_decision_text(m), told, others):
                     seen.add(m.id)
                     out.append({"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning, "date": m.created_at,
-                                "decided_by": m.decided_by, "op": edit["op"], "node": edit["node"], "parm": edit.get("parm") or "",
+                                "decided_by": m.decided_by, "op": edit["op"], **_origin(m), "node": edit["node"], "parm": edit.get("parm") or "",
                                 "decided": None, "asked": edit.get("value"), "note": True})
         return out
 

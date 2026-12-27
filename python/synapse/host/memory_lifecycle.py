@@ -662,6 +662,16 @@ def _other_shots(hips, hip_path):
     return {p for p in hips if not same_shot(p, _key(hip_path)) and os.path.basename(p) != "untitled.hip"}
 
 
+#: On a decision that was copied in from another shot's file.
+FROM_ANOTHER_SHOT = "from_another_shot"
+
+
+def from_other_shots(owner):
+    """The files of other shots whose decisions this scene sees until they are copied in, as ``_key`` has them."""
+    binding = getattr(owner, "_memory_binding", None)
+    return _other_shots(scene_hip_paths(owner), binding.hip_path) if binding is not None and not binding.unsaved else set()
+
+
 def may_have_decisions(hou):
     """False when this scene carries no id and nothing has opened its memory yet."""
     from synapse.memory import store as module
@@ -688,6 +698,7 @@ def part_from_other_shots():
         came = [m for m in owner.standing_decisions()
                 if m.tier == MemoryTier.SHOT and m.hip_file and _key(m.hip_file) in others]
         copies = [Memory.from_dict({**m.to_dict(), "id": "mem_" + uuid.uuid4().hex[:12],
+                                    "tags": sorted({*m.tags, FROM_ANOTHER_SHOT}),
                                     "hip_file": binding.hip_path, "links": []}) for m in came]
         if copies:
             _copy_records(owner, copies)
@@ -742,6 +753,7 @@ def merged_decisions():
                             **({"value": moved[t["value"]]} if t.get("value") in moved and str(t.get("parm")).startswith("input ") else {})}
                            for t in m.targets or () if t.get("node") in moved]
                 out.append(Memory.from_dict({**m.to_dict(), "id": "mem_" + uuid.uuid4().hex[:12], "links": [],
+                                             "tags": sorted({*m.tags, FROM_ANOTHER_SHOT}),
                                              "hip_file": binding.hip_path, "targets": targets}))
                 files.add(m.hip_file)
         return out, sorted(files)

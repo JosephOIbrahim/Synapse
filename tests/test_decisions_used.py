@@ -1,0 +1,461 @@
+"""An order that needs a saved decision: which values the model is told, and the look after the turn.
+
+The picking is read from words and node facts alone. The turn itself runs on the panel and the
+decision store of test_decisions_said.py, with a stand-in for the scene and for the model.
+"""
+from types import SimpleNamespace
+
+import pytest
+
+from decisions_used_lines import OWN, PLAIN, SCENES, USES
+from synapse.panel import decision_action, decision_used, prompt_drive
+from synapse.prompts import decision_uses as U
+from synapse.server import decision_guard
+from test_decisions_said import EXPOSURE, INTENSITY, NO_MODEL, Node, standing, studio  # noqa: F401 -- fixtures
+from test_prompt_panel import panel  # noqa: F401 -- fixture
+
+
+def _scene(name):
+    nodes, decisions = SCENES[name]
+    there = [Node(path, kind, **parms) for path, (kind, parms) in nodes.items()]
+    rows = []
+    for label, (words, scope) in decisions.items():
+        guard = decision_guard.find(there, words)
+        rows.append({"id": label, "decision": words, "scope": scope, "guards": [] if guard.today else guard.targets})
+    return rows, [U.Node(path, kind.split("::")[0], tuple(parms)) for path, (kind, parms) in nodes.items()]
+
+
+def picked(scene, line):
+    return U.pick(line, *_scene(scene))
+
+
+#: Orders with a word that nothing accounts for. They need a decision, and are handed none.
+STRICT = {"drop in another camera looking back at the door", "the delivery size on karma please",
+          "dress the skin shader so it reads better", "we need one more cam for the profile",
+          "create a cache for the mist sim", "switch the render over for the final frames", "add a dome to lift the shadows"}
+
+
+@pytest.mark.parametrize("scene,line,label", [u for u in USES if u[1] not in STRICT])
+def test_an_order_that_needs_a_decision_is_given_it(scene, line, label):
+    uses = picked(scene, line)
+    assert label in [u.row["id"] for u in uses] and len({u.row["id"] for u in uses}) <= U.MOST
+
+
+@pytest.mark.parametrize("scene,line", OWN + PLAIN + [(s, line) for s, line, _ in USES if line in STRICT])
+def test_an_order_with_its_own_value_or_about_something_else_is_given_none(scene, line):
+    assert picked(scene, line) == []
+
+
+def test_the_facts_name_the_node_the_setting_and_the_decision():
+    assert U.facts(picked("garage", "moon back where the director had it")) == (
+        "use these values for this order: /stage/moon exposure = 2.2 "
+        "(\u201cmoon exposure sits at 2.2, director's call, locked\u201d)")
+    new = U.facts(picked("forest", "add a new camera"))
+    assert "new camera: focalLength = 27" in new
+    words = U.facts(picked("garage", "tint the moonlight for me"))
+    assert words == "use these values for this order: \u201cnothing orange on the moon, ever\u201d"
+
+
+def test_a_decision_about_one_kind_of_light_is_not_given_to_another():
+    rows, nodes = _scene("hangar")
+    rows = [r for r in rows if r["id"] == "dome"]       # guards the key and the rim: no dome is there yet
+    assert U.pick("key like it was signed off", rows, nodes) == []
+
+
+def test_a_value_left_behind_is_not_handed():
+    rows = [{"id": i, "decision": d, "scope": "scene", "guards": [{"node": "/stage/fill", "parm": "exposure", "value": v}]}
+            for i, d, v in (("old", "fill exposure is 1.5", 1.5), ("new", "fill goes to 3.25 after the review, 1.5 is out", 3.25))]
+    nodes = [U.Node("/stage/fill", "light", ("exposure", "intensity"))]
+    for order in (rows, rows[::-1]):
+        assert [u.want for u in U.pick("fill back where the review left it", order, nodes)] == [{"value": 3.25}]
+
+
+def _rows(*said, scope="project", **guards):
+    return [{"id": str(i), "decision": d, "scope": scope, "guards": guards.get("g%d" % i, [])} for i, d in enumerate(said)]
+
+
+def _lights(*names, type="light"):
+    return [U.Node("/stage/" + n, type, ("exposure", "intensity")) for n in names]
+
+
+def test_a_side_or_a_number_is_part_of_the_name():
+    nodes = _lights("key_L", "key_R")
+    rows = _rows("key_L stays at exposure 4.5")
+    assert U.pick("key_R back to the usual level", rows, nodes) == []
+    assert [u.node for u in U.pick("key_L back to the usual level", rows, nodes)] == ["/stage/key_L"]
+
+
+def test_the_kind_of_light_that_is_named_decides_whatever_is_guarded():
+    nodes = _lights("sun", "flash_key") + _lights("skylight", type="domelight")
+    rows = _rows("all dome lights stay at 0.25", g0=[{"node": n.path, "parm": "exposure", "value": 0.25} for n in nodes])
+    for line in ("sun back to the usual level", "flash_key back to the usual level"):
+        assert U.pick(line, rows, nodes) == []
+    assert [u.node for u in U.pick("dome back to the usual level", rows, nodes)] == ["/stage/skylight"]
+
+
+@pytest.mark.parametrize("line", ["key softness like before", "key back to double the usual", "don't touch the key, restore nothing",
+                                  "restore the key and delete the fill", "restore the key then render it", "key rotation as agreed"])
+def test_one_word_left_over_and_nothing_is_handed(line):
+    assert U.pick(line, _rows("key exposure stays at 5", scope="scene"), _lights("key", "fill")) == []
+
+
+@pytest.mark.parametrize("line", ["thanks that looks good", "make a box", "how big is the render?"])
+def test_a_line_that_needs_nothing_never_reads_the_scene(line):
+    def nodes():
+        raise AssertionError("the scene was read")
+        yield
+    assert U.pick(line, _rows("key exposure stays at 5"), nodes()) == []
+
+
+# -- on the panel -----------------------------------------------------------------------------
+
+KEY = "/stage/key"
+ORDER = "key back to the signed-off level, please"
+
+
+DECIDED = "The key stays at exposure 5.5, client signed it off"
+
+
+@pytest.fixture
+def ordered(studio):    # noqa: F811
+    """A decision, a key that has moved off it, and an order that needs it, on its way to the model."""
+    at_work = studio
+    at_work._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(at_work)
+    at_work.scene.node(KEY).values[EXPOSURE] = 4.0
+    at_work.calls = []
+    at_work._held_tool_call = lambda tool, given: at_work.calls.append((tool, given)) or ({"ok": True}, None)
+    at_work._spatial_launch = lambda work: work()
+    at_work._spatial_run_on_main = lambda fn: fn()
+    at_work._show_turn_receipt = lambda *a, **k: None
+    at_work._send(ORDER)
+    return at_work
+
+
+def done(panel, **worker):
+    panel.said[:] = []
+    decision_used.ended(panel, SimpleNamespace(**{"_messages": [], **worker}))
+    return panel.said
+
+
+def test_the_model_gets_the_value_with_the_order(ordered):
+    assert ordered.said[-1] == NO_MODEL                     # it went on to the model
+    (told,) = decision_action.context(ordered)
+    assert told.startswith("use these values for this order: %s exposure = 5.5 (" % KEY)
+
+
+def test_a_value_that_did_not_arrive_is_offered_and_a_yes_sets_exactly_it(ordered):
+    (asked,) = done(ordered)
+    assert "not in the scene" in asked and "%s exposure is 4, not 5.5" % KEY in asked and "Set it?" in asked
+    ordered._send("yes")
+    assert ordered.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
+    assert NO_MODEL not in ordered.said                                     # no model turn
+
+
+def test_no_leaves_it(ordered):
+    done(ordered)
+    ordered._send("no")
+    assert not ordered.calls
+
+
+def test_nothing_is_offered_when_the_value_is_there(ordered):
+    ordered.scene.node(KEY).values[EXPOSURE] = 5.5
+    assert done(ordered) == []
+
+
+def test_nothing_is_set_when_the_scene_moved_after_the_question(ordered):
+    done(ordered)
+    ordered.scene.node(KEY).values[EXPOSURE] = 3.0
+    ordered._send("yes")
+    assert not ordered.calls and "nothing was set" in ordered.said[-1]
+
+
+REFUSED = [{"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": "houdini_set_parm", "input": {}}]},
+           {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "1", "is_error": True,
+                                         "content": '{"error": "no", "outcome": "refused"}'}]}]
+
+
+@pytest.mark.parametrize("worker", [{"_abort": True}, {"_held_call": {"tool": "x"}}, {"_save_offer": "a line"}, {"_messages": REFUSED}])
+def test_nothing_is_offered_for_an_order_that_was_stopped_held_or_refused(ordered, worker):
+    assert done(ordered, **worker) == []
+
+
+def test_nothing_is_offered_for_an_order_that_was_undone(ordered, monkeypatch):
+    monkeypatch.setattr(decision_used, "_undone", lambda: True)
+    assert done(ordered) == []
+
+
+def test_a_new_conversation_carries_nothing_over(ordered):
+    prompt_drive.start_over(ordered)
+    assert decision_action.context(ordered) == [] and done(ordered) == []
+
+
+def test_a_handed_value_passes_the_hold_on_unstated_exposure(ordered):
+    worker = SimpleNamespace(_handed=decision_used.handed(ordered))
+    def passes(node=KEY, parms=None, tool="houdini_set_parm"):
+        return decision_used.only_handed(worker, tool, {"node": node, "parms": parms or {"exposure": 5.5}})
+    assert passes() and passes(parms={EXPOSURE: "5.5"})
+    assert not passes(parms={"exposure": 6}) and not passes(node="/stage/fill") and not passes(parms={"exposure": 5.5, INTENSITY: 9})
+    worker._exposure_kept = "exposure"                      # "leave the exposure" still holds
+    assert not passes()
+
+
+def _sets_key(panel):
+    worker = SimpleNamespace(_handed=decision_used.handed(panel), _messages=[])
+    return worker, decision_used.only_handed(worker, "houdini_set_parm", {"node": KEY, "parms": {"exposure": 5.5}})
+
+
+def test_the_reply_says_which_decision_a_let_through_value_came_from(ordered):
+    worker, passes = _sets_key(ordered)
+    ordered.scene.node(KEY).values[EXPOSURE], ordered.said[:] = 5.5, []
+    decision_used.ended(ordered, worker)
+    assert passes and [s for s in ordered.said if "%s exposure = 5.5 comes from your decision" % KEY in s and DECIDED in s]
+
+
+@pytest.mark.parametrize("words", ["the key stays at exposure 3 now, 5.5 is out", "forget the decision about the key"])
+def test_a_value_that_no_longer_stands_does_not_pass_the_hold(ordered, monkeypatch, words):
+    before = decision_used.handed(ordered)
+    ordered._send(words)
+    ordered._send("yes")
+    ordered._order_used = None
+    worker = SimpleNamespace(_handed=before)
+    assert before and not decision_used.only_handed(worker, "houdini_set_parm", {"node": KEY, "parms": {"exposure": 5.5}})
+
+
+def test_a_decision_for_the_whole_project_does_not_open_the_hold(ordered):
+    ordered._order_used["uses"] = [u._replace(row={**u.row, "scope": "project"}) for u in ordered._order_used["uses"]]
+    assert not _sets_key(ordered)[1] and not decision_used.with_values(ordered)
+
+
+def test_getting_a_light_ready_does_not_open_the_hold(studio):    # noqa: F811
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(studio)
+    studio._send("get the key ready for the render pass")
+    assert not decision_used.handed(studio) and not decision_used.with_values(studio)
+
+
+@pytest.mark.parametrize("line", ["thanks, key as approved", "thanks for the key as approved", "hey the key as agreed", "we put the key back to the approved level",
+                                  "key as before", "key back as before", "restore the key", "the key is back to the approved level"])
+def test_a_remark_does_not_open_the_hold(studio, line):    # noqa: F811
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(studio)
+    studio._send(line)
+    assert not decision_used.handed(studio) and not decision_used.with_values(studio)
+
+
+@pytest.mark.parametrize("words", ["forget 5.5, the key stays at 3", "5.5 on the key is dead, it's 3 now", "the approved key is now 3", "the key is no longer 5.5", "scrap the key level, we're redoing it"])
+def test_a_value_that_was_replaced_in_any_words_is_not_handed(studio, words):    # noqa: F811
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    studio._send(words)
+    studio._send("no" if "no longer" in words else "thanks")
+    prompt_drive.start_over(studio)
+    studio._send(ORDER)
+    assert 5.5 not in [v[2] for v in decision_used.handed(studio)] and "exposure = 5.5" not in " ".join(decision_action.context(studio))
+
+
+@pytest.mark.parametrize("words", ["the key one stop lower than that, that's final", "forget 5.5, the key stays at 3", "the key goes up by 2, approved",
+                                   "the director signed off the main light at 2.5", "the back light stays at exposure 2", "the key is at four and a quarter from now on",
+                                   "no key on this show", "from now on the key is free",
+                                   "all lights are open for adjustment again, nothing is locked", "every source stays at 2 from now on",
+                                   "the lead light is redone and approved at 5", "we're going with 3 on the main source now",
+                                   "the key is signed off at five and a half, it reads better on camera", "the lead lamp was too hot, 3 for the hero camera angle"])
+def test_a_newer_decision_that_is_not_read_still_puts_the_old_value_out(words):
+    assert U.pick("key back to the usual", _rows(words, "the key stays at exposure 5.5"), _lights("key", "fill")) == []
+
+
+@pytest.mark.parametrize("words", ["the key stays at exposure five point six", "the key stays at exposure 5 and a half", "the key exposure is locked, no standard value",
+                                   "key exposure approved: 5.5 looked flat, 3 is the one",
+                                   "the key stays at exposure point six", "the key exposure is locked at 80 percent", "key exposure is 5 and fill intensity is 3", "key exposure is 35, percent that is"])
+def test_a_number_that_is_not_read_for_certain_gives_no_value(words):
+    assert not [u for u in U.pick("key back to the usual", _rows(words), _lights("key", "fill")) if u.want]
+
+
+@pytest.mark.parametrize("words", ["cam_A focus distance is locked at 250 centimeters", "cam_A focus distance is approved at 8'"])
+def test_a_length_that_needs_a_unit_gives_no_value(words):
+    cam = [U.Node("/stage/cam_A", "camera", ("focusDistance",))]
+    assert not [u for u in U.pick("cam_A focus distance back to the approved value", _rows(words), cam) if u.want]
+
+
+@pytest.mark.parametrize("order,value", [("cam_A back to the approved f-stop", 2.8), ("cam_A back to the approved lens", 40)])
+def test_two_values_in_one_decision_each_go_with_their_own_setting(order, value):
+    cam = [U.Node("/stage/cam_A", "camera", ("focalLength", "fStop"))]
+    (use,) = U.pick(order, _rows("cam_A stays on a 40mm lens at f/2.8"), cam)
+    assert use.want == {"value": value}
+
+
+@pytest.mark.parametrize("words", ["the f/8 rule is gone, pick whatever stop suits the shot", "for the whole show the standard stop is now 2.8", "every camera on this show is free to be set per shot"])
+def test_a_new_thing_does_not_get_a_rule_that_was_replaced(words):
+    rows = _rows(words, "every camera on this show stays at f-stop 4")
+    assert [u for u in U.pick("add a camera with the usual f-stop", rows, _lights("key")) if u.want] == []
+
+
+@pytest.mark.parametrize("words", ["the fill stays at exposure 2", "no blue in the key light, ever", "no gradients on the logo, ever", "final renders go at 256 samples",
+                                   "brass roughness is locked at 0.3", "the key color temperature stays at 4500"])
+def test_a_newer_decision_about_something_else_leaves_it(words):
+    (use,) = U.pick("key back to the approved level", _rows(words, "the key stays at exposure 5.5"), _lights("key", "fill"))
+    assert use.want == {"value": 5.5}
+
+
+def test_a_value_is_read_when_only_the_name_is_put_another_way():
+    (use,) = U.pick("render at the deliverable width, as agreed", _rows("title cards render at 4096 wide for the deliverable"),
+                    [U.Node("/stage/render", "karmarendersettings", ("resolutionx", "resolutiony"))])
+    assert use.want == {"value": 4096.0}
+    assert U.pick("sky fill back to the approved level", _rows("sky fill exposure is 0.6 at frame 10"), _lights("skyfill")) == []
+
+
+def test_a_newer_decision_for_the_show_and_an_older_one_for_the_scene_give_nothing():
+    newer, older = _rows("every light on this show stays at exposure 2") + _rows("the key stays at exposure 5.5", scope="scene")
+    assert U.pick("key back to the approved level", [newer, older], _lights("key", "fill")) == []
+    assert U.pick("key back to the approved level", [older, newer], _lights("key", "fill"))[0].want == {"value": 5.5}
+
+
+def test_back_to_the_approved_exposure_is_not_leave_the_exposure(studio):    # noqa: F811
+    from synapse.panel import exposure_hold
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(studio)
+    line = "bring the key back to the approved exposure"
+    studio._send(line)
+    worker = SimpleNamespace(_handed=decision_used.handed(studio), _order_typed=line)
+    exposure_hold.bind(worker, line)
+    assert worker._exposure_kept and decision_used.only_handed(worker, "houdini_set_parm", {"node": KEY, "parms": {"exposure": 5.5}})
+
+
+def test_a_light_named_back_is_not_what_back_to_means():
+    (use,) = U.pick("fill back to the final level", _rows("the fill stays at exposure 5"), _lights("back", "fill"))
+    assert use.node.endswith("/fill")
+
+
+def test_another_node_under_the_old_name_does_not_get_the_value(ordered):
+    worker = SimpleNamespace(_handed=[(*v[:4], "another node") for v in decision_used.handed(ordered)])
+    assert not decision_used.only_handed(worker, "houdini_set_parm", {"node": KEY, "parms": {"exposure": 5.5}})
+
+
+@pytest.mark.parametrize("more", [{"mode": "replace"}, {"mode": "keyframe", "frame": 1012}, {"repair": True}])
+def test_a_call_that_does_more_than_set_the_value_does_not_pass(ordered, more):
+    worker = SimpleNamespace(_handed=decision_used.handed(ordered))
+    assert not decision_used.only_handed(worker, "houdini_set_parm", {"node": KEY, "parms": {"exposure": 5.5}, **more})
+
+
+def test_a_decision_that_came_from_another_shot_does_not_open_the_hold(ordered):
+    ordered._order_used["uses"] = [u._replace(row={**u.row, "came": True}) for u in ordered._order_used["uses"]]
+    assert not _sets_key(ordered)[1] and not decision_used.with_values(ordered)
+
+
+def test_a_question_or_a_statement_gets_no_value():
+    rows, nodes = _rows("the key stays at exposure 5.5"), _lights("key", "fill")
+    assert U.pick("key back to the usual", rows, nodes)
+    for line in ("what did we agree for the key", "show me the approved key", "put a usual key in", "both lights back to the usual"):
+        assert U.pick(line, rows, _lights("key", "fill", "rim")) == [], line
+
+
+@pytest.mark.parametrize("words", ["on shot 10 the key stays at exposure 5.5", "the key exposure is 5.5 in closeups only", "we lost 2 stops on the key, that's locked"])
+def test_a_value_with_a_condition_or_an_amount_is_not_handed(words):
+    assert U.pick("key back to the usual", _rows(words), _lights("key", "fill")) == []
+
+
+@pytest.mark.parametrize("words", ["final renders use xpu as usual", "we turn motion blur off on every render, as discussed", "the client wants the fill as usual"])
+def test_a_statement_that_ends_by_pointing_back_is_still_a_decision(words):
+    assert not U.only_points_back(words)
+
+
+def test_the_decision_stands_as_it_was(ordered):
+    done(ordered)
+    ordered._send("yes")
+    assert [d["decision"] for d in standing(ordered)] == [DECIDED]
+
+
+def test_a_question_that_was_open_is_set_aside_by_an_order_with_a_decision(studio):    # noqa: F811
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(studio)
+    studio._send("turn off local only")
+    studio._send(ORDER)
+    studio._send("yes")
+    assert studio.local == []
+
+
+@pytest.mark.parametrize("flag,answer", [("isLocked", True), ("keyframes", [1])])
+def test_a_locked_or_driven_parameter_is_not_offered(ordered, monkeypatch, flag, answer):
+    monkeypatch.setattr(type(ordered.scene.node(KEY).parm(EXPOSURE)), flag, lambda self: answer, raising=False)
+    assert done(ordered) == []
+
+
+@pytest.mark.parametrize("words", [None, "the key stays at exposure 6"])
+def test_a_decision_taken_back_or_replaced_in_the_turn_is_not_offered(ordered, monkeypatch, words):
+    rows = [{"id": "new", "decision": words, "scope": "scene",
+             "guards": [{"node": KEY, "parm": EXPOSURE, "value": 6}]}] if words else []
+    monkeypatch.setattr(decision_used, "_standing", lambda: rows)
+    assert done(ordered) == []
+
+
+def test_a_renamed_node_is_still_the_same_node(ordered):
+    node = ordered.scene.node(KEY)
+    ordered.scene.nodes["/stage/other"] = ordered.scene.nodes.pop(KEY)
+    node._path = "/stage/other"
+    assert done(ordered) == []                  # it is not new, and not where the order found it
+
+
+@pytest.mark.parametrize("worker", [{}, {"_abort": True}])
+def test_nothing_is_left_over_after_a_turn(ordered, worker):
+    done(ordered, **worker)
+    assert ordered._order_used is None and decision_used.handed(ordered) == []
+
+
+def test_nothing_is_left_over_after_an_error(ordered):
+    ordered._on_error("the model went away")
+    assert ordered._order_used is None and decision_used.handed(ordered) == []
+
+
+def test_nothing_is_handed_in_another_scene(ordered, monkeypatch):
+    assert decision_used.handed(ordered)
+    monkeypatch.setattr(ordered.scene.hipFile, "where", "another.hip")
+    assert decision_used.handed(ordered) == [] and done(ordered) == []
+
+
+def test_the_next_line_takes_nothing_with_it(ordered):
+    ordered._send("make a box")
+    assert decision_used.handed(ordered) == []
+
+
+@pytest.mark.parametrize("line", ["set up a shot camera", "set up karma"])
+def test_what_the_panel_builds_it_still_builds(studio, line):    # noqa: F811
+    studio._send("every camera on this show is a 35mm")
+    prompt_drive.start_over(studio)
+    studio.built[:], studio.said[:] = [], []
+    studio._send(line)
+    assert studio.built and NO_MODEL not in studio.said
+
+
+def test_a_built_camera_is_offered_the_show_lens(studio):    # noqa: F811
+    studio._send("every camera on this show is a 35mm")
+    prompt_drive.start_over(studio)
+    studio.scene.nodes["/stage/cam_new"] = Node("/stage/cam_new", "camera", focalLength=50.0)
+    studio.said[:] = []
+    decision_used.built(studio, "camera", {}, ["/stage/cam_new"])
+    assert "cam_new focalLength is 50, not 35" in studio.said[-1]
+    prompt_drive.start_over(studio)
+    studio.said[:] = []
+    decision_used.built(studio, "camera", {"focal_length": 50.0}, ["/stage/cam_new"])
+    assert studio.said == []
+
+
+# -- a decision made in another folder's scene -----------------------------------------------
+
+def test_a_change_against_another_scenes_decision_names_that_scene(monkeypatch):
+    from synapse.memory.decision_links import conflicts
+    from synapse.memory.models import Memory, MemoryTier, MemoryType
+    from synapse.panel import decision_hold
+    made = Memory(content="**Decision:** every camera is a 35mm", memory_type=MemoryType.DECISION, tier=MemoryTier.SHOW, hip_file="/jobs/one/sh010.hip",
+                  targets=[{"node": "/stage/cam", "parm": "focalLength", "value": 35.0}])
+    found = conflicts([made], [{"op": "set_parm", "node": "/stage/cam", "parm": "focalLength", "value": 80.0}])
+    assert found[0]["file"] == "/jobs/one/sh010.hip"
+    for here, named in (("/jobs/two/a.hip", True), ("/jobs/one/sh020.hip", False)):
+        monkeypatch.setattr(prompt_drive, "_hou", lambda here=here: SimpleNamespace(hipFile=SimpleNamespace(path=lambda: here)))
+        assert ("one/sh010.hip" in decision_hold.plan(found)) is named
+
+
+@pytest.mark.parametrize("line, order", [
+    ("tint on the backdrop as approved", True), ("karma motion blur like always", True), ("window lamp back to the agreed level", True), ("grain like the client wanted", True),
+    ("softbox to the usual", True), ("the director signed off the cold look", False), ("we keep the haze like before", False),
+    ("backdrop tint is as approved", False), ("the lamp stays at 4 as agreed", False), ("no haze, as agreed", False)])
+def test_an_order_for_what_was_settled_is_no_new_decision(line, order):
+    assert U.only_points_back(line) is order

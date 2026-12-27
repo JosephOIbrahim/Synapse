@@ -4869,6 +4869,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._last_edits = []               # a light edited before this is not "it" any more
             worked_on.built(self, recipe_id, recipe_action.library.RECIPES[recipe_id].title, given,
                             (result or {}).get("receipt") or {})
+            if prompted and built:
+                from synapse.panel import decision_used
+                decision_used.built(self, recipe_id, given, ((result or {}).get("receipt") or {}).get("made"))
             if recipe_id == "one_light":
                 from synapse.panel import exposure_offer
                 exposure_offer.light_made(self, ((result or {}).get("receipt") or {}).get("made") or ())
@@ -5097,6 +5100,8 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel import decision_action
         if to_model != decision_action.GO_ON:
             self._decision_told = self._decision_taken = False
+            if getattr(self, "_order_used", None):      # values handed with an earlier order go with no other
+                self._order_used = self._decision_hint = None
         settled = None if to_model else decision_action.take(self, text)
         if settled == decision_action.GO_ON:
             sent = self._send(text, to_model=decision_action.GO_ON)
@@ -5136,10 +5141,12 @@ class SynapsePanel(QtWidgets.QWidget):
         # "Should the rim be brighter?" gets an answer first: the model's, which may change nothing then (read_first).
         self._offer_after, thinks = None, not asks_why and opinion.asks(text)
         answer_first = thinks and not opinion.both_ways(text)
-        held_back = not asks_why and not its_look and not thinks and exposure_hold.refuse_request(self, text)
+        from synapse.panel import decision_used
+        decided = decision_used.with_values(self)       # the order came with a decided value: the model sets it
+        held_back = not asks_why and not its_look and not thinks and not decided and exposure_hold.refuse_request(self, text)
         if answer_first and not its_look and not to_model and not prompt_drive.waits(self):
             exposure_offer.keep_for_after(self, text, "exposure" in text.lower())
-        if not asks_why and not its_look and not answer_first and not to_model and exposure_offer.offer(self, text, held_back):
+        if not asks_why and not its_look and not answer_first and not to_model and not decided and exposure_offer.offer(self, text, held_back):
             return True
         if held_back:
             from synapse.panel import exposure_now
@@ -5162,10 +5169,11 @@ class SynapsePanel(QtWidgets.QWidget):
         # Whatever SYNAPSE can do itself, it does here, with no model turn.
         handled = None if to_model else prompt_drive.take(self, text)
         if handled is not None:
+            self._order_used = self._decision_hint = None       # no model was told anything
             return handled
         # A question about the scene that the reader couldn't place: the local model may sort it
         # first (panel/dive_ask, off unless SYNAPSE_DIVE_PICK=1). It sends the line on when it can't.
-        if not to_model:
+        if not to_model and not decided:
             from synapse.panel import dive_ask
             if dive_ask.start(self, text):
                 return True
@@ -6028,6 +6036,11 @@ class SynapsePanel(QtWidgets.QWidget):
         else:
             from synapse.panel import exposure_offer
             exposure_offer.after_answer(self, stopped=getattr(finished, "_abort", False) is True or not text)
+        if getattr(self, "_order_used", None):      # are the decided values that it was given in the scene?
+            from synapse.panel import decision_used
+            if not left:
+                decision_used.ended(self, finished)
+            self._order_used = None
         count = getattr(self, "_count_decisions", None)
         if count is not None:
             count()                             # the model can save one too
@@ -6208,6 +6221,10 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
             decision_action.turn_ended(self, finished=False)
+        if getattr(self, "_order_used", None):  # nothing is offered for an order that failed
+            from synapse.panel import decision_used
+            decision_used.tell(self, worker)
+            self._order_used = None
         # A start that failed before a worker existed has no new receipt.
         receipt = getattr(self, "_show_turn_end_receipt", None)
         if receipt is not None and worker is not None:
