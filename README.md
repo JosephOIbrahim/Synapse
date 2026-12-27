@@ -192,7 +192,7 @@ Other connected clients can have broader access. Only connect clients you trust.
 
 **Light exposure**
 
-The model can set a light's Exposure when your message states the value. For a step, such as "bring the key down a stop", the panel gives you today's value, the new one and the line to send. Where it can't work out the new one, it asks you for it.
+The model can set a light's Exposure when your message states the value. For a step, such as "bring the key down a stop", the panel names the light, today's value and the new one, and your "yes" sets it. Where it can't work out the new one, it asks you for it.
 
 <br>
 
