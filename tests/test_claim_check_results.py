@@ -362,3 +362,25 @@ def test_a_create_through_the_gateway_backs_the_claim():
         use["input"] = {"name": inner, "args": {"node": "/obj"}}
         msgs, text = _turn([(use, _res(1, {"node": "/obj/sphere1"}))], "I created a sphere.")
         assert C.reply_findings(text, msgs) == expected
+
+
+# -- one part of a tuple, named beside it ------------------------------------
+
+def _size(answer, value=(1, 3, 4)):
+    back = {"node": "/obj/geo1/BASE", "parm": "sizez", "observed": 4,
+            "tuple_values": [{"parm": "sizez", "tuple": "size", "value": list(value), "note": ""}]}
+    msgs, text = _turn([(_use(1, "houdini_set_parm", node="/obj/geo1/BASE", parm="sizez", value=4), _res(1, back))], answer)
+    return C.reply_findings(text, msgs).get("tuples")
+
+
+def test_a_part_named_before_the_tuple_or_after_the_number_is_that_part():
+    for answer in ("Done. I've set the Z size of BASE to 4.", "I set the z-size to 4.", "The Z axis size is 4 now.",
+                   "I set the size to 4 in z.", "The size is now 4 units along the Z axis.",
+                   "Done. I've set the Z size of BASE to 4.\n\nThe box now has dimensions (1, 3, 4)."):
+        assert _size(answer) is None, answer
+
+
+def test_the_wrong_part_or_no_part_at_all_is_still_told():
+    for answer in ("I set the X size of BASE to 4.", "I set the size to 4 in y.", "The size is now 4.",
+                   "The size is now 4. The box sits in z."):
+        assert _size(answer) == ["the reply says size is 4, but it reads (1, 3, 4)"], answer

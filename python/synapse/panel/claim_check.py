@@ -307,6 +307,20 @@ def _consistent(claim, value) -> bool:
 #: "size x", "color.a", "color a to 1"; the "a" in "gave the color a value of 1" is a word.
 _ONE_AXIS = re.compile(r"(?:[\s_.]*[xyzwrgb]|[_.]a|\s+a(?=\s+(?:to|is|now|=)))\b", re.I)
 
+_BEFORE = re.compile(r"(?<![\w.])([xyz])(?:[\s-]+(?:axis|component))?[\s-]+(?:of\s+(?:the\s+|its\s+)?)?[`'\"]?$", re.I)
+_ALONG = re.compile(r"\b(?:in|on|along)\s+(?:the\s+)?([xyz])\b", re.I)
+
+
+def _one_part(text: str, start: int, end: int, claim, value) -> bool:
+    """The number is said of one named part, before or after the tuple, and that part holds it:
+    "the Z size to 4", "size to 4 in z". A named part that holds another number is still told."""
+    if isinstance(claim, tuple) or len(value) > 3:
+        return False
+    along = re.split(r"[.!?;\n](?:\s|$)", text[end:end + 40])[0]
+    said = _BEFORE.search(text[max(0, start - 24):start]) or _ALONG.search(along)
+    at = "xyz".index(said.group(1).lower()) if said else len(value)
+    return at < len(value) and _close(claim, value[at])
+
 
 def _lists_all(value, after: str) -> bool:
     """The numbers right after a tuple's name are the whole of what it reads."""
@@ -338,7 +352,7 @@ def tuple_mismatches(text: str, calls) -> List[str]:
                 if not number:
                     continue
                 claim, said = number.group(0), number.group(0)
-            if not _consistent(claim, value):
+            if not _consistent(claim, value) and not _one_part(text, match.start(), match.end(), claim, value):
                 found.append("the reply says %s is %s, but it reads (%s)"
                              % (name, said, ", ".join(_fmt(v) for v in value)))
                 break
