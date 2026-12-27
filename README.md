@@ -165,6 +165,8 @@ flowchart TD
 
 You can also ask about the open scene: `where does Cd come from on OUT`, `why did nothing change on key`, or `what does rock drive`. SYNAPSE reads it with no model, shows each step on a card, and asks before anything cooks.
 
+Before a shot goes on, type `check this shot`. To see what SYNAPSE set on a node, select it and type `who touched this`.
+
 <br>
 
 <details>
@@ -190,7 +192,7 @@ Other connected clients can have broader access. Only connect clients you trust.
 
 **Light exposure**
 
-The model can set a light's Exposure when your message states the value. With a step, or no value, the panel holds the change and asks you for one.
+The model can set a light's Exposure when your message states the value. For a step, such as "bring the key down a stop", the panel gives you today's value, the new one and the line to send. Where it can't work out the new one, it asks you for it.
 
 <br>
 
@@ -230,7 +232,7 @@ Each one has a short page with a diagram, something to try, and its limits.
 | **[Verified recipes](docs/workflows.md#023-build-from-a-verified-recipe)** | A checked build, or UNKNOWN and no change |
 | **[Identify](docs/workflows.md#024-see-what-nodes-do)** | A note beside each node, with no model |
 | **[Hands-off render](docs/workflows.md#025-hands-off-render)** | A render that is scored and retried, from another client |
-| **[Light by role](docs/workflows.md#026-light-a-subject-by-role)** | A linked rig, with your reason stored |
+| **[Light by role](docs/workflows.md#026-light-a-subject-by-role)** | A linked rig, and your rule kept as a decision if you stated one |
 | **[Small local models](docs/workflows.md#027-small-local-models)** | Shorter requests that fit a small model |
 | **[Parameters by name](docs/workflows.md#028-set-parameters-by-name)** | Near-miss names that find the real one |
 | **[Inside assets](docs/workflows.md#029-build-inside-assets-touch-only-what-it-made)** | Edits inside an asset, with your locked nodes left locked |
@@ -250,11 +252,11 @@ Each one has a short page with a diagram, something to try, and its limits.
 | I want to… | Use |
 |:---|:---|
 | Change the model | The model name at the top |
-| Keep requests on this computer | **Local only**, in More |
+| Keep requests on this computer | **Local only**, in the lightning menu |
 | See what nodes do | Select them, then **Identify** |
 | Lay out nodes | Select them, then **Flow** |
 | Do any of this by typing | Type it, such as "local only on". [What it understands](docs/releases/v5.107.0.md#ask-for-it-on-by-default) |
-| Compare the viewport after each change | **Sight**, at the bottom. Off at first |
+| Compare the viewport after each change | **Sight**, in the prompt box. Off at first |
 | Learn what a button does | Press and hold it. Stop is the exception: it always acts |
 | Check a connection | **Connect**, then **Doctor** |
 
@@ -269,8 +271,8 @@ Local only is a SYNAPSE request rule, not a firewall.
 | Control | What it stops | What it can miss |
 |:---|:---|:---|
 | **Stop** | The panel's current turn | A cook or render already running |
-| **Cancel cook**, in the overflow menu | One known cooking node | A node SYNAPSE can't identify |
-| **Emergency halt**, in the overflow menu | Cooking TOP networks under `/tasks`, `/obj`, `/stage` and `/out` | Background renders, which it only reports |
+| **Cancel cook**, in the lightning menu | One known cooking node | A node SYNAPSE can't identify |
+| **Emergency halt**, in the lightning menu | Cooking TOP networks under `/tasks`, `/obj`, `/stage` and `/out` | Background renders, which it only reports |
 
 A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round or token limit.
 

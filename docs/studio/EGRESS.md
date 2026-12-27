@@ -260,9 +260,8 @@ address is the one the model wrote. Local only blocks it. Nothing opens by itsel
   when Houdini exits. Each task still has its own revocable grant. The session
   approval stays only in process memory and cannot authorize background work or
   child-process handoffs. Keys are never stored in these rules.
-- **Session · Revoke**, below the prompt, and **More → Revoke session
-  model permissions** revoke session approvals across open panels. This also
-  prevents unsent tool follow-ups from using a revoked session grant. Saved
+- **Revoke session model permissions**, in the lightning menu,
+  revokes session approvals across open panels. This also prevents unsent tool follow-ups from using a revoked session grant. Saved
   background permissions remain separate. Project rules changes invalidate the
   session approval; changing HIP files alone does not select new project rules.
 - Project path, revision and selection generation are captured when work is

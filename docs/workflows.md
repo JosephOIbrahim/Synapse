@@ -14,7 +14,7 @@ The first workflow, [02.1 Build in plain words](../README.md#021-build-in-plain-
 | 02.3 | [Build from a verified recipe](#023-build-from-a-verified-recipe) | Ask in plain words | Reads the scene first; builds with fixed values, or answers UNKNOWN |
 | 02.4 | [See what nodes do](#024-see-what-nodes-do) | Select nodes, click Identify | A local bubble beside each node, with no model |
 | 02.5 | [Hands-off render](#025-hands-off-render) | Give an intent | Plans, renders, scores and retries within three bounds |
-| 02.6 | [Light a subject by role](#026-light-a-subject-by-role) | Name a subject and a rule | Builds a linked rig in one undo step and stores your reason |
+| 02.6 | [Light a subject by role](#026-light-a-subject-by-role) | Name a subject and a rule | Builds a linked rig in one undo step, and keeps your rule if you stated one |
 | 02.7 | [Small local models](#027-small-local-models) | Pick a local model | Sends a short tool list, a small prompt and an append-only history |
 | 02.8 | [Set parameters by name](#028-set-parameters-by-name) | Ask for a value | Lands near-miss names on the real parameter; several in one call |
 | 02.9 | [Build inside assets](#029-build-inside-assets-touch-only-what-it-made) | Ask for a change inside an asset | Builds in its editable network; leaves your locked nodes locked |
@@ -110,7 +110,7 @@ If everything is known, it builds the recipe with the recipe's own values. An ol
 
 **A short bubble appears beside each selected node.** It says what the node does, which parameters you changed, and whether the node has an error, a warning or a bypass. **No model runs, and nothing leaves your machine.**
 
-**Try** selecting one or more nodes in a network editor, then click Identify at the bottom of the panel, or send:
+**Try** selecting one or more nodes in a network editor, then click Identify in the prompt box, or send:
 
 ```text
 /identify
@@ -185,7 +185,7 @@ flowchart LR
 
 ## 02.6 Light a subject by role
 
-**`synapse_light_by_role` lights one subject the way you describe it, in one undo step, and stores your reason.**
+**`synapse_light_by_role` lights one subject the way you describe it, in one undo step. It keeps your rule as a decision when you say which lights skip a thing, or light only that thing.**
 
 **Try** on a stage with one subject prim:
 
@@ -196,13 +196,13 @@ light the hero by role: the set lights skip it, the hero lights hit only it
 ```mermaid
 flowchart LR
     accTitle: Light by role builds a linked rig and stores the reason
-    accDescr: You name a subject and give a rule. SYNAPSE checks the subject and the network. If a node or light path it would use already exists, it refuses and changes nothing. Otherwise it builds set lights that skip the subject, hero lights that light only the subject, a fill dome and a Karma render tail, in one undo step. It reads the light links back from the cooked stage and takes the build out if they do not match. It stores your rule as a decision, so a later why question can recall it.
+    accDescr: You name a subject and give a rule. SYNAPSE checks the subject and the network. If a node or light path it would use already exists, it refuses and changes nothing. Otherwise it builds set lights that skip the subject, hero lights that light only the subject, a fill dome and a Karma render tail, in one undo step. It reads the light links back from the cooked stage and takes the build out if they do not match. If you stated which lights skip a thing or light only that thing, it stores that rule as a decision, so a later why question can recall it. Otherwise nothing is stored and the result says so.
     U["Subject and<br/>your rule"] --> C{"Names and paths<br/>free?"}
     C -->|"no"| X["Refused<br/>nothing changed"]
     C -->|"yes"| B["Set, hero and fill lights<br/>plus render tail, one undo step"]
     B --> L{"Links read back<br/>from the stage?"}
     L -->|"no"| O["Build taken out"]
-    L -->|"yes"| D["Rule stored<br/>as a decision"]
+    L -->|"yes"| D["Rule you stated<br/>kept as a decision"]
     D --> W["Ask why later:<br/>recall answers"]
     classDef default fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
     classDef artist fill:#CFCFCF,stroke:#0A0A0A,stroke-width:1.5px,color:#0A0A0A
@@ -215,9 +215,9 @@ flowchart LR
 <details>
 <summary><strong>Limits</strong></summary>
 
-- It builds its standard rig: four set lights, three hero lights and a dome, at their node defaults and unplaced. There is no rim-only mode.
+- It builds its standard rig: four set lights, three hero lights and a dome, at their node defaults and unplaced. There is no rim-only mode, so "add a rim light" can still build the whole rig.
 - It refuses when a node it would name already exists in that network (`karma_settings`, `OUTPUT` among them), or when its light paths under `/lights` are taken.
-- Shadow links stay at their default, and the stored reason stays in memory after Ctrl+Z.
+- Shadow links stay at their default, and the stored rule stays in memory after Ctrl+Z. About a third of stated rules may not be recognized. The lights are built, and the result says that nothing was saved.
 
 </details>
 

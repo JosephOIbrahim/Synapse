@@ -174,8 +174,8 @@ the package refers to that location.
 
 ## 3. Connect a model
 
-Open the Synapse panel (it opens by itself on the first launch), then **Models**
-below the prompt.
+Open the Synapse panel (it opens by itself on the first launch), then click
+the model's name at the top right, and **Connect models**.
 
 1. Choose the engine and model.
 2. Enter an API key if the service needs one. For Ollama, start the local service first.

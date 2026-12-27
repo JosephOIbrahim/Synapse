@@ -36,7 +36,7 @@ The artist picks a recipe from a list in the panel and fills in its fields. SYNA
 
 ## In the panel
 
-**The list.** Build in the footer, "Build a Solaris setup…" in the lightning menu, or `/build`. It takes the chat's place, and the prompt's, until a build is done or you go back.
+**The list.** Build in the prompt box, "Build a Solaris setup…" in the lightning menu, or `/build`. It takes the chat's place, and the prompt's, until a build is done or you go back.
 
 - Pick lists what is on the stage for that field, and a path can be typed instead. An empty field uses what its gray text says.
 - The build runs through the panel's own executor: one undo step, with its integrity record. No model request is made.

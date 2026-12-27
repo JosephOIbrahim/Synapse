@@ -12,8 +12,9 @@ beside the Network Editor. After that, use the **Synapse** shelf tab or
 **New Pane Tab → Synapse**. To stop the first-launch opening, set
 `SYNAPSE_NO_FIRST_RUN=1` before starting Houdini.
 
-Look for the conversation, prompt field, **Models**, and separate
-**Connect** / **Doctor** controls. The lightning icon opens tools and settings.
+Look for the conversation, the prompt box with every control in it, the model's name at the
+top right, and separate **Connect** / **Doctor** controls. The lightning icon opens tools
+and settings.
 
 If the pane is missing, restart Houdini and follow
 [installation verification](installation.md#verify-the-installation).
@@ -48,9 +49,10 @@ Send:
 make a box
 ```
 
-Inspect the created nodes and the panel's result. Try Undo, then Redo.
+Inspect the created nodes and the panel's result. Type `undo that` to take the request back, or
+use Houdini's own Undo and Redo.
 
-A supported build operation groups its scene changes. One Undo does not promise
+A supported build operation groups its scene changes. One Ctrl+Z does not promise
 to reverse a whole conversation, files written to disk, or every failed build.
 A partial network may need inspection and deliberate cleanup.
 

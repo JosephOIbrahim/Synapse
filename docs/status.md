@@ -21,13 +21,15 @@ Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 
 - **Read the receipt, not only the reply.** With a local model, most requests still go wrong. An edit to the wrong node is stopped only in a plain request about one node, and some false replies get no "Check:" line.
 - **An old simulation cache gives no warning by itself.** Ask "is the cache up to date?" after you change a setting. SYNAPSE can tell only for caches it wrote with 5.110.0 or later.
-- **SYNAPSE's Undo and Redo tools always refuse.** Use Houdini's own Ctrl+Z. It does not undo files written to disk, and a failed build can leave some nodes behind.
+- **The answers about the scene can be wrong.** "Where does this come from", "why did nothing change" and "who touched this" are read by code, without a model. They say "can't tell" where they know they can't, but in tests they were sometimes wrong.
+- **"Undo that" takes back one request at a time, newest first, and only you can ask for it.** It stops when an edit of yours came after. The model's Undo and Redo tools always refuse. Ctrl+Z takes back one step. Neither undoes files written to disk, and a failed build can leave some nodes behind.
+- **The setups are starting points.** Fur suits short fur, the cloth isn't a measured fabric, and the checks for fur, meshes and shots name what they didn't look at.
 - **SYNAPSE can cancel a TOP cook, but not pause or resume it,** and it can't set up a frame range or several shots in TOPs from one request. Use the panel's Render window for a frame range.
 - **Stop ends the panel's current turn.** It does not end a cook or render already running. [Three ways to stop](../README.md#three-ways-to-stop).
 
 ## Who can do what
 
-- **The panel's model, by default:** reads and edits the scene. It is refused arbitrary Python and VEX, rendering, exporting and PDG cooking. It can delete only nodes the same request created. Tools SYNAPSE does not know are refused. Source: [`worker_policy.py`](../python/synapse/panel/worker_policy.py).
+- **The panel's model, by default:** reads and edits the scene. A line that only asks changes nothing. The model is refused arbitrary Python and VEX, rendering, exporting and PDG cooking. It can delete only nodes the same request created. Tools SYNAPSE does not know are refused. Source: [`worker_policy.py`](../python/synapse/panel/worker_policy.py).
 - **A turn ends by itself** after 25 tool rounds, 600 seconds or 3,000,000 input tokens. The time and token limits can be changed.
 - **Outside clients, in `local` mode (the default):** no role is checked. Keep it on one machine.
 - **Outside clients, in a studio mode:** reads, `emergency_halt` and `render_stop` only. Artists don't get separate roles. [Security](../SECURITY.md).

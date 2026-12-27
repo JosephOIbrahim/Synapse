@@ -6,20 +6,27 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 ## Not released yet
 
-**Fur on your mesh, and a groom check.** No model is needed for either.
+**Ask the scene.** SYNAPSE reads it and answers, with no model, and the answer changes nothing in the scene.
 
-- **Fur:** select a mesh and type `add fur to this`. SYNAPSE builds short fur in its own object, as one undo step.
-- **Check:** select the fur object and type `check this fur`. It reads the cooked hair and changes nothing.
+- **Where, why and what for:** `where does Cd come from on OUT`, `why did nothing change on key`, `what does rock drive`. It follows a value through nested networks and shows each step. Where it can't tell, it says so.
+- **The shot:** `check this shot` lists what will bite in the render, such as a missing file or a camera that sees nothing. `mark this look`, then `what changed since the mark`, lists what differs.
+- **Who touched this:** `who touched this` says what SYNAPSE set on a node, when, and whether it changed since. `/take-back` puts those settings back, after a yes.
 
-**Modeling, and a mesh check.** These need no model either.
+**Take it back.** `undo that` takes back all SYNAPSE did for your last request, and typed again, the one before. If an edit of yours came after it, nothing changes and it names that edit.
 
-- **Glass, bottle or bowl:** type `make a glass`. It has a real wall, and the liquid is its own piece.
-- **Cut and bevel:** select a body and its cutters and type `cut and bevel these`. Your objects are not changed.
-- **Mesh check:** select an object and type `check this mesh`. It changes nothing.
+**Decisions.** `the key stays at 5.5` is saved as you type it, and SYNAPSE asks before it goes against it. `what have we decided so far?` lists them all.
 
-**Modeling limits.** The cut is tested on one curved body only. The check reads up to 200,000 faces, can’t tell a missing face from a small hole that is meant, and can miss a point that was moved a little.
+**Setups that need no model.**
 
-**Fur limits.** It suits short fur. Long hair that should bend or swing needs moving guides or a simulation. A large groom is read in part, and the reply says how much. Neither one renders a picture.
+- **Fur on your mesh, and a groom check:** `add fur to this`, then `check this fur`.
+- **Modeling, and a mesh check:** `make a glass`, bottle or bowl, `cut and bevel these`, and `check this mesh`.
+- **Vellum cloth:** `make a cloth sim`, or `make this a cloth` on your own mesh.
+
+**The panel.** The offers, the buttons, Attach and Send are all in the prompt box. Commands is in the order of the work. The last reply that changed the scene has its nodes as links, and "Undo that".
+
+**Repaired.** A fresh cache of a Pyro, Vellum, FLIP, RBD Bullet or Whitewater simulation is no longer called out of date. SYNAPSE no longer writes the words of a request into the scene's yellow notes. 5.111.0 has both faults.
+
+**Limits.** With a local model, many requests still go wrong. The answers about the scene can be wrong, or say they can't tell. Fur suits short fur, and shows one hair in ten, in renders too, until you set Preview Fraction to 1. The cut is tested on one curved body only. The mesh check reads up to 200,000 faces, can’t tell a missing face from a small hole that is meant, and can miss a point that was moved a little. The cloth is a starting point, not a measured fabric.
 
 ## 5.111.0
 

@@ -3046,7 +3046,7 @@ class SynapsePanel(QtWidgets.QWidget):
             "tools can be sent to this service, including while tools run.\n\n"
             "Saved memory stays on this computer. Recalled contents may be sent.\n\n"
             "Allow one task, or allow follow-up panel tasks with this exact connection and selected project "
-            "rules until Houdini exits. Session permission stays in memory. Revoke it below the prompt or in More.\n\n"
+            "rules until Houdini exits. Session permission stays in memory. Revoke it any time in More.\n\n"
             "Changing project rules requires fresh permission. Background requests need separate Project rules. "
             "External MCP clients manage their own model connections.")
         allow = box.addButton("Allow this task", QtWidgets.QMessageBox.AcceptRole)
@@ -4955,7 +4955,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # A key Local only withheld is refused below with the Local only reason.
         if not connection.provider.resolve_key() and not getattr(connection, "key_withheld", None):
             connection.release()
-            self._chat.append_system_message("Connect a model before sending. Use Models below the prompt.")
+            self._chat.append_system_message("Connect a model before sending. Click the model's name at the top.")
             return False
         try:
             allowed = self._allow_connection(connection)

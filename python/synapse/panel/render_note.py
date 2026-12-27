@@ -19,7 +19,7 @@ _SAID = re.compile(r"(?:can't|cannot|can not|not able to|unable to|doesn't let|n
 _NOT = re.compile(r"\b(?:don't|do not|no need to|without|before (?:i|we|you)|not)\b[^.!?]*$", re.I)
 
 NOTE = ("\n\nSYNAPSE doesn't let a model render, so this request can't end in a picture by itself. "
-        "When the scene is ready, use **Render** below the prompt, or render from your ROP.")
+        "When the scene is ready, use **Render** in the prompt box, or render from your ROP.")
 
 
 def note(request: str, reply: str) -> str:
