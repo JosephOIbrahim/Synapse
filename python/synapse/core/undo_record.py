@@ -3,8 +3,9 @@
 A step's label can't show who made it: two edits can share one. So while a request of the
 panel runs, every step it leaves gets a mark no other edit has, "(request 3fa91c, step 2)",
 and the marks are kept here. ``take_back`` undoes a whole request, and only when its marked
-steps are the newest in the list, all there and with nothing between them. It looks again
-after every step. It never steps over an edit it didn't mark.
+steps are the newest in the list, all there and with no edit between them. It looks again after
+every step. The one thing it passes on the way is a change of selection, which Houdini lists as
+a step as well and which changes no node.
 
 One block around a whole request isn't safe: Houdini handles the artist's clicks between two
 tool calls, so an open block would swallow their edit too, and finished steps can't be joined.
@@ -18,6 +19,7 @@ import logging
 import re
 import secrets
 import threading
+import weakref
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -26,8 +28,11 @@ logger = logging.getLogger(__name__)
 
 _MARK = re.compile(r" \(request ([0-9a-f]{6}), step (\d+)\)$")
 _KEPT = 50
+#: What Houdini calls a step that only selects nodes (probed on 22.0.400).
+_SELECTING = frozenset({"Change Selection"})
 _lock = threading.Lock()
 _requests: "list[Request]" = []
+_lines = 0                                       # lines typed to SYNAPSE so far
 _panel_call: ContextVar[bool] = ContextVar("synapse_undo_panel_call", default=False)
 
 
@@ -38,10 +43,13 @@ class Request:
     opened: int = 0
     steps: list = field(default_factory=list)    # labels, the oldest first
     did: list = field(default_factory=list)      # what each step was, in words
-    made: list = field(default_factory=list)     # node paths it created
-    silent: bool = False                         # a call did something and left no step
-    unlisted: bool = False                       # so did one while undo was off
+    made: list = field(default_factory=list)     # (path, session id) of the nodes it created
+    silent: bool = False                         # a call ran and left no step
+    unlisted: bool = False                       # a call ran while undo was off
     files: bool = False                          # it may have written files
+    over: bool = False                           # taken back, or the artist was told it can't be
+    turn: int = 0                                # how many lines had been typed when it began
+    panel: "weakref.ref | None" = None           # where it was typed
 
 
 def plain(label):
@@ -54,10 +62,19 @@ def _owner(label):
     return found and found.group(1)
 
 
-def begin(line: str) -> Request:
-    """A new request starts. The steps of the panel's calls belong to it until the next one."""
-    request = Request(" ".join(str(line or "").split()))
+def _ref(panel):
+    try:
+        return weakref.ref(panel)
+    except TypeError:                            # none given
+        return None
+
+
+def begin(line: str, panel=None) -> Request:
+    """A new request starts. The steps of the panel's calls belong to it until the next one, so
+    begin it only while holding the one slot all panels share (host/panel_workers.py)."""
+    request = Request(" ".join(str(line or "").split()), panel=_ref(panel))
     with _lock:
+        request.turn = _lines
         if _requests and not (_requests[-1].steps or _requests[-1].silent):
             _requests.pop()                      # a question, or nothing it did went through
         _requests.append(request)
@@ -65,15 +82,38 @@ def begin(line: str) -> Request:
     return request
 
 
-def requests() -> "list[Request]":
-    """The requests that changed something, the oldest first."""
+def heard() -> None:
+    """The artist typed another line to SYNAPSE."""
+    global _lines
     with _lock:
-        return [r for r in _requests if r.steps or r.silent]
+        _lines += 1
+
+
+def just_now(request) -> bool:
+    """Nothing was typed since the line that began this request."""
+    return request.turn == _lines
+
+
+def requests(undos=None) -> "list[Request]":
+    """The requests that can still be meant by "undo that", the oldest first. One that was taken
+    back counts again once the artist has redone it."""
+    there = {_owner(label) for label in _labels(undos) or ()}
+    with _lock:
+        return [r for r in _requests if (r.steps or r.silent) and (not r.over or r.id in there)]
 
 
 def forget() -> None:
     with _lock:
         _requests.clear()
+
+
+def new_scene() -> None:
+    """Another scene is open: its undo list holds none of the steps. A request that runs on keeps its id."""
+    with _lock:
+        del _requests[:-1]
+        for request in _requests:
+            request.steps, request.did, request.made = [], [], []
+            request.silent = request.unlisted = request.files = False
 
 
 @contextmanager
@@ -98,7 +138,8 @@ class _Step:
     """One tool call of the current request. ``label`` is what its undo group is named."""
 
     def __init__(self, request, label):
-        self.request, self.words, self.made, self.wrote, self.files = request, "", (), False, False
+        self.request, self.words, self.made, self.files = request, "", (), False
+        self.ran = self.refused = False          # the tool started; it answered that it did nothing
         self.label = label
         if request is not None:
             with _lock:
@@ -121,9 +162,9 @@ def step(label, undos):
             if now and now[0].endswith(made.label):
                 request.steps.append(now[0])
                 request.did.append(made.words)
-            elif made.wrote:
+            elif made.ran and not (made.refused and now is not None):
                 request.silent = True
-                request.unlisted = request.unlisted or now is None
+            request.unlisted = request.unlisted or made.ran and now is None
             request.made.extend(made.made)
             request.files = request.files or made.files
 
@@ -137,7 +178,8 @@ TAKEN, NOTHING, NO_STEP, GONE, NEWER, BETWEEN, CUT, OFF, STOPPED = (
 class Outcome:
     how: str
     request: "Request | None" = None
-    steps: int = 0          # steps undone
+    steps: int = 0          # of its steps, how many were undone
+    selecting: int = 0      # changes of selection undone on the way
     earlier: int = 0        # steps the artist had undone before
     label: str = ""         # the step in the way
     presses: int = 0        # Ctrl+Z it would take from here, their own steps included
@@ -145,10 +187,10 @@ class Outcome:
 
 def look(undos) -> Outcome:
     """What ``take_back`` would do now. Changes nothing."""
-    with _lock:
-        request = next((r for r in reversed(_requests) if r.steps or r.silent), None)
-    if request is None:
+    known = requests(undos)
+    if not known:
         return Outcome(NOTHING)
+    request = known[-1]
     if not request.steps:
         return Outcome(NO_STEP, request)
     labels = _labels(undos)
@@ -161,19 +203,24 @@ def look(undos) -> Outcome:
     there = [labels[i] for i in reversed(where)]
     if there != request.steps[:len(there)]:      # the oldest fell off the list, or it isn't as we left it
         return Outcome(CUT, request)
-    in_the_way = [i for i in range(last + 1) if i not in where]
+    others = [i for i in range(last + 1) if i not in where]
+    in_the_way = [i for i in others if labels[i] not in _SELECTING]
     if in_the_way:
-        return Outcome(NEWER if first else BETWEEN, request, label=plain(labels[in_the_way[0]]), presses=last + 1)
-    return Outcome(TAKEN, request, steps=len(there), earlier=len(request.steps) - len(there))
+        return Outcome(NEWER if in_the_way[0] < first else BETWEEN, request, label=plain(labels[in_the_way[0]]),
+                       presses=last + 1)
+    return Outcome(TAKEN, request, steps=len(there), selecting=len(others),
+                   earlier=len(request.steps) - len(there), presses=last + 1)
 
 
 def take_back(undos) -> Outcome:
     """Undo the last request that changed something: all its steps, or none."""
     plan = look(undos)
+    if plan.how in (NO_STEP, GONE):
+        plan.request.over = True                 # told once. The next order means the one before
     if plan.how != TAKEN:
         return plan
-    done, before = 0, _labels(undos)
-    for done in range(1, plan.steps + 1):
+    before = _labels(undos)
+    for done in range(1, plan.presses + 1):
         try:
             undos.performUndo()
             error = None
@@ -184,8 +231,6 @@ def take_back(undos) -> Outcome:
         if error is not None or now != before[done:]:
             whole = now == before[done:]
             return Outcome(STOPPED, plan.request, steps=done if whole else done - 1, earlier=plan.earlier,
-                           presses=plan.steps)
-    with _lock:
-        if plan.request in _requests:
-            _requests.remove(plan.request)       # the next order takes the one before
+                           presses=plan.presses)
+    plan.request.over = True                     # the next order takes the one before
     return plan

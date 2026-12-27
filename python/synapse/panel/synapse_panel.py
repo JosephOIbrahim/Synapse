@@ -4133,11 +4133,16 @@ class SynapsePanel(QtWidgets.QWidget):
                                      and worker.isRunning()):
             self._spatial_say(spatial_action.BUSY)
             return False
+        # The one slot all panels share: whose undo step it is goes by the request that holds it.
+        self._spatial_admission = _ACTIVE_PANEL_WORKERS.reserve()
+        if self._spatial_admission is None:
+            self._spatial_say(spatial_action.BUSY)
+            return False
         # The snapshot is used only to retire stale receipts.
         self._hide_turn_receipt()
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
         from synapse.core import undo_record
-        undo_record.begin("the camera path")
+        undo_record.begin("the camera path", self)
         self._turn_undo_after = None
         self._turn_revert_held = False
         # One read at a time. A flag, not a disabled control: the worker thread
@@ -4145,7 +4150,12 @@ class SynapsePanel(QtWidgets.QWidget):
         # re-enable a button from there.
         self._spatial_running = True
         launch = getattr(self, "_spatial_launch", None) or _spatial_launch_default
-        launch(self._spatial_worker)
+        try:
+            launch(self._spatial_worker)
+        except BaseException:                   # no thread: nobody else would free the slot
+            self._spatial_running = False
+            _ACTIVE_PANEL_WORKERS.release_reservation(self._spatial_admission)
+            raise
         return True
 
     def _spatial_worker(self):
@@ -4165,6 +4175,7 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception:  # noqa: BLE001 -- the Qt thread never got the result
             logger.exception("Spatial: the result could not be shown")
             self._spatial_running = False
+            _ACTIVE_PANEL_WORKERS.release_reservation(getattr(self, "_spatial_admission", None))
             return None
 
     def _spatial_done(self, result, error):
@@ -4172,6 +4183,7 @@ class SynapsePanel(QtWidgets.QWidget):
         the click. An error shows the tool's reason and leaves no receipt."""
         from synapse.panel import spatial_action, turn_revert
         self._spatial_running = False
+        _ACTIVE_PANEL_WORKERS.release_reservation(getattr(self, "_spatial_admission", None))
         # Observe the click for stale receipt detection only.
         self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         if error or not isinstance(result, dict):
@@ -4304,7 +4316,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._turn_revert_held = False
         from synapse.core import undo_record
         from synapse.scene_recipes.library import get as recipe
-        undo_record.begin(getattr(recipe(recipe_id), "title", None) or "the setup")
+        undo_record.begin(getattr(recipe(recipe_id), "title", None) or "the setup", self)
         self._recipe_running, self._recipe_prompted = True, prompted
         self._recipe_admission = admission
         self._recipe_chat = (getattr(self, "_conversation_path", None), getattr(self, "_messages", None))
@@ -4582,8 +4594,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # History first: "Undo the exposure change" is about Undo, not a value.
         from synapse.core import manual_history, undo_record
         from synapse.panel import undo_request
-        if undo_request.take(self, text):
-            return True
+        taken = None if to_model else undo_request.take(self, text)
+        if taken is not None:
+            return taken
         if manual_history.requests_history(text):
             self._chat.append_system_message(manual_history.stop_message(text))
             return False
@@ -4675,7 +4688,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
             self._turn_undo_after = None
             self._turn_revert_held = False
-            undo_record.begin(text)
+            undo_record.begin(text, self)
             if getattr(self, "_input", None) is not None:
                 self._input.clearFocus()
             display = text
@@ -4921,6 +4934,8 @@ class SynapsePanel(QtWidgets.QWidget):
             kinds = hou.hipFileEventType
             if event in (getattr(kinds, "AfterLoad", None), getattr(kinds, "AfterClear", None)):
                 self._scenes_opened = getattr(self, "_scenes_opened", 0) + 1
+                from synapse.core import undo_record
+                undo_record.new_scene()             # the undo list is that scene's own
             if event == getattr(kinds, "BeforeLoad", None):
                 self._hip_loading = True
             elif event == getattr(kinds, "AfterLoad", None):

@@ -739,7 +739,8 @@ class ToolExecutor(QtCore.QObject):
                         return execute_through_bridge(request.tool_name, handler, command)
 
                 if is_farm_control(request.tool_name):
-                    response = execute_farm_control(request.tool_name, handler, command)
+                    with panel_call():
+                        response = execute_farm_control(request.tool_name, handler, command)
                 elif not is_read_only(request.tool_name):
                     # MARSHAL. execute_through_bridge -> bridge.execute ->
                     # _execute_houdini calls hou.* and hou.undos.group()

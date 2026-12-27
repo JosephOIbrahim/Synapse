@@ -341,6 +341,24 @@ def _model_asked(panel) -> bool:
     return text.endswith("?") or bool(_OFFERS.search(text[-240:].replace("\u2019", "'")))
 
 
+def model_asked(panel) -> bool:
+    return _model_asked(panel)
+
+
+def waits(panel) -> bool:
+    """A question of SYNAPSE's own waits for a yes or no."""
+    from synapse.panel.history_view import held_in
+    return talk(panel).waiting is not None or held_in(getattr(panel, "_messages", None)) is not None
+
+
+def put_away(panel) -> None:
+    """Nothing waits any more: the artist went on to something else."""
+    gone = talk(panel).drop()
+    if gone is not None and gone.action == "held_edit":
+        _settle(panel, gone)
+    _forget(panel)
+
+
 def _models(panel) -> dict:
     try:
         return {"%s, %s" % (label, provider) if label.lower() != provider.lower() else label: (pid, mid)
@@ -1031,14 +1049,19 @@ def _edit(panel, call, words, line: str, touched) -> bool:
     from ``(result, error)``: a reply to keep in the history, or a refusal. ``touched`` is the
     nodes it changes, or a function that reads them from the result."""
     from synapse.core import undo_record
+    from synapse.host.panel_workers import active_workers
     from synapse.panel import look, recipe_action, turn_revert
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
         say(panel, recipe_action.BUSY)
         return False
+    admission = active_workers.reserve()            # the one slot all panels share, as a model turn takes
+    if admission is None:
+        say(panel, recipe_action.BUSY)
+        return False
     panel._hide_turn_receipt()
     panel._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
-    undo_record.begin(line)
+    undo_record.begin(line, panel)
     panel._turn_undo_after, panel._turn_revert_held = None, False
     panel._spatial_running = True                   # the one flag every panel action checks
     on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
@@ -1046,6 +1069,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
 
     def done(result, error, picture=""):
         panel._spatial_running = False
+        active_workers.release_reservation(admission)
         _sight_shown(panel)                 # this edit's look can pause Sight
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         # A timeout speaks for itself: "was not made" would not be known.
@@ -1077,7 +1101,13 @@ def _edit(panel, call, words, line: str, touched) -> bool:
                     continue
                 logger.exception("a prompted edit: the result could not be shown")
                 panel._spatial_running = False
+                active_workers.release_reservation(admission)
                 return
 
-    (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+    try:
+        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+    except BaseException:                           # no thread: nobody else would free the slot
+        panel._spatial_running = False
+        active_workers.release_reservation(admission)
+        raise
     return True

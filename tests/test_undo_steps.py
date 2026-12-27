@@ -10,7 +10,7 @@ import pytest
 from undo_list import Hou
 
 import shared.bridge as bridge_module
-from synapse.core import request_scope
+from synapse.core import request_scope, undo_record
 from synapse.core.protocol import SynapseCommand
 from synapse.panel import bridge_adapter as adapter
 from synapse.panel import organise_hook, turn_revert
@@ -57,6 +57,7 @@ class Request:
 
 @pytest.fixture
 def hou(monkeypatch):
+    undo_record.forget()                        # a request another file left open would mark these steps
     fake = Hou()
     monkeypatch.setattr(bridge_module, "_HOU_AVAILABLE", True)
     monkeypatch.setattr(bridge_module, "_GATES_AVAILABLE", False)

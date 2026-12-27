@@ -144,16 +144,15 @@ def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
             from synapse.panel.bridge_adapter import (
                 execute_through_bridge, is_read_only, execute_farm_control, is_farm_control,
             )
-            if is_farm_control(tool_name):
-                response = execute_farm_control(tool_name, handler, command)
-            elif not is_read_only(tool_name):
+            if is_farm_control(tool_name) or not is_read_only(tool_name):
                 from contextlib import nullcontext
                 from synapse.core.undo_record import panel_call
                 from synapse.server.panel_identity import PANEL_ROLE
+                run = execute_farm_control if is_farm_control(tool_name) else execute_through_bridge
                 # Only the panel's secret gives this role: an outside program's edit is none of the
                 # panel's request, so "undo that" there won't touch it.
                 with panel_call() if current_caller_role() is PANEL_ROLE else nullcontext():
-                    response = execute_through_bridge(tool_name, handler, command)
+                    response = run(tool_name, handler, command)
             else:
                 response = handler.handle(command)
         except ImportError:

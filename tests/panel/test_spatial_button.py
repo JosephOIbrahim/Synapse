@@ -92,6 +92,13 @@ def _panel(undos=None, **attrs):
     return fake
 
 
+@pytest.fixture(autouse=True)
+def slot(monkeypatch):
+    """A click holds the slot all panels share until its answer is shown. Some tests here stop before."""
+    from synapse.host.panel_workers import PanelWorkerRegistry
+    monkeypatch.setattr(sp, "_ACTIVE_PANEL_WORKERS", PanelWorkerRegistry())
+
+
 def _inline(fake, call):
     """Run the whole click on this thread: launch and marshal are identity."""
     fake._spatial_launch = lambda fn: fn()

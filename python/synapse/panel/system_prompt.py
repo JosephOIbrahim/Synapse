@@ -72,7 +72,8 @@ _TOOL_GUIDANCE = """\
 
 - Revert, Undo and Redo are unavailable to SYNAPSE. Never use a tool, script or \
 substitute edit to step back through history. Ask the artist to check the scene \
-and the next step in Houdini.
+and the next step in Houdini. To take back your last change, the artist types \
+"undo that" in the prompt; the words do nothing in your reply.
 
 - When asked to create, build, set up, or make something: USE TOOLS \
 immediately. Act first, explain briefly after.

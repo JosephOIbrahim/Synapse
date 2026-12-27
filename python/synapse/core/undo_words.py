@@ -15,6 +15,8 @@ from dataclasses import dataclass
 class Order:
     rest: str = ""              # something new in the same line, as typed
     everything: bool = False    # "undo everything": more than one request, perhaps
+    named: bool = True          # it says undo, or what was done. "Cancel that" alone may mean what was said last
+    undo: bool = True           # the word undo itself, or its like, is in it
 
 
 def _set(text):
@@ -99,7 +101,7 @@ class _Reader:
     def __init__(self, requests):
         self.last = requests[-1] if requests else ""
         self.earlier = requests[:-1]
-        self.everything = False
+        self.everything, self.named, self.asked = False, True, False
 
     def about(self, words, more=frozenset()):
         """Every word says "what you did" or names what the last request was about."""
@@ -129,8 +131,9 @@ class _Reader:
 
     def as_it_was(self, words):
         """ "the fog how it was", "rocks back to how they were": no verb needed."""
-        if "i" in words[:2]:
-            return False
+        if "i" in words[:2] or words[0] in _set("was were is what when did") or words[0] in _set("how where") and (
+                self.asked or words[1:2] and words[1] in _set("was were is did")):
+            return False                        # "where was the light before?"
         for at in range(len(words)):
             tail = words[at:]
             if tail[0] in _set("to how the way like as where") and set(tail) & _set("how way like as where") and set(tail) & _set(
@@ -167,7 +170,11 @@ class _Reader:
             return bool(set(rest) & _set("last latest") or {"you", "just"} <= set(rest)) and self.about(rest)
         if verb in _DROP_VERB:
             rest = [w for w in rest if w not in ("off", "out")]
-            return bool(rest) and (set(rest) <= _PRONOUN | {"one"} or bool(set(rest) & _set("just last latest did")) and self.about(rest))
+            bare = set(rest) <= _PRONOUN | {"one"}
+            if not rest or not bare and not (set(rest) & _set("just last latest did") and self.about(rest)):
+                return False
+            self.named = not bare and not set(rest) & _set("message instruction ask asked request thing")
+            return True
         if verb not in _BACK_VERB:
             return False
         if verb == "change" and rest == ["back"]:
@@ -214,7 +221,22 @@ def _strip(text):
 def _remark(words):
     """Something said about it, and no work."""
     text = " ".join(words)
-    return not words or bool(_MINE.match(text)) or words[0] in _REMARK or set(words) <= _REMARK | _LEAD | _TRAIL
+    return not words or bool(_MINE.match(text)) or bool(re.fullmatch(
+        r"(?:don't|dont) (?:really )?(?:like|love|want|need) (?:it|that|this|them)", text)) or words[0] in _REMARK or set(words) <= _REMARK | _LEAD | _TRAIL
+
+
+def _called_off(part, words):
+    """ "Undo that, no wait don't": what follows the order takes it back."""
+    said = _tokens(part)
+    while said and said[0] in _set("oh um uh hm hmm sorry actually but and then well"):
+        said = said[1:]
+    if said[:1] and said[0] in ("don't", "dont") or said[:2] == ["do", "not"]:
+        return set(said) <= _set("don't dont do not it that this undo please pls actually")
+    if said[:2] == ["never", "mind"] or said[:1] == ["nevermind"]:
+        return True
+    return bool(said) and said[0] in _set("no nope nah wait nvm stop") and (
+        not words or words[0] in _set("don't dont never nevermind keep leave not stop no") or
+        set(words) <= _set("it that this it's that's is was fine good ok okay better stay stays can"))
 
 
 def _runs_on(reader, words):
@@ -239,6 +261,10 @@ def read(line, requests) -> "Order | None":
     joined, odd = "", False
     for at in range(0, len(parts), 2):
         words = _strip(parts[at])
+        after = " ".join(parts[at::2])
+        if ordered and _called_off(after, _strip(after)):
+            return None
+        reader.asked = "?" in "".join(parts[at + 1:at + 2])
         if at:
             leads = re.match(r"\s*(and then|and|then)\b", parts[at])
             joined = leads.group(1) if leads else parts[at - 1].strip()
@@ -273,8 +299,8 @@ def read(line, requests) -> "Order | None":
                 return None                     # "undo the light and the camera"
             if _ONLY_IF.search(parts[at]):
                 return None
-            return Order(_typed_from(line, parts, at), reader.everything)
-    return Order("", reader.everything) if ordered else None
+            return Order(_typed_from(line, parts, at), reader.everything, reader.named or "UNDO" in text, "UNDO" in text)
+    return Order("", reader.everything, reader.named or "UNDO" in text, "UNDO" in text) if ordered else None
 
 
 def _typed_from(line, parts, at):

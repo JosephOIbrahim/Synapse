@@ -197,8 +197,10 @@ The model can set a light's Exposure when your message states the value. With a 
 **Undo**
 
 - **SYNAPSE Revert is unavailable.** The panel shows “Houdini Undo only” after confirmed changes.
-- The Undo and Redo tools refuse requests, including inside a batch.
-- Undo covers a recorded operation. It does not reverse a whole conversation, or files written to disk.
+- Type `undo that` and SYNAPSE takes back all it did for your last request, tidying included, and says what it took back. It does so only when those steps are the newest in Houdini's undo list. If an edit of yours came after or in between, nothing is changed and it names that edit.
+- Ctrl+Z takes back one step at a time. A request can leave several.
+- The Undo and Redo tools refuse requests, including inside a batch. The model and outside programs can't undo.
+- Undo covers recorded steps. It does not reverse a whole conversation, or files written to disk.
 - One Undo group can include several edits.
 - Check the scene and Houdini's next Undo step first. Different edits can share a label, and Ctrl+Z can undo a later edit of yours. If you cannot identify the step, leave history alone.
 

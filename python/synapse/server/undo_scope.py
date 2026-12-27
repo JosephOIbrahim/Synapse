@@ -66,6 +66,7 @@ import threading
 from collections import Counter
 from typing import Optional, Tuple
 
+from ..core.undo_record import plain
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +93,7 @@ ARTIST_STARTED_PREFIXES = ("SYNAPSE: tops_cancel_cook:",
 
 
 def is_agent_label(label) -> bool:
+    label = plain(label)                # without the mark a request of the panel puts on it
     return (isinstance(label, str) and label.startswith(AGENT_PREFIXES)
             and label not in ARTIST_STARTED_LABELS
             and not label.startswith(ARTIST_STARTED_PREFIXES))

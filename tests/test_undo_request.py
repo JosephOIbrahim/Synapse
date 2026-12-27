@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from synapse.core import undo_record, undo_words
-from synapse.core.protocol import SynapseCommand
+from synapse.core.protocol import SynapseCommand, SynapseResponse
 from synapse.panel import bridge_adapter as adapter
 from synapse.panel import organise_hook, undo_request
 from synapse.server import network_organise as org
@@ -211,7 +211,7 @@ def test_a_request_with_no_step_does_not_hand_over_the_one_before(hou, ask, monk
     ask("make a null").make("/stage", "null")
     turn = ask("write it to disk")
     with undo_record.panel_call(), undo_record.step("render", hou.undos) as step:
-        step.wrote = True
+        step.ran = True
     assert turn.record.silent
     assert said(hou)[0].how == undo_record.NO_STEP and hou.node("/stage").children()
 
@@ -289,3 +289,219 @@ def test_a_running_build_is_not_undone(panel, hou, ask):  # noqa: F811
     assert panel._send("undo that") is False
     assert hou.node("/stage").children()
     panel._spatial_running = False
+
+
+# ---- a line that only looks like the order ----------------------------------------------
+@pytest.mark.parametrize("line", [
+    "where was the light before?", "how was it before?", "was that like before?", "how was the light before",
+    "undo that, no wait don't", "undo that, never mind", "undo that - never mind", "undo that? no", "undo that, wait",
+    "undo that... actually no, keep it"])
+def test_a_question_or_an_order_called_off_is_none(line):
+    assert undo_words.read(line, ["put a light over the box"]) is None
+
+
+def test_no_then_something_new_is_still_the_order():
+    assert undo_words.read("undo that. no, make it red", ["make a box"]).rest.endswith("make it red")
+
+
+def test_cancel_that_answers_the_question_that_waits(panel, hou, ask):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    panel._send("turn off local only")
+    panel._send("cancel that")
+    assert hou.node("/stage").children() and panel.said[-1] == "Dropped. Nothing was changed."
+    panel._send("yes")
+    assert panel.local == []
+
+
+def test_undo_that_also_drops_the_question_that_waits(panel, hou, ask):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    panel._send("turn off local only")
+    panel._send("undo that")
+    assert not hou.node("/stage").children()
+    panel._send("yes")
+    assert panel.local == []
+
+
+@pytest.mark.parametrize("talk, there", [(False, 0), (True, 1)])
+def test_cancel_that_means_the_change_only_right_after_it(panel, hou, ask, talk, there):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    if talk:
+        panel._send("why is my chair so dark?")
+    panel._send("ignore that")
+    assert len(hou.node("/stage").children()) == there
+
+
+# ---- the request that is really the last ------------------------------------------------------
+def test_a_script_that_left_no_step_is_named_and_the_one_before_takes_a_second_order(hou, ask, monkeypatch):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    turn = ask("write the list to disk")
+    monkeypatch.setattr(turn.handler, "handle", lambda command: SynapseResponse(id="t", success=True, data={}))
+    assert turn.call("houdini_execute_python", "execute_python", code="open('x', 'w')").success
+    done = undo_record.take_back(hou.undos)
+    text = undo_request.words(done, hou, undo_record.requests(hou.undos)[-1])
+    assert done.how == undo_record.NO_STEP and hou.node("/stage").children() and "stay on disk" in text
+    assert text.endswith('The change before it was "make a null". Type "undo that" again to take that one back.')
+    assert said(hou)[0].how == undo_record.TAKEN and not hou.node("/stage").children()
+
+
+def test_a_call_that_was_refused_is_not_the_last_change(hou, ask):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    assert not ask("and one there").call("houdini_create_node", "create_node", parent="/nowhere", type="null").success
+    assert '"make a null"' in said(hou)[1]
+
+
+@pytest.mark.parametrize("parent", ["/obj", "/stage"])
+def test_a_change_made_while_undo_was_off_is_the_last_one(hou, ask, parent):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    hou.undos.on = False
+    ask("and another").call("houdini_create_node", "create_node", parent=parent, type="null", name="two")
+    hou.undos.on = True
+    done, _ = said(hou)
+    assert done.how == undo_record.NO_STEP and done.request.unlisted and hou.node(parent + "/two")
+
+
+def test_a_farm_job_leaves_no_step(hou, ask, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+    ask("make a null").make("/stage", "null")
+    ask("send it to the farm")
+    monkeypatch.setattr(adapter, "get_bridge", lambda: SimpleNamespace(authorize_external_operation=lambda op: True))
+    handler = SimpleNamespace(handle=lambda command: SynapseResponse(id="t", success=True, data={}))
+    with undo_record.panel_call():
+        adapter.execute_farm_control("synapse_farm_submit", handler, SynapseCommand(id="t", type="farm", payload={}))
+    assert said(hou)[0].how == undo_record.NO_STEP and hou.node("/stage").children()
+
+
+def test_what_the_artist_redid_can_be_taken_back_again(hou, ask):  # noqa: F811
+    empty = hou.picture()
+    ask("make a null").make("/stage", "null")
+    ask("make a camera").make("/stage", "camera")
+    said(hou), said(hou)
+    hou.undos.performRedo()
+    assert '"make a null"' in said(hou)[1] and hou.picture() == empty
+    hou.undos.performRedo(), hou.undos.performRedo()
+    assert '"make a camera"' in said(hou)[1] and len(hou.node("/stage").children()) == 1
+
+
+@pytest.mark.parametrize("when", ["after", "between"])
+def test_selecting_a_node_is_not_in_the_way(hou, ask, when):  # noqa: F811
+    empty = hou.picture()
+    turn = ask("make two nulls")
+    turn.make("/stage", "null")
+
+    def select():
+        with hou.undos.group("Change Selection"):
+            hou.undos.write("", lambda: None, lambda: None)
+    if when == "between":
+        select()
+    turn.make("/stage", "null", name="n2")
+    if when == "after":
+        select()
+    done, text = said(hou)
+    assert (done.how, done.steps, done.selecting) == (undo_record.TAKEN, 2, 1) and hou.picture() == empty
+    assert "2 steps" in text and "Your selection since then went back too" in text and "3 times for all of it" in text
+
+
+def test_an_edit_among_selections_is_still_in_the_way(hou, ask):  # noqa: F811
+    mine = hou.node("/obj").createNode("geo", "mine")
+    ask("make a null").make("/stage", "null")
+    mine.setPosition((9, 9))
+    with hou.undos.group("Change Selection"):
+        hou.undos.write("", lambda: None, lambda: None)
+    before = hou.picture()
+    assert said(hou)[0].how == undo_record.NEWER and hou.picture() == before
+
+
+def test_an_old_node_that_has_its_name_back_is_not_left_over(hou, ask):  # noqa: F811
+    old = hou.node("/stage").createNode("null", "key")
+    turn = ask("replace the key")
+    old_id = old.sessionId()
+    with undo_record.panel_call(), undo_record.step("delete", hou.undos) as step, hou.undos.group(step.label):
+        old.destroy()
+    turn.make("/stage", "null", name="key")
+    text = said(hou)[1]
+    assert hou.node("/stage/key").sessionId() == old_id and "Still there" not in text
+
+
+def test_another_scene_starts_empty_and_the_running_request_goes_on(hou, ask):  # noqa: F811
+    for name in ("one", "two"):
+        ask("make " + name).make("/stage", "null", name=name)
+    turn = ask("open the other scene and add a null")
+    turn.make("/stage", "null", name="three")
+    hou.hipFile.clear()
+    undo_record.new_scene()
+    empty = hou.picture()
+    assert undo_record.requests(hou.undos) == []
+    turn.make("/stage", "null")
+    assert said(hou)[0].steps == 1 and hou.picture() == empty
+
+
+@pytest.mark.parametrize("in_view", [True, False])
+def test_a_change_asked_in_another_panel_is_left_to_that_panel(panel, hou, ask, in_view):  # noqa: F811
+    class Other:
+        def isVisible(self):
+            return in_view
+    other = Other()
+    ask("make a null").make("/stage", "null")
+    import weakref
+    undo_record.requests()[-1].panel = weakref.ref(other)
+    panel._send("undo that")
+    assert bool(hou.node("/stage").children()) is in_view and ("another SYNAPSE panel" in panel.said[-1]) is in_view
+
+
+def test_an_edit_of_the_panel_holds_the_slot_until_it_is_done(panel, monkeypatch):  # noqa: F811
+    """So no request can begin meanwhile and get the edit's step."""
+    from synapse.host.panel_workers import active_workers
+    from synapse.panel import prompt_drive
+    waits = []
+    panel._spatial_launch, panel._spatial_run_on_main = waits.append, lambda f: f()
+    assert prompt_drive._edit(panel, lambda: ({}, None), lambda result, error: ("ok", ""), "key to 2", {}) is True
+    assert active_workers.reserve() is None
+    waits.pop()()
+    free = active_workers.reserve()
+    assert free is not None
+    active_workers.release_reservation(free)
+
+
+# ---- nobody but the artist ------------------------------------------------------------------------
+@pytest.mark.parametrize("tool, kind", [("houdini_undo", "undo"), ("houdini_redo", "redo"), ("houdini_execute_python", "execute_python")])
+@pytest.mark.parametrize("outside", [True, False])
+def test_the_model_and_outside_programs_are_refused_as_ever(hou, ask, tool, kind, outside):  # noqa: F811
+    turn = ask("undo that undo that undo that")
+    turn.make("/stage", "null")
+    got = turn.call(tool, kind, outside=outside, code="hou.undos.performUndo()  # undo that")
+    assert not got.success and hou.node("/stage").children() and len(hou.undos.undoLabels()) == 1
+
+
+def test_a_reply_of_the_model_that_says_it_changes_nothing(panel, hou, ask):  # noqa: F811
+    """Only ``_send``, what the artist types, reads the line. The words in a reply are words."""
+    ask("make a null").make("/stage", "null")
+    panel._messages.append({"role": "assistant", "content": "undo that\nundo that\nType: undo that"})
+    panel._send("why is my chair so dark?")
+    assert hou.node("/stage").children()
+
+
+def test_a_line_written_for_the_model_is_no_order(panel, hou, ask):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    panel._send("undo that", to_model=True)
+    assert hou.node("/stage").children()
+
+
+# ---- the probe for Houdini -------------------------------------------------------------------------
+def test_the_probe_finds_the_stand_in_as_expected(hou, request_, monkeypatch, tmp_path):  # noqa: F811
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "undo_that_probe", Path(__file__).resolve().parents[1] / "scripts/undo_that_probe.py")
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+
+    def select(node, *_, **__):
+        with hou.undos.group("Change Selection"):
+            hou.undos.write("", lambda: None, lambda: None)
+    kind = type(hou.node("/obj"))
+    for name, does in (("setSelected", select), ("setCurrent", select), ("setDisplayFlag", lambda *_: None)):
+        monkeypatch.setattr(kind, name, does, raising=False)
+    hou.setFrame = lambda frame: None
+    hou.hipFile.save, hou.hipFile.load = lambda path: None, lambda path, **_: hou.hipFile.clear()
+    # The stand-in redoes nodes without what was written outside the list, so U2 compares less here.
+    seen = {name: function(hou, tmp_path) for name, _, function in probe.CHECKS}
+    assert len(seen) == 11 and {name: said for name, (said, right) in seen.items() if not right} == {}

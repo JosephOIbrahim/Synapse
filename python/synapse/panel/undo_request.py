@@ -41,17 +41,19 @@ def _what(request, count):
 def _left(hou, request):
     """Nodes the request made that are still there after all its steps were undone."""
     there = []
-    for path in dict.fromkeys(request.made):
+    for path, session in dict.fromkeys(request.made):
         try:
-            if hou.node(path) is not None:
+            node = hou.node(path)                # the artist's old node may have the name again
+            if node is not None and session in (None, node.sessionId()):
                 there.append(path)
         except Exception as exc:  # noqa: BLE001 -- unreadable: nothing is claimed about it
             logger.debug("%s not read after undo: %s", path, exc)
     return there
 
 
-def words(done, hou=None):
-    """What to tell the artist. ``done``: an ``undo_record.Outcome``."""
+def words(done, hou=None, before=None):
+    """What to tell the artist. ``done``: an ``undo_record.Outcome``. ``before``: the request that
+    the next "undo that" would take."""
     request = done.request
     if done.how == record.NOTHING:
         return "SYNAPSE has changed nothing here that it could take back. " + BY_HAND
@@ -61,22 +63,25 @@ def words(done, hou=None):
         notes = []
         if done.earlier:
             notes.append("You had already undone the other %s." % _steps(done.earlier))
+        if done.selecting:
+            notes.append("Your selection since then went back too. That changes no node.")
         left = _left(hou, request) if hou is not None else []
         if left:
             notes.append("Still there: %s. Check %s." % (", ".join(left[:_SHOWN]), "it" if len(left) == 1 else "them"))
         if request.unlisted:
-            notes.append("One of its edits left no step in Houdini's undo list, so that part may still be there. Check the scene.")
+            notes.append("Undo was off for part of it, so that part may still be there. Check the scene.")
         if request.files:
-            notes.append("Files it wrote stay on disk.")
+            notes.append("Any files it wrote stay on disk.")
         notes.append("Edit > Redo in Houdini brings it back, %s." % (
-            "one step" if done.steps == 1 else "%d times for all of it" % done.steps))
+            "one step" if done.presses == 1 else "%d times for all of it" % done.presses))
         return text + "\n\n" + " ".join(notes)
     if done.how == record.STOPPED:
-        return ("Houdini stopped partway: %d of %d steps of %s are undone. The scene is between two states. "
+        return ("Houdini stopped partway: %d of %d steps for %s are undone. The scene is between two states. "
                 "Look at the next step under Edit > Undo in Houdini, and go on from there with Ctrl+Z." % (
                     done.steps, done.presses, named))
     why = {
-        record.NO_STEP: "%s left no step in Houdini's undo list, so there is nothing to take back." % named,
+        record.NO_STEP: "%s left no step in Houdini's undo list, so there is nothing SYNAPSE can take back.%s" % (
+            named, " Any files it wrote stay on disk." if request.files else ""),
         record.GONE: "%s is no longer in Houdini's undo list. It was undone already, or the list was emptied." % named,
         record.CUT: "Houdini's undo list no longer holds all of %s, so SYNAPSE can't take it back whole." % named,
         record.OFF: "Undo is switched off in Houdini, or can't be read right now.",
@@ -87,16 +92,36 @@ def words(done, hou=None):
     }[done.how]
     if done.how in (record.NEWER, record.BETWEEN):
         why += " Undo goes newest first: %d times Ctrl+Z in Houdini's window takes back all of it, and that edit too." % done.presses
-    return why + " Nothing was changed."
+    why += " Nothing was changed."
+    if done.how in (record.NO_STEP, record.GONE) and before is not None:
+        why += " The change before it was %s. Type \"undo that\" again to take that one back." % _named(before)
+    return why
+
+
+def _elsewhere(panel, request):
+    """Typed in another panel that is still in view. Its chat would go on as if nothing happened."""
+    other = request.panel and request.panel()
+    try:
+        return other is not None and other is not panel and other.isVisible()
+    except RuntimeError:                         # closed: Qt has deleted it
+        return False
 
 
 def take(panel, line):
-    """True: the line was an order to take back the last request, and was dealt with.
+    """None: the line is no order to take back the last request. True: it was, and was dealt with.
+    False: it was, but not now, so the line stays in the box.
     A new request in the same line isn't sent: it waits in the box, for the artist to send."""
-    known = record.requests()
+    from synapse.panel import prompt_drive
+    hou = _hou()
+    undos = getattr(hou, "undos", None)
+    known = record.requests(undos)
     order = undo_words.read(line, [r.line for r in known])
-    if order is None:
-        return False
+    if order is None or not order.undo and prompt_drive.waits(panel):
+        record.heard()                           # "put it back" while a question waits is its answer
+        return None
+    if not order.named and not (known and record.just_now(known[-1]) and not prompt_drive.model_asked(panel)):
+        record.heard()                           # "cancel that" is about what was said last
+        return None
     if order.everything and len(known) > 1:
         _say(panel, line, "SYNAPSE takes back one request at a time, and it made changes for %d of yours. "
              "The last was %s. Type \"undo that\" to take it back. Nothing was changed." % (len(known), _named(known[-1])))
@@ -105,9 +130,14 @@ def take(panel, line):
         from synapse.panel import recipe_action
         panel._chat.append_system_message(recipe_action.BUSY)
         return False
-    hou = _hou()
-    done = record.take_back(getattr(hou, "undos", None))
-    text = words(done, hou)
+    if known and _elsewhere(panel, known[-1]):
+        _say(panel, line, "SYNAPSE's last change was %s, asked in another SYNAPSE panel. Type \"undo that\" there. "
+             "Nothing was changed." % _named(known[-1]))
+        return True
+    prompt_drive.put_away(panel)
+    done = record.take_back(undos)
+    left = record.requests(undos)
+    text = words(done, hou, left[-1] if left else None)
     if order.rest:
         if done.how == record.TAKEN:
             text += "\n\nThe rest of your line is in the box. Press Send for it."

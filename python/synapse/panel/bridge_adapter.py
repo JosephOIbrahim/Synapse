@@ -209,6 +209,12 @@ _DISK_WRITING_TOOLS = frozenset({
     "synapse_sim_cache",  # an automatic run writes cache frames
 })
 
+# Tools that may leave files behind, for the sentence that "undo that" can't take those back.
+# Wider than the set above, which also decides about asking first.
+_MAY_WRITE_FILES = _DISK_WRITING_TOOLS | {"tops_cook_node", "houdini_hda_create", "synapse_batch"} | {
+    tool for tool, kind in _TOOL_TO_OPERATION.items()
+    if kind in ("export_file", "submit_render", "cook_pdg_chain", "execute_python")}
+
 # Actions of a disk-writing tool that write nothing. Stopping a sim cache keeps the
 # frames already written, so it must act at once: asking first lets the job keep writing
 # while the question waits (measured on the sand scene, Dec 24 2026).
@@ -269,7 +275,11 @@ def execute_farm_control(tool_name, handler, command):
     if not authorize(operation):
         return SynapseResponse(id=command.id, success=False,
                                error="Render permission was denied. No job command was sent.")
-    response = handler.handle(command)
+    from synapse.core import undo_record
+    with undo_record.step(tool_name, _undos()) as step:     # leaves no undo step, and "undo that" says so
+        response = handler.handle(command)
+        step.ran, step.files = True, True
+        step.refused = not getattr(response, "success", False)
     if isinstance(getattr(response, "data", None), dict):
         response.data["_execution"] = {
             "path": "detached_farm_control", "consent_verified": True,
@@ -451,15 +461,26 @@ def _undos():
     return getattr(getattr(bridge_module, "hou", None), "undos", None)
 
 
-def _note_step(step, tool_name, payload, result, responses, op_kwargs) -> None:
+def _session_id(path):
+    """Tells the node from a later one of the same name. None when it can't be read."""
+    import shared.bridge as bridge_module
+    try:
+        return bridge_module.hou.node(path).sessionId()
+    except Exception:  # noqa: BLE001 -- gone again, or no Houdini
+        return None
+
+
+def _note_step(step, tool_name, payload, responses, op_kwargs) -> None:
     """What the call did, for the reply to "undo that". Never costs the call its result."""
     try:
         from synapse.core.request_scope import created_paths_from_result
         data = getattr(responses[-1], "data", None) if responses else None
-        step.wrote = bool(result.success) and getattr(result.integrity, "delta_hash", "") != "no_change"
-        step.files = bool(result.success) and bool(op_kwargs.get("touches_disk"))
-        step.made = created_paths_from_result(tool_name, data) if isinstance(data, dict) else []
-        step.words = _step_words(tool_name, payload if isinstance(payload, dict) else {}, step.made)
+        step.refused = bool(responses) and not getattr(responses[-1], "success", False)
+        step.files = step.ran and not step.refused and tool_name in _MAY_WRITE_FILES and (
+            tool_name not in _DISK_WRITING_TOOLS or "touches_disk" in op_kwargs)
+        made = created_paths_from_result(tool_name, data) if isinstance(data, dict) else []
+        step.made = [(path, _session_id(path)) for path in made]
+        step.words = _step_words(tool_name, payload if isinstance(payload, dict) else {}, made)
     except Exception as exc:  # noqa: BLE001
         logger.debug("undo step not described: %s", exc)
 
@@ -571,6 +592,7 @@ def execute_through_bridge(
         # Suppress the live-path envelope for this NESTED handle() call: the
         # bridge's _finalize records this op, so a live block on top would
         # double-count in the shared process trail.
+        step.ran = True
         with _bridge_routed_cm():
             response = handler.handle(command)
         handler_response.append(response)
@@ -622,7 +644,7 @@ def execute_through_bridge(
             touches_stage=touches_stage,
             stage_path=stage_path,
         ))
-        _note_step(step, tool_name, payload, result, handler_response, op_kwargs)
+        _note_step(step, tool_name, payload, handler_response, op_kwargs)
 
     # The bridge wraps the handler response in ExecutionResult.
     # Extract the original SynapseResponse if it succeeded.

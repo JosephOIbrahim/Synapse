@@ -290,7 +290,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div>
       <p>Save first. Undo reverses the scene, not the disk. Files, caches and renders stay
       written.</p>
-      <p>Undo covers one recorded operation. It does not reverse a whole conversation.</p>
+      <p>Type <code>undo that</code> to take back all that SYNAPSE did for your last request.
+      It says what it took back. If you changed something after it or in between, nothing
+      is changed and it names your edit. The same line again takes the request before.</p>
+      <p>Ctrl+Z in Houdini takes back one step, and one request can leave several. Undo does
+      not reverse a whole conversation.</p>
       <p>A failed build can leave partial nodes behind. Inspect the scene and the next
       Undo step first. One group can include other edits.</p>
     </div>
@@ -1189,9 +1193,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
   <div class="row">
     <div><h4>Where is Revert?</h4></div>
-    <div><p>Only you can use Houdini's Undo and Redo in this workflow. SYNAPSE
-    cannot verify who owns the next history step. Its Undo and Redo tools
-    refuse requests. If a build fails, check for partial changes before
+    <div><p>There is no Revert button. Type <code>undo that</code> instead: SYNAPSE
+    marks its own steps, so it can tell them from yours. The model and other programs
+    can't undo. Its Undo and Redo tools refuse requests. If a build fails, check for partial changes before
     retrying. A file or an installed asset may already have changed.</p></div>
   </div>
   <div class="row">
