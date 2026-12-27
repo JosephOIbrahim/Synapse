@@ -48,6 +48,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("smoke_step", "Smoke control", CHANGE, ("node",), ("node",)),
     Action("smoke_check", "Smoke check", LOOK, ("node",), ("node",)),
     Action("smoke_explain", "Smoke controls", LOOK, ("node",)),
+    Action("sim_untested", "Simulations", LOOK, ("name",), ("name",)),
     Action("repair_shader", "Shader repair", CHANGE, ("node",), ("node",)),
     Action("scene_report", "Scene report", LOOK),
     Action("spatial_read", "Camera path", LOOK),

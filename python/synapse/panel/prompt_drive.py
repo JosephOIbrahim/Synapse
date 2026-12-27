@@ -379,14 +379,29 @@ def _world(panel, line: str) -> World:
     from synapse.panel import prompt_world
     from synapse.scene_recipes import surface
     from synapse.panel import dive_action
-    from synapse.prompts import cloth, smoke
+    from synapse.prompts import cloth, smoke, untested
     hou = _hou()
     world = prompt_world.gather(hou, line, stage=dive_action.may_read_stage(panel, line, hou), recipes=surface.enabled(), models=_models(panel))
+    if untested.read(line) and not _model_is_here(panel):
+        world = replace(world, local_model=False)
     if hou is None:
         return world
     if cloth.hears(line):
         world = replace(world, cloths=_cloths(hou, world))
     return replace(world, smokes=_smokes(hou, world)) if smoke.hears(line) else world
+
+
+def _model_is_here(panel) -> bool:
+    """Whether the chosen chat model runs on this machine, by its address and name. Nothing is asked of it. Cloud
+    models weren't measured on simulations, so a line stays theirs, also when this can't be told."""
+    from synapse.panel.connections import ConnectionFacts, is_loopback, provider_spec
+    try:
+        spec = provider_spec(panel._make_provider())
+        facts = getattr(panel, "_connection_facts", {}).get(spec) or ConnectionFacts(spec)
+        return facts.location in ("Local", "Unverified") and is_loopback(spec.endpoint)
+    except (AttributeError, TypeError, ValueError):
+        logger.debug("the model's place isn't known", exc_info=True)
+        return False
 
 
 def _marked(hou, world: World, mark: str) -> list:
@@ -917,6 +932,11 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return simulation(panel, values["which"], line)
     if action == "fur_setup":
         return fur(panel, line)
+    if action == "sim_untested":
+        from synapse.prompts import untested
+        panel._prompt_no_setup = (line.strip().lower(), _hip())     # typed again, it is the model's
+        panel._chat.append_synapse_message(untested.words(values["name"]), signed=T.SIGNED)
+        return True
     if action == "cloth_make":
         return cloth_make(panel, values, line)
     if action in ("cloth_check", "cloth_explain"):

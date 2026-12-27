@@ -38,6 +38,7 @@ class World:
     #: False: ``network`` is a stand-by, not where the artist is looking.
     network_known: bool = True
     cloths: tuple[str, ...] = ()                # objects that hold a cloth SYNAPSE built
+    local_model: bool = True            # the chat model runs on this machine; a simulation without a setup isn't left to it
     smokes: Mapping[str, str] = field(default_factory=dict)     # the same for smoke -> the object it comes from, or ""
 
     @property

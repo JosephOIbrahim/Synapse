@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import h22_recipes as recipes
 from .h22_recipes import clear_keyframes, set_menu, set_parm
+from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
 
 logger = logging.getLogger(__name__)
@@ -854,7 +855,7 @@ def _build(hou, name: str, nodes, *, edge: float, longest: float, points: int, g
            notes: List[str], hide) -> Dict[str, Any]:
     start, end = frames
     rec = recipes._Recorder("vellum_cloth")
-    with hou.undos.group("SYNAPSE: Vellum cloth"):
+    with undo_record.build("SYNAPSE: Vellum cloth", hou.undos) as step:
         home = hou.node("/obj").createNode("geo", name)
         try:
             home.setDisplayFlag(False)          # nothing cooks while it is half built
@@ -873,6 +874,7 @@ def _build(hou, name: str, nodes, *, edge: float, longest: float, points: int, g
                          "held": pins.held, "most": pins.most} if pins.group else None}))
             arrange_children(home)
             place_node(home)
+            step.made = undo_record.ids(home)
             # On display past the start frame, Houdini would simulate up to the playhead to
             # draw it, before anyone pressed play.
             shows = hou.frame() <= start

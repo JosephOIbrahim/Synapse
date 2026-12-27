@@ -15,6 +15,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict
 
+from ..core import undo_record
 from .cloth_check import _on
 from .cloth_guide import _shown
 
@@ -166,7 +167,8 @@ def step(home: Any, hou: Any, key: str, up: bool) -> Dict[str, Any]:
     new = min(1.0, new) if key == "fade" else new
     if on and new == value:
         return left(f"{c.title} is already at its highest, {value:.3g}.")
-    with hou.undos.group(f"SYNAPSE: smoke {c.title.lower()}"):
+    with undo_record.build(f"SYNAPSE: smoke {c.title.lower()}", hou.undos) as step:
+        step.words = f"{c.title} of the smoke"
         if switch is not None and not on:
             switch.set(1)
         before = [p.eval() for p in others]

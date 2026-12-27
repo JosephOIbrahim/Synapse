@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, saved, seen, shot, simulation, smoke, subnet, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, saved, seen, shot, simulation, smoke, subnet, untested, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1068,6 +1068,9 @@ def read(line: str, world: World) -> Reading:
     plume = smoke.read(line or "", world)
     if plume:
         return _sim(plume, "smoke")
+    wanted = untested.read(line or "") if world.local_model else ""
+    if wanted:
+        return Reading(ACT, "sim_untested", {"name": wanted})
     got = _reading(line, world)
     if got.action in _BUILDS and _only_looks(words.norm(line or "").lower()):
         return _pass("it asks to look, not to build")
@@ -1354,7 +1357,7 @@ def might(line: str, asked: bool = True) -> bool:
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

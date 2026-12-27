@@ -21,6 +21,7 @@ from .cloth import (READ_LIMIT, ClothRefusal, Vec, _about, _after, _box, _count,
                     _home_of, _matrix, _merge, _moves, _PACKED, _to_world, _VOLUMES)
 from .cloth import find as _find
 from .h22_recipes import set_menu, set_parm
+from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
 
 #: True puts the row in Commands. The network ran in Houdini 22.0.508 on 2026-12-27; the starting values wait
@@ -276,7 +277,7 @@ def _build(hou, name: str, source: Source, nodes, start: int, end: int, notes: L
     voxel, until = source.size / CONTROLS_AT_START["detail"], start + SOURCE_FRAMES - 1
     low, high, floor = _limit(source)
     rec = recipes._Recorder("pyro_smoke")
-    with hou.undos.group("SYNAPSE: smoke"):
+    with undo_record.build("SYNAPSE: smoke", hou.undos) as step:
         home = hou.node("/obj").createNode("geo", name)
         try:
             home.setDisplayFlag(False)          # nothing cooks while it is half built
@@ -291,6 +292,7 @@ def _build(hou, name: str, source: Source, nodes, start: int, end: int, notes: L
                 "size": source.size, "box": [low, high], "floor": floor, "source": source.path}))
             arrange_children(home)
             place_node(home)
+            step.made = undo_record.ids(home)
             # On display past the start frame, Houdini would simulate up to the playhead to
             # draw it, before anyone pressed play.
             shows = hou.frame() <= start
