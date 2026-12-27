@@ -68,6 +68,47 @@ _ENDINGS = re.compile(r"(?:ings?|iest|ier|ness|ers?|est|ed|es|s|ly|y|e)$")
 _FILLER = frozenset("make made making give want need set add use more less much very too look looks into".split())
 
 
+#: Little words that sit in many a page's search words and say nothing about which page fits.
+_LITTLE = _FILLER | frozenset(
+    "and or but so its it's when then than while where which who why only just still before after into onto off out over through between "
+    "each every another other two ten same they them we our your be are was has have had will would should could let lets put goes going "
+    "come comes coming keep keeps bit little left right top back front side one ones not no".split())
+
+#: What artists say instead of a page's own words. Written from everyday English, not from any test request.
+_ARTISTS_SAY = {
+    "vellum_simulation": "napkin towel curtain blanket tablecloth scarf cape dress shirt skirt sail tent pillow cushion drape fold wrinkle crease "
+                         "flutter flap squash squishy jelly balloon ribbon",
+    "rbd_simulation": "shatter crack smash crumble collapse topple tumble bounce domino rubble break brick",
+    "pyro_simulation": "steam mist haze vapor vapour smoky burn ember candle campfire bonfire explode explosion fireball",
+    "flip_simulation": "pour slosh splash spill drip droplet puddle syrup milk juice honey wax",
+    "terrain_heightfields": "mountain hill cliff valley dune desert canyon erode eroded",
+    "mpm_solver": "snow snowball mud slush dough",
+    "wire_dynamics": "rope string shoelace garland cord clothesline sag dangle",
+    "crowds": "people pedestrian audience spectator marching parade herd flock",
+    "lighting_setup": "light lamp bright dim warmer cooler sunlight sunset",
+    "camera_setup": "camera zoom",
+    "camera_workflow_reference": "photograph turntable orbit",
+    "karma_render_reference": "noisy speckle speckly",
+    "temporal_coherence": "flicker shimmer",
+    "karma_aov": "separately",
+    "materialx_reference": "shiny glossy varnish polished rusty wooden metallic",
+    "aces_color_management": "oversaturated",
+    "tops_wedging": "seed variation",
+    "solaris_variants": "version swappable interchangeable",
+    "solaris_instancing": "identical duplicate thousands",
+    "usd_composition_reference": "override overridden",
+    "rag_dop_checkpoint": "recalculate resimulate scrub",
+    "solaris_caching_layers": "replay disk",
+    "uv_workflows": "seam unwrap stretch",
+    "kinefx_rigging": "puppet bones elbow knee limb",
+    "chops": "music drum beat rhythm sound audio",
+    "render_farm": "machines overnight",
+    "vex_performance": "sluggish crawling",
+    "houdini_expressions": "automatically",
+    "joy_of_vex_nearpoints": "neighbour nearest closest",
+}
+
+
 def _stems(text: str) -> set:
     """Words cut to their beginnings, so "stiffer" meets "stiffness" and "pinned" meets "pinning"."""
     out = set()
@@ -76,6 +117,24 @@ def _stems(text: str) -> set:
         stem = stem if len(stem) > 2 else word
         out.add(stem[:-1] if len(stem) > 3 and stem[-1] == stem[-2] else stem)
     return out
+
+
+_SAID_WEIGHT = 2.25          # one of these words, against 1.0 to 2.0 for a page's own
+_SAID = {stem: topic for topic, words in _ARTISTS_SAY.items() for stem in _stems(words)}
+
+
+#: Words that make a request a sentence rather than a name or a few search words.
+SENTENCE_WORDS = frozenset(
+    "a an the my our this that these those it its is are was do does did can could should would will how why when what which where who i we you "
+    "me and or but so to of from with into onto off".split())
+
+
+def is_a_sentence(tokens) -> bool:
+    return len(tokens) >= 4 and any(t.strip("?!.,;:'\"") in SENTENCE_WORDS for t in tokens)
+
+
+def an_artist_says(word: str) -> bool:
+    return any(stem in _SAID for stem in _stems(word))
 
 
 def _sections(page: str) -> List[Tuple[str, str]]:
@@ -724,7 +783,7 @@ class KnowledgeIndex:
             return node
 
         # Strategies 1-4: fuzzy retrieval, each gated by the similarity floor.
-        result = self._match_keywords(query_words)
+        result = self._match_keywords(query_words, is_a_sentence(query_lower.split()))
         if result and result.confidence >= floor:
             return result
 
@@ -758,8 +817,9 @@ class KnowledgeIndex:
                 words.append(cleaned)
         return words
 
-    def _match_keywords(self, query_words: set) -> Optional[KnowledgeLookupResult]:
-        """Match query words against inverted keyword index."""
+    def _match_keywords(self, query_words: set, sentence: bool = False) -> Optional[KnowledgeLookupResult]:
+        """Match query words against inverted keyword index. Only in a ``sentence`` do little words count for
+        nothing and an artist's own words for a page: a few search words are answered as they always were."""
         if not self._keyword_to_topics:
             return None
 
@@ -767,11 +827,15 @@ class KnowledgeIndex:
         # Each match contributes 1.0 (count) + IDF bonus (rare keywords score higher)
         # Count remains the primary signal; IDF disambiguates equal-count ties
         topic_scores: Dict[str, float] = {}
-        for word in sorted(query_words):
+        for word in sorted(sentence and query_words - _LITTLE or query_words):
             matching_topics = self._keyword_to_topics.get(word, [])
             idf = self._keyword_idf.get(word, 0.0)
+            said = None if not sentence else next((_SAID[stem] for stem in _stems(word) if _SAID.get(stem) in self._semantic_index), None)
             for topic in matching_topics:
                 topic_scores[topic] = topic_scores.get(topic, 0.0) + 1.0 + idf
+            if said is not None:
+                counted = 1.0 + idf if said in matching_topics else 0.0
+                topic_scores[said] = topic_scores.get(said, 0.0) + max(0.0, _SAID_WEIGHT - counted)
 
         if not topic_scores:
             return None

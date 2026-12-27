@@ -35,6 +35,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .knowledge import SENTENCE_WORDS, is_a_sentence
+
 logger = logging.getLogger(__name__)
 
 # The whole serialized reply (json.dumps of the returned dict) stays under this.
@@ -619,6 +621,65 @@ def _asks_about_a_simulation(index_obj, tokens: List[str]) -> bool:
                    for t in plain)
 
 
+#: These say "a node of this kind" also in the middle of a sentence. "On top of the table" and "out" don't.
+_KIND_WORDS = frozenset(w for w in _CONTEXT_WORDS if w not in ("top", "out", "object", "shop", "chop")) | {"node", "nodes"}
+
+
+def _has_a_page(index_obj, query: str) -> bool:
+    try:
+        found = index_obj.lookup(query) if index_obj is not None else None
+    except Exception as exc:  # noqa: BLE001 - as the lookup below: no answer is not-found
+        logger.debug("compact lookup: no page for %r: %s", query, exc)
+        return False
+    return any(str(source).startswith("semantic_index:") for source in getattr(found, "sources", None) or ())
+
+
+#: Geometry nodes too, but an order that begins with one of these is about something else as often as not.
+_ANY_ORDER = frozenset("add each cache color copy fill file name delete normal output switch time object".split())
+#: Contexts whose nodes an artist places by hand. "Glass" and "pass" are only shader nodes.
+_PLACED = frozenset({"Sop", "Lop", "Object", "Dop", "Cop"})
+
+
+def _categories(index, word: str) -> set:
+    return {c for name, cats in index.items() if name == word or name.startswith(word + "::") for c in cats}
+
+
+def _a_page_fits_better(index_obj, tokens: List[str], at: int) -> bool:
+    """Whether to answer a sentence from a page and not with the node that one of its ordinary words names.
+
+    "Scatter points on a grid" is about the Scatter node, since nothing else in it leads to a page.
+    """
+    from .knowledge import an_artist_says
+    rest = tokens if an_artist_says(tokens[at]) else tokens[:at] + ["the"] + tokens[at + 1:]        # still a sentence
+    return _has_a_page(index_obj, " ".join(rest))
+
+
+def _type_in_a_sentence(root: Path, index, tokens: List[str], ctx: Optional[str]):
+    """(position of the node type that the sentence names, whether it is certain), or None.
+
+    Certain: "the scatter node", an order that begins with a geometry node ("fuse the corners"), or a name
+    nobody says otherwise, like sopcreate. A type whose name is an ordinary word, like fuse or glass, is a
+    guess: the label it carries holds that same word. A guess has to be a node an artist places in a scene.
+    """
+    from .knowledge import an_artist_says
+    guess = None
+    for i, tok in enumerate(tokens):
+        hit = None if tok in _STOP or tok in SENTENCE_WORDS or tok in _KIND_WORDS else _resolve(index, tok, ctx)
+        if hit is None:
+            continue
+        if i + 1 < len(tokens) and tokens[i + 1] in _KIND_WORDS:
+            return i, True
+        category, name = hit[:2] if isinstance(hit, tuple) else _resolve(index, tok, hit[0])[:2]
+        if tok not in _words(_type_label(root, category, name)):
+            return i, True
+        placed = _categories(index, tok)
+        if i == 0 and "Sop" in placed and tok not in _ANY_ORDER and not an_artist_says(tok):
+            return i, True
+        if guess is None and placed & _PLACED:
+            guess = i
+    return None if guess is None else (guess, False)
+
+
 def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                    words: Optional[str] = None) -> Dict[str, Any]:
     """The compact reply for ``knowledge_lookup``: a node type's matching parms,
@@ -656,20 +717,32 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     if not words and ctx is None and _asks_about_a_simulation(index_obj, tokens):
         tokens = []
     rest: List[str] = []
-    elsewhere = ""
+    elsewhere, asked = "", query
     if root is not None and root.is_dir():
         index = _type_index(root)
+        tokens = [t.strip("?!.,;:'\"") for t in tokens]
+        sentence = not words and is_a_sentence(tokens)
         if ctx is None:
-            named = {_CONTEXT_WORDS[t] for t in tokens if t in _CONTEXT_WORDS}
+            named = {_CONTEXT_WORDS[t] for t in tokens if t in _CONTEXT_WORDS and (not sentence or t in _KIND_WORDS)}
             if len(named) == 1:
                 ctx = next(iter(named))
-        for i, tok in enumerate(tokens):
-            tok = tok.strip("?!.,;'\"")
+        places = range(len(tokens))
+        if sentence:
+            found = _type_in_a_sentence(root, index, tokens, ctx)
+            if found and not found[1] and _a_page_fits_better(index_obj, tokens, found[0]):
+                found = None
+            places = [found[0]] if found else []
+        for i in places:
+            tok = tokens[i]
             if tok in _CONTEXT_WORDS and tok not in index:
                 continue
             hit = _resolve(index, tok, ctx)
+            if sentence and isinstance(hit, list) and "sop" in hit:
+                # Said in a sentence, "merge" is nearly always the geometry node. The others are named too.
+                elsewhere = "Also a node type in: %s. " % ", ".join(c for c in hit if c != "sop")
+                hit = _resolve(index, tok, "sop")
             if hit is not None:
-                resolved = hit
+                resolved, asked = hit, tok if sentence else query
                 rest = [t for j, t in enumerate(tokens) if j != i]
                 break
 
@@ -681,7 +754,7 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
 
     if isinstance(resolved, list):
         return _reply("'%s' is a node type in: %s. Ask again with context=<one of "
-                      "these>." % (query, ", ".join(resolved)), True)
+                      "these>." % (asked, ", ".join(resolved)), True)
 
     if resolved is not None:
         category, ntype, others = resolved
