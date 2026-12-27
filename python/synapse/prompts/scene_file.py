@@ -54,6 +54,8 @@ _REMARK = re.compile(r"(?:that(?:'s|s| is)|this is|it's|looks|looking|i'm|im|i a
                      r"right|yep|yes|yeah|awesome|love it|lovely|hey|hi|yo|lunch|coffee|don'?t overwrite)\b[^,.!:;]{0,50}(?:[,.!:;]+| -) +", re.I)
 _REQUEST = re.compile(r"(?:(?:would|do) you mind|i want to|i'd like to|i would like to|i need to|we should|we need to|can we|could we|gotta|i gotta|you should|time to|"
                       r"i wanna|remember to|make sure (?:to|you)|you can) ", re.I)
+_RATHER = re.compile(r"(?:no|nope|nah|actually|wait)(?:(?:, | - | )(?:no|wait|actually))*(?:, | - |\. )(?:just )?|(?:yes|yeah|ok|okay|sure),? but (?:just )?", re.I)
+_INSTEAD = re.compile(r",? (?:instead|rather)\Z", re.I)
 _MY_QUESTION = re.compile(r"(?:can|could|may|should|do|did|shall|would) i\b", re.I)
 
 
@@ -65,6 +67,10 @@ def _strip(line: str) -> "tuple[str, bool, bool]":
     raw = re.sub(r"\A(?:yo,? )?(can|could|would) (?:u|you)\b", r"\1 you", " ".join(raw.split()), flags=re.I)
     asked = raw.endswith("?")
     raw, plain = raw.strip(" .!?"), True
+    other = _RATHER.match(raw) or _INSTEAD.search(raw)
+    if other:                                       # "no, save a new version", "yes but as a new version": it corrects a question
+        raw, plain = _INSTEAD.sub("", _RATHER.sub("", raw)), False
+        raw = "save " + raw if re.match(r"(?:as|under|with) |(?:a |the )?(?:new|next) version\b", raw, re.I) else raw
     if len(raw.lower()) != len(raw):
         return "", False, asked                     # a few letters change their number in lower case
     while True:

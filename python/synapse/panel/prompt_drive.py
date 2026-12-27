@@ -436,6 +436,27 @@ def put_away(panel) -> None:
     _forget(panel)
 
 
+def went_on(panel) -> None:
+    """The panel dealt with a line that was no answer. The next yes must not reach the question before it."""
+    waiting = talk(panel).waiting
+    if waiting is None:
+        return
+    put_away(panel)
+    if waiting.action == "held_edit":
+        panel._prompt_declined = (dict(waiting.values), _last_message(panel))      # the same request asks again
+    say(panel, T.set_aside(waiting))
+
+
+#: A held change waits on in the chat that these put away or bring back.
+_CHATS = frozenset(("/new", "/new-conversation", "/clear", "/restore-session", "/restore_session"))
+
+
+def went_on_by_command(panel, line: str) -> None:
+    """A report or a window came between a question and its answer, and the question left the screen."""
+    if _SLASH.match(line or "") and line.strip().lower() not in _CHATS:
+        went_on(panel)
+
+
 def _models(panel) -> dict:
     try:
         return {"%s, %s" % (label, provider) if label.lower() != provider.lower() else label: (pid, mid)

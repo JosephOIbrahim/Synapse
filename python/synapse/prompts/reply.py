@@ -316,6 +316,8 @@ _PLAIN = (r"(?:yes|yeah|yep|yup|yea|ye|ya|aye|y|sure(?: thing)?|ok|okay|okey|oki
 _BESIDE = (r"(?:please|pls|plz|thanks|thank you|thx|ty|cheers|right now|now|then|i'm sure|i am sure|mate|man|buddy|synapse|for me|"
            r"good|great|fine|perfect|cool|nice|excellent|alright|all right)")
 _PLAIN_YES = re.compile(r"\W*(?:(?:oh|well|just|%s)\W+)*%s(?:\W+(?:(?:and(?!\W+then\b)|just)\W+)?(?:%s|%s))*\W*" % (_BESIDE, _PLAIN, _PLAIN, _BESIDE))
+#: To "What should the file be called?"
+_NO_NAME_YET = re.compile(r"\W*(?:(?:hm+|um+|uh+|well|i|honestly)\W+)*(?:no idea|dunno|don't know|do not know|not sure|unsure|idk|no clue)(?: yet)?\W*")
 #: No thanks, in words that are all yes words.
 _DECLINES = re.compile(
     r"\W*(?:(?:oh|ok|okay|yeah|no|nah|well|thanks|cool|great)\W+)*(?:"
@@ -400,6 +402,8 @@ def _read(line: str, waiting, world: World) -> Reply:
             return Reply(OTHER)
         return Reply(ANSWER, named) if isinstance(named, dict) else Reply(ANSWER, {}, named.options, "several nodes fit")
     if waiting.action == "scene_save":
+        if waiting.asks == "name" and (plain or _all_yes(low) or _NO_NAME_YET.fullmatch(low)):
+            return Reply(ANSWER, {}, waiting.options)       # "yes" is no name for a file: it asks again
         name = scene_file.answer(line, waiting.asks == "name")
         return Reply(ANSWER if waiting.asks else AMEND, {"how": "as", "name": name}) if name else Reply(OTHER, why="no file name")
     changed, options = _values(text, waiting, world)

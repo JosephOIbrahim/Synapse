@@ -108,16 +108,9 @@ def take(panel, line: str):
         prompt_drive._heard(panel, line)
         return prompt_drive._show(panel, Question("decision_save", {"line": line}, line=line))
     goes_on = said.kind == D.BOTH or asked
-    _forget_the_file(panel)
+    prompt_drive.went_on(panel)         # a yes after it must not make the change it was typed against
     done = save(panel, line, heard=False, work=goes_on)
     return GO_ON if goes_on else done
-
-
-def _forget_the_file(panel) -> None:
-    """A decision came between the question about a scene file and its answer. The next yes must not write that file."""
-    talk = getattr(panel, "_prompt_talk", None)
-    if getattr(getattr(talk, "waiting", None), "action", None) == scene_file.SAVE:
-        prompt_drive.say(panel, prompt_drive.T.set_aside(talk.drop()))
 
 
 def _just_edited(panel) -> bool:

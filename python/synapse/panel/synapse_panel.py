@@ -5009,6 +5009,7 @@ class SynapsePanel(QtWidgets.QWidget):
             handled = prompt_drive.early(self, text, _ACTIVE_PANEL_WORKERS)
             if handled is not None:
                 return handled
+            prompt_drive.went_on_by_command(self, text)
         if (text or "").strip().lower() == "/render":
             self._open_render_workspace()
             return True
@@ -5100,6 +5101,7 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.prompts.decisions import do_it_over
         if manual_history.requests_history(text) and not do_it_over(text, getattr(self, "_after_an_edit", False)):
             self._chat.append_system_message(manual_history.stop_message(text))
+            prompt_drive.went_on(self)
             return False
         if not to_model and prompt_drive.about_undo(self, text):
             return True
@@ -5128,9 +5130,11 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import exposure_now
             self._chat.append_system_message(exposure_now.stop_message(text))
             exposure_offer.refused(self, text)
+            prompt_drive.went_on(self)
             return False
         if not asks_why and move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)
+            prompt_drive.went_on(self)
             return False
         # W7-SESSCOPE: /restore-session brings back the conversation parked by
         # a fresh-boot scoped load. Panel-local, never reaches the model.

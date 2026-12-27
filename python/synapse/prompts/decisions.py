@@ -508,6 +508,7 @@ _RULING = r"(?:decisions?|rules?|rulings?|notes?|limits?|caps?|agreements?|calls
 #: Words that point back at a decision, and settle nothing: "the approved level", "what we agreed", "per the note".
 _POINTS_BACK = _any(
     r"\b(?:what(?:ever)?|where(?:ver)?|as|like|how|than|which|(?:the|that|those|an|every|any)(?: [\w.-]+){1,4}?)(?: that| which)? %s %s%s\b%s" % (_WHO, _SOME, _SETTLED, _WHEN),
+    r"\b(?:back|return|reset|revert|restore)(?: (?:it|this|that|them|the [\w.-]+))? to %s\b%s" % (_SETTLED, _WHEN),
     r"\b(?:as|like|the way) (?:was |it was |its been |previously |already |originally )*%s\b%s" % (_SETTLED, _WHEN),
     r"\b(?:what|the \w+(?: \w+)? (?:that|which)) (?:was|were|got|has been|had been|is|are) (?:already |previously |originally )?(?:agreed|decided|settled|approved|signed off|locked(?: in)?|chosen|picked)\b%s(?=\W*(?:$|,|so\b|and\b|please\b))" % _WHEN,
     r"(?<!thats )(?<!that is )(?<!its )(?<!is )(?<!are )(?<!now )\b(?:the|our|an|that|those|its|his|her|their|my|same|already)(?! (?:\w+ )?(?:%s)s? (?:\w+ )?(?:signed|agreed|decided|settled|approved|confirmed|okayed|locked|chosen)(?: ?off)? ?(?:the|an?|that|this|it|its|on|at|for|to|in|all|every|\d|\W|$))(?: (?!(?:is|are|was|were|be|stays?|gets?|got|has|have)\b)\w+){0,2}? (?:agreed|decided|settled|approved|signed[ -]off|locked(?:[ -](?:in|down))?|chosen|confirmed|okayed)(?:[ -]upon| on)?(?: (?!by\b|with\b|and\b|so\b|for\b|from\b|now\b)[\w.-]+)?" % _PEOPLE,
@@ -517,7 +518,7 @@ _POINTS_BACK = _any(
     r"\b(?:the|our|that|his|her|their|yesterdays)(?: [\w-]+){0,2}? (?:decisions?|rules?|rulings?|agreements?|sign[ -]?offs?|approvals?|limits?|notes?|calls?|conventions?) (?:about|on|for|from|we|they) (?:the |our )?[\w.-]+(?: (?:made|set|gave|had|agreed|agreed on))?",
 )
 _WISH = re.compile(r"\b(?:should|shouldnt|needs? to|has to|have to|ought to|supposed to|(?:i|we) (?:want|need)|id like|i would like|(?:doesnt|dont|does not|didnt|isnt|not) (?:match|follow|respect|look)\w*|please|pls|(?:can|could|would|will) you)\b")
-_FOLLOW = re.compile(r"^%s%s(?:follow|stick (?:to|with)|respect|honou?r|obey|go (?:with|by|back to)|keep (?:to|within|in line)|apply|stay (?:within|under|inside)|make sure|be sure|base|bring|restore|return|correct|conform|fit|get)\b" % (_POLITE, _CAN_YOU))
+_FOLLOW = re.compile(r"^%s%s(?:follow|stick (?:to|with)|respect|honou?r|obey|go (?:with|by|back to)|keep (?:to|within|in line)|apply|stay (?:within|under|inside)|make sure|be sure|base|bring|back to|restore|revert|reset|return|correct|conform|fit|get)\b" % (_POLITE, _CAN_YOU))
 #: These change something, and never ask for a list: "swap in the hdri everyone agreed on".
 _CHANGES = re.compile(r"^%s%s(?:set|add|swap|change|move|raise|lower|drop|bump|turn|replace|apply|use|rename|fix|match|switch|scale|rotate|assign|tint|render)\b" % (_POLITE, _CAN_YOU))
 #: The last one of something, and nothing settled: "render the final frame".
