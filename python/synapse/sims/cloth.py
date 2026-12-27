@@ -64,23 +64,23 @@ def _object_of(sop):
     return node
 
 
-def _home_of(node):
-    """The cloth object SYNAPSE built that ``node`` is, or sits in."""
+def _home_of(node, key: str = KEY):
+    """The object SYNAPSE built that ``node`` is, or sits in. Its notes are under ``key``."""
     while node is not None:
-        if _about(node):
+        if _about(node, key):
             return node
         node = node.parent()
     return None
 
 
-def _about(node) -> Dict[str, Any]:
-    text = node.userData(KEY)
+def _about(node, key: str = KEY) -> Dict[str, Any]:
+    text = node.userData(key)
     if not text:
         return {}
     try:
         about = json.loads(text)
     except ValueError:
-        logger.warning("cloth notes on %s are not readable", node.path())
+        logger.warning("the notes %s on %s are not readable", key, node.path())
         return {}
     return about if isinstance(about, dict) else {}
 
@@ -925,11 +925,11 @@ def _height(value: float) -> str:
     return f"{value:.3g}" if value else "0"
 
 
-def find(hou, path: str = "") -> Any:
-    """The cloth object at or above ``path``, else the only one in /obj, else None."""
+def find(hou, path: str = "", key: str = KEY) -> Any:
+    """The cloth object (or another setup's, by ``key``) at or above ``path``, else the only one in /obj, else None."""
     node = hou.node(path) if path else None
-    home = _home_of(node) if node is not None else None
+    home = _home_of(node, key) if node is not None else None
     if home is not None:
         return home
-    homes = [n for n in hou.node("/obj").children() if _about(n)]
+    homes = [n for n in hou.node("/obj").children() if _about(n, key)]
     return homes[0] if len(homes) == 1 else None

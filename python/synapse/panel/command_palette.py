@@ -346,6 +346,15 @@ def _cloth_is_proven() -> bool:
     return PROVEN_IN_HOUDINI is True
 
 
+def _smoke_is_proven() -> bool:
+    """The same for the smoke row. "Basic Pyro Simulation" stays in DROPPED_BOOK_RECIPES: by the docs it makes no smoke."""
+    try:
+        from synapse.sims.pyro import PROVEN_IN_HOUDINI
+    except ImportError:
+        return False
+    return PROVEN_IN_HOUDINI is True
+
+
 #: Not on the list, and why. tests/test_palette_requests.py checks that every
 #: saved recipe is in one table or the other, and that no row left on the list
 #: rests on a node type or parameter 22.0.508 lacks.
@@ -521,6 +530,9 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
 
     if _cloth_is_proven():
         from synapse.sims.cloth_guide import ROW
+        entries.append(PaletteEntry(label=ROW[0], command=ROW[1], category="recipe", description=ROW[2], request=ROW[1]))
+    if _smoke_is_proven():
+        from synapse.sims.pyro_guide import ROW
         entries.append(PaletteEntry(label=ROW[0], command=ROW[1], category="recipe", description=ROW[2], request=ROW[1]))
 
     # -- c) APEX recipes from apex_recipes.APEX_RECIPES -------------------

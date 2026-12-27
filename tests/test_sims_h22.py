@@ -189,6 +189,9 @@ class FakeParm:
     def deleteAllKeyframes(self):
         self.keyed = False
 
+    def isLocked(self):
+        return False
+
     def set(self, v):
         t = self.spec["type"]
         if self.keyed:

@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, saved, seen, shot, simulation, subnet, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, saved, seen, shot, simulation, smoke, subnet, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1064,7 +1064,10 @@ def read(line: str, world: World) -> Reading:
         return Reading(ASK if deep.asks else ACT, deep.action, deep.values, deep.asks, deep.options, deep.left)
     fabric = cloth.read(line or "", world)          # after dive, so a line it answers stays its own
     if fabric:
-        return _cloth(fabric)
+        return _sim(fabric, "cloth")
+    plume = smoke.read(line or "", world)
+    if plume:
+        return _sim(plume, "smoke")
     got = _reading(line, world)
     if got.action in _BUILDS and _only_looks(words.norm(line or "").lower()):
         return _pass("it asks to look, not to build")
@@ -1122,20 +1125,19 @@ def _only_looks(low: str) -> bool:
     return bool(_LOOKS_FIRST.match(low)) and not _AND_WORKS.search(low, _LOOKS_FIRST.match(low).end())
 
 
-def _cloth(got: dict) -> Reading:
-    """A cloth to build, check or explain, or the one question it leaves open."""
+def _sim(got: dict, kind: str) -> Reading:
+    """A cloth or a smoke to build, change, check or explain, or the one question it leaves open."""
     asks, options = got["ask"], got.get("options", ())
     if got["do"] != "make":
         values = {"node": got["home"]} if got.get("home") else {}
-        if "asked" in got:
-            values["asked"] = got["asked"]
-        return Reading(ASK if asks else ACT, "cloth_" + got["do"], values, "node" if asks else None, options)
-    values = {slot: got[key] for slot, key in (("node", "source"), ("collider", "collider"), ("pin", "pin")) if got[key]}
+        values.update((key, got[key]) for key in ("asked", "control", "up") if key in got)
+        return Reading(ASK if asks else ACT, "%s_%s" % (kind, got["do"]), values, "node" if asks and asks != "sure" else None, options)
+    values = {slot: got[key] for slot, key in (("node", "source"), ("collider", "collider"), ("pin", "pin")) if got.get(key)}
     if asks == cloth.NOTHING:
-        return Reading(ACT, "cloth_make", {"nothing": True})        # the panel says to select something
+        return Reading(ACT, kind + "_make", {"nothing": True})        # the panel says to select something
     if not asks or asks == "sure":
-        return Reading(ASK if asks else ACT, "cloth_make", values)
-    return Reading(ASK, "cloth_make", values, "node" if asks == "source" else asks, options)
+        return Reading(ASK if asks else ACT, kind + "_make", values)
+    return Reading(ASK, kind + "_make", values, "node" if asks == "source" else asks, options)
 
 
 #: "The tint node", also when the scene has none: a setup is about a prim, so it can't be meant.
@@ -1352,7 +1354,7 @@ def might(line: str, asked: bool = True) -> bool:
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and cloth.hears(line) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 
 def risk(reading: Reading) -> str:

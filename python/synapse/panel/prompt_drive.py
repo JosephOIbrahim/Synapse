@@ -33,6 +33,9 @@ NO_SELECTION = "Nothing is selected in Houdini, so no subnet was made. Select th
 NO_CLOTH_SELECTION = ("Nothing is selected in Houdini, so no cloth was made. Select the object or geometry node that should be the cloth, "
                       "then ask again. For a small test scene, say \u201cmake a cloth sim\u201d.")
 CLOTH_GONE = "That cloth is no longer in the scene, so nothing was read."
+NO_SMOKE_SELECTION = ("Nothing is selected in Houdini, so no smoke was made. Select the object or geometry node that should give "
+                      "off smoke, then ask again. For a small test scene, say \u201cmake a smoke test\u201d.")
+SMOKE_GONE = "That smoke is no longer in the scene, so nothing was read or changed."
 MOVED = "The scene file changed, so the last question was dropped. Nothing was changed."
 NO_HDA = ("SYNAPSE's panel rules don't let a model create asset files, so it can't build the HDA for you. "
           "In Houdini, put the nodes in a subnetwork, then use Assets > New Digital Asset From Selection.")
@@ -376,22 +379,30 @@ def _world(panel, line: str) -> World:
     from synapse.panel import prompt_world
     from synapse.scene_recipes import surface
     from synapse.panel import dive_action
-    from synapse.prompts import cloth
+    from synapse.prompts import cloth, smoke
     hou = _hou()
     world = prompt_world.gather(hou, line, stage=dive_action.may_read_stage(panel, line, hou), recipes=surface.enabled(), models=_models(panel))
-    return replace(world, cloths=_cloths(hou, world)) if hou is not None and cloth.hears(line) else world
+    if hou is None:
+        return world
+    if cloth.hears(line):
+        world = replace(world, cloths=_cloths(hou, world))
+    return replace(world, smokes=_smokes(hou, world)) if smoke.hears(line) else world
+
+
+def _marked(hou, world: World, mark: str) -> list:
+    """``(path, note)`` of the objects that carry the mark of a setup SYNAPSE built."""
+    nodes = ((k.path, hou.node(k.path)) for k in world.things if k.kind == NODE and re.fullmatch(r"/obj/[^/]+", k.path))
+    return [(path, node.userData(mark)) for path, node in nodes if node is not None and node.userData(mark)]
 
 
 def _cloths(hou, world: World) -> tuple:
-    """The objects that carry the mark of a cloth SYNAPSE built."""
     from synapse.sims.cloth_guide import MARK
-    found = []
-    for known in world.things:
-        if known.kind == NODE and re.fullmatch(r"/obj/[^/]+", known.path):
-            node = hou.node(known.path)
-            if node is not None and node.userData(MARK):
-                found.append(known.path)
-    return tuple(found)
+    return tuple(path for path, _note in _marked(hou, world, MARK))
+
+
+def _smokes(hou, world: World) -> dict:
+    from synapse.sims.pyro_guide import MARK, notes
+    return {path: str(notes(note).get("source") or "") for path, note in _marked(hou, world, MARK)}
 
 
 def take(panel, line: str) -> "bool | None":
@@ -910,6 +921,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return cloth_make(panel, values, line)
     if action in ("cloth_check", "cloth_explain"):
         return cloth_read(panel, action, values, line)
+    if action.startswith("smoke_"):
+        return smoke(panel, action, values, line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
@@ -1153,6 +1166,65 @@ def cloth_read(panel, action: str, values: dict, line: str) -> bool:
     panel._chat.append_synapse_message(text, signed=T.SIGNED)
     panel._spatial_remember(text, ask=line)         # so "and what should I set it to?" has something to go on
     return True
+
+
+def smoke(panel, action: str, values: dict, line: str) -> bool:
+    """Build a smoke, move one of its controls a step, check it, or explain its controls."""
+    from synapse.sims import pyro_check, pyro_guide
+    if values.get("nothing"):
+        say(panel, NO_SMOKE_SELECTION)
+        return True
+    if action in ("smoke_make", "smoke_step"):
+        return _smoke_edit(panel, action == "smoke_make", values, line)
+    hou, home = _hou(), None
+    if values.get("node"):
+        home = _smoke_home(hou, values["node"])
+        if home is None:
+            say(panel, SMOKE_GONE)
+            return True
+    if action == "smoke_check":
+        first, *rows = pyro_check.check(home, hou)["says"].splitlines()
+        text = "\n\n".join([first, "\n".join("- " + row for row in rows)]) if rows else first
+    else:
+        text = pyro_guide.explain(home, values.get("asked", ""))
+    panel._chat.append_synapse_message(text, signed=T.SIGNED)
+    panel._spatial_remember(text, ask=line)
+    return True
+
+
+def _smoke_home(hou, path: str):
+    """The smoke at ``path``, and not another one that happens to be the only one left."""
+    from synapse.sims import pyro
+    home = pyro.find(hou, path) if hou is not None else None
+    return home if home is not None and home.path() == path else None
+
+
+def _smoke_edit(panel, new: bool, values: dict, line: str) -> bool:
+    def work(hou):
+        from synapse.sims import pyro, pyro_guide
+        if new:
+            try:
+                made = pyro.make(hou, values.get("node", ""))
+            except pyro.SmokeRefusal as exc:        # written for the artist, so it is said as it is
+                return None, str(exc)
+            return {"says": pyro.words(made), "home": made["home"]}, None
+        home = _smoke_home(hou, values["node"])
+        if home is None:
+            return None, SMOKE_GONE
+        done = pyro_guide.step(home, hou, values["control"], values["up"])
+        return (done, None) if done["changed"] else (None, done["says"])
+
+    def call():
+        import hou
+        from synapse.server.main_thread import run_on_main
+        try:
+            return run_on_main(lambda: work(hou), timeout=120.0, label="smoke")
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("the smoke did not report back")
+            return None, _timed_out(exc) or "The smoke was not %s. %s" % ("built" if new else "changed", str(exc) or type(exc).__name__)
+    # A changed control isn't looked at: a picture now would show the smoke from before.
+    return _edit(panel, call, lambda done, error: ("", error) if error else (done["says"], ""), line,
+                 lambda done: {"added": [done["home"]]} if new and done else None)
 
 
 def subnet(panel, values: dict, line: str) -> bool:

@@ -190,12 +190,9 @@ def sample(home, hou) -> Dict[str, Any]:
     last = cache or solver
     if last is None:
         return {"missing": "I can't find the solver of this cloth. It may have been renamed or deleted."}
-    if last.needsToCook() or (not loaded and solver is not None and solver.needsToCook()):
-        for broken in (last, solver):           # a node that failed goes on saying that it needs to cook
-            said = " ".join(getattr(broken, "errors", tuple)()) if broken is not None and not (loaded and broken is solver) else ""
-            if said:
-                return {"missing": f"{broken.name()} has an error, so there is nothing to check: {said[:300]}"}
-        return {"needs_cook": True, "manual": _manual(hou)}
+    waits = unready(last, solver, loaded, hou)
+    if waits:
+        return waits
     geo = last.geometry()
     if geo is None:
         said = " ".join(last.errors())[:300]
@@ -238,6 +235,17 @@ def sample(home, hou) -> Dict[str, Any]:
             logger.warning("cloth collider not read", exc_info=True)
             out["collider"] = {"why": f"The collider could not be measured ({type(error).__name__})."}
     return out
+
+
+def unready(last, solver, loaded: bool, hou) -> Optional[Dict[str, Any]]:
+    """Why this frame can't be read without cooking, or None when it is there."""
+    if not last.needsToCook() and (loaded or solver is None or not solver.needsToCook()):
+        return None
+    for broken in (last, solver):               # a node that failed goes on saying that it needs to cook
+        said = " ".join(getattr(broken, "errors", tuple)()) if broken is not None and not (loaded and broken is solver) else ""
+        if said:
+            return {"missing": f"{broken.name()} has an error, so there is nothing to check: {said[:300]}"}
+    return {"needs_cook": True, "manual": _manual(hou)}
 
 
 def _manual(hou) -> bool:
@@ -408,7 +416,11 @@ def check(home, hou) -> Dict[str, Any]:
                         "it finish, and ask again. I don't start the simulation myself.", "rows": []}
     if read.get("missing"):
         return {"says": read["missing"], "rows": []}
-    rows = judge(read)
+    return summary(judge(read), hou)
+
+
+def summary(rows: List[Dict[str, str]], hou) -> Dict[str, Any]:
+    """The rows with the frame and the counts above them."""
     count = {s: sum(r["state"] == s for r in rows) for s in ("passed", "failed", "unsure", "not checked")}
     first = f"{count['passed']} check{'' if count['passed'] == 1 else 's'} passed, {count['failed'] or 'none'} failed"
     first += "".join(f", {count[s]} {s}" for s in ("unsure", "not checked") if count[s])

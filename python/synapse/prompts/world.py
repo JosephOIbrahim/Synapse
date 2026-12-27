@@ -38,6 +38,7 @@ class World:
     #: False: ``network`` is a stand-by, not where the artist is looking.
     network_known: bool = True
     cloths: tuple[str, ...] = ()                # objects that hold a cloth SYNAPSE built
+    smokes: Mapping[str, str] = field(default_factory=dict)     # the same for smoke -> the object it comes from, or ""
 
     @property
     def on_stage(self) -> bool:

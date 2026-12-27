@@ -71,6 +71,8 @@ def step(letter, seconds, expected):
 class Run:
     """The JSON file, the time limits and the few Houdini calls every step needs."""
 
+    ROLES = ("constraints", "solver", "cache")      # the nodes make() names that the steps use
+
     def __init__(self, hou, cloth, out: Path, work: str):
         self.hou, self.cloth, self.out, self.work = hou, cloth, out, work
         self.begun, self.end, self.lock, self.closed = time.monotonic(), 0.0, threading.Lock(), False
@@ -114,7 +116,7 @@ class Run:
         self.hou.setFrame(1)                    # past the start frame make() leaves the cloth hidden
         made = self.cloth.make(self.hou, **kwargs)
         home = self.node(made["home"])
-        return made, home, {role: self.node(made[role], home) for role in ("constraints", "solver", "cache")}
+        return made, home, {role: self.node(made[role], home) for role in self.ROLES}
 
     def node(self, value, home=None):
         if value is None or hasattr(value, "path"):
@@ -410,7 +412,11 @@ def timing(run):
     return verdict(problems, differs), dict(seen, problems=problems, differs=differs)
 
 
-def write_and_load(run, node, live):
+def moved_apart(want, got):
+    return Q.max_displacement(want, got) if len(got) == len(want) else f"{len(got)} points, not {len(want)}"
+
+
+def write_and_load(run, node, live, read=places, compare=moved_apart, outputs=(0, 1)):
     """Cache this node through cache_control, load it back and compare with the live solve."""
     hou, seen, path = run.hou, {}, node.path()
     for part in node.parmTuple("f"):
@@ -448,10 +454,9 @@ def write_and_load(run, node, live):
     apart = {}
     for frame, want in live.items():
         hou.setFrame(frame)
-        got = places(node)
-        apart[frame] = Q.max_displacement(want, got) if len(got) == len(want) else f"{len(got)} points, not {len(want)}"
+        apart[frame] = compare(want, read(node))
     seen["loaded frames are off the live solve by"] = apart
-    seen["loaded outputs"] = [holds(node, 0), holds(node, 1)]
+    seen["loaded outputs"] = [holds(node, output) for output in outputs]
     if not all(isinstance(d, float) and d < 1e-2 for d in apart.values()):
         problems.append("the loaded frames differ from the live solve")
     return problems, seen
@@ -657,16 +662,16 @@ def worked_out(script, value):
     return [v.strip().strip("'\"") for v in re.findall(rf"(?m)\b{value}\s*=(?!=)\s*([^#\n]{{1,80}})", script)] or [value]
 
 
-def tool_scripts(hou):
-    """name -> script text of the tools that make vellumconstraints, and of the modules they call."""
+def tool_scripts(hou, word="vellum", base="vellumconstraints", about="cloth"):
+    """name -> script text of the tools that make ``base``, and of the functions about it in the modules they call."""
     out = {}
     try:
         for name, tool in hou.shelves.tools().items():
-            if "vellum" in name.lower():
+            if word in name.lower():
                 out[f"tool {name}"] = tool.script()
     except Exception as error:  # noqa: BLE001 -- shelves may not load without a window
         print(f"shelf tools not read: {error}", flush=True)
-    kind = hou.nodeType(hou.sopNodeTypeCategory(), R.resolve_type("Sop", "vellumconstraints", hou))
+    kind = hou.nodeType(hou.sopNodeTypeCategory(), R.resolve_type("Sop", base, hou))
     definition = kind.definition()
     for name, section in (definition.sections() if definition else {}).items():
         if name.endswith(".shelf"):
@@ -674,14 +679,14 @@ def tool_scripts(hou):
                 label = re.search(r'label="([^"]*)"', tool)
                 out[f"asset {label.group(1) if label else name}"] = tool
     for text in list(out.values()):
-        for module in set(re.findall(r"(?:import|from)\s+(\w*(?:vellum|dop|sop)\w*tool\w*)", text)):
+        for module in set(re.findall(r"(?:import|from)\s+(\w*(?:vellum|pyro|dop|sop)\w*tool\w*)", text)):
             try:
                 source = Path(importlib.import_module(module).__file__).read_text(encoding="utf-8", errors="replace")
             except Exception as error:  # noqa: BLE001 -- a module we can't read is just not compared
                 print(f"module {module} not read: {error}", flush=True)
                 continue
             for part in re.split(r"(?m)^(?=def )", source):
-                if "vellum" in part.lower() and "cloth" in part.lower():
+                if word in part.lower() and about in part.lower():
                     out[f"module {module}, {part.split('(')[0].replace('def ', '').strip()[:60]}"] = part
     return out
 
@@ -882,9 +887,10 @@ def end_everything():
     leave(3)
 
 
-def measure(hou, cloth, out: Path, only=(), stop=end_everything):
-    work = tempfile.mkdtemp(prefix="cloth_probe_", dir=out.parent)
-    run, done = Run(hou, cloth, out, work), threading.Event()
+def measure(hou, cloth, out: Path, only=(), stop=end_everything, steps=None, kind=Run, name="cloth_probe"):
+    """Run ``steps`` (this file's own when None). scripts/pyro_probe.py passes its own, with its kind of Run."""
+    work = tempfile.mkdtemp(prefix=name + "_", dir=out.parent)
+    run, done = kind(hou, cloth, out, work), threading.Event()
 
     def watch():
         if not done.wait(HARD_LIMIT):
@@ -909,10 +915,10 @@ def measure(hou, cloth, out: Path, only=(), stop=end_everything):
             run.write(why_not, last=True)
             return run.data
         hou.putenv("HOUDINI_BACKUP_DIR", "backup")      # beside the scene, so in the temporary folder
-        hou.hipFile.save(os.path.join(work, "cloth_probe.hip").replace(os.sep, "/"))
+        hou.hipFile.save(os.path.join(work, name + ".hip").replace(os.sep, "/"))
         timeline(run)
         hou.setFrame(1)
-        for letter, seconds, expected, function in STEPS:
+        for letter, seconds, expected, function in STEPS if steps is None else steps:
             if only and letter not in only:
                 continue
             run.seen = {}
