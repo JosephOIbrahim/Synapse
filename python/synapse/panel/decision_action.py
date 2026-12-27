@@ -76,7 +76,7 @@ def take(panel, line: str):
         prompt_drive._heard(panel, line)
         return save_offered(panel, just_offered)
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
-    edited = not just_saved and _just_edited(panel)
+    edited = panel._after_an_edit = not just_saved and _just_edited(panel)       # prompt_drive asks for it too
     said = D.read(line, after_edit=edited)
     if _answers_a_question(panel, line):
         return None

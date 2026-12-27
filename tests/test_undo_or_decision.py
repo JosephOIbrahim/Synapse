@@ -7,8 +7,9 @@ import pytest
 
 from synapse.core import undo_record
 from synapse.panel import decision_action, undo_request
+from synapse.prompts import decisions
 from test_decisions_said import standing, studio  # noqa: F401 -- fixture
-from test_prompt_panel import panel  # noqa: F401 -- fixture
+from test_prompt_panel import NO_MODEL, panel  # noqa: F401 -- fixture
 from undo_list import UndoList
 
 
@@ -125,3 +126,73 @@ def test_save_it_pressed_under_a_build_is_the_newest(both):
     assert decision_action.save_offered(both, "the key stays at 5.5") and len(standing(both)) == 1
     both._send("undo that")
     assert standing(both) == [] and both.boxes == ["box"], both.said[-1]
+
+
+# -- the two halves together ---------------------------------------------------------------
+#
+# prompts/decisions.py reads what is decided and what puts an edit right. prompts/reader.py and whole.py read what a
+# built-in answer can say. A line that the first lets go must not end at the second: only the model can answer it.
+
+#: Settled, but ``D.read`` misses it. When it learns one of them, take another line that it misses.
+MISSED = [
+    "key to fill sits at 4:1 on every night ext",
+    "Cache the ocean once on the shared drive, everyone reads that copy",
+    "Render the crowd as its own pass so comp can grade them separately",
+    "Light the night exteriors with practicals doing the work and a weak sky fill",
+    "karma xpu for this one, we're not using cpu",
+]
+#: Typed right after an edit, each says what was meant.
+PUT_RIGHT = [
+    "not the key, the fill",
+    "i meant the witness cam",
+    "cam A",
+    "cam_B",
+    "Other side. the fill on camera right",
+    "chrome trim",
+    "green sign",
+    "The light it casts, not the lava shader",
+    "absorption color was what i meant, could you redo it that way",
+]
+def _sent(both, line, edited=False):
+    """What the artist sees for this line, typed after an edit or after none."""
+    both._last_edits = [{"node": "/stage/key", "parm": "exposure", "value": 3, "op": "set_parm"}] if edited else []
+    both.said.clear()
+    both.built.clear()
+    both._send(line)
+    return both.said
+
+
+@pytest.mark.parametrize("line", MISSED)
+def test_a_missed_decision_reaches_the_model_and_no_built_in_answer(both, line):
+    assert not decisions.read(line).kind, "it is read now: put a line here that it misses"
+    assert _sent(both, line) == [NO_MODEL] and not both.built and standing(both) == []
+
+
+@pytest.mark.parametrize("line", PUT_RIGHT)
+def test_a_correction_reaches_the_model_and_no_built_in_answer(both, line):
+    assert _sent(both, line, edited=True) == [NO_MODEL] and not both.built and standing(both) == []
+
+
+def test_no_scene_answer_to_a_line_that_asks_nothing(both):
+    assert _sent(both, "the light stays on when i bypass it") == [NO_MODEL]
+
+
+@pytest.mark.parametrize("edited", [False, True])
+@pytest.mark.parametrize("line, card", [
+    ("add a camera on the crate, 35mm", "Camera"), ("light rig on the crate with a rim", "Light rig"),
+    ("make a red material, rough 0.5", "Material"), ("render frames 1001 to 1010", "Render"),
+    ("render frames 1001-1005 at 640x360 with 16 samples", "Render"),
+    ("render frames the whole range at half res", "Render"), ("camera on the crate at 50mm", "Camera")])
+def test_an_order_still_gets_its_setup(both, line, card, edited):
+    said = _sent(both, line, edited)
+    assert NO_MODEL not in said and (both.built or card in said[-1])
+
+
+def test_one_whole_question_still_gets_its_answer(both):
+    said = _sent(both, "why did nothing change")
+    assert said and NO_MODEL not in said
+
+
+@pytest.mark.parametrize("line", ["redo that", "undo the last step", "i meant undo the last two steps and redo the first"])
+def test_houdinis_own_history_is_still_no_work(both, line):
+    assert NO_MODEL not in _sent(both, line, edited=True)

@@ -454,6 +454,46 @@ def _only_named(line: str) -> bool:
     return not _MISSED.search(low) and not _AGAINST.search(low)
 
 
+#: Under this a statement hardly settles anything. Above it the line may be a decision that ``read`` misses.
+MAY_SETTLE = 0.45
+_ONE_OF_THEM = re.compile(r"^\W*(?:the )?(?!f\d)[a-z]+[ _-]?(?:[a-z]|\d{1,2})\W*$")        # "cam A", "cam_B", "light 2"
+_ASKED_FOR = re.compile(r"(?:^|[,.;:!?] ?|\b(?:and|so|just|now) )(?:add|copy|make|give|get)\b|\b(?:please|pls|plz|(?:can|could|would) (?:you|we|i|it)|i'?d like|we need|i need|i want)\b")
+#: With all it needs beside it, an order: "render frames 1001-1005 at 640x360".
+_OPENS_WITH_WORK = re.compile(r"^\W*(?:(?:ok|okay|now|and|then|so|just|hey|synapse)\W+)*(?:render|light|put|set|build|create|scatter|place|import|bring|assign|start|run|do|use)\b")
+#: Orders without a value of their own: "render the whole range", and a setup by its name, "light rig with a warm key".
+_ORDERS_WORK = re.compile(r"^\W*(?:(?:ok|okay|now|and|then|so|just|hey|synapse)\W+)*render (?:it|this|that|frames?|(?:the )?(?:whole|full|entire|frame|range|shot)|an?|\d+)\b")
+_NAMED_SETUP = re.compile(r"^\W*(?:(?:an?|new|another|now|then|and|ok) )*(?:[\w-]+ )?(?:light(?:ing)? (?:rig|setup)|rig|camera|cam|material|mat|shader) (?:with|on|at|for|around)\b")
+_COULD_YOU = re.compile(r"\b(?:can|could|would|will) you\b")
+
+
+def no_new_setup(line: str, after_edit: bool, full: bool = False, unused: bool = False, given: bool = False) -> bool:
+    """Whether a new light rig, camera, material or render is the wrong answer to this line, though it names one:
+    it puts the last edit right ("not the key, the fill", "cam A"), or may settle something that ``read`` missed
+    ("key to fill sits at 4:1 on every night ext"). ``full``: the line gives all that the setup needs to know.
+    ``given``: at least some of it. ``unused``: it has words that the setup would leave out."""
+    from .decision_words import BIAS, WEIGHTS
+    low = fold(line)
+    if after_edit:
+        if _MISSED.search(_COULD_YOU.sub(" ", low)) or _ONE_OF_THEM.match(low):
+            return True
+        named = given and _NAMED_SETUP.match(low)
+        if not full and not named and (_AGAINST.search(low) or unused and _names_it(low)):
+            return True
+    ordered = _ASKED_FOR.search(low) or _ORDERS_WORK.match(low) or full and _OPENS_WITH_WORK.match(low)
+    return not ordered and settles(line, WEIGHTS, BIAS) >= MAY_SETTLE
+
+
+_AGAIN = re.compile(r"\b(?:re-?do|do (?:it|that|this|them) (?:over|again))\b")
+_STEP_BACK = re.compile(r"\b(?:un-?do|revert|roll ?back|ctrl|cntrl|cmd|control|command|history|steps?)\b")
+
+
+def do_it_over(line: str, after_edit: bool) -> bool:
+    """"I meant the count, can you redo": the work again on the right thing, and no step of Houdini's history."""
+    low = fold(line)
+    rest = [w for w in _AGAIN.sub(" ", low).split() if len(w) > 2]
+    return after_edit and len(rest) > 3 and bool(_AGAIN.search(low)) and not _STEP_BACK.search(low)
+
+
 def read(line: str, *, taken_back: bool = True, after_edit: bool = False) -> Said:
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw.

@@ -4894,7 +4894,8 @@ class SynapsePanel(QtWidgets.QWidget):
         taken = None if to_model else undo_request.take(self, text)
         if taken is not None:
             return taken
-        if manual_history.requests_history(text):
+        from synapse.prompts.decisions import do_it_over
+        if manual_history.requests_history(text) and not do_it_over(text, getattr(self, "_after_an_edit", False)):
             self._chat.append_system_message(manual_history.stop_message(text))
             return False
         if not to_model and prompt_drive.about_undo(self, text):

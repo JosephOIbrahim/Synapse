@@ -19,7 +19,7 @@ import uuid
 from dataclasses import replace
 
 from synapse.panel import prompt_text as T
-from synapse.prompts import commands, reader
+from synapse.prompts import commands, decisions, reader
 from synapse.prompts.actions import ACTIONS
 from synapse.prompts.conversation import DROPPED, RUN, SAY, SHOW, Conversation, Question, bare_answer
 from synapse.prompts.kinds import LOOK, TIGHTEN
@@ -430,6 +430,20 @@ def _fires(hou, world: World) -> dict:
     return _smokes(hou, world, "synapse_fire")
 
 
+#: What makes something new, or starts work. Stopping, showing and Local only answer as ever.
+_NEW_WORK = frozenset((*reader._BUILDS, "render", "cache_start"))
+
+
+def _no_setup_for(panel, line: str, world: World) -> bool:
+    """The line names a setup, but it corrects the last edit or states a decision. The model reads it."""
+    edited = getattr(panel, "_after_an_edit", False)
+    if not decisions.no_new_setup(line, edited, unused=True):
+        return False                                # whatever the reading leaves out
+    got = reader.read(line, world)
+    full = bool(got.values) and not got.asks
+    return got.action in _NEW_WORK and decisions.no_new_setup(line, edited, full, bool(got.left), bool(got.values))
+
+
 def take(panel, line: str) -> "bool | None":
     if not enabled() or _SLASH.match(line) or getattr(panel, "_pending_context", None):
         return None                                 # a slash command, or files meant for the model
@@ -475,7 +489,10 @@ def take(panel, line: str) -> "bool | None":
     declined, panel._prompt_no_setup = getattr(panel, "_prompt_no_setup", None), None
     if waiting is None and declined == (line.strip().lower(), _hip()):
         return None                                 # said no to that card, and typed it again: the model's
-    step = conversation.take(line, _world(panel, line), model_asked=_model_asked(panel))
+    world = _world(panel, line)
+    if waiting is None and _no_setup_for(panel, line, world):
+        return None
+    step = conversation.take(line, world, model_asked=_model_asked(panel))
     if step.dropped is not None and step.dropped.action == "held_edit":
         _settle(panel, step.dropped)
         panel._prompt_declined = (dict(step.dropped.values), _last_message(panel))
