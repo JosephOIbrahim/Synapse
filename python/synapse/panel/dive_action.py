@@ -30,6 +30,7 @@ MARKED = "While this was read, Houdini marked the scene as unsaved. SYNAPSE chan
 COOK_STOPPED = "The cook was stopped at %s before it finished, so there is no answer. Nothing was changed. Ask again to cook on."
 NO_HOUDINI = "This needs an open Houdini scene."
 MOVED_UNDER = "The scene file changed while this was being read, so the answer was left out. Ask again."
+LOOKS_ON = "SYNAPSE read the settings, wires and flags%s and found no reason there. The chat model looks further."
 UNSHOWN = "The scene was read, but the answer could not be shown. Nothing was changed. %s: %s"
 LEARNING = "Working in a second Houdini. You can carry on here. Type stop to end it."
 STILL_LEARNING = "A node is still being measured in a second Houdini. Type stop to end it first."
@@ -388,6 +389,8 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
     if reply.answer is None:
         drive.say(panel, reply.says)
         return
+    if _hand_on(panel, action, values, line, reply, cook, messages):
+        return
     if reply.would_cook and not cook:
         why = getattr(reply, "kind", "") == "why"
         if why:                     # what the settings say first, then the question that settles it
@@ -404,6 +407,37 @@ def _finish(panel, action, values, line, reply, stopped, error, cook, messages) 
         foot = view.foot.replace(W.UNTOUCHED, "the scene was marked as unsaved") if MARKED in reply.note or MARKED_COOK in reply.note else view.foot
         view = replace(view, more=" ".join(p for p in (view.more, reply.note) if p), foot=foot)
     _card(panel, view, line, messages, W.signed(values))
+
+
+_FOR_THE_MODEL = ("the panel already read the scene for this question and found no reason: %s. It can have looked at another node than the "
+                  "artist means. Look further and say what the reason is, or what you could not check. Change nothing before the artist says so")
+_FOR_THE_MODEL_CHARS = 1200
+
+
+def _hand_on(panel, action, values, line, reply, cook, messages) -> bool:
+    """A why that ended without a reason goes to the chat model, with what was read. False: the card says it, as before.
+
+    ``/why`` asks for this reading and gets it. A node that the line names and Houdini hasn't cooked gets the question
+    about cooking first, since that can settle it."""
+    if action != dive.WHY or dive.SLASH.fullmatch(line or "") or not W.no_reason(reply.answer) or getattr(panel, "_messages", None) is not messages:
+        return False
+    node = str(values.get("node") or getattr(reply.answer, "source", ""))
+    if reply.would_cook and not cook and node.rpartition("/")[2].lower() in dive.re.findall(r"[a-z0-9_]+", line.lower()):
+        return False
+    read = W.text(W.story(reply.kind, reply.answer, reply.stage, reply.setting_of))
+    read = dive.re.sub(r"\s+", " ", dive.re.sub(r"\s*\n\s*(?:- )?", "; ", read.strip())).replace("[", "(").replace("]", ")")
+    if len(read) > _FOR_THE_MODEL_CHARS:
+        read = read[:_FOR_THE_MODEL_CHARS].rpartition(" ")[0] + " ..."
+    added, panel._pending_context = getattr(panel, "_pending_context", []), []      # attached since, for the next line
+    panel._line_shown, panel._scene_read = line, _FOR_THE_MODEL % read.rstrip(". ")
+    try:
+        sent = bool(panel._send(line, to_model=True))
+    finally:
+        panel._pending_context, panel._line_shown, panel._scene_read = added, None, ""
+        panel._sync_attachment_button()
+    if sent:
+        _drive().say(panel, LOOKS_ON % (" from %s" % node if node else ""))
+    return sent
 
 
 #: The line sets a name apart: "not the key", "besides fill", "the key is fine, the other one".

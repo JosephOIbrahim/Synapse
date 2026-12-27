@@ -5111,7 +5111,8 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel import dive_action, exposure_hold, move_recovery
         # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back,
         # as long as the panel itself will answer it. A line for the model is stopped as ever.
-        asks_why = not to_model and dive_action.answers(self, text)
+        read = getattr(self, "_scene_read", "")                 # what a why without an answer was read from (dive_action)
+        asks_why = bool(read) or not to_model and dive_action.answers(self, text)
         from synapse.panel import exposure_offer
         # "Half a stop", while a value is on offer. The order of a held change typed again is a yes to it.
         if not to_model and (exposure_offer.answers(self, text) or prompt_drive.ordered_again(self, text)):
@@ -5229,7 +5230,7 @@ class SynapsePanel(QtWidgets.QWidget):
             about = "" if left or stopped else worked_on.context(self, text)
             view = exposure_offer.for_an_opinion(self) if thinks else ""
             from synapse.prompts import scene_file
-            told = [*self._pending_context, *told, *(t for t in (left, stopped, about, view, scene_file.for_the_model(display)) if t)]
+            told = [*self._pending_context, *told, *(t for t in (left, stopped, about, view, read, scene_file.for_the_model(display)) if t)]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
@@ -5781,6 +5782,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 exposure_hold.bind(self._worker, getattr(self, "_last_request_text", ""), self)
             from synapse.panel import prompt_drive
             self._worker._asks_before_undoing = prompt_drive.enabled()
+            self._worker._asks_why = bool(getattr(self, "_scene_read", ""))
             from synapse.panel import decision_action
             decision_action.bind(self, self._worker)
             self._worker._earlier_edits = list(getattr(self, "_last_edits", None) or ())

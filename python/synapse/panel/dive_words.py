@@ -320,13 +320,23 @@ _MAY_BE = "One thing may be the reason"
 _NOT_ALL = "That isn't true of everything the node writes"
 
 
+def _parts_of_why(answer) -> tuple:
+    """What holds for a part of what the node writes, and the likeliest thing nobody could prove."""
+    return ([c for c in answer.checks if c.state == F.RULED_OUT and _NOT_ALL in c.says],
+            next((n for n in answer.notes if n.startswith(_MAY_BE)), ""))
+
+
+def no_reason(answer) -> bool:
+    """The reading ended without a reason, and without a likely one. A model may see what it missed."""
+    return not answer.found and not any(_parts_of_why(answer))
+
+
 def why(answer, stage: bool = False) -> View:
     found, notes = list(answer.found), list(answer.notes)
     known = {*answer.way, answer.output, *(_parent(p) for p in answer.way[:1])} - {answer.source if _is_setting(answer.source, answer.way) else ""}
     source, output = short(answer.source, known), name(answer.output) if answer.output else ""
     move, more, rows, stop = None, "", (), None
-    partly = [c for c in answer.checks if c.state == F.RULED_OUT and _NOT_ALL in c.says]
-    maybe = next((n for n in notes if n.startswith(_MAY_BE)), "")
+    partly, maybe = _parts_of_why(answer)
     notes = [n for n in notes if n != maybe]
     if answer.state == F.NOT_FOUND:
         headline = notes.pop(0) if notes else "%s isn't there." % answer.source

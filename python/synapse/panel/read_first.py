@@ -154,7 +154,7 @@ def refuses(worker, tool_name, given=None) -> bool:
 def begin(worker) -> None:
     """At the start of a request, before anything that can fail."""
     worker._read_first, worker._read_line, worker._held_back, worker._material_home = None, "", False, None
-    worker._only_asked = only_asks(worker._asked())
+    worker._only_asked = only_asks(worker._asked()) or getattr(worker, "_asks_why", False) is True
 
 
 # -- reading ------------------------------------------------------------------------------------------
