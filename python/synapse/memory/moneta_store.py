@@ -26,15 +26,24 @@ import contextlib
 import json
 import logging
 import os
+import re
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.file_lock import locked
 from ..core.patient_write import PATIENCE, patiently
-from .models import Memory, MemoryQuery, MemorySearchResult, MemoryTier, MemoryType
+from .models import (
+    LinkType,
+    Memory,
+    MemoryQuery,
+    MemorySearchResult,
+    MemoryTier,
+    MemoryType,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -184,6 +193,16 @@ def _turn_on(path, patience=_TURN):
         except PermissionError:
             busy = "another Houdini is saving this project's memory"
         yield busy
+
+
+_CREATED = re.compile(r'created_at\\?": \\?"(\d{4}-\d\d-\d\dT[\d:]+Z)')
+
+
+def _memory_id(payload) -> str | None:
+    try:
+        return json.loads(payload).get("id")
+    except (TypeError, ValueError, AttributeError):
+        return payload
 
 
 def score_memories(
@@ -454,10 +473,11 @@ class MonetaBackedStore:
         self._lock = threading.RLock()
         self._last_save: float = 0.0
         # Two Houdinis on one folder: each save writes the whole engine, so it first
-        # takes in what the other one wrote.
-        self._looked = None                 # the two files as they were at the last take-in
-        self._lines: set = set()            # memory.jsonl lines already dealt with
-        self._known: set = set()            # ids the engine has had
+        # takes in the rows of a snapshot the other one wrote.
+        self._seen: tuple = ()              # the snapshot as this session last read or wrote it
+        self._removed_seen: tuple = ()
+        self._gone: set = set()             # memory and entity ids in removed.ids
+        self._fresh: list = []              # ids deposited since the last snapshot landed
         self._save_interval: float = 30.0
         self._add_count: int = 0
         self._load_issue: Optional[str] = None
@@ -484,8 +504,8 @@ class MonetaBackedStore:
     auto_consolidate: Optional[bool] = None
 
     # No folder shared with another Houdini until from_storage_dir says so.
-    _shared: Path | None = None
-    _takes_in = False
+    _shared: Path | None = None    # the .moneta folder
+    _recovers = False              # may bring records back from memory.jsonl
     _busy: str | None = None       # None: no turn open; "": ours; else why not
 
     @classmethod
@@ -574,6 +594,7 @@ class MonetaBackedStore:
             use_real_usd=True,
             usd_target_path=base / "usd",  # USD sublayers live under .moneta/usd/
         )
+        seen = cls._stamp(snapshot_path)     # before the read: a later save is read again
         try:
             handle = mr.Moneta(cfg)
         except Exception as exc:
@@ -638,9 +659,11 @@ class MonetaBackedStore:
         store = cls(handle, embedder, protected_floor=protected_floor,
                     cortex=cortex, jsonl_net=jsonl_net)
         store._load_issue = load_issue
-        store._shared = base / "store"
-        store._takes_in = not require_compatible_snapshot
+        store._shared, store._seen = base, seen
+        store._recovers = not require_compatible_snapshot
         with store._turn():     # what an earlier overwrite dropped comes back here
+            store._recover(damaged=not snapshot_path.exists()
+                           and any(base.glob("snapshot.json.corrupt-*")))
             if load_issue is None and not require_compatible_snapshot:
                 store._apply_leftover_attention()
         # Retain the clean-exit checkpoint in addition to per-deposit saves.
@@ -925,128 +948,208 @@ class MonetaBackedStore:
                 "corrupt_rows": corrupt}
 
     # -- two Houdinis, one project folder ------------------------------------
+    #
+    # They exchange records through snapshot.json: a save first takes in the rows of
+    # a snapshot this session has not seen, so what reached one stays in the next.
+    # memory.jsonl is read only to recover what an overwrite or damage lost.
 
     @contextlib.contextmanager
     def _turn(self):
         """Take in, then write. Holds ``_lock``; safe to nest. When the other
-        Houdini keeps its turn too long, ``save`` writes nothing: each record is
-        still added to memory.jsonl, which the next turn reads."""
+        Houdini keeps its turn too long, ``save`` writes nothing."""
         with self._lock:
             if self._shared is None or self._busy is not None:
                 yield
                 return
             owed = self._unsaved and not getattr(self, "_closed", False)
-            with _turn_on(self._shared, _TURN_OWED if owed else _TURN) as busy:
+            with _turn_on(self._shared / "store", _TURN_OWED if owed else _TURN) as busy:
                 self._busy = busy
                 try:
-                    self._take_in()
+                    self._look_quietly()
                     yield
                 finally:
                     self._busy = None
 
     def take_in_new(self) -> None:
-        """Before decisions or recall are read: what another Houdini saved here counts.
-        A look at the date and size of two files, and a read when they changed."""
+        """Before decisions or recall are read: what another Houdini saved here counts."""
         if self._lock.acquire(timeout=0.2):     # else a save is under way; the next look finds it
             try:
-                self._take_in()
+                self._look_quietly()
             finally:
                 self._lock.release()
 
-    def _engine_ids(self) -> set:
-        found = set()
-        for row in self._handle.ecs.iter_rows():
-            try:
-                found.add(json.loads(row.payload).get("id"))
-            except (TypeError, ValueError, AttributeError):
-                continue
-        return found
-
-    def _removed_file(self) -> Path:
-        return self._shared.with_name("removed.ids")
-
-    def _take_in(self) -> None:
-        """Deposit the records of memory.jsonl the engine lacks, and drop the ones a
-        sleep pass removed (here or in the other Houdini). Never raises. Holds ``_lock``."""
-        net = self._jsonl_net
-        if net is None or not self._takes_in:
-            return
+    def _look_quietly(self) -> None:
         try:
-            removed_file = self._removed_file()
-            try:
-                seen = os.stat(removed_file)
-                removed_state = (seen.st_mtime_ns, seen.st_size)
-            except FileNotFoundError:
-                removed_state = ()
-            now = (net._file_state(), removed_state)
-            if now == self._looked:
-                return
-            gone = set(removed_file.read_text(encoding="utf-8").split()) if removed_state else set()
-            if gone and (self._looked is None or self._looked[1] != removed_state):
-                for row in list(self._handle.ecs.iter_rows()):
-                    try:
-                        if json.loads(row.payload).get("id") not in gone:
-                            continue
-                    except (TypeError, ValueError, AttributeError):
-                        continue
+            self._look()
+        except Exception as exc:  # noqa: BLE001 -- what is loaded already still counts
+            logger.warning("What another session saved in %s was not read (%s: %s)",
+                           self._shared, type(exc).__name__, exc)
+
+    @staticmethod
+    def _stamp(path) -> tuple:
+        try:
+            seen = os.stat(path)
+        except FileNotFoundError:
+            return ()
+        return seen.st_ino, seen.st_mtime_ns, seen.st_size
+
+    def _listed(self, name: str) -> set:
+        try:
+            return set((self._shared / name).read_text(encoding="utf-8", errors="replace").split())
+        except FileNotFoundError:
+            return set()
+
+    def _note_ids(self, name: str, ids) -> None:
+        if self._shared is None or not ids:
+            return
+        try:        # the first newline ends a line a crash may have cut short
+            with open(self._shared / name, "a", encoding="utf-8") as stream:
+                stream.write("\n" + "".join(str(one) + "\n" for one in ids))
+        except OSError as exc:
+            logger.warning("%s was not written: %s", name, exc)
+
+    def _look(self) -> None:
+        """Drop what a sleep pass removed elsewhere and take in the rows of a new
+        snapshot. In our turn, one that can't be read is moved aside before it is
+        written over; raises when that fails too. Holds ``_lock``."""
+        if self._shared is None:
+            return
+        removed = self._stamp(self._shared / "removed.ids")
+        if removed != self._removed_seen:
+            self._gone = self._listed("removed.ids")
+            for row in list(self._handle.ecs.iter_rows()):
+                if str(row.entity_id) in self._gone or _memory_id(row.payload) in self._gone:
                     index = getattr(self._handle, "vector_index", None)
                     if index is not None:
                         index.delete(row.entity_id)
                     self._handle.ecs.remove(row.entity_id)
-            if now[0]:
-                self._deposit_missing(net.memory_file, gone)
-            self._looked = now
-        except Exception as exc:  # noqa: BLE001 -- what is loaded already still counts
-            logger.warning("What another session saved in %s was not read (%s: %s)",
-                           net.memory_file, type(exc).__name__, exc)
-
-    def _deposit_missing(self, memory_file: Path, gone: set) -> None:
-        from .store import _get_crypto
-        crypto = _get_crypto()
-        if not self._known:
-            self._known = self._engine_ids()
-        ids = None          # the engine's, read once and only if a new line needs it
-        back = 0
-        with open(memory_file, encoding="utf-8", errors="replace") as stream:
-            for line in stream:
-                line = line.strip()
-                if not line or line in self._lines:
-                    continue
-                try:
-                    data = json.loads(crypto.decrypt_line(line) if crypto else line)
-                    if not (data["id"] and data["created_at"]):
-                        continue
-                    memory = Memory.from_dict(data)
-                except Exception as exc:  # noqa: BLE001 -- half a line, or another key: skip that one
-                    logger.debug("unreadable line in %s: %s", memory_file, exc)
-                    continue
-                if memory.id not in self._known and memory.id not in gone:
-                    if ids is None:
-                        ids = self._engine_ids()
-                    if memory.id not in ids:
-                        floor = self._protected_floor if self._is_protected(memory) else 0.0
-                        self._handle.deposit(
-                            memory.to_json(),
-                            self._embedder.embed(memory.content or memory.summary or ""),
-                            protected_floor=floor)
-                        ids.add(memory.id)
-                        back += 1
-                    self._known.add(memory.id)
-                self._lines.add(line)
-        if back:
-            logger.warning("%d records in %s that this session did not have were taken in",
-                           back, memory_file)
-
-    def _mark_removed(self, memory_ids) -> None:
-        """Name what a sleep pass removed, so memory.jsonl can't bring it back."""
-        if self._shared is None or not memory_ids:
+            self._removed_seen = removed
+        snapshot = self._shared / "snapshot.json"
+        state = self._stamp(snapshot)
+        if state in ((), self._seen):
             return
         try:
-            gone = set(memory_ids) - self._engine_ids()     # a second row can survive
-            with open(self._removed_file(), "a", encoding="utf-8") as stream:
-                stream.write("".join(memory_id + "\n" for memory_id in sorted(gone)))
-        except OSError as exc:
-            logger.warning("Removed records were not noted; they can come back: %s", exc)
+            self._adopt(json.loads(patiently(lambda: snapshot.read_bytes()))["rows"])
+        except Exception as exc:
+            if self._busy != "":        # not our turn: nothing is written over it now
+                raise
+            aside = snapshot.with_name(f"{snapshot.name}.corrupt-{time.time_ns()}")
+            patiently(lambda: snapshot.replace(aside))
+            logger.error("A snapshot that can't be read was moved to %s (%s: %s)",
+                         aside, type(exc).__name__, exc)
+            self._recover(damaged=True)
+            return
+        self._seen = state
+
+    def _adopt(self, rows) -> None:
+        """Take the rows the engine lacks, with the vectors and values they hold. By
+        memory id; the custody ledger keeps a second row under one id, so there by
+        payload. Raises after the good rows when any row is unreadable."""
+        from uuid import UUID
+
+        from moneta.types import EntityState
+        from moneta.types import Memory as Row
+        unreadable = (KeyError, TypeError, ValueError, AttributeError, OverflowError)
+
+        ecs, bad, fresh = self._handle.ecs, None, []
+        for row in rows:
+            try:
+                entity = UUID(row["entity_id"])
+                if not ecs.contains(entity) and str(entity) not in self._gone:
+                    fresh.append((entity, row))
+            except unreadable as exc:
+                bad = exc
+        if fresh:
+            mine: dict[str, set] = {}
+            for held in ecs.iter_rows():
+                mine.setdefault(_memory_id(held.payload), set()).add(held.payload)
+            theirs = Counter(_memory_id(row.get("payload")) for row in rows if isinstance(row, dict))
+        for entity, row in fresh:
+            try:
+                payload = row["payload"]
+                memory_id = _memory_id(payload)
+                if memory_id in self._gone or payload in mine.get(memory_id, ()):
+                    continue
+                if memory_id in mine and theirs[memory_id] < 2 and "ledger" not in json.loads(payload)["tags"]:
+                    continue
+                vector = row["semantic_vector"]
+                if len(vector) != self._embedder.dim:      # written with another embedder
+                    memory = Memory.from_json(payload)
+                    vector = self._embedder.embed(memory.content or memory.summary or "")
+                state = EntityState(int(row["state"]))
+                ecs.hydrate_row(Row(
+                    entity_id=entity, payload=payload, semantic_vector=list(vector),
+                    utility=float(row["utility"]), attended_count=int(row["attended_count"]),
+                    protected_floor=float(row["protected_floor"]),
+                    last_evaluated=float(row["last_evaluated"]), state=state,
+                    usd_link=row.get("usd_link")))
+                index = getattr(self._handle, "vector_index", None)
+                if index is not None:
+                    index.upsert(entity, vector, state)
+                mine.setdefault(memory_id, set()).add(payload)
+            except unreadable as exc:
+                bad = exc
+        if bad is not None:
+            raise bad
+
+    def _recover(self, *, damaged: bool) -> None:
+        """Deposit what memory.jsonl has and the engine lost: what a refused save owed,
+        decisions made since the oldest record here, and what replaces or takes back a
+        decision. After damage, everything since the oldest time the damaged file shows.
+        Never raises; a line that can't be read is skipped."""
+        net = self._jsonl_net
+        if net is None or not self._recovers:
+            return
+        try:
+            from .store import _get_crypto
+            crypto = _get_crypto()
+            records: dict[str, Memory] = {}
+            try:
+                with open(net.memory_file, encoding="utf-8", errors="replace") as stream:
+                    for line in stream:
+                        try:
+                            line = line.strip()
+                            data = json.loads(crypto.decrypt_line(line) if crypto else line)
+                            if data["id"] and data["created_at"]:
+                                records[data["id"]] = Memory.from_dict(data)
+                        except Exception as exc:  # noqa: BLE001 -- half a line, or another key
+                            logger.debug("unreadable line in %s: %s", net.memory_file, exc)
+            except FileNotFoundError:
+                return
+            here = self._iter_memories()
+            have = {m.id for m in here}
+            if damaged:
+                since = min((found for copy in self._shared.glob("snapshot.json.corrupt-*")
+                             for found in _CREATED.findall(copy.read_bytes().decode("utf-8", "replace"))),
+                            default="")
+            else:       # no rows: a folder that never had a snapshot takes nothing in
+                since = min((m.created_at for m in here), default=None)
+            owed = self._listed("owed.ids")
+            pool = {key: m for key, m in records.items() if key not in have and key not in self._gone}
+            back = {key: m for key, m in pool.items()
+                    if key in owed or (since is not None and m.created_at >= since
+                                       and (damaged or self._is_protected(m)))}
+            more = True
+            while more:
+                more = {key: m for key, m in pool.items() if key not in back and any(
+                    link.link_type == LinkType.SUPERSEDES and (link.target_id in have or link.target_id in back)
+                    for link in m.links)}
+                back.update(more)
+            for memory in sorted(back.values(), key=lambda m: m.created_at):
+                self._handle.deposit(
+                    memory.to_json(), self._embedder.embed(memory.content or memory.summary or ""),
+                    protected_floor=self._protected_floor if self._is_protected(memory) else 0.0)
+            if back:
+                logger.warning("%d records brought back from %s", len(back), net.memory_file)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Nothing was recovered from %s (%s: %s)",
+                           net.memory_file, type(exc).__name__, exc)
+
+    def _mark_removed(self, audit: PruneAudit) -> None:
+        """Name what a sleep pass removed, so no snapshot or line brings it back."""
+        ids = set(audit.pruned_ids) - {_memory_id(row.payload)     # a second row can survive
+                                       for row in self._handle.ecs.iter_rows()}
+        self._note_ids("removed.ids", [*sorted(ids), *audit.pruned_entity_ids])
 
     # -- write --------------------------------------------------------------
 
@@ -1134,6 +1237,7 @@ class MonetaBackedStore:
                         # retry the deposit here (same rule as add()).
                         self._strict_deposit_failed = True
             items = list(batch.values())
+            self._fresh.extend(memory.id for memory, _ in fresh)
             if self._busy:
                 self._dual_write_jsonl_items([memory for memory, _ in items], only_if_missing=True)
             self.save(require_durable=True)
@@ -1226,9 +1330,9 @@ class MonetaBackedStore:
                     self._handle.deposit(payload, embedding, protected_floor=0.0)
                 else:
                     raise
-            self._known.add(memory.id)
             # The other Houdini has the turn, so no snapshot: the line in memory.jsonl
             # is what keeps the record, and it goes in first.
+            self._fresh.append(memory.id)
             busy = bool(self._busy)
             if busy:
                 self._dual_write_jsonl(memory)
@@ -1285,10 +1389,9 @@ class MonetaBackedStore:
             # mutation is serialized against reads). The moneta deposit +
             # snapshot above are the PRIMARY substrate; these MIRROR it. Both are
             # isolated -- a sink failure is logged and never breaks the caller or
-            # the moneta write. The plain line goes first: until it is in the file,
-            # the other Houdini's next save would drop this record.
-            self._dual_write_jsonl(memory, only_if_missing=busy)
+            # the moneta write.
             self._write_cortex(memory, payload)
+            self._dual_write_jsonl(memory, only_if_missing=busy)
         return memory.id
 
     # -- identity integrity (R-033, incident B2) ---------------------------
@@ -1426,6 +1529,7 @@ class MonetaBackedStore:
                     report["refusals"].append(remove_error)
 
             report["applied"] = removed > 0
+            self._note_ids("removed.ids", [row["entity_id"] for row in report["dropped"]])
             if getattr(self._handle, "durability", None) is not None and removed:
                 try:
                     self.save(require_durable=True)
@@ -2053,14 +2157,20 @@ class MonetaBackedStore:
                 try:
                     if self._busy:      # not ours to write now; the records are in memory.jsonl
                         raise PermissionError(self._busy)
+                    self._look()
                     # Each snapshot holds the whole engine, so the next one (any
                     # add, or close() at exit) also lands what this one didn't.
                     # After a refusal, one try each: a lasting one must not cost every edit the wait.
                     patiently(lambda: dur.snapshot_ecs(self._handle.ecs), 
                               0.0 if self._unsaved and not getattr(self, "_closed", False) else PATIENCE)
                     self._last_save = time.monotonic()
-                    self._unsaved = ""
+                    self._unsaved, self._fresh = "", []
+                    if self._shared is not None:
+                        self._seen = self._stamp(self._shared / "snapshot.json")
                 except Exception as exc:
+                    if self._busy:      # a later open brings these back from memory.jsonl
+                        self._note_ids("owed.ids", self._fresh)
+                        self._fresh = []
                     self._unsaved = (
                         "the last save did not reach the disk (%s: %s); it is kept in memory and "
                         "tried again at the next save and when Houdini closes" % (type(exc).__name__, exc))
@@ -2089,6 +2199,7 @@ class MonetaBackedStore:
         with self._turn():
             if self._busy:      # the pass writes a snapshot of its own
                 raise PermissionError(self._busy)
+            self._look()
             ecs = self._handle.ecs
             before_payload: Dict[str, str] = {}
             before_mem: Dict[str, Optional[Memory]] = {}
@@ -2109,7 +2220,8 @@ class MonetaBackedStore:
                 failed = self._log_failed_pass_audit(
                     ecs, before_payload, before_mem, count_before, exc)
                 _record_sleep_pass("failed", failed, exc)
-                self._mark_removed(failed.pruned_ids if failed is not None else ())
+                if failed is not None:
+                    self._mark_removed(failed)
                 raise
 
             survivors = {str(row.entity_id) for row in ecs.iter_rows()}
@@ -2117,7 +2229,7 @@ class MonetaBackedStore:
             audit = self._diff_prune_audit(
                 before_payload, before_mem, survivors, count_before, count_after, result,
             )
-            self._mark_removed(audit.pruned_ids)
+            self._mark_removed(audit)
 
         _record_sleep_pass("completed", audit)
         if audit.pruned:
@@ -2239,7 +2351,7 @@ class MonetaBackedStore:
                 if callable(close):
                     close()
             finally:
-                self._shared, self._takes_in = None, False
+                self._shared = None
                 self._release_usd_root_layer()
 
     def _release_usd_root_layer(self) -> None:

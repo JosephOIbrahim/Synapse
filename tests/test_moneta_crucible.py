@@ -118,7 +118,8 @@ def test_corrupt_snapshot_is_quarantined_not_fatal(tmp_path, garbage):
     snap = tmp_path / "proj" / ".moneta" / "snapshot.json"
     snap.write_text(garbage, encoding="utf-8")
 
-    s2 = MonetaBackedStore.from_storage_dir(tmp_path / "proj")  # must not crash
+    # Without the JSONL net: what it brings back after damage is test_two_houdinis.py's.
+    s2 = MonetaBackedStore.from_storage_dir(tmp_path / "proj", dual_write_jsonl=False)  # must not crash
     try:
         assert s2.count() == 0  # fresh start
         quarantined = list((tmp_path / "proj" / ".moneta").glob("snapshot.json.corrupt-*"))

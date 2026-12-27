@@ -28,6 +28,15 @@ def decide(text):
     except S.NotOnDiskYet:
         return "kept for now"
     return "saved"
+def take_back():
+    old = m.standing_decisions()[0]
+    m.decision("Taken back: " + old.summary, "asked", tags=["withdrawn"], source="user", replaces=old.id)
+def standing():
+    return len(m.standing_decisions())
+def ledger(finding):
+    from synapse.memory.models import Memory
+    m.store.add(Memory(id="mem_finding", created_at="2026-01-01T00:00:00Z", content=finding,
+                       tags=["ledger"]), allow_duplicate_identity=True)
 def texts():
     return sorted(x.content for x in m.store.all())
 def conflicts():
@@ -203,19 +212,161 @@ def moneta_only(backend):
         pytest.skip("the plain store has no snapshot and no sleep pass")
 
 
+DECIDED = "**Decision:** Key exposure stays at 5.5\n**Reasoning:** asked"
+
+
+def files(tmp_path):
+    folder = tmp_path / ".synapse"
+    return folder / "memory.jsonl", folder / ".moneta" / "snapshot.json", folder / ".moneta"
+
+
+def line_of(record):
+    """One memory.jsonl line, encrypted as the store writes it."""
+    from synapse.memory.store import _get_crypto
+    crypto = _get_crypto()
+    text = record.to_json()
+    return (crypto.encrypt_line(text) if crypto else text) + "\n"
+
+
+def bad_lines(memory_file):
+    """A line cut short, a second record under an id that is there, and another key's."""
+    from synapse.memory.models import Memory
+    from synapse.memory.store import _get_crypto
+    crypto = _get_crypto()
+    first = memory_file.read_text(encoding="utf-8").splitlines()[0]
+    again = Memory.from_json(crypto.decrypt_line(first) if crypto else first)
+    again.tags = ["another"]
+    return [line_of(again), "SYNAPSE_ENC_V1:notourkey\n", '{"id": "mem_torn", "crea']
+
+
+@pytest.mark.usefixtures("moneta_only")
+@pytest.mark.parametrize("which", [0, 1, 2], ids=["conflicting", "other-key", "torn"])
+def test_a_bad_line_costs_no_decision(start, tmp_path, which):
+    memory_file = files(tmp_path)[0]
+    a = start()
+    a.ask("note", "old")
+    a.quit()
+    with open(memory_file, "a", encoding="utf-8") as stream:
+        stream.write(bad_lines(memory_file)[which])
+    a, b = start(), start()
+    assert a.ask("decide", "Key exposure stays at 5.5") == "saved"
+    assert b.ask("conflicts") == 1
+    b.ask("note", "B")                          # B's save keeps A's decision
+    a.ask("take_back")
+    assert b.ask("standing") == 0
+    a.quit()
+    b.ask("note", "B again")
+    b.quit()
+    later = start()
+    assert later.ask("standing") == 0
+    assert len(later.ask("texts")) == 5
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_old_lines_are_not_taken_in(start, tmp_path):
+    """An upgrader's plain-store file, and what a sleep pass removed before removals
+    were noted: neither comes back."""
+    from synapse.memory.models import Memory, MemoryTier, MemoryType
+    memory_file, _, moneta = files(tmp_path)
+    a = start()
+    a.ask("note", "forget me")
+    assert a.ask("prune") == 1
+    a.ask("note", "current")
+    a.quit()
+    (moneta / "removed.ids").unlink()
+    with open(memory_file, "a", encoding="utf-8") as stream:
+        stream.writelines(
+            line_of(Memory(content=f"from 2025, {kind.value}", memory_type=kind,
+                           tier=MemoryTier.SHOW, created_at="2025-03-01T00:00:00Z"))
+            for kind in (MemoryType.NOTE, MemoryType.DECISION))
+    assert reopened(start) == ["current"]
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_saved_even_when_the_line_cannot_be(start, tmp_path):
+    memory_file = files(tmp_path)[0]
+    a, b = start(), start()
+    memory_file.unlink(missing_ok=True)
+    memory_file.mkdir()                         # nothing can be appended to it
+    assert a.ask("decide", "Key exposure stays at 5.5") == "saved"
+    b.ask("note", "B")
+    holder = hold(tmp_path, "moneta")
+    try:                                        # neither snapshot nor line
+        assert a.ask("decide", "Fill exposure stays at 2.0") == "kept for now"
+    finally:
+        holder.kill()
+        holder.wait()
+    a.quit()
+    b.quit()
+    assert len(reopened(start)) == 3
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_bad_bytes_in_removed_ids(start, tmp_path):
+    a = start()
+    a.ask("note", "old")
+    (files(tmp_path)[2] / "removed.ids").write_bytes(b"\xff\xfe junk\n")
+    b = start()
+    a.ask("decide", "Key exposure stays at 5.5")
+    b.ask("note", "B")
+    assert b.ask("conflicts") == 1
+    a.quit()
+    b.quit()
+    assert len(reopened(start)) == 3
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_an_unreadable_snapshot_is_kept_aside_and_saving_goes_on(start, tmp_path):
+    _, snapshot, moneta = files(tmp_path)
+    a = start()
+    a.ask("note", "first")
+    snapshot.write_bytes(b"half a sna")
+    a.ask("note", "second")
+    a.quit()
+    assert [copy.read_bytes() for copy in moneta.glob("snapshot.json.corrupt-*")] == [b"half a sna"]
+    assert reopened(start) == ["first", "second"]
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_the_ledger_keeps_both_rows_of_one_id(start):
+    a, b = start(), start()
+    a.ask("ledger", "one finding")
+    b.ask("ledger", "the other finding")
+    a.quit()
+    b.quit()
+    assert reopened(start) == ["one finding", "the other finding"]
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_a_note_refused_at_exit_comes_back(start, tmp_path):
+    a = start()
+    a.ask("note", "before")
+    holder = hold(tmp_path, "moneta")
+    try:
+        a.ask("note", "while held")
+        a.quit()
+    finally:
+        holder.kill()
+        holder.wait()
+    assert reopened(start) == ["before", "while held"]
+
+
 @pytest.mark.usefixtures("moneta_only")
 @pytest.mark.parametrize("damage", ["older", "empty"])
 def test_lost_records_come_back(start, tmp_path, damage):
-    snapshot = tmp_path / ".synapse" / ".moneta" / "snapshot.json"
+    snapshot = files(tmp_path)[1]
     a = start()
     a.ask("note", "first")
     older = snapshot.read_bytes()
     a.ask("note", "second")
+    a.ask("decide", "Key exposure stays at 5.5")
     a.quit()
-    # "older": what another Houdini's overwrite left behind. "empty": a damaged file.
+    # "older": what an earlier SYNAPSE's overwrite left behind, where only decisions
+    # come back. "empty": a damaged file, where everything does.
     snapshot.write_bytes(older if damage == "older" else b"")
-    assert reopened(start) == ["first", "second"]
-    assert reopened(start) == ["first", "second"]
+    back = [DECIDED, "first"] + (["second"] if damage == "empty" else [])
+    assert reopened(start) == back
+    assert reopened(start) == back
 
 
 @pytest.mark.usefixtures("moneta_only")
