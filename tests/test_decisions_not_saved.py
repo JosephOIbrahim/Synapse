@@ -52,6 +52,12 @@ def test_without_a_promise_the_line_has_to_read_like_a_decision():
     assert after(worker("the render looks noisy in the corner"), "Got it.")[1] == ""
 
 
+def test_an_order_that_can_be_a_rule_is_offered_when_nothing_ran():
+    line = "render the crowd as its own pass so comp can grade them separately"
+    assert after(worker(line), "Good to know.")[1] == line
+    assert after(worker("render the crowd"), "Good to know.")[1] == ""
+
+
 def test_a_line_too_weak_to_stop_the_work_is_offered_when_nothing_was_changed():
     line = "up axis is y. layout already converted the set"
     assert not D.read(line).kind

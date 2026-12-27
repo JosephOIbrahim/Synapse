@@ -287,7 +287,7 @@ def test_an_unsure_line_is_asked_about_and_no_sends_it_on(studio):
     assert len(standing(studio)) == 1 and studio.said[-2:] == ["Not saved.", NO_MODEL]
 
 
-@pytest.mark.parametrize("line", ["hero res is 4k, proxies 1k", "scale factor on imported CAD is 0.001"])
+@pytest.mark.parametrize("line", ["hero res is 4k, proxies 1k", "Frame holds on the title card are 48"])
 def test_a_plain_statement_is_asked_about(studio, line):
     assert D.read(line) == D.Said(D.SAVE, sure=False, guess=True)
     studio._send(line)

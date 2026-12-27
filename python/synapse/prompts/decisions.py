@@ -397,7 +397,7 @@ def read(line: str, *, taken_back: bool = True) -> Said:
 #: Measured on lines held back from the weighing (scripts/train_decision_words.py --check).
 ASK_ABOVE, DOUBT_BELOW = 0.6, 0.3
 #: Lower once the model has answered and changed nothing: an offer under its reply stops no work.
-OFFER_ABOVE = 0.5
+OFFER_ABOVE, OFFER_ORDER_ABOVE = 0.5, 0.7
 _SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|always|never|signed)\b" % _POLITE)
 
 
@@ -413,7 +413,13 @@ def orders(line: str) -> bool:
 def might_settle(line: str) -> bool:
     """Close enough to a decision to say, after the reply, that it wasn't saved."""
     from .decision_words import BIAS, WEIGHTS
-    return read(line).kind in (SAVE, BOTH) or (is_statement(line) and settles(line, WEIGHTS, BIAS) > OFFER_ABOVE)
+    if read(line).kind in (SAVE, BOTH):
+        return True
+    low, likely = fold(line), settles(line, WEIGHTS, BIAS)
+    if is_statement(line):
+        return likely > OFFER_ABOVE
+    # "Render the crowd as its own pass so comp can grade it" can be a rule as well as an order.
+    return likely > OFFER_ORDER_ABOVE and not ("?" in low or _ASKS.match(low) or _ASKS_INSIDE.search(low) or _OPEN.search(low))
 
 
 #: "Render cameras start at 1001", "publish location is assets/geo": a thing's name that begins like an order.
