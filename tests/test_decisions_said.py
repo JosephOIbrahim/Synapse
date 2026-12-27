@@ -517,6 +517,23 @@ def test_the_panel_asks_after_opening_and_never_during_a_turn(studio, monkeypatc
     assert asked == [1]
 
 
+def test_the_header_counts_the_new_scene_after_every_hook_has_run(studio, monkeypatch):
+    """File > New: the memory follows in a hook of its own, which can come after the panel's."""
+    from types import SimpleNamespace
+    import hou
+    qt = pytest.importorskip("PySide6.QtWidgets")
+    stands = [1]                                        # the scene before had one decision
+    monkeypatch.setattr(hou, "hipFileEventType", SimpleNamespace(AfterClear="AfterClear"), raising=False)
+    monkeypatch.setattr(studio, "_rebind_conversation", lambda: None)
+    monkeypatch.setattr(decision_action, "count", lambda: stands[0])
+    studio._count_decisions()
+    assert studio._decisions_btn.text() == "1 decision"
+    studio._on_hip_event("AfterClear")
+    stands[0] = 0                                       # the memory's hook, right after the panel's
+    qt.QApplication.processEvents()
+    assert studio._decisions_btn.text() == ""
+
+
 @pytest.mark.parametrize("answer, took", [("yes", 1), ("no", 0)])
 def test_decisions_of_a_merged_scene_wait_for_a_yes(copied, monkeypatch, answer, took):
     from synapse.host import memory_lifecycle as lifecycle

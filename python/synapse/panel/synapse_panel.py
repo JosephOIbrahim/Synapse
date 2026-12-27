@@ -5485,7 +5485,8 @@ class SynapsePanel(QtWidgets.QWidget):
             elif (event == getattr(kinds, "AfterClear", None)
                   and not getattr(self, "_hip_loading", False)):
                 self._rebind_conversation()
-                self._count_decisions()
+                # After every hook: the memory still holds the scene before while this one runs.
+                QTimer.singleShot(0, self, self._count_decisions)
             elif event == getattr(kinds, "AfterSave", None):
                 # No save happens mid-load: a load that failed or was cancelled
                 # without an AfterLoad no longer keeps File > New from rebinding.
