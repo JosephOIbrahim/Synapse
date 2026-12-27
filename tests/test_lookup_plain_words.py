@@ -35,9 +35,7 @@ def ask():
     ("let the ring fall and bounce on the floor", "rbd_simulation"),
     ("I want steam coming off the kettle", "pyro_simulation"),
     ("pour milk into the bowl and let it slosh", "flip_simulation"),
-    ("make the light warmer and less bright", "lighting_setup"),
-    ("the ropes pass through each other", "wire_dynamics"),
-    ("the glass looks black when I render it", "common_errors")])
+    ("the ropes pass through each other", "wire_dynamics")])
 def test_an_ordinary_word_that_is_also_a_node_does_not_take_the_answer(ask, line, page):
     assert ask(line)[0] == page
 

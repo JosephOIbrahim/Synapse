@@ -680,6 +680,36 @@ def _type_in_a_sentence(root: Path, index, tokens: List[str], ctx: Optional[str]
     return None if guess is None else (guess, False)
 
 
+def _look_answer(root: Path, build: str, query: str) -> str:
+    """The settings that answer a request about light, camera, material or render, or "" when no row fits.
+
+    A page about the subject seldom names the setting, and a model that isn't handed one makes a name up.
+    """
+    from .look_settings import is_asked, rows_for
+    if not is_asked(query):
+        return ""
+    index, parts = _type_index(root), []
+    for row in rows_for(query):
+        lines = []
+        for setting in row.settings.split(", "):
+            node, name = setting.split(" ")
+            ctx, base = node.split("/")
+            category = _CTX_TO_CATEGORY[ctx]
+            versions = _versions(index, base, category)
+            ntype = versions[-1] if versions else base
+            label = next((str(p.get("label") or "") for p in _signature(root, category, ntype) or () if p["name"] == name), None)
+            if label is not None:
+                lines.append("%s %s%s" % (node, name, " (%s)" % label.strip() if label.strip() else ""))
+        if lines:
+            parts.append("\n".join(lines) + "\n" + row.how)
+    if not parts:
+        return ""
+    more = " Closest first." if len(parts) > 1 else ""
+    return ("Settings that fit, Houdini %s, node then parameter.%s\n\n%s\n\nRead the scene first. If the light, camera or material is there already, change it, and don't add another. A Light Mixer, "
+            "an Edit Properties or a reference further down may hold the value.\nA USD parameter X takes effect when X's control is \"set\"."
+            % (build, more, "\n\n".join(parts)))
+
+
 def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                    words: Optional[str] = None) -> Dict[str, Any]:
     """The compact reply for ``knowledge_lookup``: a node type's matching parms,
@@ -714,6 +744,10 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                 tokens = []
         except Exception as exc:  # noqa: BLE001 - the recipe check is advisory
             logger.debug("compact lookup: recipe match skipped: %s", exc)
+    if not words and ctx is None and root is not None and root.is_dir():
+        fitting = _look_answer(root, build, query)
+        if fitting:
+            return _reply(fitting, True)
     if not words and ctx is None and _asks_about_a_simulation(index_obj, tokens):
         tokens = []
     rest: List[str] = []
