@@ -36,11 +36,14 @@ def test_a_question_about_undo_is_answered_with_nothing_connected(panel):
     assert panel.said == [history.ANSWER]
 
 
-def test_an_answer_about_undo_leaves_a_waiting_question_waiting(panel):
+def test_a_question_about_undo_ends_the_question_that_waited(panel):
+    """It is no answer to that question, so a yes after it must not reach it. The panel says that it is over."""
     panel._send("turn off local only")
+    said = len(panel.said)
     assert panel._send("is there undo?") is True
+    assert history.ANSWER in panel.said[said:] and len(panel.said) == said + 2
     panel._send("yes")
-    assert panel.local == [False]
+    assert panel.local == []
 
 
 def test_an_order_to_undo_starts_nothing(panel):
