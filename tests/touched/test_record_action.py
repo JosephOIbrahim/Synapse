@@ -86,6 +86,17 @@ def test_strip_asks_then_leaves_no_record(panel, shot, line):
     assert "no records" in panel.said[-1]
 
 
+def test_strip_says_that_the_note_of_a_decision_stays(panel, shot):
+    from synapse.server import decided_nodes
+    decided_nodes.mark(shot.hou, [{"node": NODE, "parm": S.EXPOSURE}])
+    panel._send("/strip-records")
+    assert "1 node holds a note for a saved decision, with the node's path at that time. This doesn't remove it." in panel.asked[-1]
+    panel._send("yes")
+    assert shot.hou.node(NODE).userData(decided_nodes.KEY)
+    panel._send("/strip-records")
+    assert "no records of its changes" in panel.said[-1] and "1 node holds a note for a saved decision" in panel.said[-1]
+
+
 @pytest.mark.parametrize("line", [
     "take it back", "take that back", "take this back", "undo your changes", "revert what you did", "take back session permissions",
     "take back the model permissions", "remove the history", "strip the records", "delete the history node", "take back the light",

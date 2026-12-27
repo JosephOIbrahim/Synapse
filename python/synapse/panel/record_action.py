@@ -98,7 +98,7 @@ def _plan_strip(values, hou):
     if not stamped and not notes.ours and not reasons:
         if notes.edited:
             return _plan_edited({**values, "edited": notes.edited, "left": notes.left})
-        return "", {}, "\n\n".join(p for p in (locked or "SYNAPSE has no records in this scene.", _stays(notes.left, "Check these:")) if p)
+        return "", {}, "\n\n".join(p for p in (locked or "SYNAPSE has no records of its changes in this scene.", _decided(hou), _stays(notes.left, "Check these:")) if p)
     text = ["Remove SYNAPSE's records from this scene? %s%s, and it is one undo step." % (
                 "%s %s them. " % (_count(held, "node"), "holds" if held == 1 else "hold") if held
                 else "Only the scene itself holds one. " if stamped else "",
@@ -117,13 +117,21 @@ def _plan_strip(values, hou):
         text.append("%s SYNAPSE's words and somebody's edits. %s now, and I'll ask about %s after this." % (
             _count(len(notes.edited), "more sticky note") + (" holds" if len(notes.edited) == 1 else " hold"),
             *(("It stays as it is", "it") if len(notes.edited) == 1 else ("They stay as they are", "them"))))
-    text += [locked, _stays(notes.left, "Check these:")]
+    text += [locked, _decided(hou), _stays(notes.left, "Check these:")]
     if stamped:
         text.append("After that, \u201cWho touched this?\u201d and \u201cTake back\u201d no longer know what SYNAPSE set here. "
                     "Copies of the file saved before keep their records, and so does the private log on this computer.")
     else:
         text.append("Copies of the file saved before keep the words.")
     return "\n\n".join(p for p in text if p), values, ""
+
+
+def _decided(hou) -> str:
+    """The notes that saved decisions left on their nodes. They hold a node path, and stripping leaves them."""
+    from synapse.server import decided_nodes
+    marked = len(decided_nodes.marked(hou))
+    return "%s a note for a saved decision, with the node's path at that time. This doesn't remove %s." % (
+        _count(marked, "node") + (" holds" if marked == 1 else " hold"), "it" if marked == 1 else "them") if marked else ""
 
 
 def _plan_edited(values):
