@@ -197,8 +197,10 @@ def test_dispatch_input_adds_the_token_and_drops_a_supplied_one():
     assert raw[request_scope.SCOPE_ARG] == "forged"     # original untouched
     out = request_scope.dispatch_input("houdini_delete_node", raw, None)
     assert request_scope.SCOPE_ARG not in out
+    # Every call carries it, for the change log. It is taken off before a handler that doesn't read it.
     out = request_scope.dispatch_input("houdini_get_parm", raw, scope)
-    assert request_scope.SCOPE_ARG not in out
+    with request_scope.asking("houdini_get_parm", out) as arguments:
+        assert request_scope.SCOPE_ARG not in arguments and request_scope.asker() is scope
 
 
 # ── the worker sends its token on both dispatch routes ──────────────

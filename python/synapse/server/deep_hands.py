@@ -225,7 +225,7 @@ def check(node: Any, parms: Sequence[Any], mode: str, hou: Any) -> None:
     """Raise the refusal. Call before anything is touched."""
     text = refusal(node, parms, mode, hou)
     if text:
-        raise SynapseUserError(text)
+        raise SynapseUserError(text, nothing_written=True)
 
 
 def refusal_for_entries(node: Any, entries, mode: str, hou: Any, aliases) -> str:
@@ -262,7 +262,7 @@ def refuse_build(network: Any) -> None:
         return
     raise SynapseUserError(
         "%s is inside the locked asset %s. Nothing was written. Build it outside that asset."
-        % (_short(network.name()), owner.path()))
+        % (_short(network.name()), owner.path()), nothing_written=True)
 
 
 # -- the Material Library a material belongs in --------------------------------

@@ -24,6 +24,7 @@ WRITES_CODE = {
     "server/handlers_tops/render_sequence.py": "its own text; the shots are checked in expansion_guard",
     "server/handlers_usd.py": "parm_code",
     "server/solaris_compose.py": "check_unexpanded",
+    "touched/request_code.py": "a fixed text, in code an older release wrote",
 }
 
 

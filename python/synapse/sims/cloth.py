@@ -21,6 +21,7 @@ from . import h22_recipes as recipes
 from .h22_recipes import clear_keyframes, set_menu, set_parm
 from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
+from ..touched import capture
 
 logger = logging.getLogger(__name__)
 
@@ -886,6 +887,7 @@ def _build(hou, name: str, nodes, *, edge: float, longest: float, points: int, g
                 hide.setDisplayFlag(True)
             home.destroy()
             raise
+        capture.step("cloth_make", [home.path()] + ([hide.path()] if hide is not None and shows else []), hou)
         return {"home": home.path(), "source": source, "sim": solver.path(), "constraints": con.path(),
                 "solver": solver.path(), "cache": cache.path(), "check": "check the cloth", "frames": [start, end],
                 "hidden": not shows, "hid_source": hide is not None and shows, "ground": ground,

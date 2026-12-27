@@ -16,7 +16,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import library, names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import reader, words
+from . import dive, reader, words
 from .actions import ACTIONS
 from .words import Text
 from .world import World
@@ -365,6 +365,11 @@ def read(line: str, waiting, world: World) -> Reply:
         picked = _nth(low, waiting.options) or next((o for o in waiting.options if o.lower() == low.strip(" .!")), None)
         if picked:
             return Reply(ANSWER, {waiting.asks: picked})
+    if waiting.asks == "node" and waiting.action == "take_back":
+        named = dive.answer(line, {}, waiting.options, world)
+        if named is None:
+            return Reply(OTHER)
+        return Reply(ANSWER, named) if isinstance(named, dict) else Reply(ANSWER, {}, named.options, "several nodes fit")
     changed, options = _values(text, waiting, world)
     same = {k for k, v in changed.items() if waiting.values.get(k) == v}
     changed = {k: v for k, v in changed.items() if waiting.values.get(k) != v or k == waiting.asks}

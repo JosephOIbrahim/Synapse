@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
 from ..sims import h22_recipes as recipes
+from ..touched import capture
 from . import mesh_check
 from .vex import TINY_FACES, VESSEL_PROFILE
 
@@ -80,6 +81,7 @@ def make(which: str, hou: Any, *, shape: str = "glass", selected: Optional[List[
             made["facing"] = _face_outwards(home, hou)
         else:
             made["edges_found"] = _edges_found(home)
+        capture.step(which, [home.path()], hou)
     check_output(made, hou)
     return made
 

@@ -497,6 +497,24 @@ def _reach_hop(step, before: str) -> str:
         "in %s" % _parent(step.path) if _parent(step.path) != _parent(before) and not _parent(before).startswith(_parent(step.path)) else "")
 
 
+# -- who --------------------------------------------------------------------------------
+
+_HELD = {"synapse_holds": "Still holds", "changed_since": "Changed since",
+         "unchecked_record": "Can't be checked here", "cannot_tell": "Can't tell"}
+
+
+def who(answer) -> View:
+    """``synapse.touched.read``'s answer: its first sentence, a row for each setting, then what isn't known."""
+    first, stop, rest = answer.says.partition(". ")
+    rows = tuple(Row(r.path, name(r.path), r.label, _HELD.get(r.verdict, ""), r.old, r.new, cap(r.when) + "." if r.when else "",
+                     hollow=r.verdict in ("unchecked_record", "cannot_tell")) for r in answer.rows)
+    rows, _stop, gone = _fold(rows)
+    own = [Section("Feeding this", (Item(answer.upstream),) if answer.upstream else ()), _left_out(gone, "More settings")]
+    unknown = Section("Not known", tuple(Item(text) for text in answer.unknown))
+    return View("who", answer.path, first + "." if stop else first, rest, None, rows, None, "",
+                _sections([*own, unknown], (), ()), _foot(None), (answer.path,))
+
+
 # -- what every answer ends with ---------------------------------------------------------
 
 def _cut(section: Section) -> Section:
@@ -566,6 +584,8 @@ def _story(kind: str, answer: Any, stage: bool, setting_of: str) -> View:
     if kind == "model":
         from synapse.panel import dive_model_words
         return dive_model_words.story(answer)
+    if kind == "who":
+        return who(answer)
     return reach(answer, stage, setting_of) if kind == "reach" else _KINDS[kind](answer, stage)
 
 

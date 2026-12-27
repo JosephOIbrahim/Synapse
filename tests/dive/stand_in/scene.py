@@ -6,7 +6,9 @@ import inspect
 import itertools
 import re
 import sys
+import os
 import textwrap
+import types
 
 from . import _strict as S
 from . import catalog, lops, parms, sops
@@ -62,6 +64,7 @@ class Scene:
         self._net_stages = {}
         self.update_mode = S.updateMode.AutoUpdate
         self._lines, self._line_layers = {}, {}
+        self.new_file, self.hip_events = False, []
         self.takes = [Take("Main", None, (), self)]
         self.current_take = self.takes[0]
         self.hou = FakeHou(self)
@@ -75,6 +78,7 @@ class Scene:
 
     # -- building ---------------------------------------------------------------------------------
     def _make(self, parent, name, category, type_name, cls):
+        cls = lops.ExportNode if cls is lops.LopNode and type_name.endswith("_rop") else cls
         node = cls(self, parent, name, category, type_name)
         self._session_ids[id(node)] = next(self._ids)
         if parent is not None:
@@ -107,6 +111,16 @@ class Scene:
                                              and p["name"] != "signature"]
         self._changed(node, f"create {node.path()}")
         return node
+
+    def bring_in(self, node, parent):
+        """A copy of another scene's node, with its settings, user data and what is inside it."""
+        new = self._new_node(parent, node._type, node._name, exact=True)
+        for name, state in node._parms.items():
+            new._pstate(name).__dict__.update({**state.__dict__, "keys": list(state.keys)})
+        new._user.update(node._user)
+        for child in node._children:
+            self.bring_in(child, new)
+        return new
 
     @contextlib.contextmanager
     def building(self):
@@ -647,14 +661,45 @@ class _HipFile(S.Strict):
         return self._scene._unsaved
 
     def isNewFile(self):
-        return False
+        return self._scene.new_file
+
+    def addEventCallback(self, callback):
+        self._scene.hip_events.append(callback)
+
+    def merge(self, other):
+        """``other``: another Scene, in place of a file name. As 22.0.508 does it: the nodes come in with their user
+        data, a taken name gets a number, and the other scene's root user data replaces what the root had."""
+        scene, kinds = self._scene, self._scene.hou.hipFileEventType
+        self._tell(kinds.BeforeMerge)
+        with scene.building():
+            for top in other.root.children():
+                for node in top.children():
+                    scene.bring_in(node, scene.hou.node(top.path()))
+            scene.root._user.update(other.root._user)
+        self._tell(kinds.AfterMerge)
+
+    def _tell(self, event):
+        for callback in self._scene.hip_events:
+            callback(event)
 
     def isLoadingHipFile(self):
         return False
 
-    def save(self, *args, **kwargs):
+    def write(self, path):
+        """The file on disk, where there is a folder for it. Like the real one it holds the time."""
+        self._scene._saves = getattr(self._scene, "_saves", 0) + 1
+        if os.path.isdir(os.path.dirname(path)):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("%d %r" % (self._scene._saves, self._scene.fingerprint()[0]))
+
+    def save(self, file_name=None, save_to_recent_files=True):
+        if file_name:                           # seen in 22.0.508: at BeforeSave the scene has its new name already
+            self._scene.hip_path = file_name
+        self._tell(self._scene.hou.hipFileEventType.BeforeSave)
         self._scene._mutating("saved the scene")
-        self._scene._unsaved = False
+        self._scene._unsaved, self._scene.new_file = False, False
+        self.write(self._scene.hip_path)
+        self._tell(self._scene.hou.hipFileEventType.AfterSave)
 
 
 class FakeHou(S.Strict):
@@ -681,6 +726,8 @@ class FakeHou(S.Strict):
             "Error": S.Error, "OperationFailed": S.OperationFailed,
             "ObjectWasDeleted": S.ObjectWasDeleted, "PermissionError": S.PermissionError,
             "LoadWarning": S.LoadWarning, "undos": _Undos(scene), "hipFile": _HipFile(scene),
+            "hipFileEventType": S.hipFileEventType,
+            "Color": tuple, "Vector2": lambda *v: tuple(v if len(v) > 1 else v[0]), "nodeFlag": types.SimpleNamespace(DisplayComment="DisplayComment"),
         }
         for name, value in members.items():
             if f"hou.{name}" not in S.SYMBOLS:
@@ -694,6 +741,9 @@ class FakeHou(S.Strict):
         if name not in self._scene.search_path:
             raise S.OperationFailed(f"Unable to find file {name}")
         return self._scene.search_path[name]
+
+    def nodeBySessionId(self, session):
+        return next((n for n in self._scene._all_nodes() if n.sessionId() == session), None)
 
     def root(self):
         return self._scene.root
@@ -710,6 +760,10 @@ class FakeHou(S.Strict):
         head, _, leaf = path.rpartition("/")
         node = self.node(head)
         return None if node is None else node.parmTuple(leaf)
+
+    def expandString(self, text):
+        return text.replace("$HIPNAME", self._scene.hip_path.rsplit("/", 1)[-1].rsplit(".", 1)[0]).replace(
+            "$HIP", self._scene.hip_path.rsplit("/", 1)[0])
 
     def frame(self):
         return self._scene.frame
@@ -751,6 +805,13 @@ class FakeHou(S.Strict):
     def nodeType(self, category, type_name):
         name = category if isinstance(category, str) else category.name()
         return N.NodeType(name, type_name) if type_name in catalog.types(name) else None
+
+    def preferredNodeType(self, name, parent=None):
+        category, _, type_name = name.partition("/")
+        try:
+            return N.NodeType(category, catalog.resolve(category, type_name))
+        except KeyError:
+            return None
 
     def sopNodeTypeCategory(self):
         return N.NodeTypeCategory("Sop")

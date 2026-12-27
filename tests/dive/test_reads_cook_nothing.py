@@ -247,3 +247,18 @@ def test_greyed_out_is_left_open_when_the_rule_could_cook(net, monkeypatch):
     assert said.state == facts.NOT_CHECKED and "can't be told before /obj/geo1/tint has cooked" in said.says
     scene.cook_all()
     assert "disabled" in names(ask_why(scene, tint.parm("colorr")))
+
+
+# -- who touched it -------------------------------------------------------------------------------------------------------
+
+
+def test_asking_who_touched_a_driven_setting_cooks_and_changes_nothing(net):
+    scene, g = net
+    box = scene.node(g, "box", "near")
+    drive(scene, box, "sizex")
+    dirty(scene)
+    before = scene.fingerprint()
+    with scene.read_only():
+        for path, what in ((box.path(), "sizex"), (box.path(), ""), (box.path() + "/sizex", "")):
+            assert dive_read.read(scene.hou, "who", path, what).answer is not None
+    assert scene.fingerprint() == before

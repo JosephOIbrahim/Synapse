@@ -32,6 +32,8 @@ not the request's record.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import itertools
 import secrets
 import threading
@@ -83,6 +85,9 @@ class RequestScope:
         self.id = next(_ids)
         self.token = secrets.token_hex(16)
         self.label = label
+        # What this computer's change log keeps of the request (touched/capture.py). None of it
+        # grants anything.
+        self.words = self.model = self.by = ""
         self._created: List[str] = []
         self._lock = threading.Lock()
 
@@ -163,14 +168,51 @@ def from_payload(payload) -> Optional[RequestScope]:
 
 def dispatch_input(tool_name: str, tool_input, scope: Optional[RequestScope]):
     """The arguments to dispatch: a copy of ``tool_input`` without any
-    supplied :data:`SCOPE_ARG`, plus the caller's token when ``tool_name``
-    reads it. The original (used for logs and retry keys) is not changed."""
+    supplied :data:`SCOPE_ARG`, plus the caller's token. :func:`asking` takes it
+    off again for a tool whose handler doesn't read it. The original (used for
+    logs and retry keys) is not changed."""
     if not isinstance(tool_input, dict):
         return tool_input
     out = {k: v for k, v in tool_input.items() if k != SCOPE_ARG}
-    if scope is not None and tool_name in SCOPE_CARRYING_TOOLS:
+    if scope is not None:
         out[SCOPE_ARG] = scope.token
     return out
+
+
+# The request behind the call being run, for the change log only: it grants nothing.
+_asker: contextvars.ContextVar = contextvars.ContextVar("synapse_asker", default=None)
+
+
+@contextlib.contextmanager
+def asking(tool_name: str, arguments):
+    """While one tool call is dispatched, :func:`asker` is the request whose
+    token it carried. Yields the arguments its handler gets."""
+    held = _asker.set(from_payload(arguments))
+    try:
+        if isinstance(arguments, dict) and tool_name not in SCOPE_CARRYING_TOOLS:
+            arguments = {k: v for k, v in arguments.items() if k != SCOPE_ARG}
+        yield arguments
+    finally:
+        _asker.reset(held)
+
+
+def asker() -> Optional[RequestScope]:
+    """The request behind the running call, or None: an outside client, or not known."""
+    return _asker.get()
+
+
+def carried(fn):
+    """``fn`` with the caller's :func:`asker`, for a hop to another thread. It is set
+    also when there is none: the main thread can be inside another call by then."""
+    scope = _asker.get()
+
+    def run():
+        held = _asker.set(scope)
+        try:
+            return fn()
+        finally:
+            _asker.reset(held)
+    return run
 
 
 def created_in_active_request(path) -> bool:
@@ -196,8 +238,23 @@ _CREATED_KEYS: Dict[str, tuple] = {
     "houdini_set_usd_attribute": ("created_node",),
     "houdini_reference_usd": ("node",),
     "houdini_configure_light_linking": ("node",),
+    "houdini_set_usd_primvar": ("created_node",),
+    "houdini_set_payload_loadstate": ("created_node",),
+    "houdini_create_point_instancer": ("created_node",),
+    "houdini_manage_variant_set": ("node",),
+    "houdini_manage_collection": ("node",),
+    "synapse_configure_render_passes": ("node",),
     "cops_create_node": ("path",),
     "cops_create_network": ("network_path",),
+}
+
+
+# Setups that can also find their nodes already there: they made them only when they say so.
+_CREATED_WHEN_SAID: Dict[str, str] = {
+    "synapse_solaris_component_builder": "component_path",
+    "synapse_solaris_import_megascans": "component_path",
+    "synapse_solaris_scene_template": "chain",
+    "synapse_solaris_shotsetup_karma_xpu": "nodes",
 }
 
 
@@ -210,7 +267,8 @@ def _light_rig_paths(result) -> List[str]:
         return []
     links = result.get("links")
     names = [*(result.get("set_lights") or ()), *(result.get("hero_lights") or ()),
-             result.get("fill"), links.get("node") if isinstance(links, dict) else None]
+             result.get("fill"), links.get("node") if isinstance(links, dict) else None,
+             result.get("render_settings")]
     return [f"{parent}/{n}" for n in names if isinstance(n, str) and n] + [
         result.get("display")]
 
@@ -224,9 +282,19 @@ def created_paths_from_result(tool_name: str, result) -> List[str]:
     """
     if not isinstance(result, dict) or result.get("dry_run") is True:
         return []   # a dry run lists the nodes it would create
-    paths: List = [result.get(key) for key in _CREATED_KEYS.get(tool_name, ())]
+    paths: List = [result.get(key) for key in _CREATED_KEYS.get(tool_name, ())
+                   if not (key == "matlib_path" and result.get("made_library") is False)]
     if tool_name == "synapse_light_by_role":
         paths = _light_rig_paths(result)
+    elif tool_name in _CREATED_WHEN_SAID and result.get("status") in ("created", "partial"):
+        said = result.get(_CREATED_WHEN_SAID[tool_name])
+        paths = list(said) if isinstance(said, (list, tuple)) else [said]
+    elif tool_name == "houdini_shot_render_ready":
+        within = {"solaris_build_from_scratch": "synapse_solaris_shotsetup_karma_xpu",
+                  "create_textured_material": "houdini_create_textured_material"}
+        for step in result.get("steps") or ():
+            if isinstance(step, dict) and step.get("step") in within:
+                paths += created_paths_from_result(within[step["step"]], step.get("result"))
     elif tool_name == "synapse_solaris_build_graph":
         for entry in result.get("nodes_created") or ():
             if isinstance(entry, dict) and isinstance(entry.get("path"), str):

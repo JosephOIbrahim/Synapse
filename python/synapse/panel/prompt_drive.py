@@ -560,6 +560,7 @@ def _show(panel, q: Question) -> bool:
     if q.asks is None and q.action == "cache_start":
         from synapse.sims import cache_control
         reply = cache_control.run_automatic(q.values["node"])
+        _started(reply, q.values["node"])
         if reply["state"] != "needs_yes":           # set to automatic, already running, or refused
             talk(panel).drop()
             say(panel, reply["says"])
@@ -589,6 +590,14 @@ def _show(panel, q: Question) -> bool:
             talk(panel).drop()
             say(panel, refused)
             return True
+    elif q.asks is None and q.action in ("take_back", "records_strip", "usd_history", "own_layer"):
+        from synapse.panel import record_action
+        plan, values, nothing = record_action.plan(q, _hou())
+        if nothing:
+            talk(panel).drop()
+            say(panel, nothing)
+            return True
+        q = replace(q, values=values)
     elif q.action == "held_edit":
         from synapse.panel import decision_hold
         plan = decision_hold.plan(q.values["found"])
@@ -970,6 +979,15 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         from synapse.panel import prompt_saved
         say(panel, prompt_saved.do(panel, action, values))
         return True
+    if action in ("take_back", "records_strip") or action.startswith(("usd_history", "own_layer")):
+        from synapse.panel import record_action
+        from synapse.core import undo_record
+        undo_record.begin(record_action.NAMES[action], panel)       # the line is only the yes
+        then = record_action.edited(values, _hou()) if action == "records_strip" else {}
+        say(panel, record_action.do(action, values, _hou()))
+        if then:                                    # notes the artist changed need a yes of their own
+            _show(panel, Question(action, then, line=line))
+        return True
     if action == "build_hda":
         from synapse.panel.worker_policy import is_tool_advertised_for_worker
         if not is_tool_advertised_for_worker("houdini_hda_package"):
@@ -1017,6 +1035,14 @@ def _build(panel, recipe_id: str, values: dict) -> bool:
 PARTLY = "SYNAPSE did not read the whole scene, so there may be other File Cache nodes."
 
 
+def _started(reply: dict, node: str) -> None:
+    """A cache the artist started here sets the version and adds a TOP network. The model's own
+    start goes through the command handler, which counts it."""
+    if reply.get("state") == "running":
+        from synapse.touched import capture
+        capture.step("sim_cache", [node], _hou())
+
+
 def _cache(panel, action: str, values: dict) -> bool:
     from synapse.sims import cache_control
     node = values.get("node")
@@ -1029,6 +1055,7 @@ def _cache(panel, action: str, values: dict) -> bool:
         say(panel, cache_control.stop(node)["says"])
     elif action == "cache_start":
         reply = cache_control.start(node, confirmed=True)
+        _started(reply, node)
         if reply["state"] == "needs_yes":           # what it would write changed since the question
             ask(panel, Question("cache_start", {"node": node}), reply["says"])
         else:

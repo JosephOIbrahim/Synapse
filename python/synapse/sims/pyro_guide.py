@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Dict
 
 from ..core import undo_record
+from ..touched import capture
 from .cloth_check import _on
 from .cloth_guide import _shown
 
@@ -194,6 +195,7 @@ def step(home: Any, hou: Any, key: str, up: bool, book: "Book | None" = None) ->
         parm.set(new)
         for p, old in zip(others, before):
             p.set(old * new / value)
+        capture.step(book.name + "_step", [p.path().rpartition("/")[0] for p in (parm, *others)], hou)
     parts = [f"**{c.title}** was {was} and is now {_now(solver, c)}. It is {c.label} on {solver.path()}."]
     look = list(c.more if up else c.less)
     if key == "fade" and 0 < new < 1:

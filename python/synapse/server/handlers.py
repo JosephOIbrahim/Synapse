@@ -1060,10 +1060,17 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 if _enveloped:
                     _hash_before = _envelope.capture_scene_hash(command.payload)
                 from ..host.memory_loop import observe_operation
-                result = observe_operation(cmd_type, command.payload, lambda: self._registry.invoke(
-                    cmd_type, command.payload,
-                    ctx=FloorContext(session=self._session_id, origin="handler"),
-                ))
+                # Imported here, like the line above: tests load this method on its own.
+                from ..touched import capture as touched
+                try:
+                    result = observe_operation(cmd_type, command.payload, lambda: self._registry.invoke(
+                        cmd_type, command.payload,
+                        ctx=FloorContext(session=self._session_id, origin="handler"),
+                    ))
+                except Exception as exc:
+                    touched.note(cmd_type, command.payload, error=exc)
+                    raise
+                touched.note(cmd_type, command.payload, result)
                 # A before-capture miss (busy main thread) already forces the
                 # hash_unavailable sentinel — no delta is computable, so skip
                 # the after-capture rather than hold the C5 lock up to another
@@ -1771,6 +1778,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 # future spelling (add_alias) cannot reopen this hole either.
                 undo_toggle_keys = frozenset(
                     PARAM_ALIASES.get("atomic", ("atomic", "use_undo")))
+                from ..touched import capture as touched  # as in handle()
                 for i, cmd_spec in enumerate(commands):
                     state = receipts.status(i)
                     if state == STATUS_OK:
@@ -1852,6 +1860,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                             # validation errors retryable.
                             raise ValueError(inner)
                         if isinstance(result, dict) and _uncertain_parm_write(result.get("receipt")):
+                            touched.note(cmd_type, cmd_payload, unknown=True)
                             _stop_uncertain(i, f"Step {i}: parameter write or readback unverified. {PARTIAL}",
                                             result)
                             break
@@ -1859,7 +1868,9 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         results.append(result)
                         statuses.append(STATUS_OK)
                         errors.append(None)
+                        touched.note(cmd_type, cmd_payload, result)
                     except Exception as e:
+                        touched.note(cmd_type, cmd_payload, error=e)
                         detail = f"Step {i}: {failure_text(e)}"
                         if _uncertain_batch_error(cmd_type, e):
                             if PARTIAL not in detail:
@@ -2540,6 +2551,10 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         code = resolve_param(payload, "content")
         dry_run = resolve_param_with_default(payload, "dry_run", False)
         atomic = resolve_param_with_default(payload, "atomic", True)
+
+        from ..touched import ledger
+        if ledger.named_in(code):
+            raise SynapseUserError(ledger.READS_THE_LOG)
 
         # Compile first -- catches SyntaxError for both dry_run and real runs
         try:

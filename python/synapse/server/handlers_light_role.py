@@ -415,6 +415,7 @@ def build(native, settings: Dict[str, Any]) -> Dict[str, Any]:
                       "there to test the set side against.")),
         },
         "sticky": links_text(subject_name),
+        "render_settings": "karma_settings",
         "display": f"{parent.path()}/OUTPUT",
         "nodes_created": len(created),
         **undo_receipt(UNDO_LABEL, rolls_back_on_failure=True),

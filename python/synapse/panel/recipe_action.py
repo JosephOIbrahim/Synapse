@@ -106,7 +106,21 @@ def call_recipe(recipe_id: str, given: Mapping[str, Any], parent: str):
         ToolExecutor().execute_tool_off_main(request)
     finally:
         surface.withdraw(ticket)
-    return request.result, str(request.error) if request.error else None
+    return _on_layer(request.result), str(request.error) if request.error else None
+
+
+def _on_layer(result: Any) -> Any:
+    """What was built goes on SYNAPSE's layer, when the scene has one, and the receipt says so."""
+    done = result.get("receipt") if isinstance(result, dict) else None
+    if not isinstance(done, dict) or done.get("outcome") not in ("built", "partial") or not done.get("made"):
+        return result
+    try:
+        from synapse.panel import record_action
+        said = record_action.from_worker(done["made"], True)
+    except Exception:  # noqa: BLE001 -- it is built all the same
+        logger.warning("the build was not put on SYNAPSE's layer", exc_info=True)
+        return result
+    return {**result, "receipt_text": "%s\n\n%s" % (result.get("receipt_text"), said)} if said else result
 
 
 def outcome(recipe_id: str, parent: str, result: Any, error: str | None) -> tuple[str, str, bool]:

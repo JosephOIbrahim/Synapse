@@ -167,6 +167,11 @@ def take(panel, line):
     if order is None or not order.undo and prompt_drive.waits(panel):
         record.heard()                           # "put it back" while a question waits is its answer
         return None
+    if not known:                                # after a restart only the records in the scene know a change
+        from synapse.prompts import records
+        if records.might(line):
+            record.heard()
+            return None
     if not order.named and not (known and record.just_now(known[-1]) and not prompt_drive.model_asked(panel)):
         record.heard()                           # "cancel that" is about what was said last
         return None

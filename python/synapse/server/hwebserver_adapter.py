@@ -607,6 +607,9 @@ def start_hwebserver(port: int = 9999, enable_rate_limiter: bool = True,
     _port = port
     _bound_address = listen_address
     _hook_quit()
+    if hou is not None:
+        from ..touched import capture
+        capture.watch(hou)
 
     # Publish the real bound port to the discoverable sidecar so clients can
     # find us. hwebserver binds the requested port (no failover), so _port is

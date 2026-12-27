@@ -14,6 +14,7 @@ from ..core import undo_record
 from ..core.parm_code import refuse_backticks
 from ..server.node_placement import arrange_children, place_node
 from ..sims import h22_recipes as recipes
+from ..touched import capture
 
 HAIRS = 120000
 PREVIEW = 0.1
@@ -399,6 +400,7 @@ def make(which: str, hou: Any, mesh: Optional[Any] = None) -> Dict[str, Any]:
         except Exception:
             home.destroy()
             raise
+        capture.step("fur_setup", [home.path()], hou)
     made.update(home=home.path(), mesh=sop.path(), source=picked.path(), owner=holder.path(),
                 painted=painted, ignored=ignored, read_frame=float(hou.frame()))
     return made

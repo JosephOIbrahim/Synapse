@@ -209,7 +209,7 @@ class TestCopsCreateCopnet:
             result = handler.handle(_cmd({}))
         assert result.success, result.error
         # parent resolved from default '/obj'
-        p.assert_called_with("/obj")
+        p.assert_any_call("/obj")  # not the last lookup: what was made is read back afterwards
         first_call = parent.createNode.call_args_list[0]
         assert first_call.args[0] == "copnet"   # node type
         assert first_call.args[1] == "copnet"   # default name

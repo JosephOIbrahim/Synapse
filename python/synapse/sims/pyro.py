@@ -24,6 +24,7 @@ from .cloth import find as _find
 from .h22_recipes import set_menu, set_parm
 from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
+from ..touched import capture
 
 #: True puts the row in Commands. The network ran in Houdini 22.0.508 on 2026-12-27; the starting values wait
 #: until an artist has seen them side by side.
@@ -322,6 +323,7 @@ def _build(hou, name: str, source: Source, nodes, start: int, end: int, notes: L
         except Exception:
             home.destroy()
             raise
+        capture.step(kind.name + "_make", [home.path()], hou)
         return {**{role: node.path() for role, node in built.items()}, "home": home.path(), "source": source.path,
                 "frames": [start, end], "source_until": until, "voxel": voxel, "box": [low, high], "floor": floor,
                 "notes": notes, "hidden": not shows, "hid_source": False, "check": "check the " + kind.name}

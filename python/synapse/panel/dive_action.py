@@ -231,7 +231,7 @@ def _what_was_said(line: str, q: Question) -> "dict | None":
 
 
 def slash(panel, line: str) -> bool:
-    """``/trace``, ``/why`` and ``/reach``."""
+    """``/trace``, ``/why``, ``/reach`` and ``/who``."""
     drive = _drive()
     found = dive.slash(line, drive._world(panel, line))
     if found is None:

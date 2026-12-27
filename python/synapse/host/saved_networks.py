@@ -17,6 +17,7 @@ import tempfile
 import time
 
 from synapse.recipes.library import SavedNetworkLibrary, LibraryError, default_library_path
+from synapse.touched import capture as touched
 
 
 def _main(fn):
@@ -395,6 +396,7 @@ class SavedNetworkService:
                     if expected["houdini"] != hou.applicationVersionString():
                         message += (f" Saved in Houdini {expected['houdini']}; settings and wires read back the same "
                                     f"on {hou.applicationVersionString()}. The result was not cooked or compared.")
+                    touched.step("insert_saved_network", [container.path()], hou)
                     return {"status": "inserted", "source_houdini": expected["houdini"], "path": container.path(), "nodes": len(expected["nodes"]),
                             "dependencies": expected["dependencies"], "dependency_closure": "unverified",
                             "message": message}
@@ -418,6 +420,8 @@ class SavedNetworkService:
                             residue = residue or "existing layout or display state differs"
                     except Exception:
                         residue = residue or "existing layout or display state could not be restored"
+                if residue:
+                    touched.step("insert_saved_network", ["/stage"], hou)
                 suffix = f" Cleanup is incomplete: {residue}" if residue else " The new subnet was removed."
                 origin = ("" if expected["houdini"] == hou.applicationVersionString()
                           else f" (saved in Houdini {expected['houdini']}, this is {hou.applicationVersionString()})")

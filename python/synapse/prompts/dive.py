@@ -1,6 +1,6 @@
-"""Where does it come from, why did nothing change, what does it reach.
+"""Where does it come from, why did nothing change, what does it reach, who touched it.
 
-Three questions about the open scene that SYNAPSE answers by reading it, with no model. As with
+Four questions about the open scene that SYNAPSE answers by reading it, with no model. As with
 ``cache_check`` the whole line has to fit one of the wordings below. A line that wants an
 explanation, an edit, or two things at once is passed on, because a wrong catch costs the artist
 more than a missed one.
@@ -21,11 +21,13 @@ from . import commands, dive_plain
 from .world import World
 
 TRACE, WHY, REACH, LEARN = "dive_trace", "dive_why", "dive_reach", "dive_learn"
+#: Whether SYNAPSE set it, from the records on the nodes.
+WHO = "dive_who"
 #: A yes to a cook, and a yes to adding the preview. Asked by the panel, never typed first.
 COOK, BUILD = "dive_cook", "dive_build"
 #: About a .onnx file and the node that uses it: ``what`` is "expects", "scene", or "" for why it fails.
 MODEL = "dive_model"
-QUESTIONS = (TRACE, WHY, REACH)
+QUESTIONS = (TRACE, WHY, REACH, WHO)
 ACTIONS = (*QUESTIONS, MODEL, LEARN, COOK, BUILD)
 _LONGEST = 200
 
@@ -185,6 +187,49 @@ _REACHES = tuple(re.compile(says, re.I) for says in (
     r"what (?:breaks|would break|will break|else breaks|happens downstream|do i break|would i break) if i (?:delete|remove|change|bypass|touch|move|rename) %s" % _node(),
 ))
 
+# Who touched it: only what was done, in the past. "Who sets" and "who is overriding" ask which node, and are a trace.
+# A line with a value in it, a second job or another subject fits none of these.
+_DONE = r"(?:touch(?:ed)?|chang(?:ed|e)|edit(?:ed)?|modif(?:ied|y)|set|mov(?:ed|e)|adjust(?:ed)?|tweak(?:ed)?)"
+_PAST = r"(?:touched|changed|edited|modified|moved|adjusted|tweaked)"
+_OURS = r"(?:synapse|the ai)"
+_THAT = (r"(?:(?P<at_this>this|it|that|(?:this|that) (?:node|one|thing|light|camera|material|setting|value)|"
+         r"(?:the |my )?(?:selected|current) (?:node|one|light)|the selection))")
+_WHAT = r"(?:the |its |my |this |that )?(?P<what>[A-Za-z][\w:-]*(?: (?!on |of |in )[\w-]+){0,2})"
+_OF = (r"(?:(?P<at_this2>(?:this|that|it)(?: (?:node|one|light|camera))?)|(?P<the>the |my )?(?:node |light |prim )?"
+       r"(?P<at>%s|(?!(?:this|it|that|here|my|the)\b)%s)(?: node| light| lop| sop| prim)?)") % (_PATH, _TAILED)
+_TARGET = r"(?:%s|%s (?:on|of|in|for|to|at) %s|%s)" % (_THAT, _WHAT, _OF, _OF.replace("at_this2", "at_this3").replace("<at>", "<at2>").replace("<the>", "<the2>"))
+_WHOS = tuple(re.compile(says, re.I) for says in (
+    r"who(?:'s| has| was it that)? %s %s" % (_PAST, _TARGET),
+    r"(?:did|has) %s %s %s" % (_OURS, _DONE, _TARGET),
+    r"(?:did|has) %s (?:do|done) (?P<at_this>this|it|that)(?: to (?:this|that|it))?" % _OURS,
+    r"(?:is|was) (?P<at_this>this|it|that) (?:changed|set|made|edited|done|touched) by %s" % _OURS,
+    r"what (?:did|have|has) (?:you|%s) %s (?:on|to|in|at) %s" % (_OURS, _DONE, _OF.replace("at_this2", "at_this")),
+    r"who (?:has )?%s the (?P<at2>%s) (?P<what>exposure|intensity|color|colour|color temperature)" % (_PAST, _NAME),
+))
+
+
+def _who(text: str) -> Form | None:
+    for says in _WHOS:
+        found = says.fullmatch(text)
+        if not found:
+            continue
+        got = found.groupdict()
+        what = " ".join((got.get("what") or "").split())
+        at = got.get("at") or got.get("at2") or ""
+        pointer = next((got[k] for k in ("at_this", "at_this2", "at_this3") if got.get(k)), "")
+        words = what.lower().split()
+        if at and not _names_a_node(at) or words and (words[-1] in _NOT_NAMES or words[0] in _NOT_NAMES):
+            continue
+        if what.lower() in {a.lower() for a in ATTRIBUTES}:
+            continue                              # "who touched N": geometry, which the trace answers
+        if not what and (got.get("the") or got.get("the2")) and _is_plain_word(at):
+            continue                              # "who changed the file": a thing, not a node of the scene
+        # A bare "it" or "that" may be about something just said, so it needs a selected node.
+        return Form(WHO, what, at, sure=pointer.lower() not in ("", "it", "that") and " " in pointer,
+                    loose=bool(what) and not at and not pointer)
+    return None
+
+
 #: Where the thing itself comes from. Which value of it is meant is asked, as for /trace alone.
 _WHENCE = re.compile(r"%s?where (?:does|did) (?P<this>this|this node|this geo|this geometry|the selected node|the selection) come from(?: originally)?" % _LEAD, re.I)
 
@@ -249,7 +294,7 @@ def _model(text: str) -> Form | None:
 
 #: Cheap, and errs to yes. The panel reads the scene only for a line this finds.
 MIGHT = re.compile(
-    r"onnx|model fit|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
+    r"onnx|model fit|\bsynapse\b|\bthe ai\b|\bdid you\b|\bhave you\b|\b(?:where|how did|how many|everything|trace|track down|follow|dive|source|origin|who|which|what|why|nothing|anything|no effect|no change|(?:don'?t|can'?t) see|showing|show up|no difference|learn|x-?ray|fast(?:er)? copy|"
     r"(?:fast|faster|quick|learned|real[- ]?time) (?:copy|version|stand-?in|approximation)|does nothing|sliders?)\b", re.I)
 
 
@@ -439,7 +484,7 @@ def form(line: str) -> Form | None:
     text = plain(line)
     if not text or re.search(r"[\"`{};]", text):
         return None
-    got = _model(text) or _trace(text) or _why(text) or _reach(text) or _whence(text)
+    got = _model(text) or _who(text) or _trace(text) or _why(text) or _reach(text) or _whence(text)
     return got or (_learn(text) if learning() else None)
 
 
@@ -513,7 +558,7 @@ def place(got: Form, world: World) -> Found | None:
             got = Form(got.action, "", thing)
         elif not held and (world.selection or thing.lower() not in _WORDS and thing.lower() not in _KNOWN):
             return None
-    if got.action in (WHY, REACH) and got.at and not got.what and "/" not in got.at and not named(got.at, world)[0] \
+    if got.action in (WHY, REACH, WHO) and got.at and not got.what and "/" not in got.at and not named(got.at, world)[0] \
             and any(path in world.holds for path in world.selection):
         got = replace(got, what=got.at, at="", slider=False)        # "on sizex": a setting of the selected node
     values = _values(got)
@@ -522,6 +567,8 @@ def place(got: Form, world: World) -> Found | None:
     if not got.at:
         if len(world.selection) == 1:
             return Found(got.action, {**values, "node": world.selection[0]})
+        if got.action == WHO and not world.selection and not got.sure:
+            return None
         return Found(got.action, values, "node", world.selection[:9])
     nodes, prims = named(got.at, world)
     if nodes:
@@ -532,7 +579,7 @@ def place(got: Form, world: World) -> Found | None:
     if got.at.startswith("/"):
         # A node inside a locked asset, a setting, or a prim. Only the scene itself can tell.
         return Found(got.action, {**values, "node": got.at})
-    if prims and got.action == TRACE:
+    if prims and got.action in (TRACE, WHO):
         if len(prims) == 1:
             return Found(got.action, {**values, "node": prims[0]})
         return Found(got.action, values, "node", prims[:9])
@@ -620,8 +667,8 @@ def answer(line: str, values: Mapping[str, Any], options: tuple[str, ...], world
 
 # -- /trace, /why and /reach ------------------------------------------------------------
 
-SLASH = re.compile(r"\s*/(trace|why|reach)(?:\s+(.*\S))?\s*", re.I | re.S)
-_SLASH_ACTION = {"trace": TRACE, "why": WHY, "reach": REACH}
+SLASH = re.compile(r"\s*/(trace|why|reach|who)(?:\s+(.*\S))?\s*", re.I | re.S)
+_SLASH_ACTION = {"trace": TRACE, "why": WHY, "reach": REACH, "who": WHO}
 
 
 def slash(line: str, world: World) -> Found | None:
@@ -645,7 +692,10 @@ def slash(line: str, world: World) -> Found | None:
             what.remove(word)
     if at.lower() in ("this", "it", "here"):
         at = ""
-    asked = " ".join(w for w in what if w.lower() not in ("the", "this", "node", "does", "do", "is", "why", "nothing"))
+    filler = ("the", "this", "node", "does", "do", "is", "why", "nothing")
+    if action == WHO:
+        filler += ("touched", "changed", "set", "light", "who", "it")
+    asked = " ".join(w for w in what if w.lower() not in filler)
     if action == TRACE:
         bare = re.sub(r"^\w?@", "", asked)
         asked = _WORDS.get(bare.lower()) or _KNOWN.get(bare.lower()) or bare
@@ -657,5 +707,5 @@ def slash(line: str, world: World) -> Found | None:
     return found
 
 
-__all__ = ["ACTIONS", "ATTRIBUTES", "BUILD", "COOK", "LEARN", "MIGHT", "MODEL", "QUESTIONS", "REACH", "TRACE", "WHY",
+__all__ = ["ACTIONS", "ATTRIBUTES", "BUILD", "COOK", "LEARN", "MIGHT", "MODEL", "QUESTIONS", "REACH", "TRACE", "WHO", "WHY",
            "Form", "Found", "answer", "form", "learning", "named", "place", "plain", "read", "slash"]

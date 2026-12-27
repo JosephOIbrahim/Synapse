@@ -559,6 +559,8 @@ def run_on_main(fn, timeout=_DEFAULT_TIMEOUT, record_stall=True, record_wait=Tru
                 # exception propagation. Swallow deliberately.
                 pass
 
+    from synapse.core.request_scope import carried      # absolute: the queue tests load this file by itself
+    fn = carried(fn)
     import hdefereval
 
     result_holder = [None]

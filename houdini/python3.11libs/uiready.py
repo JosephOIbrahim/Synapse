@@ -17,3 +17,10 @@ try:
     synapse_first_run.schedule()
 except Exception:
     pass
+try:
+    # From here on SYNAPSE sees scenes being opened and saved, also before its panel is open.
+    import hou
+    from synapse.touched import capture
+    capture.watch(hou)
+except Exception:
+    pass

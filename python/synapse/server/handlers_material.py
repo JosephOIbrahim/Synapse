@@ -452,6 +452,7 @@ class MaterialHandlerMixin:
                     result.update(_wire_display(matlib, node, set_display))
                 else:
                     result["note"] = deep_hands.library_note(library, asked, name, category)
+                    result["made_library"] = False
                 if category and library is None:
                     result["category"] = category
                 if preset_name:

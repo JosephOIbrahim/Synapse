@@ -197,6 +197,6 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -e ".[dev,websocket,mcp]" "usd-core==26.11"
-      - run: python -m pytest tests/dive tests/deep tests/test_shot_*.py -q -rs --tb=short
+      - run: python -m pytest tests/dive tests/deep tests/touched tests/test_shot_*.py -q -rs --tb=short
         env:
           SYNAPSE_MOST_SKIPS: "7"

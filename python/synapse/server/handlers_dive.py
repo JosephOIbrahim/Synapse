@@ -1,5 +1,5 @@
-"""houdini_dive -- where a value comes from, why a change did not show, what a node reaches, and
-whether a .onnx model fits the node that uses it.
+"""houdini_dive -- where a value comes from, why a change did not show, what a node reaches,
+whether a .onnx model fits the node that uses it, and whether SYNAPSE set a value.
 
 Reads on Houdini's main thread through :mod:`synapse.server.dive_read`, the same reader the
 panel's typed questions use. This tool never cooks: when an answer needs a cook, the reply names

@@ -855,7 +855,9 @@ class ToolExecutor(QtCore.QObject):
         of the dispatch changes.
         """
         try:
-            self._dispatch(request, emit_preflight=False)
+            from synapse.core.request_scope import asking
+            with asking(request.tool_name, request.tool_input) as request.tool_input:
+                self._dispatch(request, emit_preflight=False)
         finally:
             # ALWAYS signal done -- the worker thread is blocking on this.
             # Idempotent: a late set after the worker's wait() times out is

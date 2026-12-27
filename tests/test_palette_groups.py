@@ -63,7 +63,7 @@ def test_the_old_names_still_find_their_rows(rows, placed):
 
 
 @pytest.mark.parametrize("asked,key", [
-    ("light hits", "houdini_configure_light_linking"), ("take back", "line:undo that"), ("api key", "line:connect models"),
+    ("light hits", "houdini_configure_light_linking"), ("take back", "/take-back"), ("undo", "line:undo that"), ("api key", "line:connect models"),
     ("is the cache stale", "line:is the cache up to date?"), ("rim light", "synapse_light_by_role"),
     ("what is broken in this scene", "/report"), ("fireflies", "synapse_validate_frame")])
 def test_plain_words_find_a_row(placed, asked, key):

@@ -34,6 +34,7 @@ import numpy as np
 from ...core import undo_record
 from . import enabled, fit, store, vex
 from .worker import MIN_SPEEDUP, sampling_for
+from ...touched import capture
 
 logger = logging.getLogger(__name__)
 
@@ -343,6 +344,7 @@ def build(hou, job_folder: str) -> dict:
                          "switch": switch.path()})
     for node in (subnet, switch):
         node.setUserData(USER_DATA_KEY, record)
+    capture.step("dive_preview", [subnet.path(), switch.path()], hou)
     return {"node": switch.path(), "preview": subnet.path(), "claim": result["claim"],
             "source_check": status["state"]}
 

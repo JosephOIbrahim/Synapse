@@ -19,6 +19,7 @@ except ImportError:
 import logging
 
 from ..core.created_nodes import warn_partial
+from ..touched import capture
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.mtlx_types import MTLX_STANDARD_SURFACE
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
@@ -229,6 +230,8 @@ class NodeHandlerMixin:
                     session = bridge.get_session(self._session_id)  # type: ignore[attr-defined]
                     if session:
                         session.nodes_created.append(new_node.path())
+
+                capture.made(new_node, "create_node", hou)
 
             result.update(wiring.not_in_view(new_node))
             # TRUST-2: the receipt names the group above; it never opens one.

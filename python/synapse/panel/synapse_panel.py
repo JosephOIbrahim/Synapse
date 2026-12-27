@@ -4829,14 +4829,19 @@ class SynapsePanel(QtWidgets.QWidget):
         # A read of the whole scene, with no model turn (panel/report_action).
         if _low == "/report":
             return bool(self._run_report())
-        # Three questions a read of the scene answers, with no model turn (panel/dive_action).
-        if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/trace", "/why", "/reach"):
+        # Four questions a read of the scene answers, with no model turn (panel/dive_action).
+        if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/trace", "/why", "/reach", "/who"):
             from synapse.panel import dive_action
             return dive_action.slash(self, text)
         # Check this shot, and what changed since a marked look (panel/shot_action).
         if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/check", "/changes"):
             from synapse.panel import shot_action
             return shot_action.slash(self, text)
+        if _low.split(None, 1)[:1] and _low.split(None, 1)[0] in ("/take-back", "/strip-records", "/usd-history", "/own-layer"):
+            from synapse.prompts import records
+            said = records.slash(text)
+            if said:
+                return self._send(said)
         # Typed, it is the question its Commands row asks, which the panel answers itself.
         if _low == "/models":
             from synapse.panel.command_palette import COMMAND_PROMPTS
@@ -5218,7 +5223,10 @@ class SynapsePanel(QtWidgets.QWidget):
             if hip_file is not None and hasattr(hip_file, "addEventCallback"):
                 self._hip_cb = lambda event: self._on_hip_event(event)
                 hip_file.addEventCallback(self._hip_cb)
+                from synapse.touched import capture
+                capture.watch(hou)
                 self.destroyed.connect(partial(_remove_hip_callback, self._hip_cb))
+                self._scene_file = hip_file.path()
         except Exception as exc:  # noqa: BLE001 -- the panel works without it
             logger.debug("hipFile callback not registered: %s", exc)
 
@@ -5233,6 +5241,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._scenes_opened = getattr(self, "_scenes_opened", 0) + 1
                 from synapse.core import undo_record
                 undo_record.new_scene()             # the undo list is that scene's own
+                self._scene_file = hou.hipFile.path()
             if event == getattr(kinds, "BeforeLoad", None):
                 self._hip_loading = True
             elif event == getattr(kinds, "AfterLoad", None):
@@ -5251,6 +5260,8 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._hip_loading = False
                 self._follow_save_as()
                 self._count_decisions()
+                # Once the save is over: an autosave can go under another name for as long as it takes.
+                QTimer.singleShot(0, self, self._say_layer_file)
         except Exception as exc:  # noqa: BLE001 -- a scene event must never break
             logger.warning("Conversation did not follow the scene change: %s", exc)
 
@@ -5276,6 +5287,17 @@ class SynapsePanel(QtWidgets.QWidget):
             decision_action.scene_merged(self)
         except Exception as exc:  # noqa: BLE001 -- the scene's own decisions are untouched
             logger.warning("Decisions of the merged scene were not offered: %s", exc)
+
+    def _say_layer_file(self):
+        try:
+            import hou
+            from synapse.panel import record_action
+            said = record_action.saved_as(getattr(self, "_scene_file", ""), hou)
+            self._scene_file = hou.hipFile.path()
+            if said:
+                self._chat.append_system_message(said)
+        except Exception as exc:  # noqa: BLE001 -- the scene is saved all the same
+            logger.warning("The new name of SYNAPSE's layer was not shown: %s", exc)
 
     def _follow_save_as(self):
         """Save As: move this conversation's files into the new $HIP/claude/,
@@ -5676,6 +5698,9 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
             decision_action.turn_ended(self)
+        layer = getattr(self, "_own_layer_after_turn", None)
+        if layer is not None:
+            layer()
         # Organise before the receipt's undo snapshot, so a tidy step, when there is
         # one, is part of what this turn left on the stack. Stub hosts carry no such method.
         organise = getattr(self, "_organise_after_turn", None)
@@ -5723,6 +5748,21 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._ask_about_copied_decisions()
             except Exception as exc:  # noqa: BLE001 -- completion must not fail
                 logger.warning("Conversation did not follow the scene change: %s", exc)
+
+    def _own_layer_after_turn(self):
+        try:
+            import hou
+            from synapse.panel import record_action
+            worker = getattr(self, "_worker", None)
+            said = getattr(worker, "layer_said", None)
+            if not isinstance(said, str):       # the worker couldn't: Houdini was busy
+                check = getattr(worker, "last_turn_check", None)
+                made = check.get("made") if isinstance(check, dict) else None
+                said = record_action.after_turn(made, hou) if made else ""
+            if said:
+                self._chat.append_system_message(said)
+        except Exception as exc:  # noqa: BLE001 -- the turn's receipt still has to come
+            logger.warning("new work was not put on SYNAPSE's layer: %s", exc)
 
     def _organise_after_turn(self):
         """Colour, box and note the nodes this turn made, unless the artist

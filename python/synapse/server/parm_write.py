@@ -19,6 +19,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Dict, List, Optional
 
+from ..touched import capture
+
 _log = logging.getLogger(__name__)
 
 #: Menu entries a read lists before it says how many more there are.
@@ -104,6 +106,25 @@ def _open_size(node, parms, values) -> Optional[Dict[str, Any]]:
     return {"menu": menu, "before": before, "entry": entry}
 
 
+def _hou():
+    try:
+        import hou
+        return hou
+    except ImportError:
+        return None
+
+
+def _size_menu(node, parms):
+    """The menu a locked render size may make the write flip, or None."""
+    try:
+        if not _locked(parms):
+            return None
+        lock = _SIZE_LOCKS.get(node.type().name().split("::")[0])
+        return node.parm(lock[0]) if lock else None
+    except _ERRORS:
+        return None
+
+
 def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]:
     """``author_parm_write`` with the two additions above. Call it inside the
     undo group: the menu change belongs to the same step as the size."""
@@ -114,6 +135,8 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
         raise write_refusal(
             wrong, code="parm.menu_entry", request=kwargs.get("request"), mode=mode, values=values,
             frame=kwargs.get("frame"), queued=bool(kwargs.get("queued")), expect=kwargs.get("expect"))
+    hou = _hou()
+    token = None if hou is None else capture.before(parms, hou, mode=mode, menu=_size_menu(node, parms))
     opened = None
     if _locked(parms):
         opened = _open_size(node, list(parms), values)
@@ -136,6 +159,7 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
         raise
     if opened is not None and opened["before"] != opened["entry"]:
         applied["also_set"] = {opened["menu"].name(): choice(opened["menu"]).get("choice", opened["entry"])}
+    capture.after(token, "set_parm", hou)
     named = {p.name(): c["choice"] for p, c in ((p, choice(p)) for p in parms) if c}
     if len(parms) == 1 and named:
         applied["choice"] = next(iter(named.values()))

@@ -104,7 +104,8 @@ def test_the_panel_answered_commands_are_marked_at_the_one_build_path(monkeypatc
     assert PANEL_ANSWERED_COMMANDS == frozenset({
         "/render", "/events", "/saved-recipes", "/lookdev-suggestion",
         "/new", "/restore-session", "/identify", "/spatial", "/report", "/build",
-        "/trace", "/why", "/reach", "/check", "/changes"})
+        "/trace", "/why", "/reach", "/check", "/changes",
+        "/who", "/take-back", "/strip-records", "/usd-history", "/own-layer"})
     marked = {e.command for e in build_palette_entries(force_rebuild=True)
               if getattr(e, "panel_answered", False)}
     # AMENDED BY DECLARATION (PNL-L3B). L3a asserted

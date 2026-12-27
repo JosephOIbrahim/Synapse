@@ -76,6 +76,10 @@ class TurnWatch:
         self.changing = True
         self._before = self._try()
 
+    def had(self):
+        """The scene from before the turn changed anything, or None when it wasn't read."""
+        return self._before
+
     def recipe_ending(self, block: Any, result: Any, not_run=()) -> dict | None:
         """``{"text", "outcome"}`` when this call was a recipe that ends the turn, else None.
 
@@ -115,7 +119,7 @@ class TurnWatch:
             names = ", ".join(str(b.get("name")) for b in not_run)
             text += ("\n\nThe model also asked for %d more step%s that did not run: `%s`. "
                      "Send that part as its own request." % (len(not_run), "s"[:len(not_run) != 1], names))
-        return {"text": text, "outcome": outcome}
+        return {"text": text, "outcome": outcome, "made": list((held if isinstance(held, dict) else {}).get("made") or ())}
 
     def closing(self) -> str | None:
         """The turn's receipt and its label, or None when nothing could have changed."""

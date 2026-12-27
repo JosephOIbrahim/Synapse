@@ -12,6 +12,7 @@ from typing import Any, Dict
 from . import h22_recipes as recipes
 from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
+from ..touched import capture
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,7 @@ def make(which: str, hou: Any) -> Dict[str, Any]:
         except Exception:
             home.destroy()
             raise
+        capture.step("sim_setup", [home.path()], hou)
         return {"home": home.path(), "sim": built["sim_node"], "cache": shown.path(), "frames": list(FRAMES),
                 "hidden": not shows}
 

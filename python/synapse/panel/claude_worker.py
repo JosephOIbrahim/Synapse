@@ -245,6 +245,7 @@ class ClaudeWorker(QThread):
     #: has ended; set beside the ledger row by _record_turn_check.
     last_turn_check = None
     last_shot = ""             # one line on the shot, from _shot_after
+    layer_said = None          # from _own_layer: what the panel says under the reply, None when it didn't run
 
     def __init__(
         self,
@@ -466,6 +467,25 @@ class ClaudeWorker(QThread):
             self._recipe_watch = TurnWatch()
         return self._recipe_watch
 
+    def _own_layer(self, made=(), receipt=False):
+        """SYNAPSE's new work goes on its layer, when the scene has one. Ahead of the closing read, so the receipt
+        says where things are. ``receipt``: a build already gave its own, and the words for it are returned."""
+        if self.layer_said is not None:
+            return ""
+        try:
+            scope = getattr(self, "_request_scope", None)
+            made = list(dict.fromkeys([*made, *(scope.created() if scope is not None else ())]))
+            watch = getattr(self, "_recipe_watch", None)
+            before = watch.had() if watch is not None else None
+            if made or before is not None:
+                from synapse.panel import record_action
+                said = record_action.from_worker(made, receipt, before)
+                self.layer_said = "" if receipt else said
+                return said
+        except Exception:  # noqa: BLE001 -- the panel tries once more when the turn has ended
+            logger.debug("new work was not put on SYNAPSE's layer yet", exc_info=True)
+        return ""
+
     def _shot_after(self, watch, unread=True):
         """What the scene holds after a turn that could change it, or None. Shown to the
         artist only. The panel puts ``last_shot`` under its count of changes. Without
@@ -680,6 +700,7 @@ class ClaudeWorker(QThread):
         self._request_scope = _request_scope.begin("panel")
         from synapse.panel import read_first
         read_first.begin(self)
+        self._describe_request()
         try:
             # Key resolution is the provider's concern (Anthropic → hou.secure /
             # ANTHROPIC_API_KEY; Gemini → GEMINI_API_KEY). On a missing key the
@@ -1332,6 +1353,10 @@ class ClaudeWorker(QThread):
                     if recipe_end is not None:
                         # 5.106: SYNAPSE built it and read it back. The receipt is
                         # the closing message; the model adds nothing after it.
+                        _own_layer = getattr(self, "_own_layer", None)
+                        if recipe_end["outcome"] in ("built", "partial") and callable(_own_layer):
+                            from synapse.scene_recipes.panel_turn import with_shot as _with_layer
+                            recipe_end["text"] = _with_layer(recipe_end["text"], _own_layer(recipe_end.get("made") or (), True))
                         _shot_after = getattr(self, "_shot_after", None)
                         if recipe_end["outcome"] != "held" and callable(_shot_after):
                             from synapse.scene_recipes.panel_turn import with_shot as _with_shot
@@ -1465,6 +1490,9 @@ class ClaudeWorker(QThread):
 
         try:
             ledger["outcome"] = _run_turns()
+            _own_layer = getattr(self, "_own_layer", None)
+            if callable(_own_layer):
+                _own_layer()
             # Not after a stop: the artist ended the task, and a call may still
             # be finishing.
             _receipt = None
@@ -1528,6 +1556,25 @@ class ClaudeWorker(QThread):
             except Exception:
                 pass  # the ledger never reaches the artist
 
+
+    def _describe_request(self) -> None:
+        """The request's facts for the change log: its words, the model, and whether that model
+        runs on this computer. "" when not known. Never raises."""
+        scope = getattr(self, "_request_scope", None)
+        try:
+            scope.words = self._asked()
+            scope.model = getattr(self._provider, "model_identity", "") or ""
+            from urllib.parse import urlsplit
+
+            from synapse.model_access import is_loopback_host
+            from synapse.panel.connections import provider_spec
+            host = urlsplit(provider_spec(self._provider).endpoint).hostname
+            # Ollama relays its cloud models through this computer's own address.
+            relayed = self._provider.id == "ollama" and scope.model.lower().endswith((":cloud", "-cloud"))
+            if host:
+                scope.by = "cloud" if relayed or not is_loopback_host(host) else "local"
+        except Exception:  # noqa: BLE001 -- an unknown stays ""
+            logger.debug("the request's model was not described", exc_info=True)
 
     # ------------------------------------------------------------------
     # Single tool execution
@@ -1665,7 +1712,7 @@ class ClaudeWorker(QThread):
             pass
 
         # The call carries this request's record token to the handler (the
-        # delete/unlock checks, core/request_scope.py); tool_input itself, used
+        # delete/unlock checks and the change log, core/request_scope.py); tool_input itself, used
         # for logs and retry keys, never holds it.
         from synapse.core.request_scope import dispatch_input
         dispatch_args = dispatch_input(tool_name, tool_input,
@@ -2497,6 +2544,7 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     undo_record.begin(prompt)
     from synapse.panel import read_first
     read_first.begin(worker)
+    worker._describe_request()
     timer.start()
     try:
         # As run() does: a small model gets the tools and prompt that fit its window.

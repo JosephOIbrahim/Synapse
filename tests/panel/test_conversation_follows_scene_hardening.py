@@ -337,3 +337,32 @@ def test_restore_session_restores_into_the_pinned_scene(scenes):
     assert _read(scenes.store("A")) == PARKED
     assert _read(_prev(scenes.store("B"))) == CHAT_B
     assert not scenes.store("B").exists()
+
+
+def test_save_as_shows_the_new_name_of_synapses_layer(monkeypatch):
+    """In the order seen in 22.0.508: at BeforeSave the scene has its new name already."""
+    from synapse.panel import record_action
+    waiting, name = [], ["/show/a.hip"]
+    hou = SimpleNamespace(hipFileEventType=EVENTS, hipFile=SimpleNamespace(path=lambda: name[0]))
+    monkeypatch.setitem(sys.modules, "hou", hou)
+    monkeypatch.setattr(record_action, "saved_as", lambda was, hou: "%s then %s" % (was, name[0]) if was != name[0] else "")
+    panel = SimpleNamespace(_chat=Mock(), _follow_save_as=Mock(), _rebind_conversation=Mock())
+    timer = SimpleNamespace(singleShot=lambda ms, owner, call: waiting.append(call))
+    for key, fn in _panel_methods("_on_hip_event", "_say_layer_file", namespace={"QTimer": timer}).items():
+        setattr(panel, key, partial(fn, panel))
+    told = panel._chat.append_system_message
+
+    def save(path, after=None):
+        name[0] = path
+        panel._on_hip_event(EVENTS.BeforeSave)
+        panel._on_hip_event(EVENTS.AfterSave)
+        name[0] = after or path
+        waiting.pop()()
+    panel._on_hip_event(EVENTS.AfterLoad)
+    save("/show/a.hip")
+    save("/show/a_autosave.hip", after="/show/a.hip")
+    told.assert_not_called()
+    save("/show/b.hip")
+    told.assert_called_once_with("/show/a.hip then /show/b.hip")
+    save("/show/b.hip")
+    told.assert_called_once()

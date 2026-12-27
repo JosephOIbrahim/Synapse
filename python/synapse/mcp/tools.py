@@ -96,6 +96,13 @@ def _truncate_args(args, max_keys=5, max_val_len=100):
 
 
 def dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
+    """:func:`_dispatch_tool`, with the request that sent the call known to the change log."""
+    from synapse.core.request_scope import asking
+    with asking(tool_name, arguments) as arguments:
+        return _dispatch_tool(handler, tool_name, arguments)
+
+
+def _dispatch_tool(handler, tool_name: str, arguments: dict) -> dict:
     """Dispatch an MCP tools/call request to SynapseHandler.
 
     Args:

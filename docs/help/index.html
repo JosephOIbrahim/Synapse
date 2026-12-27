@@ -609,6 +609,20 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="t-who">
+    <div><h4>Who touched this?</h4><p class="where">No model &middot; changes nothing</p></div>
+    <div>
+      <span class="well" data-does="dive_who">who touched rock</span>
+      <p>Name a node, or select one and say &ldquo;this&rdquo;. SYNAPSE says whether it set something there, when, and
+      whether the value has changed since. <code>/who</code> does the same.</p>
+      <p>If a scene was saved without SYNAPSE running, SYNAPSE can't tell a node from a copy of it
+      after you open it again, and says so.</p>
+      <p>It leaves a small record on each node it changes from this release on. The record goes with the
+      scene file. It never holds your request: that stays in a private log on this computer.</p>
+      <p class="note">&ldquo;Not recorded&rdquo; doesn't mean a person did it. SYNAPSE only knows its own work.</p>
+    </div>
+  </div>
+
   <div class="row" id="t-models">
     <div><h4>ONNX models</h4><p class="where">No model &middot; changes nothing</p></div>
     <div>
@@ -628,6 +642,42 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       the first error or warning is. Then it lists what the shot holds now.</p>
       <p>If the number of objects, lights or cameras differs from the last look, it gives the earlier
       numbers too. It does not list nodes you added or removed.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-take-back">
+    <div><h4>Take back SYNAPSE's work</h4><p class="where">No model &middot; asks first</p></div>
+    <div>
+      <span class="well" data-does="take_back">take back synapse's changes</span>
+      <span class="well" data-does="records_strip">strip synapse's records</span>
+      <p>The first lists the settings SYNAPSE set and what each goes back to. A value you changed
+      since stays as it is. Name a node to keep it to that one, or say &ldquo;today&rdquo;.</p>
+      <p>The second takes SYNAPSE's records out of a scene that leaves the building, and the words of
+      a request that older releases wrote in its sticky notes and shot setups. None of your settings changes.</p>
+      <p>Each is one undo step. <code>/take-back</code> and <code>/strip-records</code> do the same.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-own-layer">
+    <div><h4>SYNAPSE's own layer</h4><p class="where">No model &middot; asks first</p></div>
+    <div>
+      <span class="well" data-does="own_layer">keep synapse's work on its own layer</span>
+      <span class="well" data-does="own_layer_off">turn synapse's work off</span>
+      <p>What SYNAPSE adds to the stage right after its switch then sits on a USD layer of its own: lights,
+      light links, materials, cameras and render settings. Off leaves all of it out, also in a render
+      from that scene. A null or render node at the end stays after the switch and follows it.
+      What SYNAPSE set on your own nodes isn't on that layer.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-usd-history">
+    <div><h4>History in the USD</h4><p class="where">No model &middot; asks first</p></div>
+    <div>
+      <span class="well" data-does="usd_history">keep the history in the usd</span>
+      <span class="well" data-does="usd_history_off">stop keeping the history in the usd</span>
+      <p>Off until you ask. One node then notes, on each USD setting that still holds what SYNAPSE set,
+      the numbers before and after, the day, and whether a local or a cloud model did it. No request
+      words, names or paths. Anybody can edit a USD file, so it is a note, not proof.</p>
     </div>
   </div>
 

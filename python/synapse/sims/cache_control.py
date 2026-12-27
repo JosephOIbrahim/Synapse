@@ -39,6 +39,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from . import cache_job as J
+from ..touched import capture
 from . import smart_cache as S
 
 _log = logging.getLogger(__name__)
@@ -819,6 +820,7 @@ def go_live(node_path: str, live: bool = True, *, hou_module=None) -> Dict[str, 
         node = _node(node_path, hou)
         with J.undo_group(hou, "SYNAPSE: " + ("play the live sim" if live else "play the cache")):
             J.set_parm(node, "loadfromdisk", 0 if live else 1)
+            capture.step("sim_cache", [node.path()], hou)
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
     if live:
@@ -855,6 +857,7 @@ def set_mode(node_path: str, mode: str, *, hou_module=None) -> Dict[str, Any]:
                 if node.parm(MODE_PARM) is None:
                     _add_mode_parm(node, hou)
                 J.set_menu(node, MODE_PARM, mode)
+                capture.step("sim_cache", [node.path()], hou)
     except J.CacheRefusal as exc:
         return _refused(str(exc), node_path)
     except Exception as exc:  # noqa: BLE001 -- e.g. a node inside a locked asset

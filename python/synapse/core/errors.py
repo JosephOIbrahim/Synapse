@@ -35,11 +35,15 @@ class SynapseUserError(SynapseError):
     those raises died as ``TypeError: takes no keyword arguments`` inside a bare
     ``except``, so the designed diagnostic surfaced as internal Python noise.
     Positional use (``SynapseUserError("msg")``) is unchanged.
+
+    ``nothing_written``: the raiser refused before it touched the scene, so the change record
+    has nothing to count.
     """
 
-    def __init__(self, *args, suggestion: str | None = None):
+    def __init__(self, *args, suggestion: str | None = None, nothing_written: bool = False):
         super().__init__(*args)
         self.suggestion = suggestion
+        self.nothing_written = nothing_written
 
     def __str__(self) -> str:
         base = super().__str__()

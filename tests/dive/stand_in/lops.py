@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import fnmatch
+import sys
+import types
 
 import pytest
 
@@ -320,11 +322,43 @@ def _karma(c, author):
                                        Sdf.ValueTypeNames.Int).Set(c.parm("pathtracedsamples"))
 
 
+class _Pwd:
+    """The node as its own code sees it while it cooks."""
+
+    def __init__(self, node, author):
+        self._node, self._author = node, author
+
+    def __getattr__(self, name):
+        return getattr(self._node, name)
+
+    def editableStage(self):
+        return self._author.stage
+
+    def setLastModifiedPrims(self, paths):
+        self._author.touched[:] = [_pxr()[1].Path(path) for path in paths]
+
+
+def _script(c, author):
+    """The code in the node, worked out as text first and then run, as Houdini does."""
+    here = _Pwd(c.node, author)
+    names = {"hou": types.SimpleNamespace(node=c.scene.hou.node, pwd=lambda: here)}
+    was = sys.modules.get("hou")
+    sys.modules["hou"] = names["hou"]                       # some of the code imports it
+    try:
+        exec(compile(c.parm("python"), c.node.path(), "exec"), names)  # noqa: S102 -- the code under test
+    except (CookError, S.OperationFailed):
+        raise
+    except Exception as error:
+        raise CookError(f"Python error: {error!r}")
+    finally:
+        sys.modules["hou"] = was                            # None there means absent
+
+
 AUTHORS = {"light": _light, "domelight": _light, "distantlight": _light, "camera": _camera,
            "edit": _edit, "sopimport": _sopimport, "sublayer": _sublayer,
            "assignmaterial": _assignmaterial, "materiallibrary": _materiallibrary,
            "karmarendersettings": _karma, "karmarenderproperties": _karma,
-           "merge": None, "switch": None, "null": None, "subnet": None, "output": None}
+           "merge": None, "switch": None, "null": None, "subnet": None, "output": None, "configurelayer": None}
 
 
 def cook(node):
@@ -353,13 +387,15 @@ def cook(node):
             return []
         return list(layers(c.parm("input")))    # past the last one nothing comes out (measured in 22.0.508)
     base = layers(0)
-    if base_type in ("null", "output"):
+    if base_type in ("null", "output", "configurelayer"):
         return list(base)
     author = Author(c, base, accumulate=base_type != "sublayer")
     if node._python is not None:
         node._python(author, c)
         if base_type == "pythonscript" and not scene.world.script_lists_prims:
             author.touched.clear()              # measured in 22.0.508
+    elif base_type == "pythonscript":
+        _script(c, author)
     elif base_type in AUTHORS:
         AUTHORS[base_type](c, author)
     else:
@@ -390,3 +426,12 @@ class LopNode(N.OpNodeBase):
         self._scene._asks_the_stage(self, "lastModifiedPrims()")
         self._scene._pull(self)
         return tuple(self.__dict__.get("_modified", ()))
+
+
+class ExportNode(LopNode):
+    """usd_rop, usdrender_rop: in 22.0.508 a hou.RopNode, with neither a stage nor a display flag."""
+    _hou = "hou.RopNode"
+
+    def _none(self):
+        raise AttributeError("an export node has none")
+    stage = setDisplayFlag = isDisplayFlagSet = property(_none)

@@ -14,6 +14,7 @@ returns an empty report immediately.
 from __future__ import annotations
 
 from synapse.panel.designsystem import tokens as _ds
+from synapse.touched import capture
 
 import os
 import time
@@ -658,6 +659,7 @@ def apply_fixes(issues: list) -> dict:
                 try:
                     issue.fix_fn()
                     result["fixed"] += 1
+                    capture.step("scene_doctor", [issue.node_path], hou)
                 except Exception:
                     result["failed"] += 1
     else:

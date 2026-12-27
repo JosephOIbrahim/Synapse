@@ -70,6 +70,12 @@ class NodeType(S.Strict):
     def maxNumInputs(self):
         return self._spec.get("max_inputs", 4)
 
+    def hasUnorderedInputs(self):
+        return self._spec.get("max_inputs", 4) > 4
+
+    def maxNumOutputs(self):
+        return 0 if self._category == "Lop" and self._name.endswith("_rop") else self._spec.get("max_outputs", 1)
+
     def __eq__(self, other):
         return isinstance(other, NodeType) and (other._category, other._name) == \
             (self._category, self._name)
@@ -539,6 +545,42 @@ class NodeBase(S.Strict):
         self._comment = comment
         self._scene._undo(f"comment {self.path()}")
 
+    def setColor(self, color):
+        self._scene._mutating(f"setColor {self.path()}")
+        self._color = color
+        self._scene._undo(f"color {self.path()}")
+
+    def setGenericFlag(self, flag, value):
+        self._scene._mutating(f"setGenericFlag {self.path()}")
+        self._scene._undo(f"flag {self.path()}")
+
+    # -- sticky notes ---------------------------------------------------------------------------
+    def stickyNotes(self):
+        return tuple(self.__dict__.setdefault("_stickies", []))
+
+    def createStickyNote(self, name=None):
+        self._scene._mutating(f"createStickyNote {self.path()}")
+        note = StickyNote(self, name or "__stickynote%d" % (len(self.stickyNotes()) + 1))
+        self.stickyNotes()
+        self._stickies.append(note)
+        self._scene._undo(f"sticky note {self.path()}/{note.name()}")
+        return note
+
+    # -- network boxes --------------------------------------------------------------------------
+    def networkBoxes(self):
+        return tuple(self.__dict__.setdefault("_boxes", []))
+
+    def createNetworkBox(self, name=None):
+        self._scene._mutating(f"createNetworkBox {self.path()}")
+        self.networkBoxes()
+        box = NetworkBox(self, name or "__netbox%d" % (len(self._boxes) + 1))
+        self._boxes.append(box)
+        self._scene._undo(f"network box {self.path()}/{box.name()}")
+        return box
+
+    def parentNetworkBox(self):
+        return next((b for b in self._parent.networkBoxes() if self in b.items()), None)
+
     def setUserData(self, name, value):
         self._scene._mutating(f"setUserData {self.path()}")
         self._user[name] = value
@@ -549,12 +591,71 @@ class NodeBase(S.Strict):
         self._user.pop(name, None)
 
 
+class StickyNote:
+    """hou.StickyNote, as far as its name and words."""
+
+    def __init__(self, network, name):
+        self._network, self._name, self._text = network, name, ""
+
+    def name(self):
+        return self._name
+
+    def text(self):
+        return self._text
+
+    def setText(self, text):
+        self._network._scene._mutating(f"setText {self._network.path()}/{self._name}")
+        self._text = text
+        self._network._scene._undo(f"note text {self._network.path()}/{self._name}")
+
+    def setSize(self, size):
+        self._size = size
+
+    def setPosition(self, position):
+        self._position = position
+
+    def destroy(self):
+        self._network._stickies.remove(self)
+
+
+class NetworkBox:
+    """hou.NetworkBox, as far as its name, words and what is in it."""
+
+    def __init__(self, network, name):
+        self._network, self._name, self._comment, self._items = network, name, "", []
+
+    def name(self):
+        return self._name
+
+    def comment(self):
+        return self._comment
+
+    def setComment(self, text):
+        self._comment = text
+
+    def setColor(self, color):
+        self._color = color
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def items(self):
+        return tuple(self._items)
+
+    def fitAroundContents(self):
+        pass
+
+    def destroy(self, destroy_contents=False):
+        self._network._boxes.remove(self)
+
+
 _BASE = ("relativePathTo name path parent sessionId type children allSubChildren node comment position isSelected "
          "inputs input inputConnections outputConnections outputs inputNames outputNames "
          "indirectInputs errors warnings userData userDataDict setInput setFirstInput "
          "setNextInput setNamedInput createNode destroy setName setPosition move "
          "moveToGoodPosition layoutChildren setSelected setComment setUserData "
-         "destroyUserData").split()
+         "destroyUserData stickyNotes createStickyNote networkBoxes createNetworkBox "
+         "parentNetworkBox setColor setGenericFlag").split()
 for _name in _BASE:
     assert f"hou.Node.{_name}" in S.SYMBOLS, _name
 
@@ -625,8 +726,12 @@ class OpNodeBase(NodeBase):
         return tuple(out)
 
     def parmsReferencingThis(self):
+        # seen in 22.0.508: a Light LOP lists these settings of its own too, with nothing pointing at it
+        own = ("primtype", "treatAsPoint", "treatAsPoint_control", "treatAsPoint_control") \
+            if self._category == "Lop" and self._type.split("::")[0] == "light" else ()
         return tuple(p for n in self._scene._all_nodes() for p in n._parm_objects()
-                     if p._node is not self and self in p._referenced_nodes())
+                     if p._node is not self and self in p._referenced_nodes()) + tuple(
+                         p for p in map(self.parm, own) if p is not None)
 
     # -- cooking --------------------------------------------------------------------------------
     def isTimeDependent(self, for_last_cook=False):

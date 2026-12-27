@@ -55,6 +55,7 @@ from ..core.protocol import PROTOCOL_VERSION
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..session.tracker import get_bridge
 from .node_placement import place_node
+from ..touched import capture, ledger
 
 
 # =============================================================================
@@ -233,6 +234,7 @@ if HWEBSERVER_AVAILABLE:
             }
 
         result = _on_main_thread(_create)
+        capture.step("create_node", [result["path"]], hou)
         _log_action("create_node")
         return result
 
@@ -250,6 +252,7 @@ if HWEBSERVER_AVAILABLE:
             return {"deleted": node, "name": node_name}
 
         result = _on_main_thread(_delete)
+        capture.step("delete_node", [node], hou)
         _log_action("delete_node")
         return result
 
@@ -266,6 +269,7 @@ if HWEBSERVER_AVAILABLE:
             raise hwebserver.APIError(f"Target node not found: {target}")
 
         target_node.setInput(int(target_input), source_node, int(source_output))
+        capture.step("connect_nodes", [source, target], hou)
         _log_action("connect_nodes")
         return {
             "source": source,
@@ -321,6 +325,7 @@ if HWEBSERVER_AVAILABLE:
         p = n.parm(parm)
         if p is not None:
             p.set(value)
+            capture.step("set_parm", [node], hou)
             _log_action("set_parm")
             return {"node": node, "parm": parm, "value": value}
 
@@ -330,6 +335,7 @@ if HWEBSERVER_AVAILABLE:
                 pt.set(value)
             else:
                 pt.set([value] * len(pt))
+            capture.step("set_parm", [node], hou)
             _log_action("set_parm")
             return {"node": node, "parm": parm, "value": value}
 
@@ -377,12 +383,17 @@ if HWEBSERVER_AVAILABLE:
         available.  Set a 'result' variable to return data.
         """
         _ensure_session()
+        if ledger.named_in(code):
+            raise ValueError(ledger.READS_THE_LOG)
         exec_globals = {"hou": hou, "__builtins__": __builtins__}
         exec_locals = {}
 
         compiled = compile(code, "<synapse_api>", "exec")
         # Standard DCC automation pattern -- not shell execution
-        _run_in_namespace(compiled, exec_globals, exec_locals)
+        try:
+            _run_in_namespace(compiled, exec_globals, exec_locals)
+        finally:
+            capture.step("execute_python", [], hou)     # a script that failed may have changed things
 
         result = exec_locals.get("result", "executed")
         _log_action("execute_python")

@@ -30,6 +30,7 @@ FRONT: Tuple[Tuple[int, str, str, str], ...] = (
     (READ, "Explain", "Explain how this network works", "walk through understand"),
     (READ, "/trace", "Where does this value come from?", "trace source origin upstream driver expression channel"),
     (READ, "/reach", "What does this node change?", "reach drives feeds affects downstream depends"),
+    (READ, "/who", "Who touched this?", "touched set changed by whom artist synapse when record history"),
     (READ, "/spatial", "How does the camera move?", "spatial path speed distance clearance collide"),
 
     (CHECK, "/check", "Check this shot", "before render problems will it render wrong ready preflight"),
@@ -42,6 +43,7 @@ FRONT: Tuple[Tuple[int, str, str, str], ...] = (
     (CHECK, "check this mesh", "Check this mesh", "model topology geometry holes normals uvs faces"),
 
     (DIRECT, "line:undo that", "Undo the last request", "take back revert go back"),
+    (DIRECT, "/take-back", "Take back SYNAPSE's changes to a node", "revert restore put back undo"),
     (DIRECT, "synapse_light_by_role", "Light a subject", "key fill rim lighting lights exposure"),
     (DIRECT, "houdini_configure_light_linking", "Choose what a light hits", "link exclude include only"),
     (DIRECT, "line:add a camera", "Add a camera", "lens focal length"),
@@ -75,6 +77,9 @@ FRONT: Tuple[Tuple[int, str, str, str], ...] = (
     (DECISIONS, "synapse_decide", "Save a decision", "remember note approve lock keep"),
     (DECISIONS, "synapse_recall", "Why did we decide this?", "reason recall memory"),
     (DECISIONS, "Session journal and history", "What did we do this session?", "journal recap log today"),
+    (DECISIONS, "/usd-history", "Keep the history in the USD", "record changes layer delivery"),
+    (DECISIONS, "/own-layer", "SYNAPSE's work on its own layer", "usd sublayer separate"),
+    (DECISIONS, "/strip-records", "Take SYNAPSE's records out of the scene", "strip clean remove history"),
     (DECISIONS, "/restore-session", "Bring back the last conversation", "restore yesterday previous history chat"),
     (DECISIONS, "/new", "Start a new conversation", "clear fresh empty chat"),
 

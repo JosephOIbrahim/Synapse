@@ -79,6 +79,7 @@ parmData = enum("parmData", "Data", "Float", "Int", "Ramp", "String")
 numericData = enum("numericData", "Float16", "Float32", "Float64", "Int8", "Int16", "Int32", "Int64")
 parmCondType = enum("parmCondType", "DisableWhen", "HideWhen")
 updateMode = enum("updateMode", "AutoUpdate", "Manual", "OnMouseUp")
+hipFileEventType = enum("hipFileEventType", "BeforeLoad", "BeforeClear", "AfterClear", "AfterLoad", "BeforeMerge", "AfterMerge", "BeforeSave", "AfterSave")
 
 
 @hou_class("hou.Error")

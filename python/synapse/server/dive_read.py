@@ -11,9 +11,9 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Optional, Tuple
 
-from synapse.dive.facts import NEEDS_COOK, NOT_FOUND, UNKNOWN, Budget
+from synapse.dive.facts import CANNOT_TELL, CHANGED, CREATED, NEEDS_COOK, NOT_FOUND, OPAQUE, UNKNOWN, Budget
 
-KINDS = ("trace", "why", "reach", "model")
+KINDS = ("trace", "why", "reach", "model", "who")
 _MOST = 9
 
 
@@ -203,12 +203,14 @@ def read(hou: Any, kind: str, path: str, what: str = "", *, budget: Optional[Bud
     """``path``: a node, a setting, or for a trace a primitive on the stage. ``setting``: for a trace, ``what`` is a
     setting on the node and not a value it passes on."""
     if kind not in KINDS:
-        raise ValueError("ask must be trace, why, reach or model")
+        raise ValueError("ask must be trace, why, reach, model or who")
     budget = budget if budget is not None else Budget()
     path = path.strip().rstrip("/") if path.strip() != "/" else "/"
     node = _call(hou, "node", path)
     if kind == "model":
         return _model(hou, node, path, what, budget)
+    if kind == "who":
+        return _who(hou, node, path, what, budget, network)
     if node is None:
         parm = _call(hou, "parm", path) or _call(hou, "parmTuple", path)
         if parm is not None:
@@ -397,6 +399,95 @@ def _reach(hou: Any, node: Any, what: str, budget: Budget, _network: str, slider
                 node.name(), len(rows) or "no", node.name())
     answer = _engine("reach")(parm if parm is not None else node, budget=budget, hou=hou)
     return _done("reach", answer, _is_lop(node), node.path() if parm is not None else "", note)
+
+
+# -- who ------------------------------------------------------------------------------------
+
+def _who(hou: Any, node: Any, path: str, what: str, budget: Budget, network: str) -> Reply:
+    """Who touched it. On the stage the value is traced to the setting that holds it, and that setting is asked
+    about. Nothing here cooks, whatever the budget would allow."""
+    from synapse.dive import trace
+    if node is None:
+        parm = _call(hou, "parm", path) or _call(hou, "parmTuple", path)
+        if parm is not None:
+            return _asked_who(hou, parm.node(), parm.name())
+        if not path.startswith("/") or _stage_home(hou, network) is None:
+            return Reply("who", says="There is no node or setting at %s." % path, choose="node")
+        if not what:
+            return Reply("who", says="Name a value on %s, such as exposure." % path, choose="node")
+        return _who_on_stage(hou, _trace_prim(hou, path, what, budget, network), None, path, what, [])
+    if not what:
+        answer = _touched(hou, node, "")
+        if _is_lop(node) and _prim_of(node):
+            answer = replace(answer, unknown=(*answer.unknown, "This is about what %s itself holds. Nodes further down can "
+                                                               "change what you see." % node.name()))
+        return _done("who", answer, _is_lop(node))
+    own = settings(node, what)
+    if trace._is_lop_network(node) and not _is_lop(node):
+        return _who_on_stage(hou, _trace_on_stage(hou, node, what, budget), None, path, what, [])
+    if _is_lop(node) and _prim_of(node) and not what.startswith("/"):
+        prim = _prim_of(node)
+        reply = _trace_on_stage(hou, node.parent(), "%s %s" % (prim, what), budget)
+        if not own or reply.choose or getattr(reply.answer, "state", "") != NOT_FOUND:
+            return _who_on_stage(hou, reply, node, prim, what, own)
+    if len(own) > 1:
+        return Reply("who", choose="what", options=tuple("%s/%s" % (node.path(), g.name()) for g in own[:_MOST]))
+    if not own:
+        if _is_lop(node):                           # no setting here: it may be a value of something on the stage
+            reply = _trace_on_stage(hou, node, what, budget)
+            if reply.choose or getattr(reply.answer, "state", NOT_FOUND) != NOT_FOUND:
+                return _who_on_stage(hou, reply, None, node.path(), what, [])
+        return _done("who", _touched(hou, node, what), _is_lop(node))
+    return _asked_who(hou, node, _one_parm(own[0]).name())
+
+
+def _touched(hou: Any, node: Any, setting: str) -> Any:
+    from synapse.touched import read as touched
+    return touched.who(node, setting, hou)
+
+
+def _asked_who(hou: Any, node: Any, setting: str) -> Reply:
+    return _done("who", _touched(hou, node, setting), _is_lop(node), node.path())
+
+
+def _who_on_stage(hou: Any, traced: Reply, node: Any, prim: str, what: str, own: list) -> Reply:
+    """``traced``: where the value comes from. ``node``: the node that was named, if one was, and ``own``
+    the settings on it that the words fit."""
+    from synapse.touched import read as touched
+    if traced.choose:
+        return replace(traced, kind="who")
+    answer = traced.answer
+    steps = list(getattr(answer, "steps", ()) or ())
+    tells = [s for s in steps if s.did in (CREATED, CHANGED, OPAQUE)]
+    decides = tells[-1] if tells and steps[0].did != CANNOT_TELL else None
+    value = "%s on %s" % (touched.safe(what), touched.safe(prim, 200))
+    if decides is not None and decides.setting:
+        parm = _call(hou, "parm", decides.setting) or _call(hou, "parmTuple", decides.setting)
+        if parm is not None:
+            found = _touched(hou, parm.node(), parm.name())
+            if node is None or parm.node().path() != node.path():
+                found = replace(found, says="%s is set by %s. %s" % (value[:1].upper() + value[1:], touched.safe(parm.node().name()), found.says))
+            return _done("who", found, True, parm.node().path())
+    if answer is None:
+        why = traced.says or "SYNAPSE can't tell where %s comes from." % value
+    elif answer.state == NEEDS_COOK:
+        why = "Houdini hasn't worked the stage out, and this question doesn't cook it, so I can't tell which setting %s comes from." % value
+    elif answer.state == NOT_FOUND:
+        why = "There is no %s that SYNAPSE can find." % value
+    elif decides is None:
+        why = "SYNAPSE can't tell where %s comes from." % value
+    else:
+        why = "%s is set by %s, but the setting that holds it can't be named." % (value[:1].upper() + value[1:], touched.safe(_name_of(decides.path)))
+    held = (_call(hou, "node", decides.path) if decides is not None else None) or node
+    rows: tuple = ()
+    if held is not None:
+        there = _touched(hou, held, _one_parm(own[0]).name() if len(own) == 1 and held is node else "")
+        why, rows = "%s What the records on %s say, which may not be about this value: %s" % (why, touched.safe(held.name()), there.says), there.rows
+    return _done("who", touched.Touched(touched.CANNOT_TELL, why, rows, path=held.path() if held is not None else prim), True)
+
+
+def _name_of(path: str) -> str:
+    return path.rstrip("/").rpartition("/")[2]
 
 
 # -- models ---------------------------------------------------------------------------------

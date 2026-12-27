@@ -16,6 +16,7 @@ import re
 
 from ..core.parm_code import refuse_backticks
 from .client import WorldLabsError
+from ..touched import capture
 
 logger = logging.getLogger(__name__)
 
@@ -457,6 +458,7 @@ def _import_native(info, metadata):
             # Make the requested import visible only after all validation succeeds.
             place_nodes([lop, ground])
             ground.setDisplayFlag(True)
+            capture.step("worldlabs_import", [geo.path(), lop.path(), ground.path()], hou)
             if scale_source:
                 landed = ('Landed at metric scale x%.4g (%s); ground offset from the %s; measured ground height %+.3f m.'
                           % (uniform, scale_source, offset_source, grounding['ground_height']))
@@ -477,6 +479,7 @@ def _import_native(info, metadata):
                 except Exception:
                     failed_cleanup.append(node.path())
             if failed_cleanup:
+                capture.step("worldlabs_import", failed_cleanup, hou)
                 raise ImportValidationError('Import failed and temporary nodes remain: ' + ', '.join(failed_cleanup)) from None
             if isinstance(exc, WorldLabsError):
                 raise

@@ -389,6 +389,9 @@ class Parm(S.Strict):
     def isLocked(self):
         return self._state.locked
 
+    def pressButton(self, arguments=None):
+        """Its callback isn't run: only that it can be pressed."""
+
     def isAtDefault(self, compare_temporary_defaults=True, compare_expressions=False):
         state = self._state
         return state.expression is None and not state.keys and state.value == state.default
@@ -526,7 +529,9 @@ class Parm(S.Strict):
             try:
                 return _text(self._expr(body, S.exprLanguage.Hscript, frame, seen))
             except S.OperationFailed:
-                return ""          # hscript the stand-in does not speak
+                if re.match(r"\s*\w+\s*\(", body):
+                    return ""      # a function the stand-in does not speak
+                raise S.OperationFailed("Expression stack error")   # seen in 22.0.508 on text that is no expression
         text = re.sub(r"`([^`]*)`", backtick, text)
         variables = self._variables(frame)
 
