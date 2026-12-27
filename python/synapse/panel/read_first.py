@@ -104,7 +104,14 @@ def _left_over(text) -> bool:
 
 
 def only_asks(request) -> bool:
-    """The whole line is a question, and nothing in it could be meant as an order. When unsure, False."""
+    """The whole line is a question, and no order. A line that asks for an opinion is one, also where it
+    could be meant as an order ("could the key be softer?"): prompts/opinion.py."""
+    from synapse.prompts import opinion
+    return opinion.asks(request) or _asks_for_a_fact(request) and not opinion.orders(request)
+
+
+def _asks_for_a_fact(request) -> bool:
+    """Nothing in the line could be meant as an order. When unsure, False."""
     text = _CONTEXT.sub("", request or "").strip()
     if len(text) > _ASK_CHARS or _left_over(text):
         return False

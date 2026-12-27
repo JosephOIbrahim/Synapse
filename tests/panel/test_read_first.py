@@ -62,7 +62,7 @@ def note(scene, line, reply, network="/obj"):
     "why is the hero not showing?", "where does tx on slab come from?", "how do I set the exposure on key?", "is there a light called rim?",
     "what does this network do and where does the color come from?", "can you tell me why the box is red", "can you check if the material is assigned",
     "show me where pscale is set", "why is my render black, is it the light?", "what's the exposure of key", "i want to know where Cd is set",
-    "What is set on key: intensity or exposure?", "why is it red? I want to understand it", "[Context: /obj/base]\nwhy is this red?"])
+    "What is set on key: intensity or exposure?", "why is it red? I want to understand it", "can the key be brighter?", "should the rim be brighter?", "could the key be softer?", "[Context: /obj/base]\nwhy is this red?"])
 def test_a_question_asks_only(line):
     assert read_first.only_asks(line)
 
@@ -72,7 +72,7 @@ def test_a_question_asks_only(line):
     "what's wrong with the hero? please repair it", "why is it broken and fix it", "is the key on? if not turn it on", "can we get more light in here?",
     "make it brighter?", "What it is missing is a rim light.", "i want to see it through a 105", "The chair has cameras but no lights. Get the lights in.",
     "Is it too much to ask for a gold chair?", "show me the box in red", "is it possible to add a light?", "where is the box? delete it", "why don't you bypass smooth1", "how about a warmer key?",
-    "can the key be brighter?", "check the hero and correct it", "is the box red? it should be blue", "key to 3?", "a bit more fill?", "", "Use the `x` tool."])
+    "can you get the key brighter?", "check the hero and correct it", "is the box red? it should be blue", "key to 3?", "a bit more fill?", "", "Use the `x` tool."])
 def test_what_could_be_an_order_is_not_held_back(line):
     assert not read_first.only_asks(line)
 

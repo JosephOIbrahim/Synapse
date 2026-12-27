@@ -1,0 +1,880 @@
+{"kind": "opinion", "line": "i wonder if the dome is washing everything out"}
+{"kind": "order", "line": "can we get the debris to settle sooner"}
+{"kind": "opinion", "line": "is the whole image too cool overall"}
+{"kind": "order", "line": "add a moon light with a faint blue tint"}
+{"kind": "order", "line": "will you tilt the camera down a few degrees"}
+{"kind": "order", "line": "would you add clearcoat to the helmet?"}
+{"kind": "opinion", "line": "is this network getting messy"}
+{"kind": "order", "line": "would you add some wind to the flag"}
+{"kind": "opinion", "line": "i'm not sure the glass needs any tint at all"}
+{"kind": "order", "line": "mind giving the window light a bit more punch?"}
+{"kind": "opinion", "line": "wondering if the concrete should be darker. it sorta glows next to everything else"}
+{"kind": "opinion", "line": "purple bounce on that side... good or gross?"}
+{"kind": "order", "line": "lower the ambient, its way too much"}
+{"kind": "opinion", "line": "would the denoiser smear the hair too much"}
+{"kind": "opinion", "line": "do you think karma xpu is the right choice with all these volumes"}
+{"kind": "opinion", "line": "the dolly speed seems a touch fast"}
+{"kind": "order", "line": "can you make the car paint a deep red"}
+{"kind": "both", "line": "is the floor too mirrorlike? if yes rough it up"}
+{"kind": "opinion", "line": "should i be worried about that noise in the corners, or is it fine for a wip"}
+{"kind": "question", "line": "which light is causing that double shadow"}
+{"kind": "question", "line": "why is my render coming out black"}
+{"kind": "order", "line": "reframe so the statue sits on the right third"}
+{"kind": "order", "line": "point the output to the wip folder for this shot"}
+{"kind": "order", "line": "why dont you turn on motion blur"}
+{"kind": "question", "line": "how do you bake a sim to disk"}
+{"kind": "both", "line": "could use more mist, no? add some"}
+{"kind": "order", "line": "can you link the kicker to the hero only"}
+{"kind": "opinion", "line": "do you think the for loop is necesary here"}
+{"kind": "order", "line": "mind turning the emission down on the monitor"}
+{"kind": "question", "line": "what material is on the floor"}
+{"kind": "opinion", "line": "would it be cleaner to merge these into one wrangle"}
+{"kind": "opinion", "line": "honestly is the backlight working"}
+{"kind": "order", "line": "shrink the voxel size to 0.02"}
+{"kind": "order", "line": "can we try the key from camera left instead?"}
+{"kind": "opinion", "line": "is it worth splitting the fog into its own pass"}
+{"kind": "opinion", "line": "should this be a subnet or is it fine loose"}
+{"kind": "opinion", "line": "would a slight dutch angle be too much"}
+{"kind": "question", "line": "why am i getting a red flag on the wrangle"}
+{"kind": "order", "line": "can you bevel the edges on the crate"}
+{"kind": "order", "line": "extrude the window frames inward"}
+{"kind": "order", "line": "any chance you can narrow the spot cone"}
+{"kind": "order", "line": "why don't you plug the rust map into roughness as well"}
+{"kind": "opinion", "line": "is that displacement overdoing it"}
+{"kind": "opinion", "line": "feels floaty. is gravity even right?"}
+{"kind": "order", "line": "double the dome intensity and rotate it 90"}
+{"kind": "order", "line": "halve the normal strength on the brick"}
+{"kind": "order", "line": "could you please delete that extra point light"}
+{"kind": "opinion", "line": "i feel like the tree scatter is too even"}
+{"kind": "both", "line": "shouldnt the sun be warmer, warm it up"}
+{"kind": "opinion", "line": "would a longer lens flatter the face more?"}
+{"kind": "order", "line": "could you up the pixel samples to 128"}
+{"kind": "opinion", "line": "would softer shadows suit this shot more"}
+{"kind": "opinion", "line": "is 35mm too wide for this closeup"}
+{"kind": "order", "line": "insert a file cache after the solver"}
+{"kind": "opinion", "line": "the terrain erosion looks a bit uniform, dont you think"}
+{"kind": "both", "line": "do you think it's noisy? raise the samples regardless"}
+{"kind": "both", "line": "wouldnt a kicker be nice on that shoulder. put one in"}
+{"kind": "question", "line": "how do i make only one object ignore a light"}
+{"kind": "order", "line": "can we get some subsurface on the candle"}
+{"kind": "question", "line": "why is the viewport so different from the final render"}
+{"kind": "opinion", "line": "would a velocity kick at the start be good"}
+{"kind": "both", "line": "is the rim too weak? if it is, give it another stop"}
+{"kind": "order", "line": "can you throw a warm practical on the desk?"}
+{"kind": "opinion", "line": "does the dust linger too long after the impact"}
+{"kind": "both", "line": "camera's a bit low, right? lift it"}
+{"kind": "order", "line": "can u add an eye light, small one"}
+{"kind": "opinion", "line": "is f2 gonna make the background too mushy"}
+{"kind": "order", "line": "make the velvet less shiny please"}
+{"kind": "order", "line": "can we have fewer trees near the camera"}
+{"kind": "opinion", "line": "should we even have depth of field on this one"}
+{"kind": "opinion", "line": "should the pieces be chunkier? right now they look like gravel and the wall is meant to be solid stone blocks"}
+{"kind": "order", "line": "would you mind turning off the dome for a sec"}
+{"kind": "opinion", "line": "do you think the leather needs more grain"}
+{"kind": "opinion", "line": "is three lights overkill for this"}
+{"kind": "order", "line": "i need the practicals dimmed to half"}
+{"kind": "order", "line": "randomize the rotation of the books on the shelf"}
+{"kind": "order", "line": "hook up the displacement on the rock shader"}
+{"kind": "both", "line": "would 85mm be nicer? switch to it so i can see"}
+{"kind": "opinion", "line": "could the fabric use a little sheen, what's your take"}
+{"kind": "opinion", "line": "the shadows feel kinda muddy to me, what do you reckon?"}
+{"kind": "opinion", "line": "do you reckon the focus pull happens too late? it feels like the viewer is already looking at the door before we get there"}
+{"kind": "question", "line": "how much memory is this scene using?"}
+{"kind": "question", "line": "what frame range is the cache covering"}
+{"kind": "both", "line": "too many nodes in here dont you think, clean it up"}
+{"kind": "question", "line": "how many samples are we using"}
+{"kind": "order", "line": "why not raise the substeps to 4 on the cloth"}
+{"kind": "order", "line": "animate a slow push in over 120 frames"}
+{"kind": "opinion", "line": "the kicker reads kinda fake to me, the angle is so steep that it looks like a second sun is hiding behind the building"}
+{"kind": "opinion", "line": "would more bevel on the edges help it catch light"}
+{"kind": "order", "line": "can we get the shadows on the back wall a bit softer"}
+{"kind": "order", "line": "lock the camera so i stop nudging it"}
+{"kind": "question", "line": "why does my cloth fall through the table"}
+{"kind": "order", "line": "kill the bounce card"}
+{"kind": "order", "line": "can you give the fire more turbulence?"}
+{"kind": "opinion", "line": "is the smoke rising too quickly"}
+{"kind": "both", "line": "this shadow is harsh isnt it. soften it"}
+{"kind": "order", "line": "cache the sim from 1001 to 1100"}
+{"kind": "order", "line": "could we have the fill a touch cooler"}
+{"kind": "opinion", "line": "the skin feels waxy, am i imagining it"}
+{"kind": "opinion", "line": "would upping substeps fix the jitter or is that a waste"}
+{"kind": "order", "line": "can you collapse those transforms into one?"}
+{"kind": "order", "line": "reduce the poly count on the statue by half"}
+{"kind": "order", "line": "assign the glass material to the bottle"}
+{"kind": "opinion", "line": "my gut says the eye light is too obvious"}
+{"kind": "order", "line": "raise the camera to eye level"}
+{"kind": "opinion", "line": "do you like the camera height or is it too low"}
+{"kind": "order", "line": "can we drop a null at the end called OUT"}
+{"kind": "question", "line": "what focal length is cam1"}
+{"kind": "order", "line": "make the neon sign actually cast light on the pavment"}
+{"kind": "opinion", "line": "is it smart to keep the ivy as packed prims or would you not"}
+{"kind": "question", "line": "how would i scatter points on just the top faces?"}
+{"kind": "opinion", "line": "are we wasting rays on the diffuse bounces"}
+{"kind": "opinion", "line": "is 64 samples enough for this"}
+{"kind": "opinion", "line": "how do you feel about a gobo on the window light"}
+{"kind": "opinion", "line": "is rendering at half res for dailies a bad idea?"}
+{"kind": "opinion", "line": "is the framing crowded at the top"}
+{"kind": "order", "line": "will you move the rim further behind him"}
+{"kind": "order", "line": "put a gobo on the window light, blinds pattern"}
+{"kind": "opinion", "line": "is the normal map strength reasonable for something seen from that far"}
+{"kind": "both", "line": "is the exposure hot? check it and pull it down if it is"}
+{"kind": "opinion", "line": "is my naming confusing"}
+{"kind": "question", "line": "how can i get a shallower depth of field"}
+{"kind": "order", "line": "can we render just frame 45 as a test"}
+{"kind": "order", "line": "color the sim nodes orange"}
+{"kind": "order", "line": "why not bump exposure on the area light by one stop"}
+{"kind": "question", "line": "where do i turn on motion blur"}
+{"kind": "opinion", "line": "thinking the splash lacks small droplets, agree?"}
+{"kind": "opinion", "line": "would you push the exposure up half a stop here"}
+{"kind": "opinion", "line": "does the roofline need more breakup?"}
+{"kind": "opinion", "line": "would instancing the chairs be overkill"}
+{"kind": "opinion", "line": "is the key a bit too hot"}
+{"kind": "opinion", "line": "thinking maybe the rim is fighting the background. thoughts?"}
+{"kind": "order", "line": "mind subdividing the pillow once"}
+{"kind": "order", "line": "rename the lights so i can tell which is which"}
+{"kind": "opinion", "line": "does it make sense to move the material assignment to the end of the chain"}
+{"kind": "both", "line": "the fill looks high to me, you agree? bring it down either way"}
+{"kind": "order", "line": "mute every light except the key so i can check it"}
+{"kind": "opinion", "line": "does the emission on the screen look too flat"}
+{"kind": "opinion", "line": "the metal looks plasticky. does it to you too?"}
+{"kind": "both", "line": "the smoke feels slow to me, what about you, speed it up by 20 percent"}
+{"kind": "opinion", "line": "would a switch node be better than bypassing stuff by hand"}
+{"kind": "both", "line": "is the red too saturated? tone it down if you think so"}
+{"kind": "opinion", "line": "would more turbulence make the fire feel bigger"}
+{"kind": "order", "line": "could you drop the key intensity by a third"}
+{"kind": "opinion", "line": "is the pyro voxel size fine or too coarse for how close we get"}
+{"kind": "both", "line": "that bloom is a lot, yes? then cut it in half"}
+{"kind": "order", "line": "make the fence posts a bit taller"}
+{"kind": "order", "line": "could you bring the floor roughness up to 0.4"}
+{"kind": "opinion", "line": "are two file caches in a row redundent?"}
+{"kind": "order", "line": "can you set the camera to 50mm"}
+{"kind": "opinion", "line": "would clearcoat be a good idea on the car paint"}
+{"kind": "opinion", "line": "do you think a bounce card under the chin would sell it"}
+{"kind": "order", "line": "can you switch the renderer to xpu"}
+{"kind": "opinion", "line": "i have like nine transform nodes back to back, is that bad practice or does nobody care"}
+{"kind": "opinion", "line": "do the debris bounce too much"}
+{"kind": "order", "line": "add a depth aov and a normals aov"}
+{"kind": "opinion", "line": "do those rocks look too repetitive"}
+{"kind": "order", "line": "fracture the wall into more pieces near the impact point"}
+{"kind": "order", "line": "give the metal some anisotropy, brushed look"}
+{"kind": "order", "line": "why dont you swing the sun lower, around golden hour"}
+{"kind": "order", "line": "could you pull the camera back a little so we see the whole chair?"}
+{"kind": "opinion", "line": "does the sun angle look beleivable for late afternoon"}
+{"kind": "order", "line": "could you tidy up this network"}
+{"kind": "opinion", "line": "is the cloth too stretchy"}
+{"kind": "both", "line": "is the debris too sparse? if so double the pieces"}
+{"kind": "opinion", "line": "feels like the fill is killing the contrast. or is it just me"}
+{"kind": "opinion", "line": "is the roughness on that floor too low"}
+{"kind": "opinion", "line": "would a bit of subsurface help the wax"}
+{"kind": "order", "line": "could you scatter some pebbles along the path?"}
+{"kind": "opinion", "line": "would warmer practicals read better against that blue wall?"}
+{"kind": "order", "line": "wire the noise into the second input"}
+{"kind": "opinion", "line": "would motion blur be worth the render time here"}
+{"kind": "question", "line": "what's the difference between exposure and intensity"}
+{"kind": "both", "line": "are those rocks too big? shrink them if so"}
+{"kind": "question", "line": "why does the glass render opaque?"}
+{"kind": "both", "line": "do the leaves look flat? add some translucency if they do"}
+{"kind": "order", "line": "the back light should be tighter, sort it out"}
+{"kind": "order", "line": "tone down the splash, its huge"}
+{"kind": "opinion", "line": "are we losing her silhouette on the left side?"}
+{"kind": "question", "line": "what intensity is the sun light set to right now?"}
+{"kind": "question", "line": "what node merges two usd streams"}
+{"kind": "order", "line": "would you merge the duplicate points on that mesh"}
+{"kind": "opinion", "line": "should the rust mask be patchier?"}
+{"kind": "opinion", "line": "not convinced the camera shake is helping"}
+{"kind": "opinion", "line": "would a subtle haze add depth or just mud it up"}
+{"kind": "order", "line": "tint the water slightly green"}
+{"kind": "opinion", "line": "would adding anisotropy to the pan make it nicer"}
+{"kind": "both", "line": "would a dome help here? go ahead and add one and i'll judge"}
+{"kind": "order", "line": "wrap the scatter setup in a subnet"}
+{"kind": "question", "line": "how do i soften a shadow in karma"}
+{"kind": "order", "line": "would you make a second camera for a top view"}
+{"kind": "order", "line": "enable the denoiser for the beauty only"}
+{"kind": "opinion", "line": "the bucket times seem high to me. normal?"}
+{"kind": "opinion", "line": "is the mesh too dense for a background prop"}
+{"kind": "order", "line": "pin the top row of the curtain"}
+{"kind": "order", "line": "set resolution to 1920x804"}
+{"kind": "both", "line": "motion blur looks excessive to me, is it? shorten the shutter anyway"}
+{"kind": "order", "line": "can we enable depth of field and focus on the cup"}
+{"kind": "order", "line": "could you make the smoke dissipate faster"}
+{"kind": "order", "line": "the skin needs less specular, take it down"}
+{"kind": "order", "line": "can we lose the top light entirely"}
+{"kind": "order", "line": "can you mirror the wing to the other side"}
+{"kind": "both", "line": "is that bevel too soft? tighten it up if so"}
+{"kind": "question", "line": "which hdri is loaded on the dome"}
+{"kind": "opinion", "line": "would light linking the backdrop be a sensible move"}
+{"kind": "order", "line": "could you orbit the camera a full turn around the product?"}
+{"kind": "question", "line": "how can i tell what's slowing the cook"}
+{"kind": "opinion", "line": "is there too much ambient in the alley"}
+{"kind": "order", "line": "warm the base color of the oak slightly"}
+{"kind": "order", "line": "clamp the fireflies"}
+{"kind": "both", "line": "would a catchlight help the eyes. add it, i wanna see"}
+{"kind": "both", "line": "is her face falling into darkness? if so lift the key"}
+{"kind": "opinion", "line": "is the firefly clamp too aggressive"}
+{"kind": "order", "line": "can we queue frames 1 through 24"}
+{"kind": "opinion", "line": "are the sparks living too long"}
+{"kind": "order", "line": "can u group all the fill lights under one parent"}
+{"kind": "order", "line": "can you slow the collapse down a touch?"}
+{"kind": "opinion", "line": "should this velvet really be that reflective"}
+{"kind": "both", "line": "are the fragments too smooth? add interior detail if they are"}
+{"kind": "opinion", "line": "is opacity mapping the right approach for leaves like these?"}
+{"kind": "order", "line": "can you drop the render res to half for now?"}
+{"kind": "both", "line": "would it look better with the hdri rotated? rotate it 45 and lets see"}
+{"kind": "opinion", "line": "do you think the object merges are tangling things"}
+{"kind": "opinion", "line": "are the panel gaps too wide on the hull"}
+{"kind": "order", "line": "would you cheat the key round toward the lens a bit"}
+{"kind": "order", "line": "crank the dust density"}
+{"kind": "opinion", "line": "the sticky notes are out of control arent they"}
+{"kind": "opinion", "line": "not sure the area light placement is doing her face any favors"}
+{"kind": "order", "line": "use a proxy box for the collision instead of the full mesh"}
+{"kind": "opinion", "line": "the fur guides seem sparse around the ears, thoughts"}
+{"kind": "opinion", "line": "should lights live in their own branch of the lop network, or does it matter much"}
+{"kind": "both", "line": "is the cloth sagging too much? stiffen it if you think it is"}
+{"kind": "opinion", "line": "would an orbit be more interesting than a push in"}
+{"kind": "opinion", "line": "would an hda be premature at this stage"}
+{"kind": "order", "line": "why not swap the point light for a disk light"}
+{"kind": "both", "line": "that backlight seems green to you too? fix the color"}
+{"kind": "both", "line": "the grass is too uniform right, randomize the height"}
+{"kind": "opinion", "line": "the plastic toy looks a bit ceramic. yes?"}
+{"kind": "both", "line": "is the gold dull? polish it up if it is"}
+{"kind": "opinion", "line": "my lead says it's flat. do you agree"}
+{"kind": "opinion", "line": "is python overkill where a simple expression might do?"}
+{"kind": "opinion", "line": "is the specular on his forehead distracting"}
+{"kind": "opinion", "line": "does the crowd walk look robotic"}
+{"kind": "question", "line": "why is the smoke clipping at the top of the box"}
+{"kind": "opinion", "line": "could the lips do with less gloss, what do you think"}
+{"kind": "order", "line": "set the display flag on the last node"}
+{"kind": "question", "line": "how do i add a gobo to a spot light"}
+{"kind": "opinion", "line": "would handheld feel suit this moment"}
+{"kind": "opinion", "line": "could the headlights stand to be dimmer"}
+{"kind": "both", "line": "are the sparks too few? triple them if you reckon they are"}
+{"kind": "opinion", "line": "the lead room on the runner seems off, no?"}
+{"kind": "opinion", "line": "would a gel on the back light be a fun idea or a distraction"}
+{"kind": "opinion", "line": "is max ray depth 4 going to starve the glass"}
+{"kind": "opinion", "line": "does the silhouette of the creature read clearly"}
+{"kind": "opinion", "line": "would some fingerprints in the roughness be nice or too fussy"}
+{"kind": "order", "line": "could we warm the lamp to about 3000k"}
+{"kind": "both", "line": "dont the candles look cold, make them more orange"}
+{"kind": "opinion", "line": "is our focal length making the room look tiny"}
+{"kind": "opinion", "line": "is this graph readable enough for a handover"}
+{"kind": "order", "line": "nudge the camera left so the pole stops cutting his head"}
+{"kind": "order", "line": "remesh the sculpt to something lighter"}
+{"kind": "opinion", "line": "is the aperture giving a miniature look"}
+{"kind": "question", "line": "why does the metal look black in the render"}
+{"kind": "order", "line": "rename geo1 to something that makes sense"}
+{"kind": "both", "line": "could be the dust is too thick, what's your read? reduce the density regardless"}
+{"kind": "opinion", "line": "any chance the moonlight is reading as daylight"}
+{"kind": "opinion", "line": "would some lens bloom be cheesy"}
+{"kind": "order", "line": "stick a red gel on the backlight"}
+{"kind": "order", "line": "why dont you raise the sun so the shadows get shorter"}
+{"kind": "order", "line": "can we have a switch between the low and high res branches"}
+{"kind": "both", "line": "seems like the neon is overpowering, would you say? dim it"}
+{"kind": "order", "line": "spin the hdri till the hotspot is behind the building"}
+{"kind": "opinion", "line": "would thin film on the bubble be laying it on thick"}
+{"kind": "question", "line": "whats making the noise in the back corner"}
+{"kind": "opinion", "line": "should i expect flicker with those settings"}
+{"kind": "order", "line": "add volumetric fog so the headlights show beams"}
+{"kind": "opinion", "line": "is the explosion too symmetrical"}
+{"kind": "order", "line": "instance the lamp posts down both sidewalks"}
+{"kind": "opinion", "line": "is 0.3 ior offset on the ice nonsense"}
+{"kind": "opinion", "line": "the flag flaps like its paper. is that how you see it"}
+{"kind": "question", "line": "how would one mask roughness by curvature"}
+{"kind": "order", "line": "put brass on the door handles"}
+{"kind": "both", "line": "this graph is a mess isnt it? please sort it out"}
+{"kind": "order", "line": "reset the sim and recook from the start frame"}
+{"kind": "order", "line": "would you layer some smudges into the mirror roughness?"}
+{"kind": "order", "line": "could you cap diffuse bounces at 2"}
+{"kind": "both", "line": "the water ought to be murkier, agree? then do it"}
+{"kind": "order", "line": "push the near clip out a bit"}
+{"kind": "opinion", "line": "would volumetric shafts be tacky here"}
+{"kind": "order", "line": "can you pop a cool rim on the bike?"}
+{"kind": "order", "line": "could you knock the metalness to zero on the table"}
+{"kind": "opinion", "line": "are 4k textures silly for a prop this size"}
+{"kind": "opinion", "line": "do you think viscosity is set too high for soup"}
+{"kind": "order", "line": "would you stiffen the rope a bit"}
+{"kind": "order", "line": "connect the opacity map to the leaf shader"}
+{"kind": "order", "line": "gloss on the lips is too strong, pull it back"}
+{"kind": "opinion", "line": "are we too close to the near clip for comfort"}
+{"kind": "both", "line": "is render time gonna be silly at this res? if so halve it"}
+{"kind": "opinion", "line": "are the candles carrying the scene or do they look weak?"}
+{"kind": "order", "line": "could you make the sparks die quicker"}
+{"kind": "order", "line": "give the snow a touch of sparkle"}
+{"kind": "both", "line": "should this be glossier? yeah go on and drop the roughness"}
+{"kind": "order", "line": "bring the exposure down across all the practicals"}
+{"kind": "order", "line": "glue the chunks together until frame 20"}
+{"kind": "opinion", "line": "is the grade leaning too teal"}
+{"kind": "order", "line": "save the renders as exr with a shot prefix"}
+{"kind": "opinion", "line": "the bark tiles noticeably, or am i just staring too long"}
+{"kind": "order", "line": "would you delete the hidden faces inside the hull"}
+{"kind": "opinion", "line": "is the color temp split between key and fill going too far"}
+{"kind": "opinion", "line": "do the pebbles clip into the ground more than is acceptable"}
+{"kind": "question", "line": "is there a way to see which material is assigned to a prim?"}
+{"kind": "order", "line": "move the camera and lights into their own subnet"}
+{"kind": "order", "line": "can we open the aperture to f1.8"}
+{"kind": "order", "line": "can we get more variation in the rock sizes"}
+{"kind": "both", "line": "i think the fog is heavy, thoughts? thin it out either way"}
+{"kind": "opinion", "line": "would curves be a better fit than polys for the cables"}
+{"kind": "order", "line": "mind lowering the sss scale on the ears"}
+{"kind": "order", "line": "can you make that plastic a matte teal"}
+{"kind": "opinion", "line": "is rendering the volumes separately overcomplicating things"}
+{"kind": "opinion", "line": "you think the softbox is sized right for a bottle that small"}
+{"kind": "question", "line": "how can i lower the fill without touching the others"}
+{"kind": "question", "line": "which lights are currently muted?"}
+{"kind": "both", "line": "do you reckon the framing is tight? zoom out a bit if you do"}
+{"kind": "question", "line": "what does the clearcoat slider actually control"}
+{"kind": "opinion", "line": "is it risky having the cache paths hardcoded like that"}
+{"kind": "opinion", "line": "is rbd the right tool or would vellum handle this better in your view"}
+{"kind": "opinion", "line": "would cryptomatte be handy for comp or just bloat"}
+{"kind": "order", "line": "can we see it with only the hdri for a moment?"}
+{"kind": "order", "line": "any chance of a little more bounce off the floor"}
+{"kind": "opinion", "line": "would whitewater be overdoing it for a pond"}
+{"kind": "opinion", "line": "should the collapse start slower? i'm asking because the client of this shot is the story and right now you can't follow which wall goes first"}
+{"kind": "opinion", "line": "the paint chips look stamped on. they're all the same size and they sit nowhere near the edges where wear would happen"}
+{"kind": "opinion", "line": "overall does the mood land or is it kinda bland"}
+{"kind": "order", "line": "thicken the cables, theyre invisible"}
+{"kind": "order", "line": "could you pls copy the key and mirror it on the other side"}
+{"kind": "order", "line": "can you unlink the backdrop from the rim"}
+{"kind": "opinion", "line": "would wind make the grass sim less dead"}
+{"kind": "opinion", "line": "this frame took 40 min. does that sound right for what's in it?"}
+{"kind": "order", "line": "can we get small droplets on top of the main splash"}
+{"kind": "opinion", "line": "dose the hero stand out enough from the crowd"}
+{"kind": "order", "line": "can you replace that chain of merges with a single one?"}
+{"kind": "order", "line": "aim the area light at her face"}
+{"kind": "order", "line": "parent the camera to the car"}
+{"kind": "order", "line": "will you level the horizon on cam 2"}
+{"kind": "order", "line": "can we have thinner looking glass on the lantern"}
+{"kind": "order", "line": "the fill has to go up, shes disappearing"}
+{"kind": "opinion", "line": "do you find the water too clear for a harbor"}
+{"kind": "order", "line": "why dont you raise the glass ray depth to 12"}
+{"kind": "opinion", "line": "would adaptive sampling buy us anything on this"}
+{"kind": "order", "line": "lower the viscosity, its like pudding"}
+{"kind": "opinion", "line": "wondering about an hdri with an overcast sky instead, the current one has such a punchy sun that it argues with our own key"}
+{"kind": "question", "line": "whats the poly count on the hero mesh"}
+{"kind": "both", "line": "might a longer lens compress this better? try 100mm and show me"}
+{"kind": "order", "line": "could you soften the softbox edges"}
+{"kind": "order", "line": "mind booleaning a doorway into that wall"}
+{"kind": "opinion", "line": "does the horizon sit awkwardly in the middle"}
+{"kind": "question", "line": "why wont my texture show up"}
+{"kind": "opinion", "line": "would you say the gold reads as brass"}
+{"kind": "order", "line": "set ior to 1.33 on the pool"}
+{"kind": "order", "line": "why don't you break up the bark tiling with a second noise"}
+{"kind": "opinion", "line": "i suspect the albedo on the snow is blown. is it"}
+{"kind": "opinion", "line": "is that many boolean ops asking for trouble"}
+{"kind": "order", "line": "use adaptive sampling with a tighter threshold"}
+{"kind": "question", "line": "what does substeps do in a solver"}
+{"kind": "opinion", "line": "the hard shadow under the table bugs me a bit, does it bug you"}
+{"kind": "opinion", "line": "are the scratches too regular"}
+{"kind": "order", "line": "i want a negative fill card just off frame right"}
+{"kind": "question", "line": "how do i lock a camera"}
+{"kind": "order", "line": "add cryptomatte for materials"}
+{"kind": "opinion", "line": "is the metallic value on that wood table wrong"}
+{"kind": "opinion", "line": "would a remesh before sculpting be wise"}
+{"kind": "order", "line": "why not add some drag so the feathers arent so zippy"}
+{"kind": "opinion", "line": "does the top light make the room feel like an office"}
+{"kind": "opinion", "line": "is the city block too gridlike. it reads like a spreadsheet from above"}
+{"kind": "order", "line": "will you turn the candles up, they're barely there"}
+{"kind": "opinion", "line": "do you think a 2.39 crop helps this composition"}
+{"kind": "order", "line": "drop in a soft overhead for the tabletop"}
+{"kind": "order", "line": "dirty up the edges of the helmet"}
+{"kind": "opinion", "line": "i'm torn about the low angle. does it make the robot feel heroic or just distorted"}
+{"kind": "order", "line": "turn that wrangle into a reusable tool with a height slider"}
+{"kind": "question", "line": "what resolution are we rendering at"}
+{"kind": "opinion", "line": "too much spill from the neon?"}
+{"kind": "order", "line": "snap the crates to the ground so none of them float"}
+{"kind": "opinion", "line": "does the collision geo need to be that detailed"}
+{"kind": "order", "line": "could you organize these into network boxes"}
+{"kind": "question", "line": "where did the cache files get written?"}
+{"kind": "order", "line": "can you switch to an 85mm lens"}
+{"kind": "question", "line": "where is the setting for ray depth"}
+{"kind": "opinion", "line": "would network boxes help or just add clutter"}
+{"kind": "order", "line": "ease in and out on that crane move"}
+{"kind": "order", "line": "remove the second sun"}
+{"kind": "opinion", "line": "would a negative fill on camera right be worthwhile"}
+{"kind": "order", "line": "feather the spot so the edge isnt so crisp"}
+{"kind": "opinion", "line": "should the crane move end on a wider frame or is this enough?"}
+{"kind": "order", "line": "mind dialing back the headlights by 30 percent?"}
+{"kind": "question", "line": "why are my normals showing up flipped"}
+{"kind": "order", "line": "could you smooth out that lumpy terrain?"}
+{"kind": "question", "line": "how do you animate focus over time"}
+{"kind": "opinion", "line": "is it silly to sim the rope when i could just animate it"}
+{"kind": "order", "line": "would you frame up tight on the hands"}
+{"kind": "opinion", "line": "thoughts on the key angle?"}
+{"kind": "opinion", "line": "is the hdri doing too much of the work here"}
+{"kind": "opinion", "line": "would a softbox style area light flatter this more than the spot?"}
+{"kind": "opinion", "line": "feels flat to me, you?"}
+{"kind": "opinion", "line": "do u think the fill is killing the shadows"}
+{"kind": "opinion", "line": "wondering whether a kicker on the left side would separate her from the bg. or maybe it just gets busy"}
+{"kind": "opinion", "line": "how does the warm cool split read to you?"}
+{"kind": "opinion", "line": "I am not sure the practical lamps are believable. What is your feeling about this"}
+{"kind": "opinion", "line": "is three lights overkill for a product turntable?"}
+{"kind": "opinion", "line": "the shadow edge looks kinda crunchy no"}
+{"kind": "opinion", "line": "would light linking be a sensible way to handle the eyes or is it a hack"}
+{"kind": "opinion", "line": "sun elevation seems low for midday, agree?"}
+{"kind": "opinion", "line": "curious if you'd keep the volume light or ditch it"}
+{"kind": "opinion", "line": "honestly the dome rotation might be better the other way around, the reflections on the windshield are sort of sliding off and i keep losing the shape of the hood"}
+{"kind": "opinion", "line": "is that roughness value believable for brushed aluminium?"}
+{"kind": "opinion", "line": "the skin reads waxy to me. does it to you?"}
+{"kind": "opinion", "line": "woud more clearcoat sell the car paint better"}
+{"kind": "opinion", "line": "metalness at 0.5 on the pipes, smart or weird"}
+{"kind": "opinion", "line": "i cant tell if the displacement is too strong"}
+{"kind": "opinion", "line": "should the glass have a slight tint or stay clear, what would you pick?"}
+{"kind": "opinion", "line": "is the subsurface scale reasonable for a candle that size"}
+{"kind": "opinion", "line": "my gut says the fabric needs sheen. thoughts"}
+{"kind": "opinion", "line": "the normal map on the brick, overdone?"}
+{"kind": "opinion", "line": "Is it a good idea to share one shader for all the rocks?"}
+{"kind": "opinion", "line": "do you like the emissive on the screens or is it shouting"}
+{"kind": "opinion", "line": "would anisotropy even be noticeable at this distance?"}
+{"kind": "opinion", "line": "the rust mask looks very uniform, or am i imagining it"}
+{"kind": "opinion", "line": "is 35mm the right call for this interior"}
+{"kind": "opinion", "line": "camera feels a bit high... maybe. what's your read"}
+{"kind": "opinion", "line": "could a shallower depth of field help guide the eye, not asking you to do it yet"}
+{"kind": "opinion", "line": "would you frame it with more headroom?"}
+{"kind": "opinion", "line": "I wonder if the slow push in would be nicer than the orbit"}
+{"kind": "opinion", "line": "is the horizon sitting awkwardly in the middle?"}
+{"kind": "opinion", "line": "that motion blur length, natural or smeary"}
+{"kind": "opinion", "line": "how do you feel about dutch angle for the villain reveal. part of me likes it, part of me thinks its cheesy"}
+{"kind": "opinion", "line": "are 512 samples excessive for a previz?"}
+{"kind": "opinion", "line": "is it worth switching to xpu for this one"}
+{"kind": "opinion", "line": "would denoising hurt the fine hair detail too much in your view?"}
+{"kind": "opinion", "line": "do we even need deep output here"}
+{"kind": "opinion", "line": "is half res good enough for the client review you reckon"}
+{"kind": "opinion", "line": "not sure diffuse bounces at 4 makes sense for such a dark cave"}
+{"kind": "opinion", "line": "should volume step rate be higher for this fog, in your opinion"}
+{"kind": "opinion", "line": "is splitting the fx into its own render layer a sensible plan?"}
+{"kind": "opinion", "line": "the poly count on the background crates seems silly, would proxies be a good move"}
+{"kind": "opinion", "line": "is subdivision level 3 necessary on that prop?"}
+{"kind": "opinion", "line": "does the terrain silhouette look too smooth to you"}
+{"kind": "opinion", "line": "would instancing beat copying for the forest?"}
+{"kind": "opinion", "line": "those bevels, too wide?"}
+{"kind": "opinion", "line": "I think maybe the scatter has too regular spacing. Do you have same impression"}
+{"kind": "opinion", "line": "would a lod setup pay off for a shot this short"}
+{"kind": "opinion", "line": "is boolean the cleanest way to cut the windows or is there something better suited?"}
+{"kind": "opinion", "line": "the pyro looks a little slow to me"}
+{"kind": "opinion", "line": "is the voxel size fine or am i wasting cache space"}
+{"kind": "opinion", "line": "would vellum be the right choice for that banner or is it overthinking?"}
+{"kind": "opinion", "line": "do the debris pieces feel too floaty"}
+{"kind": "opinion", "line": "is substeps 10 too many for this rbd"}
+{"kind": "opinion", "line": "the splash reads small scale somehow. what do you think is giving that away?"}
+{"kind": "opinion", "line": "would adding some turbulence make the smoke more interesting or just noisy"}
+{"kind": "opinion", "line": "is flip even the best approach for a teacup pour?"}
+{"kind": "opinion", "line": "are the sparks too evenly timed"}
+{"kind": "opinion", "line": "my sop chain is getting long. would a subnet make it easier to follow?"}
+{"kind": "opinion", "line": "is it bad practice to have the merge this far down"}
+{"kind": "opinion", "line": "should i be worried about all these object merges?"}
+{"kind": "opinion", "line": "would you organise the lops differently"}
+{"kind": "opinion", "line": "is that python sop a good idea or will it bite us later"}
+{"kind": "opinion", "line": "does naming every null really matter on a one day job?"}
+{"kind": "opinion", "line": "the file cache placement looks odd to me, is it"}
+{"kind": "opinion", "line": "two material libraries in one stage, reasonable or messy"}
+{"kind": "opinion", "line": "would a switch node be nicer than bypassing things by hand?"}
+{"kind": "opinion", "line": "I'm torn on the fill color. teal is trendy but maybe tired"}
+{"kind": "opinion", "line": "supervisor hat on: is the hero readable enough against that wall"}
+{"kind": "opinion", "line": "anyone home? does this lighting feel moody or just underexposed"}
+{"kind": "opinion", "line": "kinda like the bloom. kinda hate it. where do you land"}
+{"kind": "opinion", "line": "could the backdrop stand to be a shade darker?"}
+{"kind": "opinion", "line": "would it be silly to use a gobo for window shadows"}
+{"kind": "opinion", "line": "is the eye highlight placement convincing?"}
+{"kind": "opinion", "line": "not asking for changes, just: does the exposure look safe for comp"}
+{"kind": "opinion", "line": "just curious what you make of the color temperature on the hallway lamps"}
+{"kind": "opinion", "line": "two shadows under the mug from two lights. bother you or not?"}
+{"kind": "opinion", "line": "for a night exterior, is moonlight this blue still tasteful or has it gone cartoon"}
+{"kind": "order", "line": "kill the fill"}
+{"kind": "order", "line": "boost the key by half a stop"}
+{"kind": "order", "line": "could you warm up the sun a touch?"}
+{"kind": "order", "line": "can u soften the shadows pls"}
+{"kind": "order", "line": "would you mind adding a kicker behind the statue?"}
+{"kind": "order", "line": "rim is too weak. double it"}
+{"kind": "order", "line": "can we lose the dome texture and go flat grey?"}
+{"kind": "order", "line": "why not swing the key to camera left?"}
+{"kind": "order", "line": "i need the backlight cooler, thanks"}
+{"kind": "order", "line": "is it possible to link the eye light to the eyes only?"}
+{"kind": "order", "line": "please reduce intensity of the window light, it burns the curtain"}
+{"kind": "order", "line": "any chance you could put a gobo on that spot?"}
+{"kind": "order", "line": "drop exposure on every light by one"}
+{"kind": "order", "line": "would u be able to make a three point setup for the bust?"}
+{"kind": "order", "line": "the neon should glow harder, sort it"}
+{"kind": "order", "line": "could I get a volume light shaft coming through the door?"}
+{"kind": "order", "line": "make the floor less glossy"}
+{"kind": "order", "line": "can you give the helmet a brushed metal shader?"}
+{"kind": "order", "line": "dial the sss way back on the ears, they look like gummy candy"}
+{"kind": "order", "line": "how about you assign the rust material to the barrels?"}
+{"kind": "order", "line": "glass ior 1.52, set it"}
+{"kind": "order", "line": "could the car paint go deep red instead?"}
+{"kind": "order", "line": "mind turning off displacement while we block this out?"}
+{"kind": "order", "line": "tiles need more variation, add some random tint per tile please"}
+{"kind": "order", "line": "will you plug the normal map into the leather shader?"}
+{"kind": "order", "line": "emissive on the monitor, up. its getting lost"}
+{"kind": "order", "line": "can you create a simple clay override for the whole scene?"}
+{"kind": "order", "line": "i want the water a bit murkier"}
+{"kind": "order", "line": "shall we get that plastic less shiny now, yes please do it"}
+{"kind": "order", "line": "switch the lens to 85"}
+{"kind": "order", "line": "can you pull the camera back until the whole chair fits?"}
+{"kind": "order", "line": "would you add a second cam for a top view?"}
+{"kind": "order", "line": "tilt down a few degrees, the sky is eating the frame"}
+{"kind": "order", "line": "could you turn on dof and focus on the front wheel?"}
+{"kind": "order", "line": "animate a slow dolly in over 120 frames"}
+{"kind": "order", "line": "why don't we lock the camera transforms so nobody bumps them?"}
+{"kind": "order", "line": "i'd like a turntable for this asset please"}
+{"kind": "order", "line": "can the horizon be leveled?"}
+{"kind": "order", "line": "bump pixel samples to 256"}
+{"kind": "order", "line": "could you set the resolution to 2k widescreen?"}
+{"kind": "order", "line": "enable denoiser for the preview renders"}
+{"kind": "order", "line": "would you please add an aov for direct diffuse?"}
+{"kind": "order", "line": "motion blur off for now"}
+{"kind": "order", "line": "can you point the output to a versioned folder?"}
+{"kind": "order", "line": "lower the volume bounces so it renders quicker, ok?"}
+{"kind": "order", "line": "is there a way you could render just frame 40 right now?"}
+{"kind": "order", "line": "subdivide the dome mesh once more"}
+{"kind": "order", "line": "can you scatter some pebbles around the base?"}
+{"kind": "order", "line": "could you remesh the blob so it's even?"}
+{"kind": "order", "line": "delete the stray points floating under the floor"}
+{"kind": "order", "line": "mind adding a small bevel to the table edges?"}
+{"kind": "order", "line": "the columns should be taller, please stretch them"}
+{"kind": "order", "line": "replace the box stand-ins with the real crates, yeah?"}
+{"kind": "order", "line": "can you uv unwrap the vase?"}
+{"kind": "order", "line": "reduce the grass count to half"}
+{"kind": "order", "line": "will you mirror the left wing over to the right?"}
+{"kind": "order", "line": "more noise on the cliff face. needs breakup"}
+{"kind": "order", "line": "increase substeps to 4 on the cloth"}
+{"kind": "order", "line": "can you make the smoke rise faster?"}
+{"kind": "order", "line": "could you cache the pyro to disk before we continue?"}
+{"kind": "order", "line": "set up a ground plane collider for the fracture"}
+{"kind": "order", "line": "would you turn down the viscosity, its moving like honey"}
+{"kind": "order", "line": "pin the top corners of the flag"}
+{"kind": "order", "line": "any way you can add wind from the right?"}
+{"kind": "order", "line": "can we get smaller embers and lots more of them?"}
+{"kind": "order", "line": "freeze the debris after frame 90"}
+{"kind": "order", "line": "could you shatter the pillar into bigger chunks?"}
+{"kind": "order", "line": "tidy the network"}
+{"kind": "order", "line": "can you put a null at the end called OUT_geo?"}
+{"kind": "order", "line": "would you colour code the light nodes?"}
+{"kind": "order", "line": "merge those three branches into one"}
+{"kind": "order", "line": "could you wrap the scatter section in a subnet?"}
+{"kind": "order", "line": "rename the lights so i can tell them apart please"}
+{"kind": "order", "line": "bypass the mountain node for a sec"}
+{"kind": "order", "line": "can we add a sticky note explaining the sim setup?"}
+{"kind": "order", "line": "from the review: hero needs to pop more, please lift the light on the face"}
+{"kind": "order", "line": "note for today, the background is competing so knock it down a stop"}
+{"kind": "order", "line": "pls can you makes the shadow of the bottle more long"}
+{"kind": "order", "line": "ok so the client wants it brighter overall, could you take care of that before lunch?"}
+{"kind": "order", "line": "hook the deformed mesh into the render branch for me"}
+{"kind": "question", "line": "why is there noise in the corners"}
+{"kind": "question", "line": "how do i link a light to just one object?"}
+{"kind": "question", "line": "what does the specular ior level control"}
+{"kind": "question", "line": "where do i turn on motion blur in karma"}
+{"kind": "question", "line": "why are my shadows missing on the ground plane?"}
+{"kind": "question", "line": "what's the difference between a sop import and a scene import"}
+{"kind": "question", "line": "how come the material shows up grey in the viewport"}
+{"kind": "question", "line": "which node do i use to scatter on a volume?"}
+{"kind": "question", "line": "is there a hotkey for framing the selected node"}
+{"kind": "question", "line": "why does my cloth pass through the collider?"}
+{"kind": "question", "line": "how would one go about making a light flicker"}
+{"kind": "question", "line": "what samples setting affects the subsurface noise?"}
+{"kind": "question", "line": "can you explain why the render is so slow"}
+{"kind": "question", "line": "How I can see which lights are affecting this object?"}
+{"kind": "question", "line": "what exposure is the dome at right now"}
+{"kind": "question", "line": "why is the camera view black after i added the lop?"}
+{"kind": "question", "line": "how do you make a roughness map drive the shader"}
+{"kind": "question", "line": "whats a good way to debug a cook error"}
+{"kind": "question", "line": "does xpu support light linking?"}
+{"kind": "question", "line": "what frame range is the sim cached for"}
+{"kind": "both", "line": "do you reckon the key is too harsh? soften it if you do"}
+{"kind": "both", "line": "rim feels weak to me, agree? if so push it up"}
+{"kind": "both", "line": "would cooler shadows look better? try it"}
+{"kind": "both", "line": "is the dome washing things out. if it is, dim it"}
+{"kind": "both", "line": "i suspect the fill is pointless, what do you think, and mute it while you're at it"}
+{"kind": "both", "line": "the sun angle looks wrong right? go ahead and fix it"}
+{"kind": "both", "line": "too much bounce on the ceiling or is it just me, either way pull it down a bit"}
+{"kind": "both", "line": "how's the backlight reading to you? bump it half a stop anyway"}
+{"kind": "both", "line": "should we have an eye light here? i say yes, so add one"}
+{"kind": "both", "line": "is that spot cone too tight? widen it please"}
+{"kind": "both", "line": "thoughts on a warmer practical, and can you actually set it to tungsten"}
+{"kind": "both", "line": "the neon reads dull imo, you think so? crank it"}
+{"kind": "both", "line": "is the chrome too mirror like, if yes rough it up"}
+{"kind": "both", "line": "skin looks plasticky doesnt it. tone down the spec"}
+{"kind": "both", "line": "would a darker wood suit the desk? swap it in so i can see"}
+{"kind": "both", "line": "are those bricks too saturated? desaturate them if they are"}
+{"kind": "both", "line": "I think the glass is too green, is it? Please make it more neutral"}
+{"kind": "both", "line": "could the gold be less yellow, what's your view, and change it if you agree"}
+{"kind": "both", "line": "fabric needs more weave, no? increase the normal strength then"}
+{"kind": "both", "line": "does the floor want some wear and tear? if you think so paint in a roughness breakup"}
+{"kind": "both", "line": "is 50mm too tight here? if so go to 35"}
+{"kind": "both", "line": "framing feels cramped, you agree? back the camera off"}
+{"kind": "both", "line": "would a lower angle make the robot more imposing, do it if you think it would"}
+{"kind": "both", "line": "is the focus plane off. shift it onto the near eye"}
+{"kind": "both", "line": "do we need dof at all? your call, and apply whichever you pick"}
+{"kind": "both", "line": "i feel the orbit is too fast what about you? slow it to half"}
+{"kind": "both", "line": "should the camera sit lower, probably yeah, drop it 20 cm"}
+{"kind": "both", "line": "is 1024 samples overkill? cut it to something sane"}
+{"kind": "both", "line": "would denoise smear the freckles? run a test frame with it on and lets see"}
+{"kind": "both", "line": "are we rendering bigger than we need, if so halve the res"}
+{"kind": "both", "line": "is the firefly clamping too aggressive, loosen it if you think so"}
+{"kind": "both", "line": "do you think we should split out a shadow matte? set one up"}
+{"kind": "both", "line": "the terrain looks too soft to me, you? sharpen the ridges"}
+{"kind": "both", "line": "is the scatter too dense near the path, thin it there if so"}
+{"kind": "both", "line": "does that doorway seem undersized? scale it up"}
+{"kind": "both", "line": "would rounder edges help the toy feel friendlier? go bevel them"}
+{"kind": "both", "line": "are the leaves all facing the same way, looks like it. randomize their rotation"}
+{"kind": "both", "line": "is the mesh heavier than it needs to be? polyreduce it if yes"}
+{"kind": "both", "line": "smoke is too thin, would you say so? thicken it"}
+{"kind": "both", "line": "is the explosion too slow or fine? if slow, speed up the timing"}
+{"kind": "both", "line": "do the chunks look too uniform to you. vary the fracture if they do"}
+{"kind": "both", "line": "the splash lacks fine spray, right? add a whitewater pass then"}
+{"kind": "both", "line": "would more drag calm those particles down, worth a shot, apply it"}
+{"kind": "both", "line": "is the cape too stiff? loosen the bend if you agree"}
+{"kind": "both", "line": "are the raindrops too big in your eyes, shrink em"}
+{"kind": "both", "line": "is this network getting messy? if you think so lay it out properly"}
+{"kind": "both", "line": "should these two wrangles be one node, i think so, combine them"}
+{"kind": "both", "line": "would a switch be handy here? wire one in if it would"}
+{"kind": "both", "line": "is the naming confusing or is it me, whichever, rename the nulls to something clear"}
+{"kind": "both", "line": "is the dead branch safe to remove? if it is then delete it"}
+{"kind": "both", "line": "what do you make of the exposure, too low? raise it"}
+{"kind": "both", "line": "could the fog be doing more for depth, i reckon it could so up the density"}
+{"kind": "both", "line": "too orange? fix"}
+{"kind": "both", "line": "softer key would be nicer right?? do it pls"}
+{"kind": "both", "line": "you think the reflections are distracting... turn down the dome spec contribution if you do"}
+{"kind": "both", "line": "looks underlit to my eye, yours too? brighten the whole thing slightly"}
+{"kind": "both", "line": "My opinion is the blue is too strong, do you agree? if you agree, please reduce it"}
+{"kind": "both", "line": "supervisor note: is the subject separating from the bg enough? if not add a hair light"}
+{"kind": "both", "line": "would it be better with the lamp switched off, flip it off and we'll compare"}
+{"kind": "both", "line": "hmm is the vignette too heavy, honestly i cant decide, lighten it a notch and tell me what you think"}
+{"kind": "opinion", "line": "do you reckon the backlight is fighting with the practicals"}
+{"kind": "opinion", "line": "is the exposure on that area light sensible for an interior this size"}
+{"kind": "opinion", "line": "I keep going back and forth on the sun angle. low and long shadows feels nice but maybe its hiding her face too much, what do you think"}
+{"kind": "opinion", "line": "thoughts on the color contrast between the window light and the lamps?"}
+{"kind": "opinion", "line": "would gobos on the spot be overkill"}
+{"kind": "opinion", "line": "wondering if the hdri is doing too much of the work here"}
+{"kind": "opinion", "line": "the shadows look kinda crunchy to me. is that just me?"}
+{"kind": "opinion", "line": "Three lights on one face. Does that seem like a lot to you?"}
+{"kind": "opinion", "line": "in your opinion, is the eye catchlight reading well"}
+{"kind": "opinion", "line": "would it be a mistake to kill the bounce card entirely"}
+{"kind": "opinion", "line": "im not sure the volume light linking is a smart idea, seems like it could bite us later"}
+{"kind": "opinion", "line": "how does the key to fill ratio feel to you for a comedy"}
+{"kind": "opinion", "line": "curious whether youd go with portal lights for this room"}
+{"kind": "opinion", "line": "the brass looks a bit plasticky doesnt it"}
+{"kind": "opinion", "line": "could transmission be what's making the glass read so milky, or am i imagining things"}
+{"kind": "opinion", "line": "does the skin sss feel waxy to you?"}
+{"kind": "opinion", "line": "I was considering a clearcoat on the car paint, would that be worthwhile"}
+{"kind": "opinion", "line": "you think the wood grain is tiled too obviously"}
+{"kind": "opinion", "line": "is a layered shader really justified for a background prop that nobody will ever get close to"}
+{"kind": "opinion", "line": "the displacement on those bricks, too much or about right"}
+{"kind": "opinion", "line": "my feeling is the fabric needs sheen, but im not certain. your take?"}
+{"kind": "opinion", "line": "would triplanar be good enough here or is that lazy"}
+{"kind": "opinion", "line": "is that metallic value even physically plausible"}
+{"kind": "opinion", "line": "the emissive on the screens, do you find it distracting"}
+{"kind": "opinion", "line": "Is 35mm the right choice for this? It is feeling a little wide for me, but I am not the expert."}
+{"kind": "opinion", "line": "wud a longer lens make the hero look more heroic you think"}
+{"kind": "opinion", "line": "camera height seems low. does it read as intentional or as an accident"}
+{"kind": "opinion", "line": "should we even have depth of field on this shot"}
+{"kind": "opinion", "line": "im debating a slight dutch angle, is that cheesy"}
+{"kind": "opinion", "line": "does the framing leave enough headroom in your view"}
+{"kind": "opinion", "line": "how would you rate the motion blur, natural or smeary"}
+{"kind": "opinion", "line": "would a second camera for the closeup be worth setting up"}
+{"kind": "opinion", "line": "are 9 diffuse bounces wasteful for an exterior"}
+{"kind": "opinion", "line": "Would it be reasonable to switch to XPU for lookdev, or would we lose too much?"}
+{"kind": "opinion", "line": "is denoising going to eat the fine hair detail, what's your feeling"}
+{"kind": "opinion", "line": "do you think pixel samples of 512 is silly"}
+{"kind": "opinion", "line": "not sure light tree sampling buys us anything in this one"}
+{"kind": "opinion", "line": "i suspect the firefly clamp is set so low its dulling the highlights, agree?"}
+{"kind": "opinion", "line": "honestly would half res be fine for the review tomorrow"}
+{"kind": "opinion", "line": "is it worth splitting the fx into their own render pass"}
+{"kind": "opinion", "line": "ACEScg with this view transform, does the look feel washed out to you"}
+{"kind": "opinion", "line": "the topology around the knee looks dodgy to me, am i being picky"}
+{"kind": "opinion", "line": "is subdividing at render time a better idea than baking it into the mesh"}
+{"kind": "opinion", "line": "would packed prims be the smarter way to handle all those rocks"}
+{"kind": "opinion", "line": "do the scatter clumps look too regular?"}
+{"kind": "opinion", "line": "im wondering whether the bevels are even visible from this distance"}
+{"kind": "opinion", "line": "that poly count for a teacup, reasonable?"}
+{"kind": "opinion", "line": "should the hero building really stay as one merged blob, seems awkward for set dressing later"}
+{"kind": "opinion", "line": "does the proxy look close enough to the render geo to block with"}
+{"kind": "opinion", "line": "would vdb booleans be a bad approach for the cracked statue"}
+{"kind": "opinion", "line": "the smoke feels too fast for something that big, do you agree"}
+{"kind": "opinion", "line": "is the vellum stiffness making the cape behave like cardboard"}
+{"kind": "opinion", "line": "I have a hunch the pyro needs more disturbance. or maybe less dissipation. which sounds right to you"}
+{"kind": "opinion", "line": "would more substeps actually fix the jitter or just cost us a night"}
+{"kind": "opinion", "line": "are the debris pieces too uniform in size"}
+{"kind": "opinion", "line": "does flip feel like overkill for a puddle splash"}
+{"kind": "opinion", "line": "the particle trails, pretty or just noisy"}
+{"kind": "opinion", "line": "im tempted to lower the voxel size to get more detail but the cache is already huge, would that be a good trade"}
+{"kind": "opinion", "line": "do you think the rbd settles too cleanly, like its been choreographed"}
+{"kind": "opinion", "line": "should this sim even be live in the scene file or is caching it the sensible thing"}
+{"kind": "opinion", "line": "is our sop network getting too tangled to hand off"}
+{"kind": "opinion", "line": "would an hda make sense for the fence setup or is it premature"}
+{"kind": "opinion", "line": "this wrangle doing five jobs at once, is that bad practice"}
+{"kind": "opinion", "line": "is a switch node the cleanest way to manage variants, in your view"}
+{"kind": "opinion", "line": "does the lop chain order look weird to you"}
+{"kind": "opinion", "line": "im thinking of using sublayers instead of references for the set, good call or not"}
+{"kind": "opinion", "line": "would TOPs be worth the hassle for six wedges"}
+{"kind": "opinion", "line": "are the null naming conventions here helpful or just clutter"}
+{"kind": "opinion", "line": "dictating here. question for you. do you think the layout reads left to right the way the boards intend"}
+{"kind": "opinion", "line": "I'd love to hear your view on whether the foreground tree is crowding the composition."}
+{"kind": "opinion", "line": "is the spacing between the crates too tidy to feel lived in"}
+{"kind": "opinion", "line": "could the chair placement be throwing off the eyeline, what do you reckon"}
+{"kind": "opinion", "line": "sorry to bother you, but would you consider the overall mood too cold for a family kitchen"}
+{"kind": "opinion", "line": "it's 3am and everything looks green to me. does it look green to you or have i lost it"}
+{"kind": "opinion", "line": "for me the ground material is look very flat, you also think this?"}
+{"kind": "opinion", "line": "would the dust motes add anything or are they a gimmick"}
+{"kind": "opinion", "line": "hmm the horizon sits dead center. problem?"}
+{"kind": "opinion", "line": "is instancing the grass with that many variants going to hurt more than it helps"}
+{"kind": "opinion", "line": "the rain streaks feel a touch heavy imo, your thoughts"}
+{"kind": "opinion", "line": "part of me wants to remap the ramp on the fire so its less orange, is that a good instinct"}
+{"kind": "order", "line": "could you dial the backlight back a touch please"}
+{"kind": "order", "line": "boost the sun intensity by one stop"}
+{"kind": "order", "line": "can you warm up that window light"}
+{"kind": "order", "line": "put a gobo on the spot so we get some leaf shadows"}
+{"kind": "order", "line": "would you mind softening the shadow edges on the area light? they're reading very sharp."}
+{"kind": "order", "line": "kill the bounce card"}
+{"kind": "order", "line": "any chance you can swap the hdri for an overcast one"}
+{"kind": "order", "line": "lose the third light, its just muddying her face"}
+{"kind": "order", "line": "can we have a catchlight in the eyes"}
+{"kind": "order", "line": "give me portals on both windows"}
+{"kind": "order", "line": "is it possible to link that rim only to the character"}
+{"kind": "order", "line": "tint the practicals toward tungsten"}
+{"kind": "order", "line": "will you please rotate the dome about 40 degrees so the hotspot is behind camera"}
+{"kind": "order", "line": "i need the key raised higher, shadows under the nose are ugly"}
+{"kind": "order", "line": "how about you knock the key to fill down to 4 to 1"}
+{"kind": "order", "line": "can u make brass less plastic"}
+{"kind": "order", "line": "add some sheen to the sofa fabric, thank you so much"}
+{"kind": "order", "line": "could we try a clearcoat on the car paint"}
+{"kind": "order", "line": "Would you be so kind as to reduce the displacement on the brick wall by half?"}
+{"kind": "order", "line": "break up the tiling on the floorboards"}
+{"kind": "order", "line": "mind turning down the emissive on those monitors"}
+{"kind": "order", "line": "please to make the skin more soft with the subsurface"}
+{"kind": "order", "line": "glass is milky. fix it"}
+{"kind": "order", "line": "can the wood be darker and a bit more worn"}
+{"kind": "order", "line": "you wanna try triplanar on the cliff for me"}
+{"kind": "order", "line": "set metalness to zero on the ceramic"}
+{"kind": "order", "line": "switch the camera to a 65mm"}
+{"kind": "order", "line": "could you drop the camera to about kid height"}
+{"kind": "order", "line": "can you pull focus to the hand instead of the face"}
+{"kind": "order", "line": "make me a second cam for the closeup"}
+{"kind": "order", "line": "is there any way you could reframe so he sits on the left third"}
+{"kind": "order", "line": "shutter is way too long, shorten it"}
+{"kind": "order", "line": "can we lose the dof for now"}
+{"kind": "order", "line": "tilt up a few degrees, i want more sky"}
+{"kind": "order", "line": "why not push in slightly over the last 24 frames"}
+{"kind": "order", "line": "would it be alright if you gave it a small dutch angle, maybe 5 degrees"}
+{"kind": "order", "line": "lock the camera transforms so nobody nudges them"}
+{"kind": "order", "line": "flip the render over to xpu"}
+{"kind": "order", "line": "can you bring samples down to 64 for a quick test"}
+{"kind": "order", "line": "turn denoising on please i cant look at this noise anymore"}
+{"kind": "order", "line": "could you clamp the fireflies a bit harder"}
+{"kind": "order", "line": "i want crypto mattes in the aovs"}
+{"kind": "order", "line": "can we render just the fx on a separate pass"}
+{"kind": "order", "line": "set the resolution to half for dailies"}
+{"kind": "order", "line": "would you possibly be able to increase the refraction limit? the bottles are going black"}
+{"kind": "order", "line": "enable motion blur on the debris"}
+{"kind": "order", "line": "can you tidy the uvs on the crate"}
+{"kind": "order", "line": "remesh that statue, the triangles are a nightmare"}
+{"kind": "order", "line": "could you add bevels to the table edges when you get a sec"}
+{"kind": "order", "line": "reduce the scatter count, viewport is crawling"}
+{"kind": "order", "line": "pack the rocks before the copy"}
+{"kind": "order", "line": "is it ok if you fuse those seams on the cape mesh"}
+{"kind": "order", "line": "can we get a lower res proxy for the building"}
+{"kind": "order", "line": "mirror the left arm over to the right side"}
+{"kind": "order", "line": "randomize the pebble rotation a bit so it stops looking stamped"}
+{"kind": "order", "line": "could the smoke move slower? please sort that out"}
+{"kind": "order", "line": "crank the disturbance on the pyro"}
+{"kind": "order", "line": "how about giving the cape some more bend stiffness"}
+{"kind": "order", "line": "can you add substeps till the jitter stops"}
+{"kind": "order", "line": "cache the flip sim to disk before i close up"}
+{"kind": "order", "line": "would you vary the debris sizes more"}
+{"kind": "order", "line": "thin out those rain streaks"}
+{"kind": "order", "line": "can you make the sparks die off sooner"}
+{"kind": "order", "line": "glue the base of the pillar so it only breaks from the top"}
+{"kind": "order", "line": "please could you wire a null at the end and call it OUT_render"}
+{"kind": "order", "line": "can you box up the fence nodes into a subnet"}
+{"kind": "order", "line": "colour the sim nodes red so i can find them"}
+{"kind": "order", "line": "could you split that monster wrangle into three smaller ones"}
+{"kind": "order", "line": "lay out the network, its spaghetti"}
+{"kind": "order", "line": "swap the sublayer for a reference on the set"}
+{"kind": "order", "line": "can you set up a wedge on the noise frequency"}
+{"kind": "order", "line": "bypass the remesh for now would ya"}
+{"kind": "order", "line": "new line. move the foreground tree off to frame right. thanks"}
+{"kind": "order", "line": "okay dictating. I want the crates less tidy, scuff up the placement"}
+{"kind": "order", "line": "can you nudge the chair so the eyelines match"}
+{"kind": "order", "line": "the whole grade of the lighting is too green, neutralise it"}
+{"kind": "order", "line": "would you lift the horizon to the upper third"}
+{"kind": "order", "line": "can we get some dust motes in the light shaft"}
+{"kind": "order", "line": "scale the lamp down to like 80 percent, its huge"}
+{"kind": "order", "line": "duplicate the street light and space four of them down the road"}
+{"kind": "question", "line": "whats the difference between exposure and intensity on a light"}
+{"kind": "question", "line": "how do i stop the dome from showing up in the background"}
+{"kind": "question", "line": "which node do i use to assign a material in lops"}
+{"kind": "question", "line": "why does my glass render solid black"}
+{"kind": "question", "line": "where is the setting for pixel samples in karma"}
+{"kind": "question", "line": "can you tell me how light linking works"}
+{"kind": "question", "line": "what focal length is the render camera set to right now"}
+{"kind": "question", "line": "how would i go about caching a pyro sim"}
+{"kind": "question", "line": "is there a way to see which lights are hitting this object"}
+{"kind": "question", "line": "why is my vellum cloth passing through the collider"}
+{"kind": "question", "line": "whats causing these fireflies"}
+{"kind": "question", "line": "how many polys is this scene at the moment"}
+{"kind": "question", "line": "does xpu support this kind of volume shader"}
+{"kind": "question", "line": "how can i freeze the transforms on a mesh"}
+{"kind": "question", "line": "why did the displacement stop working after i added subdivision"}
+{"kind": "question", "line": "what does the clamp on indirect actually do"}
+{"kind": "question", "line": "could you explain packed vs unpacked prims to me"}
+{"kind": "question", "line": "how do you set up a cryptomatte aov"}
+{"kind": "question", "line": "which nodes are currently bypassed"}
+{"kind": "question", "line": "why is the motion blur missing on the particles only"}
+{"kind": "both", "line": "does the backlight feel strong to you? if it does, pull it down"}
+{"kind": "both", "line": "is the sun too low for noon. if so, lift it."}
+{"kind": "both", "line": "would a cooler fill look better? try it and let me see"}
+{"kind": "both", "line": "i think the spot cone is too tight, do you agree? either way widen it"}
+{"kind": "both", "line": "are the shadows too hard here, and can you soften them while you're at it"}
+{"kind": "both", "line": "wondering if the practicals are dim. bump them half a stop and tell me what you think"}
+{"kind": "both", "line": "should there be a kicker on the left side... go ahead and add one"}
+{"kind": "both", "line": "is the hdri rotation wrong? spin it until the reflection sits better"}
+{"kind": "both", "line": "what do you think of the key color, and please shift it toward amber"}
+{"kind": "both", "line": "could the bounce be hurting us. mute it for a test render"}
+{"kind": "both", "line": "do you feel the lamp is blowing out? tone it down if you do"}
+{"kind": "both", "line": "would negative fill help her cheek read. put a flag in and we'll see"}
+{"kind": "both", "line": "is the brass overly polished? rough it up a little"}
+{"kind": "both", "line": "does the floor need more wear, yes? then paint some in"}
+{"kind": "both", "line": "im not sold on the sofa colour, what would you pick? apply whatever you choose"}
+{"kind": "both", "line": "too much clearcoat maybe? halve it"}
+{"kind": "both", "line": "do those bricks look deep enough to you, otherwise push the displacement"}
+{"kind": "both", "line": "is the skin reading waxy? reduce the sss scale if so"}
+{"kind": "both", "line": "the screens feel hot, right? take the emission down"}
+{"kind": "both", "line": "would a fingerprint smudge sell the glass? layer one on"}
+{"kind": "both", "line": "is 50mm too tight for this room, if yes go to 35"}
+{"kind": "both", "line": "should the camera sit lower do you think, i want you to drop it either way"}
+{"kind": "both", "line": "does it need dof? switch it on at f2.8 and give me your verdict"}
+{"kind": "both", "line": "feels like the framing is cramped to me. agree? dolly back a bit"}
+{"kind": "both", "line": "is the dutch angle cheesy? straighten it out if you think so"}
+{"kind": "both", "line": "would a slower push in be stronger, retime it to 72 frames and ill judge"}
+{"kind": "both", "line": "are we oversampling? if you reckon so, cut it in half"}
+{"kind": "both", "line": "is xpu worth a go here, flip it over and compare for me"}
+{"kind": "both", "line": "the denoiser seems mushy, do you see it? turn it off"}
+{"kind": "both", "line": "should fx render separately, i believe yes, set up the pass"}
+{"kind": "both", "line": "is half res enough for review? if it is, change it and kick a frame"}
+{"kind": "both", "line": "are those bounce limits too high, trim them where you see fit"}
+{"kind": "both", "line": "you think the knee topology is bad? clean it up then"}
+{"kind": "both", "line": "Is the scatter too regular? If you think so, kindly add some randomness."}
+{"kind": "both", "line": "would packing these help the viewport, do it if it will"}
+{"kind": "both", "line": "are the bevels too chunky? tighten them"}
+{"kind": "both", "line": "does the statue need a remesh, run one if you agree"}
+{"kind": "both", "line": "is the proxy too crude for blocking? beef it up"}
+{"kind": "both", "line": "is that smoke moving too quick for its size, slow it down if yes"}
+{"kind": "both", "line": "does the cape look stiff as cardboard to you? loosen the bend"}
+{"kind": "both", "line": "would more disturbance give it life. give it a shot"}
+{"kind": "both", "line": "are the chunks too samey, mix in some small ones"}
+{"kind": "both", "line": "is the splash underwhelming? raise the emitter velocity"}
+{"kind": "both", "line": "too many sparks or is it just me, thin them by a third"}
+{"kind": "both", "line": "should this be cached by now? write it out please"}
+{"kind": "both", "line": "is the network a mess, be honest, and then organise it"}
+{"kind": "both", "line": "would a subnet make this cleaner? collapse the fence bits into one"}
+{"kind": "both", "line": "is that null name confusing, rename it to something obvious"}
+{"kind": "both", "line": "does the merge order look off? swap the inputs round"}
+{"kind": "both", "line": "do we really need the old switch node, delete it if nothing uses it"}
+{"kind": "both", "line": "is the tree crowding her? slide it right"}
+{"kind": "both", "line": "the crates look too neat dont they, jumble them"}
+{"kind": "both", "line": "is that chair facing the wrong way, turn it toward the table if it is"}
+{"kind": "both", "line": "would you say the mood is cold, warm it up by a few hundred kelvin"}
+{"kind": "both", "line": "i am thinking the ground is very flat, you think also? please put some bumps"}
+{"kind": "both", "line": "could it use volumetric haze? drop some in, low density"}
+{"kind": "both", "line": "is the horizon boring in the middle, reframe it higher"}
+{"kind": "both", "line": "rain looks heavy imo, yours too? lighten it"}
+{"kind": "both", "line": "whats your take on the fire colour, and make it less orange while we're here"}
+{"kind": "both", "line": "honestly is the whole thing underexposed. if you say yes then open the camera up one stop"}

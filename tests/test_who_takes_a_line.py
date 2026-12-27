@@ -87,3 +87,9 @@ def test_a_request_for_one_new_thing_goes_to_the_model(both, line):  # noqa: F81
 def test_a_line_about_a_light_that_is_there_asks_for_no_new_one(line):
     from synapse.panel import one_thing
     assert one_thing.one(line) is None
+
+
+@pytest.mark.parametrize("line", ["should the rim be brighter?", "is the box too big?", "should we undo that or keep it?"])
+def test_an_opinion_goes_to_the_model_and_changes_nothing(both, line):  # noqa: F811
+    from synapse.panel import read_first
+    assert taker(both, line) == [MODEL] and read_first.only_asks(line), both.said[-1]

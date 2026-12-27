@@ -16,7 +16,7 @@ from typing import Any, Mapping
 
 from synapse.scene_recipes.values import COLORS
 
-from . import reader, reply
+from . import opinion, reader, reply
 from .actions import ACTIONS, CONSENT, LOOK
 from .world import World
 
@@ -89,7 +89,7 @@ class Conversation:
             if said.kind == reply.NO_VALUE:
                 return Step(SAY, text=NO_SHADE % (said.why, ", ".join(sorted(set(COLORS) - {"grey"}))), question=waiting)
             if said.kind in (reply.AMEND, reply.ANSWER):
-                return self._changed(waiting, said)
+                return self._changed(waiting, said, opinion.asks(line))     # "should it be grey?" is shown, not built
         elif bare_answer(line) and not model_asked:
             return Step(SAY, text=NOTHING_WAITS)
         got = reader.read(line, world)
@@ -101,13 +101,14 @@ class Conversation:
             return self.ask(Question(got.action, dict(got.values), got.asks, got.options, got.left, line))
         return Step(RUN, got.action, dict(got.values), dropped=self.drop())
 
-    def _changed(self, waiting: Question, said) -> Step:
+    def _changed(self, waiting: Question, said, only_asked: bool = False) -> Step:
         """New values always make a new question, or run the change they completed."""
         values = {**waiting.values, **said.values}
+        values.pop("after", None)
         if waiting.action == "light_exposure":
             new = replace(waiting, values=values, asks=None if values["about"] else "about", id=next(_IDS),
                           options=() if values["about"] else tuple(x[0] for x in values["lights"] if x[3] is not None))
-            if new.asks or new.consent:
+            if new.asks or new.consent or only_asked:
                 return self.ask(new)
             self.waiting = None
             return Step(RUN, new.action, values, confirmed=new)
@@ -120,7 +121,7 @@ class Conversation:
             missing = missing or waiting.asks
         new = replace(waiting, values=values, asks=missing, options=() if missing != waiting.asks else waiting.options,
                       id=next(_IDS))
-        if missing or new.consent or said.stepped:
+        if missing or new.consent or said.stepped or only_asked:
             return self.ask(new)
         # "yeah but wider, 24" and "the lamp" both say go: one change, one undo step.
         self.waiting = None

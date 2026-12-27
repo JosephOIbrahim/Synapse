@@ -4977,8 +4977,14 @@ class SynapsePanel(QtWidgets.QWidget):
             return prompt_drive.take(self, text)
         from synapse.panel import worked_on
         its_look = not asks_why and worked_on.its_look(self, text)      # the model gets it, and no light is opened for it
-        held_back = not asks_why and not its_look and exposure_hold.refuse_request(self, text)
-        if not asks_why and not its_look and not to_model and exposure_offer.offer(self, text, held_back):
+        from synapse.prompts import opinion
+        # "Should the rim be brighter?" gets an answer first: the model's, which may change nothing then (read_first).
+        self._offer_after, thinks = None, not asks_why and opinion.asks(text)
+        answer_first = thinks and not opinion.both_ways(text)
+        held_back = not asks_why and not its_look and not thinks and exposure_hold.refuse_request(self, text)
+        if answer_first and not its_look and not to_model and not prompt_drive.waits(self):
+            exposure_offer.keep_for_after(self, text, "exposure" in text.lower())
+        if not asks_why and not its_look and not answer_first and not to_model and exposure_offer.offer(self, text, held_back):
             return True
         if held_back:
             from synapse.panel import exposure_now
@@ -5077,7 +5083,8 @@ class SynapsePanel(QtWidgets.QWidget):
             stopped = exposure_offer.just_refused(self, text)
             from synapse.panel import worked_on
             about = "" if left or stopped else worked_on.context(self, text)
-            told = [*self._pending_context, *told, *(t for t in (left, stopped, about) if t)]
+            view = exposure_offer.for_an_opinion(self) if thinks else ""
+            told = [*self._pending_context, *told, *(t for t in (left, stopped, about, view) if t)]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
@@ -5828,6 +5835,9 @@ class SynapsePanel(QtWidgets.QWidget):
         elif getattr(finished, "_save_offer", ""):
             from synapse.panel import decision_action
             decision_action.offer(self, finished._save_offer)
+        else:
+            from synapse.panel import exposure_offer
+            exposure_offer.after_answer(self, stopped=getattr(finished, "_abort", False) is True or not text)
         count = getattr(self, "_count_decisions", None)
         if count is not None:
             count()                             # the model can save one too

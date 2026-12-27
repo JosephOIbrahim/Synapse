@@ -517,7 +517,8 @@ def question(q) -> str:
     if q.asks:
         rows = ["%d. %s, Exposure %s" % (i, name, number(value)) for i, (name, value) in enumerate(
             ((n, v) for n, _p, _m, v in values["lights"] if v is not None), 1)]
-        lead = "No light here is called %s. " % values["missing"] if values.get("missing") else ""
+        lead = "If you want to try it: " if values.get("after") else ""
+        lead += "No light here is called %s. " % values["missing"] if values.get("missing") else ""
         return "%sWhich light should go %s?\n\n%s\n\nType its name or number." % (
             lead, "up" if values["by"] > 0 else "down", "\n".join(rows))
     rows = sums(values)
@@ -534,6 +535,8 @@ def question(q) -> str:
         if len(rows) > _SHOWN:
             said += "\n- and %d more" % (len(rows) - _SHOWN)
         said += "\n\nSet them?"
+    if values.get("after"):
+        said = "If you want to try it: " + said
     return "%s%s\n\nType yes or no, or change it, such as \u201c%s\u201d." % (
         said, note, "one stop" if abs(values["by"]) == .5 else "half a stop")
 
@@ -578,6 +581,49 @@ def offer(panel, line: str, held: bool) -> bool:
     prompt_drive._heard(panel, line)
     prompt_drive.ask(panel, asked)
     return True
+
+
+#: "Should the rim", "is the rim", "do you think the rim": what is left names the light and its way.
+_ASKING = re.compile(r"^\W*(?:(?:so|and|but|ok|okay|hey|hm+|um+|honestly|also)\b\W*)*(?:(?:do you (?:think|reckon|feel)|i wonder if|wondering if|would you say|not sure if|i feel like|feels like)\b\W*)?"
+                     r"(?:(?:should|shouldn't|would|wouldn't|is|isn't|are|aren't|does|doesn't|do)\b\W*(?:we (?:have|make|get)\b\W*)?)?", re.I)
+
+
+def keep_for_after(panel, line: str, held: bool) -> bool:
+    """"Should the rim be brighter?": the model says what it thinks first, and the offer comes under it."""
+    from synapse.panel import prompt_drive
+    if not prompt_drive.enabled() or getattr(panel, "_pending_context", None) or not held and not of_a_level(line):
+        return False
+    panel._offer_after = first(_ASKING.sub("", line.replace("\u2019", "'"), count=1), _scene_lights(), _just_edited(panel))
+    if panel._offer_after is not None and not panel._offer_after.values["about"] and not re.search(r"\b(?:lights?|lighting|exposure)\b", line, re.I):
+        panel._offer_after = None               # "do the debris bounce too much?" is about no light
+    return panel._offer_after is not None
+
+
+def after_answer(panel, stopped: bool = False) -> bool:
+    """The answer is there: now the step, unless another question waits already."""
+    from dataclasses import replace
+
+    from synapse.panel import prompt_drive
+    asked, panel._offer_after = getattr(panel, "_offer_after", None), None
+    if asked is None or stopped or prompt_drive.waits(panel):
+        return False
+    fresh = {light.path: light.value for light in _scene_lights()}
+    lights = tuple((n, p, m, fresh.get(p)) for n, p, m, _v in asked.values["lights"] if p in fresh)
+    if not lights or asked.values["about"] and not any(n in asked.values["about"] and v is not None for n, _p, _m, v in lights):
+        return False
+    prompt_drive.ask(panel, replace(asked, values={**asked.values, "lights": lights, "after": True}))
+    return True
+
+
+THINKS = ("the artist asks what you think. Nothing may change in this turn, and every change is refused. Look at what the line names, then say what you "
+          "think and why, in two or three sentences. Where the scene doesn't tell, such as how a picture looks, say that. ")
+STEP_FOLLOWS = "SYNAPSE shows the step with its value under your reply and asks for the yes, so give no new value and don't ask"
+NO_STEP = "If a change would help, name one step with its value and ask whether to do it"
+
+
+def for_an_opinion(panel) -> str:
+    """For the model, with a line that asks for an opinion."""
+    return THINKS + (STEP_FOLLOWS if getattr(panel, "_offer_after", None) is not None else NO_STEP)
 
 
 def refused(panel, line: str) -> None:

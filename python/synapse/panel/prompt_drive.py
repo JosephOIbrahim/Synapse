@@ -444,6 +444,15 @@ def _no_setup_for(panel, line: str, world: World) -> bool:
     return got.action in _NEW_WORK and decisions.no_new_setup(line, edited, full, bool(got.left), bool(got.values))
 
 
+def _a_setup_was_not_asked_for(panel, line: str) -> bool:
+    """"Purple bounce on that side, good or gross?" asks for an opinion. It opens no setup; the model answers."""
+    from synapse.prompts import opinion
+    if not opinion.asks(line) or opinion.both_ways(line):
+        return False
+    got = reader.read(line, _world(panel, line))
+    return got.route != reader.PASS and ACTIONS[got.action].recipe
+
+
 def take(panel, line: str) -> "bool | None":
     if not enabled() or _SLASH.match(line) or getattr(panel, "_pending_context", None):
         return None                                 # a slash command, or files meant for the model
@@ -479,6 +488,8 @@ def take(panel, line: str) -> "bool | None":
         from synapse.panel import worked_on
         if worked_on.opens_a_second(panel, line):
             return None                             # "roughness 0.45", right after a material: no second one
+    if waiting is None and _a_setup_was_not_asked_for(panel, line):
+        return None
     from synapse.panel import dive_action
     answered = dive_action.answered(panel, line)
     if answered is None:
