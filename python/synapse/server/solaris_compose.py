@@ -160,7 +160,9 @@ def make_pythonscript_lop(parent, name: str, code: str):
     (top-level statements): the LOP cook, like the bridge, can split
     globals/locals, so nested functions referencing module-level names NameError.
     """
+    from synapse.core.parm_code import check_unexpanded
     _require_hou()
+    check_unexpanded(code, "the code for %s" % name)
     n = create_lop(parent, "pythonscript", name)
     for pname in ("python", "code", "script"):
         p = n.parm(pname)

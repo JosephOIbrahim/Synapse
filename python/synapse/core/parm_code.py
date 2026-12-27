@@ -34,7 +34,7 @@ import re
 from typing import Any, Mapping, Optional
 
 __all__ = ["EXPANDED_BY_HOUDINI", "ARGS_NAME", "parm_code", "parm_code_args",
-           "encode_values", "check_unexpanded"]
+           "encode_values", "check_unexpanded", "refuse_backticks"]
 
 #: Characters Houdini rewrites in a code-bearing string parm before the code
 #: runs. None of them may appear in text SYNAPSE writes into such a parm.
@@ -78,6 +78,24 @@ def check_unexpanded(text: str, what: str = "the code") -> str:
                 "%s holds %r on line %d, which Houdini would expand before the "
                 "code runs" % (what, mark, line))
     return text
+
+
+def refuse_backticks(value: Any, what: str) -> Any:
+    """Return ``value`` unchanged, or raise ValueError if any text in it holds a backtick.
+
+    For a plain value, such as a file path or a name, that goes into a string parm as it is. ``$HIP`` and ``$F4``
+    are meant there; Houdini would run whatever stands between two backticks.
+    """
+    if isinstance(value, str):
+        if "`" in value:
+            raise ValueError("%s holds a backtick, which Houdini would read as an expression" % what)
+    elif isinstance(value, Mapping):
+        for key, item in value.items():
+            refuse_backticks(item, str(key))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            refuse_backticks(item, what)
+    return value
 
 
 def parm_code(body: str, values: Optional[Mapping[str, Any]] = None,

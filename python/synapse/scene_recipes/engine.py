@@ -91,12 +91,15 @@ def _build(hou, handler, plan: BuildPlan, scope) -> dict:
 
 
 def _make(hou, handler, plan: BuildPlan, scope) -> list[str]:
+    from ..core.parm_code import refuse_backticks
     from ..core.request_scope import SCOPE_ARG
     payload = {
         "parent": plan.parent, "nodes": copy.deepcopy([dict(n) for n in plan.nodes]),
         "connections": [dict(c) for c in plan.connections], "display_node": plan.display,
         # Errors are read below, once the inner nodes exist. Section boxes would outlive the clean-up.
         "badge_check": False, "frame": False, "sections": False}
+    # This call doesn't pass the command registry, which refuses such text for every other command.
+    refuse_backticks((payload["nodes"], [part.parms for part in (*plan.inner, *plan.unlocks)]), "A value")
     if scope is not None:
         payload[SCOPE_ARG] = scope
     result = handler._handle_solaris_build_graph(payload)

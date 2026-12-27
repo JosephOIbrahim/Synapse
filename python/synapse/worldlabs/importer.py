@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import re
 
+from ..core.parm_code import refuse_backticks
 from .client import WorldLabsError
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,10 @@ class ImportValidationError(WorldLabsError):
 
 def inspect_ply(path) -> dict:
     source = Path(path).expanduser().resolve()
+    try:
+        refuse_backticks(str(source), 'The path')
+    except ValueError as exc:
+        raise ImportValidationError('%s. Rename the folder or file.' % exc) from exc
     if source.suffix.lower() != '.ply':
         raise ImportValidationError('Choose a Gaussian-splat PLY. An .spz is converted first (prepare_local_asset); GLB is a mesh, not a splat.')
     required = {'x', 'y', 'z', 'opacity'}
