@@ -1663,6 +1663,13 @@ class ClaudeWorker(QThread):
                 and "compact" not in tool_input):
             tool_input = dict(tool_input, compact=True)
 
+        # "How many points does it have": the read counts them, cooking first when that is quick and safe.
+        if tool_name == "synapse_inspect_node" and isinstance(tool_input, dict):
+            from synapse.panel import number_words
+            tool_input = {k: v for k, v in tool_input.items() if k != "cook_for_answer"}
+            if number_words.asks(self._asked()):
+                tool_input.update(include_geometry=True, cook_for_answer=True)
+
         # A question changes nothing, whatever the model makes of it (read_first).
         from synapse.panel import read_first
         if read_first.refuses(self, tool_name, tool_input):

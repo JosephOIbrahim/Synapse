@@ -2921,14 +2921,36 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         include_expressions = resolve_param_with_default(payload, "include_expressions", True)
         # The panel worker sets compact for small-window models.
         compact = payload.get("compact") is True
-        return _marshal_inspect_read(
-            lambda: inspect_node_detail(
+
+        def _read():
+            return inspect_node_detail(
                 node_path=node_path,
                 include_code=bool(include_code),
                 include_geometry=bool(include_geometry),
                 include_expressions=bool(include_expressions),
                 **({"compact": True} if compact else {}),
-            ),
+            )
+
+        def _count():
+            """The panel's artist asked for a number (panel/number_words.py)."""
+            from . import answer_cook
+            from .introspection import _find_node, _geometry_summary
+            asked = _find_node(node_path)
+            shown = answer_cook.shown_inside(asked)
+            cooked = answer_cook.ready(shown, hou)
+            info = _read()
+            if shown is not asked:
+                geo = _geometry_summary(shown)
+                if geo is not None:
+                    info["geometry"] = {"of": shown.path(), **geo}
+            if cooked and "not_cooked" in cooked:
+                info["geometry"] = dict(cooked, node=shown.path(), geometry_read=False)
+            elif cooked:
+                info["geometry"] = {**(info.get("geometry") or {}), **cooked}
+            return info
+
+        return _marshal_inspect_read(
+            _count if payload.get("cook_for_answer") is True and include_geometry else _read,
             command="inspect_node",
             label="handlers:_handle_inspect_node",
             subject="%s (include_geometry=%s)" % (node_path, bool(include_geometry)),
