@@ -374,6 +374,14 @@ class _GrowingInput(QtWidgets.QTextEdit):
         above = max(18, around.top() + around.bottom() + inside.top())
         return int(self.document().size().height()) + above + inside.bottom()
 
+    def eight_lines(self):
+        """The height that shows the draft, or eight lines of a longer one."""
+        spare = self.document().size().height() - 2 * self.document().documentMargin() - 8 * self.fontMetrics().lineSpacing()
+        return self.draft_height() - max(0, int(spare))
+
+    def cursor_shown(self):
+        return self.viewport().rect().intersects(self.cursorRect())
+
     def _readable_floor(self):
         insets = self.contentsMargins()
         return max(self._floor, self.viewportMargins().bottom()
@@ -428,6 +436,9 @@ class _GrowingInput(QtWidgets.QTextEdit):
         for rule in self._rules:
             rule.setObjectName("DsBoxRule")
             rule.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._under_bar = QtWidgets.QWidget()       # so the scroll bar ends where the text does, not on Send
+        self._under_bar.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.addScrollBarWidget(self._under_bar, Qt.AlignmentFlag.AlignBottom)
         self.offers = BoxOffers(self, scale)
         for widget in (btn, stop):              # Houdini's style makes a button without keyboard focus
             if widget is not None and widget.focusPolicy() == Qt.FocusPolicy.NoFocus:
@@ -527,6 +538,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
         margin = max(0, band - self.contentsMargins().bottom())
         if self.viewportMargins().bottom() != margin:
             self.setViewportMargins(0, 0, 0, margin)
+            self._under_bar.setFixedHeight(margin)
             self._autosize()
         top = self.height() - edge - below - bar
         x = left
@@ -2641,8 +2653,38 @@ class SynapsePanel(QtWidgets.QWidget):
         if at_end:
             self._scroll_chat_to_end()
 
+    def _result_alone(self):
+        """The slot over the box shows the last result and nothing that waits for an answer."""
+        lay = self._consent_slot.layout()
+        shown = [w for w in (lay.itemAt(i).widget() for i in range(lay.count())) if w is not None and not w.isHidden()]
+        return not self._consent_slot.isHidden() and shown == [self._turn_receipt]
+
+    def _room_for_draft(self, inp, overflow, settle):
+        """What is being written comes before what can be read again: up to eight lines of it take the chat's room
+        down to about a line, and in a lower dock the last result's. Sent or cleared, both come back."""
+        chat = self._converse_stack
+        least = t.scaled(t.SPACE_48, self._chrome_scale) // 2
+        for last in (False, True):
+            if inp.document().isEmpty() or inp.eight_lines() <= inp.height():
+                return
+            if last:
+                if not self._result_alone():
+                    return
+                self._consent_slot.hide()
+                self._result_waits = True
+                settle()
+            spare = chat.height() - least - max(0, overflow())
+            inp.cap_height(min(inp.eight_lines(), inp.height() + max(0, spare)))
+            settle()
+
     def _fit_composer(self, inp, gone):
         lay = self.layout()
+        bar, shown = inp.verticalScrollBar(), inp.cursor_shown()
+        scrolled = bar.value()                  # measuring at full height scrolls the draft back to its top
+        if getattr(self, "_result_waits", False):
+            self._result_waits = False
+            if not self._turn_receipt.isHidden():
+                self._consent_slot.show()
         # Live-found 2026-09-05: the old "relax by the room below the
         # composer" branch could never recover the artist's height, because
         # the transcript stretch absorbs every pixel the pane gains - a cap
@@ -2715,7 +2757,12 @@ class SynapsePanel(QtWidgets.QWidget):
             if slot is None or slot.isHidden():
                 return below
             return max(below, slot.minimumSizeHint().height() - slot.height())
+        self._room_for_draft(inp, _short, _reserve)
         self._make_room(_short, _reserve)
+        if shown:
+            inp.ensureCursorVisible()
+        else:
+            bar.setValue(scrolled)
         inp.chat_hidden = self._converse_stack in self._no_room_for
         inp._fit_placeholder()
         focused = QtWidgets.QApplication.focusWidget()
