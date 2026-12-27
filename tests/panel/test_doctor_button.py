@@ -79,9 +79,11 @@ def test_button_runs_off_thread_once_then_runs_again_without_a_model(qt, monkeyp
     calls, entered, release = [], threading.Event(), threading.Event()
 
     def invoke(name, args):
+        if name != "synapse_doctor":  # a render window left by an earlier test file still polls its job
+            return None
         calls.append((name, args, threading.current_thread()))
         entered.set()
-        assert release.wait(3)
+        assert release.wait(SETTLE_SECONDS)
         return envelope(report())
 
     monkeypatch.setattr(tool_executor, "try_mcp_tool_call", invoke)
@@ -151,7 +153,8 @@ def test_deleted_panel_does_not_destroy_running_diagnostic(qt, monkeypatch):
     entered, release = threading.Event(), threading.Event()
     def invoke(*_):
         entered.set()
-        assert release.wait(3)
+        # Deleting the parent also deletes every panel that earlier test files left waiting: 211 take 2.3 s.
+        assert release.wait(SETTLE_SECONDS)
         return envelope(report())
     monkeypatch.setattr(tool_executor, "try_mcp_tool_call", invoke)
     parent = doctor_dialog.QtWidgets.QWidget()
