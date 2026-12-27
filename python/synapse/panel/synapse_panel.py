@@ -4855,6 +4855,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._last_edits = []               # a light edited before this is not "it" any more
             worked_on.built(self, recipe_id, recipe_action.library.RECIPES[recipe_id].title, given,
                             (result or {}).get("receipt") or {})
+            if recipe_id == "one_light":
+                from synapse.panel import exposure_offer
+                exposure_offer.light_made(self, ((result or {}).get("receipt") or {}).get("made") or ())
 
     def _open_selection_inspector(self):
         from .selection_inspector import SelectionInspectorDialog

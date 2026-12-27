@@ -171,3 +171,18 @@ def test_a_consent_without_a_yes_is_passed_on_as_not_agreed(panel):  # noqa: F81
     assert asked.consent
     prompt_drive._pass_on(panel, asked, "how long does that take")
     assert "did not say yes" in prompt_drive.left_waiting(panel, "how long does that take")
+
+
+def test_a_light_that_a_setup_made_is_the_one_changed_last(lit):  # noqa: F811
+    lit._last_edits = [{"op": "set_parm", "node": "/stage/key_light", "parm": PARM, "value": 3}]
+    lit._recipe_admission, lit._recipe_prompted = None, True
+    lit._recipe_chat = (lit._conversation_path, lit._messages)
+    receipt = {"outcome": "built", "made": ["/stage/rim_light"]}
+    lit._recipe_done("one_light", {"role": "rim"}, "/stage", {"receipt": receipt, "receipt_text": "Built."}, None)
+    lit._send("a bit less")
+    assert "rim_light Exposure is " in lit.said[-1] and "key_light" not in lit.said[-1] and "Set it?" in lit.said[-1]
+    lit._send("no")
+    lit._recipe_chat = (lit._conversation_path, lit._messages)
+    lit._recipe_done("material", {}, "/stage", {"receipt": {"outcome": "built", "made": ["/stage/gold"]}, "receipt_text": "Built."}, None)
+    lit._send("a bit less")
+    assert lit.said[-1] == NO_MODEL

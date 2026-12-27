@@ -606,6 +606,12 @@ def last_lit(panel, lights) -> "tuple[str, ...]":
     return tuple(dict.fromkeys(e["node"] for e in edits if e["node"] in there and _LEVEL_PARM.search(str(e.get("parm") or ""))))
 
 
+def light_made(panel, made) -> None:
+    """A light that SYNAPSE just built is the one changed last: "a bit less" is about it."""
+    panel._last_edits = [{"op": "set_parm", "node": light.path, "parm": light.parm, "value": light.value}
+                         for light in _scene_lights() if light.path in made and light.parm and light.value is not None]
+
+
 def remember_levels(panel, line: str = "") -> None:
     """Before the model may change a light: "too much" afterwards is about how far it went, and which way."""
     from synapse.panel import exposure_hold
