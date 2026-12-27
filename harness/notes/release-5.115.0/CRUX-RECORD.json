@@ -1,9 +1,9 @@
 {
   "version": "5.115.0",
-  "review": "Three separate reads of the code after the pre-freeze build, by one AI model. The first read the 15 commits up to c5a34bb4 and found that a late yes could write over a file. The second read 013184df and found more ways to it. The last read fde0bd94, rebuilt from text: no blocker, 11,093 tests passed, and one failure that 1158064c has too. It did not check Houdini itself, real drag and drop, or a real second panel; window results come from the PC steps in the release packet. The rest of the build was read by four AI readers before it was frozen. The version commit was read as text only, not rebuilt. No person has reviewed the code.",
-  "reviewer": "Claude Fable 5.2 (independent reader, code up to fde0bd94) and Claude Opus 5.6 (coordinator, version commit, text only)",
+  "review": "Three separate reads of the code after the pre-freeze build, by one AI model. The first read the 15 commits up to c5a34bb4 and found that a late yes could write over a file. The second read 013184df and found more ways to it. The last read fde0bd94, rebuilt from text: no blocker, 11,093 tests passed, and one failure that 1158064c has too. It did not check Houdini itself, real drag and drop, or a real second panel; window results come from the PC steps in the release packet. The rest of the build was read by four AI readers before it was frozen. The version commit was read as text only, not rebuilt. After GitHub's first checks three test files changed in 44d28ff9, and no SYNAPSE code. The coordinator read that diff and ran nothing. The address tests are not weaker. The block test keeps its tolerance but no longer compares the error of a freely chosen fit between block sizes, because rounding decides which of three equally good fits wins. The prompt box test is slightly weaker: it takes the needed height from the panel's own code. No person has reviewed the code.",
+  "reviewer": "Claude Fable 5.2 (independent reader, code up to fde0bd94) and Claude Opus 5.6 (coordinator, version commit and the test changes in 44d28ff9, text only)",
   "reviewed_date": "2026-12-27",
   "verdict": "No blocker",
   "passed": true,
-  "commit_range": "5a988ebf4994b470d8466dc9af498665a3b38e8f..2caf31f82fad3f36e992f47799b5d24c8575c2b0"
+  "commit_range": "5a988ebf4994b470d8466dc9af498665a3b38e8f..44d28ff9476f131ddbf044870e310ae47c0d4033"
 }
