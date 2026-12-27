@@ -36,6 +36,7 @@ class State:
         self.default = default
         self.value = default
         self.expression = None
+        self.came_with = None      # the expression a new node of this type has here
         self.language = S.exprLanguage.Hscript
         self.keys = []
         self.locked = False
@@ -394,6 +395,8 @@ class Parm(S.Strict):
 
     def isAtDefault(self, compare_temporary_defaults=True, compare_expressions=False):
         state = self._state
+        if state.came_with is not None:         # an expression the node type brings, compared as text or by its value
+            return state.expression == state.came_with or not compare_expressions and self.eval() == state.default
         return state.expression is None and not state.keys and state.value == state.default
 
     def isTimeDependent(self):

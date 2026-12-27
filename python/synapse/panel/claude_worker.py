@@ -419,6 +419,11 @@ class ClaudeWorker(QThread):
         except Exception:  # noqa: BLE001 -- the prompt stays as it was
             logger.warning("what the request asks about was not added", exc_info=True)
         try:
+            from synapse.panel import counted
+            counted.prepare(self)
+        except Exception:  # noqa: BLE001 -- the model can still look for itself
+            logger.warning("the finished scene was not counted", exc_info=True)
+        try:
             from synapse.panel.read_first import prepare
             prepare(self)
         except Exception:  # noqa: BLE001 -- the model can still look for itself
@@ -2174,8 +2179,9 @@ class ClaudeWorker(QThread):
             from synapse.panel.read_first import held_note, lines, note
             text = "\n".join(str(b.get("text") or "") for b in completed or ()
                              if isinstance(b, dict) and b.get("type") == "text")
+            from synapse.panel import counted
             from synapse.panel.material_home import unsettled
-            return ((note(getattr(self, "_read_first", None), self._asked(), text) if lines() else "") + held_note(self)
+            return ((note(getattr(self, "_read_first", None), self._asked(), text) if lines() else "") + held_note(self) + counted.note(self, text)
                     + ("" if self._made() else unsettled(getattr(self, "_material_home", None), text)))
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the reply was not compared with what was read", exc_info=True)

@@ -485,14 +485,16 @@ def imports(node: Any) -> Tuple[List[Link], List[str]]:
     return found, missing
 
 
-def links(node: Any, hou=None, blind: Optional[list] = None) -> List[Link]:
+def links(node: Any, hou=None, blind: Optional[list] = None, skip: Tuple[str, ...] = ()) -> List[Link]:
     """Every node ``node`` names in a parameter or an expression, data links first. ``blind``
-    collects {"path", "why"} for names that are only known when an expression runs."""
+    collects {"path", "why"} for names that are only known when an expression runs. ``skip`` names
+    settings that aren't looked at. Expressions are read as text where running them could cook."""
     from ..sims import smart_cache  # noqa: PLC0415 -- the product's best reader of links
 
     found, _missing = imports(node)
     seen = {link.node.path() for link in found}
-    others, _gone = smart_cache._authored_links(node, _hou(hou), blind=blind)
+    others, _gone = smart_cache._authored_links(node, _hou(hou), blind=blind, skip=skip,
+                                                 keys_of=lambda parm: ask(parm, "keyframes"))
     for other in others:
         if other.path() not in seen:
             seen.add(other.path())

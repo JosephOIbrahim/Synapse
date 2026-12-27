@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from typing import Any, Dict, List, Optional
 
@@ -27,6 +28,9 @@ MOST_POINTS = 2_000_000
 #: A file bigger than this is not loaded for an answer.
 MOST_BYTES = 500_000_000
 _CODE = {"python", "pythonscript", "pythonsnippet"}
+#: LOPs that load a file: opening one can bring in a whole set.
+_LOADS = {"assetreference", "reference", "sublayer", "loadlayer", "stagemanager", "volume", "valueclip", "filecache",
+          "geometrysequence", "geoclipsequence", "assignprototypes", "simulationproxy"}
 #: How ``not_cooked`` begins when the cook ran and Houdini gave an error.
 FAILED = "it has an error"
 
@@ -61,7 +65,7 @@ def _fits(node: Any, left: float) -> bool:
 
 def _solver_in(node: Any, budget: List[int]) -> bool:
     from ..dive import walk
-    if walk.simulation(node):
+    if walk.simulation(node) or "solver" in walk.type_name(node):   # its inside may not have loaded yet
         return True
     todo = [node]
     while todo:
@@ -74,7 +78,39 @@ def _solver_in(node: Any, budget: List[int]) -> bool:
     return False
 
 
-def _plan(asked: Any) -> List[Any]:
+def _hidden_link(node: Any, hou: Any) -> bool:
+    """Whether a setting that somebody changed looks up a node by a path that only its cook knows. A node also comes
+    with expressions of its own, as a Camera LOP does for its Look At (22.0.508); left as they came they lead nowhere new."""
+    from ..dive import walk
+    own = [str(walk.ask(p, "name", "")) for p in walk.ask(node, "parms", ()) or () if walk.untouched(p)]
+    blind: list = []
+    walk.links(node, hou, blind=blind, skip=own)
+    return bool(blind)
+
+
+def _can_run_away(node: Any) -> bool:
+    """What :func:`_plan` would not start if it met it."""
+    from ..dive import walk
+    kind = walk.type_name(node)
+    if walk.simulation(node) or "solver" in kind or walk.category(node) in ("Dop", "Top"):
+        return True
+    return bool(kind in _CODE or kind in ("file", "alembic") or walk.block_kind(node) or _reads_usd(node)) and not _held(node)
+
+
+def _calm(hou: Any) -> bool:
+    """Nothing in the whole scene could run away, so it doesn't matter what an expression looks up."""
+    from ..dive import walk
+    todo, left = [hou.node("/")], MOST_INSIDE
+    while todo:
+        for child in walk.children(todo.pop(), hou):
+            left -= 1
+            if left < 0 or _can_run_away(child):
+                return False
+            todo.append(child)
+    return True
+
+
+def _plan(asked: Any, hou: Any, kinds=("Sop",)) -> List[Any]:
     """The nodes to work out, sources first. Raises :class:`_Stop` for what must not start."""
     from ..dive import walk
     order, done, inside = [], set(), [MOST_INSIDE]
@@ -85,7 +121,7 @@ def _plan(asked: Any) -> List[Any]:
         if ready_:
             order.append(node)
             continue
-        if path in done or walk.cooked(node):
+        if path in done or _held(node):
             continue
         done.add(path)
         if len(done) > MOST_NODES:
@@ -93,10 +129,12 @@ def _plan(asked: Any) -> List[Any]:
         if _from_disk(node):
             todo.append((node, True))
             continue
+        if walk.category(node) == "Lop" and _reads_usd(node) and not _fits(node, SECONDS):
+            raise _Stop("%s loads a file that has not been read yet, and how long that takes isn't known" % path, _show(asked))
         if _solver_in(node, inside):
             raise _Stop("it needs the simulation in %s, which SYNAPSE doesn't start" % path,
                         "play the timeline from the first frame to this one, then ask again")
-        if walk.category(node) not in ("Sop", "Object"):
+        if walk.category(node) not in kinds + ("Object",):
             raise _Stop("it needs %s, which has not cooked" % path, _show(asked))
         if (walk.type_name(node) in _CODE or walk.block_kind(node)) and not _fits(node, SECONDS):
             what = "code" if walk.type_name(node) in _CODE else "a loop"
@@ -104,13 +142,26 @@ def _plan(asked: Any) -> List[Any]:
         todo.append((node, True))
         blind: list = []
         links = walk.links(node, blind=blind)
-        if blind and not _fits(node, SECONDS):
+        if blind and not _fits(node, SECONDS) and _hidden_link(node, hou) and not _calm(hou):
             raise _Stop("what %s reads is only known once it runs" % path, _show(asked))
         above = _wired(node)
         # An Object Merge can name an object: what it shows is read then.
         above += [link.node if link.via == walk.REFERENCE else shown_inside(link.node) for link in links]
         todo += [(n, False) for n in above if walk.category(n) in ("Sop", "Lop", "Dop", "Top", "Chop", "Cop2", "Cop")]
     return order
+
+
+def _held(node: Any) -> bool:
+    from ..dive import walk
+    return walk.cooked(node) or walk.held_below(node)
+
+
+def _reads_usd(node: Any) -> bool:
+    """A Reference, a Sublayer or one of their kin, with a file in it."""
+    from ..dive import walk
+    return walk.type_name(node) in _LOADS and not walk.bypassed(node) and any(
+        re.fullmatch(r"(?:file(?:path)?|reffilepath|clipfile|loadclipfilepath)\d*", str(walk.ask(p, "name", "")))
+        and walk.ask(p, "unexpandedString", "") for p in walk.ask(node, "parms", ()) or ())
 
 
 def _wired(node: Any) -> List[Any]:
@@ -147,13 +198,13 @@ def _points(node: Any) -> int:
     return _intrinsic_count(walk.ask(node, "geometry"), "pointcount") or 0
 
 
-def ready(node: Any, hou: Any, seconds: float = SECONDS, clock=time.perf_counter) -> Optional[Dict[str, Any]]:
-    """Cook ``node`` when that is safe. None when there was nothing to do; ``{"cooked_for_answer":
+def ready(node: Any, hou: Any, seconds: float = SECONDS, clock=time.perf_counter, kinds=("Sop",)) -> Optional[Dict[str, Any]]:
+    """Cook ``node`` when that is safe and it is one of ``kinds``. None when there was nothing to do; ``{"cooked_for_answer":
     True, "seconds": ...}`` when it has cooked; else ``{"not_cooked": why, "next_step": ...}``.
     On Houdini's main thread."""
     from ..dive import walk
     from .long_operation import OperationCancelled, long_operation
-    if walk.category(node) != "Sop" or walk.cooked(node):
+    if walk.category(node) not in kinds or _held(node):
         return None
     begun = clock()
     try:
@@ -162,13 +213,13 @@ def ready(node: Any, hou: Any, seconds: float = SECONDS, clock=time.perf_counter
             raise _Stop("Houdini is set to %s, so nothing cooks by itself" % (
                 "Manual" if mode == hou.updateMode.Manual else "On Mouse Up"),
                 "set the update menu at the bottom right of Houdini to Auto Update, then ask again")
-        order = _plan(node)
+        order = _plan(node, hou, kinds)
         with long_operation("SYNAPSE: cooking %s for the answer" % node.path()) as op:
             for at, each in enumerate(order):
                 left = seconds - (clock() - begun)
                 if left <= 0:
                     raise _Stop("it takes longer than %g seconds" % seconds, _show(node))
-                if walk.cooked(each):
+                if _held(each):
                     continue
                 if walk.ask(each, "cookCount", 0) and (walk.ask(each, "lastCookTime", 0) or 0) / 1000.0 > left:
                     raise _Stop("%s took %.0f seconds the last time" % (each.path(), each.lastCookTime() / 1000.0), _show(node))
@@ -176,7 +227,7 @@ def ready(node: Any, hou: Any, seconds: float = SECONDS, clock=time.perf_counter
                     raise _Stop("%s gets more than %d million points" % (each.path(), MOST_POINTS // 1_000_000), _show(node))
                 op.step(at / len(order), each.path())
                 each.cook(force=False)
-        if not walk.cooked(node):
+        if not _held(node) and not (walk.category(node) == "Lop" and walk.ask(node, "stage")):
             raise _Stop(walk.failure(node) or "Houdini still calls it not cooked", _show(node))
         return {"cooked_for_answer": True, "seconds": round(clock() - begun, 2)}
     except _Stop as stop:

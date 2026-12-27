@@ -1038,11 +1038,12 @@ def _resolve(node, text: str):
 
 
 def _authored_links(node, hou, blind: Optional[list] = None, skip: Sequence[str] = (),
-                    patterns: bool = True) -> Tuple[List[Any], List[str]]:
+                    patterns: bool = True, keys_of=None) -> Tuple[List[Any], List[str]]:
     """(the nodes ``node``'s parameters name, the paths named that don't exist now).
 
     With ``blind`` given, a lookup whose node path is only known when it runs, or a node
-    parameter that names nodes by a pattern or an expression, is added to it."""
+    parameter that names nodes by a pattern or an expression, is added to it. ``keys_of`` reads a
+    parameter's keys in place of keyframes(), which runs their expressions; None from it: not read."""
     found: Dict[str, Any] = {}
     missing: List[str] = []
 
@@ -1064,10 +1065,13 @@ def _authored_links(node, hou, blind: Optional[list] = None, skip: Sequence[str]
         if _skip_parm(parm) or name in skip:
             continue
         try:
-            keys = parm.keyframes()
+            keys = keys_of(parm) if keys_of else parm.keyframes()
         except Exception:  # noqa: BLE001
             _log.debug("smart_cache: keys unread", exc_info=True)
             keys = []
+        if keys is None:
+            why(f"its {name} has keys that can't be read without running them")
+            continue
         if keys:
             for k in keys:
                 try:
