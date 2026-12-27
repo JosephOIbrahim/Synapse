@@ -142,10 +142,28 @@ SIDEFX_TEXT = 32            # in SideFX's assets and inside locked ones: longer 
 _OUTPUT_FILE_PARMS = {
     ("mpmsolver", "checkpoint_basedir"): "savecheckpoints",
     ("mpmsolver", "checkpoint_basename"): "savecheckpoints",
+    ("pyrosolver", "checkpoint_basedir"): "savecheckpoints",
+    ("pyrosolver", "checkpoint_basename"): "savecheckpoints",
+    ("vellumsolver", "checkpoint_basedir"): "savecheckpoints",
+    ("vellumsolver", "checkpoint_basename"): "savecheckpoints",
+    ("rbdbulletsolver", "checkpoint_basedir"): "savecheckpoints",
+    ("rbdbulletsolver", "checkpoint_basename"): "savecheckpoints",
+    ("whitewatersolver", "checkpoint_basedir"): "savecheckpoints",
+    ("whitewatersolver", "checkpoint_basename"): "savecheckpoints",
+    ("flipsolver", "checkpoint_basedir"): "explicitcache",      # its own name for the toggle
+    ("flipsolver", "checkpoint_basename"): "explicitcache",
     ("dopnet", "explicitcachename"): "explicitcache",
     ("Dop/output", "dopoutput"): None,      # the DOP Output node's .sim path, for the ROP
     ("Dop/rop_dop", "dopoutput"): None,     # the ROP inside it that writes that path
+    # A cache node writes below this folder. It reads from it only while it loads from disk.
+    ("filecache", "basedir"): "loadfromdisk",
+    ("filecache", "basename"): "loadfromdisk",
+    ("vellumio", "basedir"): "loadfromdisk",
+    ("vellumio", "basename"): "loadfromdisk",
+    ("rbdio", "basedir"): "loadfromdisk",
+    ("rbdio", "basename"): "loadfromdisk",
 }
+_LOAD_GATE = "loadfromdisk"
 
 # Code inside SideFX's locked assets that the code check flags, read and settled one by one.
 # Keyed by (asset type, path inside the asset, parameter, sha256 of the text): any change to
@@ -510,7 +528,12 @@ def _base_type(node) -> Tuple[str, str]:
 def _output_gate(node, name: str):
     """(True, gate) when ``name`` is a path ``node`` writes to; gate is the toggle that would
     make it read the files back, or None."""
-    cat, base = _base_type(node)
+    return _type_output_gate(_type_id(node), name)
+
+
+def _type_output_gate(type_id: str, name: str):
+    cat, _, base = type_id.rpartition("/")
+    base = base.split("::")[0]
     for key in ((base, name), (f"{cat}/{base}", name)):
         if key in _OUTPUT_FILE_PARMS:
             return True, _OUTPUT_FILE_PARMS[key]
@@ -610,7 +633,7 @@ def _file_reads(node, parm, raw: str, frames, hou):
     """(stamps or None, blind reason or None) for a file parameter the node reads."""
     name = parm.name()
     is_out, gate = _output_gate(node, name)
-    if is_out:
+    if is_out and not (gate == _LOAD_GATE and _gate_on(node, gate)):
         if _gate_on(node, gate):
             return None, (f"it saves checkpoints to {name} ({gate} is on), and a simulation can "
                           f"resume from them")
@@ -1475,9 +1498,14 @@ def compare(old: Mapping[str, Any], new: Mapping[str, Any]) -> Dict[str, Any]:
                     or (not moved and ai.get("nodes") != bi.get("nodes")):
                 reasons.append(f"the contents of {where} read differently")
             keyframe_only = False
-        if a.get("files") != b.get("files"):
-            changed = [n for n in set(a.get("files", {})) | set(b.get("files", {}))
-                       if a.get("files", {}).get(n) != b.get("files", {}).get(n)]
+        af, bf = a.get("files") or {}, b.get("files") or {}
+        # A record made before a path was known as one the node writes to still holds the
+        # folder's time. This reading leaves it out, so there is nothing to compare; the
+        # toggle that would make the node read it back is a parameter, compared below.
+        af = {n: v for n, v in af.items()
+              if n in bf or not _type_output_gate(b["type"], n)[0]}
+        if af != bf:
+            changed = [n for n in set(af) | set(bf) if af.get(n) != bf.get(n)]
             reasons.append(f"a file {where} reads ({', '.join(sorted(changed))}) changed on disk")
             keyframe_only = False
         if a.get("env") != b.get("env"):
