@@ -13,6 +13,7 @@ pytest.importorskip("PySide6")
 from synapse.panel import decision_action, dive_action, prompt_drive, synapse_panel                                       # noqa: E402
 from test_decisions_said import standing, studio                                            # noqa: E402,F401
 from test_go_back_and_again import held                                                     # noqa: E402,F401
+from test_panel_faces import _HAVE_QT                                                      # noqa: E402
 from test_prompt_panel import panel                                                         # noqa: E402,F401
 from test_save_beside_decisions import both, saved, waits                                   # noqa: E402,F401
 from test_scene_save import shot                                                            # noqa: E402,F401
@@ -153,6 +154,8 @@ BUTTONS = {"_author_lbl": "_open_author_menu", "_connect_btn": "_on_connect", "_
 @pytest.fixture
 def quiet_buttons(monkeypatch):
     """What a button opens is left out, so only the press is left. Before the panel is made, which connects them."""
+    if not _HAVE_QT:            # another test's stand-in for PySide6 can pass the check at the top
+        pytest.skip("PySide unavailable")
     from synapse.panel import flow_button, sight_button
     for name in filter(None, BUTTONS.values()):
         monkeypatch.setattr(synapse_panel.SynapsePanel, name, lambda *_a, **_k: None)

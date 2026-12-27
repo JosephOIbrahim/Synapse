@@ -723,7 +723,7 @@ def left_waiting(panel, line: str) -> str:
 
 def about_undo(panel, line: str) -> bool:
     """Answer a question about undo from what is true of every SYNAPSE edit. A question that
-    waits for a yes keeps waiting. False: the line asks something else, or needs the scene."""
+    waited for a yes ends with it. False: the line asks something else, or needs the scene."""
     from synapse.core import manual_history
     if not enabled() or not manual_history.answers(line):
         return False
