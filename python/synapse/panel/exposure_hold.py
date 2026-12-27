@@ -281,6 +281,8 @@ def _stated_value(text):
     unchanged" has a number, and it isn't the exposure's."""
     if then_set.value(text) is not None:
         return True
+    if _a_light_and_its_number(text):
+        return True
     if not _has_a_value(text):
         return False
     parts = [part for part in _CLAUSES.split(text) if "exposure" in part]
@@ -289,13 +291,51 @@ def _stated_value(text):
 
 # "Set fill to 2", "key at 2.5 please", "dome -> 0", "fill 0.75": a light, its number and nothing else.
 _VALUE_WORD = re.compile(
-    r"(?P<light>%s)(?:'s)?(?![\w'])|(?P<number>-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w%%/]|\.\d))|(?P<to>(?:to|at|exactly|=|->|\u2192|:)(?!\w)|(?<=[-=])>)|"
+    r"(?P<light>%s)(?:'s)?(?![\w'])|(?P<number>-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w%%/]|\.\d))|(?P<to>(?:to|at|@|exactly|=|->|\u2192|:)(?!\w)|(?<=[-=])>)|"
     r"(?:a|the|my|our|its|please|pls|plz|thanks|thank|you|ta|cheers|just|now|so|ok|okay|hey|yo|lets|let's|can|could|would|we|on|i|i'd|like|want|needs?|should|must|be|"
-    r"set|sett|put|putting|change|gimme|make|bring|take|get|try|have|go|goes|mind|dial|crank|drop|raise|lower|dim|brighten|bump|push|pull|up|down|light|level|exposure|instead|then|for|me)(?![\w'])|[\s,.;!?=>-]" % _NAMED)
+    r"set|sett|put|putting|change|gimme|make|bring|take|get|try|have|go|goes|mind|dial|crank|drop|raise|lower|dim|brighten|bump|push|pull|up|down|back|light|level|exposure|instead|then|for|me)(?![\w'])|[\s,.;!?=>-]" % _NAMED)
 
 
 # "..., it's blowing out": a reason behind the number, unless a word in it can change what is asked.
 _BEHIND = re.compile(r"[,;.] (?!.*(?:\d|\?|n't\b|\b(?:nope?|not|never|except|but|only|if|when|unless|until|instead|actually|wait|by|back|%s)\b)).*$" % _NAMED)
+# "... so it reads from that side", "because it's flat", "to separate him from the wall": said for the
+# value just given. A word that takes the order back, or gives another one, leaves the line as it is.
+_REASON = re.compile(r"[\s,;.-]+(?:just )?(?:so|because|cause|'cause|cuz|coz|bc|since|as (?:it|its|it's|the|this|that|we|i|he|she|they)|"
+                     r"for (?!now\b)[a-z]+|(?:\w+ ){1,2}(?:can't|cant|cannot) (?:see|read|tell)|to (?!-?[\d.])[a-z]+|"
+                     r"(?:i|we) (?:want|wanna|need|like)|(?:it|that|this)(?:'s|s| is| looks?| feels?| reads?| needs?)|looks?|feels?|too)\b(?! far\b)")
+_TAKES_IT_BACK = re.compile(r"\d|\?|\b(?:but|if|unless|until|till|instead|actually|wait|except|only|nvm|never ?mind|or|maybe)\b|\b(?:as|like) (?:it|that|this) (?:is|was)\W*$|\bas (?:is|was)\b")
+_ANOTHER_ORDER = re.compile(r"(?:\b(?:so|and|then|please|pls|just|now|can you|could you|let's|lets|(?:i|we)(?:'d| would)? (?:want|need|like) (?:you )?to)|[,;.])\W+(?:please |just |then |now |lets |let's |maybe |(?:can|could) you )*%s\b" % _VERB)
+_FRONT_IS_MORE = re.compile(r"\d|\?|\b(?:if|when|once|after|before|unless|until|leave|keep|hold|wait|don't|dont|never|stop|should|what|how|why|who|which|was|were|had|used|or|maybe)\b")
+# "Up half a stop to 6", "from 4 to 7": the last number is the value.
+_WAY_THERE = re.compile(r"(?:\bby )?\b(?:an?|one|two|three|half an?|\d[\d.]*)(?: and a half)?(?: more| full)? stops?,? (?=(?:up |down )?to -?[\d.])|\bfrom -?\d[\d.]* (?=(?:up |down )?to -?[\d.])")
+
+
+def _the_order_in(text):
+    """The line without its reason, behind the value or in front of it."""
+    text = _WAY_THERE.sub("", text)
+    number = re.search(r"(?:^|(?<=[\s>=:]))-?(?:\d+(?:\.\d+)?|\.\d+)(?![\w%/]|\.\d)", text)
+    if not number or _TOLD.match(text) or _WHETHER.match(text):
+        return text
+    before, behind = text[:number.start()], text[number.end():]
+    asked = re.match(r"(?:hey |ok |okay |and |so )?(?:can|could|would|will) (?:you|we)\b", before)
+    why = _REASON.match(behind)
+    told = re.sub(r"\W+$", "", behind) if asked else behind
+    if why and not _TAKES_IT_BACK.search(told) and not _ANOTHER_ORDER.search(told) and (
+            re.search(r"\b(?:to|put|be|go|need|want|%s)\b|[=@]|->" % _VERB, before) or re.match(r"[\s,;.-]+(?:to|for)\b", behind) or not re.search(r"\b(?:at|is|was|of)\b", before)):
+        behind = ""
+    parts = re.split(r"(?:[,;.!]|\s[-\u2013\u2014]+|\bso|\band)\s+", before)
+    if len(parts) == 1 and re.match(r"(?:to|for) (?!-?[\d.])", before):       # "to get some shape set the key to 6"
+        parts = re.split(r"\s+(?=(?:set|put|make|bring|take|push|pull|raise|lower|drop|crank|dial|bump|boost|turn)\b)", before, maxsplit=1)
+    front, order = before[:len(before) - len(parts[-1])], parts[-1]
+    if front.strip() and not _FRONT_IS_MORE.search(front) and not any(re.match(r"%s\b" % _VERB, re.sub("^\\W*" + _OPENER, "", p.strip())) for p in parts[:-1]):
+        named = set(re.findall(r"\b%s" % _NAMED, front)) - {"light", "lights", "lighting"}
+        if re.search(r"\b%s" % _NAMED, order):
+            before = order
+        elif len(named) == 1 and re.search(r"\b(?:it|that|this)\b", order):
+            before = re.sub(r"\b(?:it|that|this)\b", named.pop(), order, count=1)
+    return before + number.group() + behind
+
+
 _WHETHER = re.compile(r"(?:should|is|are|was|were|do|does|did|has|why|how|what|who|which|would (?!you\b|we\b))\b")
 
 
@@ -303,7 +343,7 @@ def _a_light_and_its_number(text):
     """One number and a named light, read word by word, so that a word about anything else ends it."""
     if _WHETHER.match(text) or re.search(r"\d %s" % _NAMED, text):       # "3 key lights" counts them
         return False
-    text = _BEHIND.sub("", text)
+    text = _BEHIND.sub("", _the_order_in(text))
     at, seen, numbers = 0, {"light": False, "to": False}, 0
     while at < len(text):
         hit = _VALUE_WORD.match(text, at)
@@ -315,7 +355,7 @@ def _a_light_and_its_number(text):
         at = hit.end()
     # "Fill down 2" is two less, "fill down to 2" is 2.
     return numbers == 1 and seen["light"] and (seen["to"] or not (
-        _DIRECTION.search(text) or _MOVES.search(text) or _COMPARATIVE.search(text) or re.search(r"[-+]\d|\b(?:bring|take|get|drop|dim|crank|try)\b", text)))
+        _DIRECTION.search(text) or _MOVES.search(text) or _COMPARATIVE.search(text) or re.search(r"[-+]\d|\b(?:bring|take|get|drop|dim|crank|try|back)\b", text)))
 
 
 def _has_a_value(text):
