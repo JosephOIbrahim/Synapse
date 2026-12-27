@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from synapse.prompts import then_set
+
 _CONTEXT = re.compile(r"\A\[Context: [^\]\n]*\]\n")
 _LONGEST = 600                      # a longer line holds something pasted
 
@@ -87,6 +89,8 @@ def _read(line: str) -> str:
     text = _CONTEXT.sub("", line or "").strip().lower().replace("\u2019", "'")
     if not text or len(text) > _LONGEST or "`" in text:
         return ""
+    if then_set.value(" ".join(text.split())) is not None:       # "check the rim, if it's under 7 set it to 7"
+        return "orders"
     if _ORDER.search(_HOW_TO.sub(" ", text)) and not _NOT_AN_ORDER.search(text):
         return "orders"
     asked = unclear = False

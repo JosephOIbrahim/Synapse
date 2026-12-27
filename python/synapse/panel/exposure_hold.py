@@ -18,6 +18,7 @@ import re
 import unicodedata
 
 from synapse.core import manual_history
+from synapse.prompts import then_set
 
 WRITE_STOP = ("This request did not make that light, and I only set an existing light's Exposure "
               "to a value you state, so its brightness was left as it is. The rest of this "
@@ -148,7 +149,7 @@ _NO_LEVEL = re.compile(r"\b(?:it|that|this|which|he|she) stops\b|\b(?:f-?stops?|
 
 
 def _related(panel, text):
-    if _a_light_and_its_number(text):
+    if then_set.value(text) is not None or _a_light_and_its_number(text):
         return True
     if _NO_LEVEL.search(text) and "exposure" not in text:
         return False
@@ -240,6 +241,8 @@ _IF_ONLY = re.compile(r"^(?:%s)?(?:if|when|with|at)\b" % _OPENER)
 
 def _only_tells(text):
     """A remark that holds a value and orders nothing. It goes on, and no exposure is written."""
+    if then_set.value(text) is not None:
+        return False
     if _SETS_IT.search(text) or any(_IS_AN_ORDER.match(re.sub("^\\W*" + _OPENER, "", part.strip()))
                                     for part in re.split(r"[?!;,:]+|\.(?!\d)|\b(?:and|but|then|so)\b", text)):
         return False
@@ -247,6 +250,8 @@ def _only_tells(text):
 
 
 def _question(text):
+    if then_set.value(text) is not None:        # "is the rim too dark? if so raise it to 7" ends in an order
+        return False
     if _only_asks(text) and not _a_light_and_its_number(text) and not (_stated_value(text) and _SETS_IT.search(text)):
         return True
     return bool(re.match(r"^read[ -]only\b", text) or _asks_about_it(text) and (_OPENS_ASKING.match(text) or not _stated_value(text)) or
@@ -264,6 +269,8 @@ _NOT_ITS_VALUE = re.compile(r"\b(?:unchanged|untouched|avoid|stop|kept|ignore|sk
 def _stated_value(text):
     """The line gives the exposure its number. "Set the roughness to 0.4 with the exposure
     unchanged" has a number, and it isn't the exposure's."""
+    if then_set.value(text) is not None:
+        return True
     if not _has_a_value(text):
         return False
     parts = [part for part in _CLAUSES.split(text) if "exposure" in part]
@@ -512,6 +519,8 @@ def bind(worker, request, panel=None):
     worker._exposure_unclear = unclear
     # A fraction is worked out, so its number isn't in the line.
     worker._exposure_said = None if worker._exposure_left or re.search(r"\d\s*/\s*\d", text) else _numbers_in(text)
+    if worker._exposure_value_turn and then_set.value(text) is not None:
+        worker._exposure_said = frozenset({then_set.value(text)})       # not the number it is checked against
     worker._exposure_read_only = related and not kept and not worker._exposure_value_turn and not unclear
 
 

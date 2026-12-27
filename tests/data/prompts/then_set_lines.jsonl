@@ -1,0 +1,160 @@
+{"kind": "yes", "text": "is the fill too hot? if so take it down to 3", "value": 3, "set": 1}
+{"kind": "yes", "text": "If the key looks blown out, set it to 5.", "value": 5, "set": 1}
+{"kind": "yes", "text": "rim at 6 if it's currently reading weak", "value": 6, "set": 1}
+{"kind": "yes", "text": "check the dome for me. Anything above 2 and you knock it back to 1.5", "value": 1.5, "set": 1}
+{"kind": "yes", "text": "kicker feels dim?? bump it to 4.5 if you agree", "value": 4.5, "set": 1}
+{"kind": "yes", "text": "could you drop the key to 7, but only if it's sitting higher than that right now", "value": 7, "set": 1}
+{"kind": "yes", "text": "whats the fill at... if its under 2 make it 2", "value": 2, "set": 1}
+{"kind": "yes", "text": "Set the back light to 3.5 unless it's already darker than that.", "value": 3.5, "set": 1}
+{"kind": "yes", "text": "if teh dome is washing everything out then exposure 0 on it", "value": 0, "set": 1}
+{"kind": "yes", "text": "Would you mind looking at the rim? Should it turn out to be overpowering, please reduce it to 5.", "value": 5, "set": 1}
+{"kind": "yes", "text": "fill too bright -> 1", "value": 1, "set": 1}
+{"kind": "yes", "text": "is the top light off or basically off? if it isnt, leave it. if it is, give it 4", "value": 4, "set": 1}
+{"kind": "yes", "text": "not sure the key is strong enough. if its not, go 8", "value": 8, "set": 1}
+{"kind": "yes", "text": "When the dome reads higher than the key, pull the dome down to -1.", "value": -1, "set": 1}
+{"kind": "yes", "text": "hey quick one, window light looking flat? push it to 6.5 if yes", "value": 6.5, "set": 1}
+{"kind": "yes", "text": "In case the kicker is clipping on the cheek, I want it at 2.5", "value": 2.5, "set": 1}
+{"kind": "yes", "text": "tell me if the rim is above 9. if it is, make it 9 pls", "value": 9, "set": 1}
+{"kind": "yes", "text": "make the fill 0.5 if it's fighting the key", "value": 0.5, "set": 1}
+{"kind": "yes", "text": "Are the practicals too dark to read? Then lamp light goes to 5.", "value": 5, "set": 1}
+{"kind": "yes", "text": "does the bounce light seem hot to you, cause if it does i want -2", "value": -2, "set": 1}
+{"kind": "yes", "text": "key still at the default? change it to 6 if so", "value": 6, "set": 1}
+{"kind": "yes", "text": "If the exposure on fill is anything other than 2, fix that and put 2.", "value": 2, "set": 1}
+{"kind": "yes", "text": "i have a feeling the dome got left way up. if thats the case bring it to 1 and dont ask me", "value": 1, "set": 1}
+{"kind": "yes", "text": "Unless the rim is already popping nicely, raise it to 7.", "value": 7, "set": 1}
+{"kind": "yes", "text": "sun too harsh?? 3 then", "value": 3, "set": 1}
+{"kind": "yes", "text": "Please verify the key's exposure. If it exceeds 10, set it to 10.", "value": 10, "set": 1}
+{"kind": "yes", "text": "go to 4 on the eye light if you can barely see it", "value": 4, "set": 1}
+{"kind": "yes", "text": "hows the kicker... if it's nuking the shoulder, 1.5 will do", "value": 1.5, "set": 1}
+{"kind": "yes", "text": "fill lower than 1 right now? lift it to 1.75 if it is", "value": 1.75, "set": 1}
+{"kind": "yes", "text": "Could the backlight be the thing blowing out the hair? If it is, turn it down to 3.", "value": 3, "set": 1}
+{"kind": "yes", "text": "dome at -0.5 please, assuming it's brighter than it should be for night", "value": -0.5, "set": 1}
+{"kind": "yes", "text": "if the spot is dimmer then the key just set spot to 7.5", "value": 7.5, "set": 1}
+{"kind": "yes", "text": "ugh the shadows are crushed. is the fill really low? if so, 3.5", "value": 3.5, "set": 1}
+{"kind": "yes", "text": "neon light: too weak to sell it? crank to 9 if yeah", "value": 9, "set": 1}
+{"kind": "yes", "text": "Should the key be any lower than 4.5, restore it to 4.5.", "value": 4.5, "set": 1}
+{"kind": "yes", "text": "rim looks kinda strong to me, you think? if yes drop to 4", "value": 4, "set": 1}
+{"kind": "yes", "text": "only if the fill is brighter than the key: fill exposure 2.", "value": 2, "set": 1}
+{"kind": "yes", "text": "moon light. too bright for dusk? then take it to 0.", "value": 0, "set": 1}
+{"kind": "yes", "text": "Can you see the kicker at all? If you can't, set it to 5.5.", "value": 5.5, "set": 1}
+{"kind": "yes", "text": "key feels muted, if you're seeing that too lets have it at 8.5", "value": 8.5, "set": 1}
+{"kind": "no", "text": "if the fill highlight looks too sharp, set roughness to 0.4", "value": null, "set": 1}
+{"kind": "no", "text": "is the rim at 7 or 5?", "value": null, "set": 1}
+{"kind": "no", "text": "I set the key to 7 because it was too dark.", "value": null, "set": 1}
+{"kind": "no", "text": "if it's too dark raise it by 2", "value": null, "set": 1}
+{"kind": "no", "text": "dome too hot? don't touch it, I'll handle it after review, I was thinking 1", "value": null, "set": 1}
+{"kind": "no", "text": "if the key is clipping move it up to height 3", "value": null, "set": 1}
+{"kind": "no", "text": "rim not catching the edge? rotate it to 45 if so", "value": null, "set": 1}
+{"kind": "no", "text": "If the fill is noisy, bump its samples to 16.", "value": null, "set": 1}
+{"kind": "no", "text": "kicker looks weak, if so intensity 2", "value": null, "set": 1}
+{"kind": "no", "text": "when the dome is too bright does it usually sit above 3?", "value": null, "set": 1}
+{"kind": "no", "text": "back light feels harsh. if it is, pull it 4 units further away", "value": null, "set": 1}
+{"kind": "no", "text": "is the key too warm? if so 5600 on the temperature", "value": null, "set": 1}
+{"kind": "no", "text": "If the scene feels dark, set the camera exposure to 1.", "value": null, "set": 1}
+{"kind": "no", "text": "if the floor is blowing out, take the floor shader's spec down to 0.2", "value": null, "set": 1}
+{"kind": "no", "text": "was the fill at 3 before you changed it", "value": null, "set": 1}
+{"kind": "no", "text": "The rim was way too hot so I knocked it to 4 already.", "value": null, "set": 1}
+{"kind": "no", "text": "if the fill is hot, dial it back a stop", "value": null, "set": 1}
+{"kind": "no", "text": "kicker too dim? add 1.5 to whatever it has", "value": null, "set": 1}
+{"kind": "no", "text": "even if the key looks blown out, leave it at what it is, the director likes it. not 5.", "value": null, "set": 1}
+{"kind": "no", "text": "do you think 6 would be too much for the dome if the windows are open?", "value": null, "set": 1}
+{"kind": "no", "text": "If the spot is too bright, narrow the cone angle to 30.", "value": null, "set": 1}
+{"kind": "no", "text": "soft shadows please, if the area light is small make it width 2", "value": null, "set": 1}
+{"kind": "no", "text": "someone had the fill on 2 yesterday cuz it looked muddy", "value": null, "set": 1}
+{"kind": "no", "text": "is the dome bright? if so tell me, don't change anything", "value": null, "set": 1}
+{"kind": "no", "text": "If the rim is above 8, let me know before doing a thing.", "value": null, "set": 1}
+{"kind": "no", "text": "sun too low on the horizon? if yes elevation 25", "value": null, "set": 1}
+{"kind": "no", "text": "render grainy in the dark areas, if so go 128 pixel samples", "value": null, "set": 1}
+{"kind": "no", "text": "whats brighter right now, key at 5 or fill at 5.5", "value": null, "set": 1}
+{"kind": "no", "text": "if the key is too dim, halve the fill instead", "value": null, "set": 1}
+{"kind": "no", "text": "I'd normally say 3 if the kicker's hot, but hold off for now.", "value": null, "set": 1}
+{"kind": "no", "text": "the client monitor is dark. if so set its gamma to 2.2", "value": null, "set": 1}
+{"kind": "no", "text": "if the rim is too thin increase the light size to 1.5", "value": null, "set": 1}
+{"kind": "no", "text": "does exposure 7 on the key count as too bright?", "value": null, "set": 1}
+{"kind": "no", "text": "fill's a bit much. nudge it down 0.5 if you see it too", "value": null, "set": 1}
+{"kind": "no", "text": "if the backlight is off, rename it to bg_02", "value": null, "set": 1}
+{"kind": "no", "text": "Just noting: key 4.5, fill 2, both felt dark on the last playback.", "value": null, "set": 1}
+{"kind": "no", "text": "is the glass too dark? if so set IOR to 1.45", "value": null, "set": 1}
+{"kind": "no", "text": "If the dome looks washed out, spin the HDRI to 180.", "value": null, "set": 1}
+{"kind": "no", "text": "please don't set the rim to 2 even if it seems hot", "value": null, "set": 1}
+{"kind": "no", "text": "if the fog is eating the key, drop fog density to 0.1", "value": null, "set": 1}
+{"kind": "yes", "text": "is the fill too hot? if so take it down to 3", "value": 3, "set": 2}
+{"kind": "yes", "text": "if the key is reading dark, bump it to 7 please", "value": 7, "set": 2}
+{"kind": "yes", "text": "drop the rim to 4.5 if its blowing out her shoulder", "value": 4.5, "set": 2}
+{"kind": "yes", "text": "Could you check whether the dome is overpowering everything? Should it be, set its exposure to -1.", "value": -1, "set": 2}
+{"kind": "yes", "text": "kicker feels weak to me. agree? then make it 6", "value": 6, "set": 2}
+{"kind": "yes", "text": "whats the key sitting at, anything under 5 and i want it at 5.5", "value": 5.5, "set": 2}
+{"kind": "yes", "text": "Set the back light to 2, but only if it's currently brighter than the key.", "value": 2, "set": 2}
+{"kind": "yes", "text": "hey quick one, is the bounce card light nuking the floor?? if yeah pull it to 1.5 thx", "value": 1.5, "set": 2}
+{"kind": "yes", "text": "Before I send this to review: confirm the fill isn't too dim. If it is, raise it to 4.", "value": 4, "set": 2}
+{"kind": "yes", "text": "rim lookng hot. if so, 3.", "value": 3, "set": 2}
+{"kind": "yes", "text": "unless the dome is already dark enough, knock it to 0", "value": 0, "set": 2}
+{"kind": "yes", "text": "Tell me the exposure on the top light. If it's higher than 8, bring it back to 8.", "value": 8, "set": 2}
+{"kind": "yes", "text": "i cant tell if the key is crushed or my monitor is. look, and if its the light put it on 6.5", "value": 6.5, "set": 2}
+{"kind": "yes", "text": "would you mind seeing if the practical is a bit bright, and if it is, giving it an exposure of 2.25", "value": 2.25, "set": 2}
+{"kind": "yes", "text": "make the kicker 5 if it isnt popping off the background", "value": 5, "set": 2}
+{"kind": "yes", "text": "too much fill?? if so 1. we want contrast", "value": 1, "set": 2}
+{"kind": "yes", "text": "Is the moon light darker than the window light (which is at 4)? If so, set the moon to 3.5.", "value": 3.5, "set": 2}
+{"kind": "yes", "text": "check the rim against the key, and should the rim be the stronger one, lower the rim to 4", "value": 4, "set": 2}
+{"kind": "yes", "text": "when you get a sec, is our sun light flat out clipping the whites? drop its exposure to -0.5 if it is", "value": -0.5, "set": 2}
+{"kind": "yes", "text": "the eye light, is it even doing anything. if not crank it to 9", "value": 9, "set": 2}
+{"kind": "yes", "text": "key exposure above 6? down to 6 then", "value": 6, "set": 2}
+{"kind": "yes", "text": "Supervisor says the set looks murky. If the dome is below 2, please put it at 2.", "value": 2, "set": 2}
+{"kind": "yes", "text": "sanity check the fill brightness for me. leave it if fine, otherwise 2.5", "value": 2.5, "set": 2}
+{"kind": "yes", "text": "IF THE RIM IS STILL BURNING OUT TAKE IT TO 1", "value": 1, "set": 2}
+{"kind": "yes", "text": "im worried the backlight is too faint... could you have a look and if im right go to 7.5 on it", "value": 7.5, "set": 2}
+{"kind": "yes", "text": "8 on the key, if and only if it looks underexposed right now", "value": 8, "set": 2}
+{"kind": "yes", "text": "Does the wall wash look dim to you? I'd like it at 3 in that case.", "value": 3, "set": 2}
+{"kind": "yes", "text": "fill and key feel equal. is the fill at the same value as the key? if it is, fill goes to 2", "value": 2, "set": 2}
+{"kind": "yes", "text": "peek at the dome. too bright, exposure -2. ok as is, dont touch", "value": -2, "set": 2}
+{"kind": "yes", "text": "pls set kicker exposure = 3.5 should it turn out to be over 5 at the moment", "value": 3.5, "set": 2}
+{"kind": "yes", "text": "hows the lantern light reading, if its getting lost lift it to 5", "value": 5, "set": 2}
+{"kind": "yes", "text": "Not sure the ceiling bounce is pulling its weight; if it isn't bright enough, take its exposure up to 4.5.", "value": 4.5, "set": 2}
+{"kind": "yes", "text": "if the key hasnt been toned down yet (its way hot) tone it down to 5", "value": 5, "set": 2}
+{"kind": "yes", "text": "question for you, is the rim dimmer than 3? becuase if it is i need it at 3", "value": 3, "set": 2}
+{"kind": "yes", "text": "tv glow light too strong for a night interior? if you think so, dial it to 0.5", "value": 0.5, "set": 2}
+{"kind": "yes", "text": "mate the side light is frying his cheek, isnt it. 2 if so", "value": 2, "set": 2}
+{"kind": "yes", "text": "First find out what the fill is set to. Anything other than a gentle level, say over 3, and you can set it to 1.5.", "value": 1.5, "set": 2}
+{"kind": "yes", "text": "bring the headlight up to 10 if it looks dull in frame, it was 7 on the last shot for reference", "value": 10, "set": 2}
+{"kind": "yes", "text": "are we blowing out on the key? yes -> 4. no -> leave it", "value": 4, "set": 2}
+{"kind": "yes", "text": "the dome looks kinda dead. if thats the case would love it at 1.75, cheers", "value": 1.75, "set": 2}
+{"kind": "no", "text": "is the fill too soft? if so set its angle to 3", "value": null, "set": 2}
+{"kind": "no", "text": "if the key is too hot, take it down by 1", "value": null, "set": 2}
+{"kind": "no", "text": "what exposure is the rim at right now", "value": null, "set": 2}
+{"kind": "no", "text": "is the dome brighter than 2? just tell me, dont change anything", "value": null, "set": 2}
+{"kind": "no", "text": "The kicker looked blown out so I dropped it to 4.", "value": null, "set": 2}
+{"kind": "no", "text": "leave the key alone even if it reads dark, comp will push it to 7", "value": null, "set": 2}
+{"kind": "no", "text": "if the rim is too strong set its color temperature to 4500", "value": null, "set": 2}
+{"kind": "no", "text": "fill looks dim. maybe raise intensity to 2? actually exposure stays where it is", "value": null, "set": 2}
+{"kind": "no", "text": "If the back light is too bright, narrow its cone to 35.", "value": null, "set": 2}
+{"kind": "no", "text": "can you check if the sun is clipping and set the render samples to 9 if the noise is bad", "value": null, "set": 2}
+{"kind": "no", "text": "someone put the fill on 5 yesterday, was that too much?", "value": null, "set": 2}
+{"kind": "no", "text": "if the key is weak give it two more stops", "value": null, "set": 2}
+{"kind": "no", "text": "is the top light too harsh? if so make its width 6", "value": null, "set": 2}
+{"kind": "no", "text": "dome too dark? rotate it to 90 and see", "value": null, "set": 2}
+{"kind": "no", "text": "would 3 be too bright for the rim or not", "value": null, "set": 2}
+{"kind": "no", "text": "the director wanted the lantern at 6 but changed their mind, keep it as is", "value": null, "set": 2}
+{"kind": "no", "text": "if the eye light is too hot, halve it", "value": null, "set": 2}
+{"kind": "no", "text": "Is the practical too bright? If so, set the camera exposure to -1, not the light.", "value": null, "set": 2}
+{"kind": "no", "text": "if the moon light is brighter than 4 let me know", "value": null, "set": 2}
+{"kind": "no", "text": "key too hot? if yes move it back to 12 units from the actor", "value": null, "set": 2}
+{"kind": "no", "text": "do NOT set the fill to 2 even if it looks flat", "value": null, "set": 2}
+{"kind": "no", "text": "i set the dome to 1.5 earlier cos it was washing things out, just a heads up", "value": null, "set": 2}
+{"kind": "no", "text": "window light feels dim, is it? dont touch it till i say", "value": null, "set": 2}
+{"kind": "no", "text": "If the kicker is overpowering, turn its specular contribution down to 0.5.", "value": null, "set": 2}
+{"kind": "no", "text": "is the side light too strong, and what would it look like at 3 — just describe, no edits", "value": null, "set": 2}
+{"kind": "no", "text": "if the rim is too faint nudge it up a touch", "value": null, "set": 2}
+{"kind": "no", "text": "the key is 7 and the fill is 4, is that ratio too contrasty?", "value": null, "set": 2}
+{"kind": "no", "text": "if the bounce is too bright duplicate it 2 times and spread them out", "value": null, "set": 2}
+{"kind": "no", "text": "too dark in the corner? if so add 1 more area light there", "value": null, "set": 2}
+{"kind": "no", "text": "soft shadows please: if the key shadow edge is hard set radius 0.8", "value": null, "set": 2}
+{"kind": "no", "text": "If the fill is too hot, what number would you suggest, 2 or 3?", "value": null, "set": 2}
+{"kind": "no", "text": "heads up the other shot has its rim at 5 and it looks great, ours looks dull imo", "value": null, "set": 2}
+{"kind": "no", "text": "if the headlight is blooming, lower the bloom threshold to 4", "value": null, "set": 2}
+{"kind": "no", "text": "back light down one and a half stops if its hot", "value": null, "set": 2}
+{"kind": "no", "text": "check the dome. if its too bright set the fog density to 0.2", "value": null, "set": 2}
+{"kind": "no", "text": "frame 4 looks dim on the key, can you check it", "value": null, "set": 2}
+{"kind": "no", "text": "if the tv glow is too strong, make it flicker every 3 frames", "value": null, "set": 2}
+{"kind": "no", "text": "who changed the kicker to 8?? it's way too bright", "value": null, "set": 2}
+{"kind": "no", "text": "i might take the sun to 2 myself later if it still reads hot", "value": null, "set": 2}
+{"kind": "no", "text": "is the rim too blue? if so push its temperature up to 6500 and leave the brightness", "value": null, "set": 2}
