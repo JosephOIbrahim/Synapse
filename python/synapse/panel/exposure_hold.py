@@ -535,8 +535,8 @@ _NOT_JUST_BACK = re.compile(r"\d|n't\b|\b(?:not|never|no|dont|except|instead|tha
 
 
 def goes_back(line):
-    """"Bring the key back to the approved level": the value was said when it was decided. It has to be there
-    in the saved decision (decision_hold.brings_back); an amount or a comparison beside it is another value."""
+    """"Bring the key back to the approved level": the value was said when it was decided. Whether it
+    may be set is for decision_used.only_handed; an amount or a comparison beside it is another value."""
     from synapse.prompts.decisions import mentions
     text = plain_text(line)
     return bool(mentions(line or "") and not _NOT_JUST_BACK.search(text) and not _AMOUNT.search(text) and not _COMPARATIVE.search(text)

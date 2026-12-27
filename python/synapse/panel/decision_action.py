@@ -83,20 +83,26 @@ def take(panel, line: str):
     """True or False: dealt with. ``GO_ON``: the model gets the line too. None: not a decision."""
     just_saved, panel._decision_just_saved = getattr(panel, "_decision_just_saved", None), None
     panel._order_used = panel._decision_hint = None                 # of the line before
-    if not prompt_drive.enabled() or (line or "").lstrip().startswith("/") or getattr(panel, "_pending_context", None):
+    if not prompt_drive.enabled() or (line or "").lstrip().startswith("/"):
+        return None
+    if getattr(panel, "_pending_context", None):
+        decision_used.heard(panel, line)
         return None
     just_offered, panel._just_offered = getattr(panel, "_just_offered", None), None
     if just_offered and _SAVE_THAT.match(line) and just_offered in [o[0] for o in _offered(panel)]:
         prompt_drive._heard(panel, line)
         return save_offered(panel, just_offered)
     if scene_file.read(line):
+        decision_used.heard(panel, line)        # "save the scene, the client killed the approved level"
         return None                     # "remember to save the scene" is about the file, and no rule
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
     edited = panel._after_an_edit = not just_saved and _just_edited(panel)       # prompt_drive asks for it too
     said = D.read(line, after_edit=edited)
     if _answers_a_question(panel, line):
+        decision_used.heard(panel, line)
         return None
-    decision_used.heard(panel, line, unclear=said.kind == D.UNDO or said.kind == D.SAVE and not said.sure)
+    decision_used.heard(panel, line, unclear=said.kind == D.UNDO or said.kind == D.SAVE and not said.sure,
+                        saved=said.kind in (D.SAVE, D.BOTH) and said.sure)
     panel._decision_hint, panel._asks_own_edit = None, Q.own_edit(line) if edited else ""
     if panel._asks_own_edit == Q.SURE:
         return None                     # the chat has the answer, and no record does
@@ -227,8 +233,8 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     def store(bridge):
         standing = bridge.handle_decisions_standing({})
         same = next((d for d in standing.get("decisions") or () if d["scope"] == scope and _fold(d["decision"]) == _fold(decision)), None)
-        now = bridge._decided_settings(decision) if same is not None and not same["guards"] and not work else None
-        if now is not None and now.targets:         # said again, and now there is a setting to guard
+        now = bridge._decided_settings(decision) if same is not None and not (same["guards"] and same["typed"]) and not work else None
+        if now is not None and now.targets:         # said again, and now there is a setting to guard, or it was a model's
             return bridge.handle_memory_decide({"decision": decision, "reasoning": reason or same["reasoning"], "scope": scope,
                                                 "source": "user", "replaces": same["id"], "mirror": False})
         if same is not None:
@@ -240,6 +246,7 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     if ok:
         text = _card(decision, reason, scope, saved, work)
         panel._last_decision = saved.get("id") or (saved.get("already") or {}).get("id")
+        decision_used.said_again(panel, line, panel._last_decision)
         panel._decision_turn = undo_record.typed()
         panel._decision_just_saved = None if work else saved.get("id")
         panel._decision_beside_work = saved.get("id") if work else None

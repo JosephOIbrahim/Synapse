@@ -763,8 +763,7 @@ class SynapseBridge:
         {"op": "delete" | "bypass", "node"} or
         {"op": "rewire", "node", "input", "source"}]}. Reads only, never
         blocks an edit and never raises: with no answer it reports no conflict
-        and says why under ``error``. With ``back`` it also gives ``kept``: the
-        decisions whose values these edits bring back."""
+        and says why under ``error``."""
         if not self._synapse:
             return {"conflicts": [], "error": "Memory not available"}
         try:
@@ -772,8 +771,6 @@ class SynapseBridge:
             if HOU_AVAILABLE:
                 from ..server.decided_nodes import resolve
                 edits = resolve(hou, edits)
-            if payload.get("back"):
-                return {"conflicts": [], "kept": self._synapse.decisions_kept(edits)}
             found = self._synapse.decision_conflicts(edits)
             if payload.get("line") and HOU_AVAILABLE:
                 found += self._notes_against(str(payload["line"]), edits, {row["id"] for row in found})

@@ -558,7 +558,7 @@ def _id_or_none(hou):
     try:
         return _scene_id(hou)
     except Exception as exc:  # noqa: BLE001 -- a scene without a readable id is one without an id
-        _LOG.warning("This scene's id was not read: %s", exc)
+        _LOG.warning("This scene's id was not read: %s", str(exc))     # the error itself would keep the panel alive in a log
         return None
 
 

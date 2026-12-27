@@ -64,19 +64,84 @@ def _facts(kept: list):
 _IN_DOUBT = re.compile(r"\b(?:no longer|any ?more|scrap\w*|redo(?:ing)?|forget|ignore|retract|dead|obsolete|outdated|changed?|pulled|killed|prefers?|new \w+ (?:value|level|number|exposure)|(?:is|are) now|not (?:the )?(?:approved|agreed|right))\b|\bnow \d|\bout\b", re.I)
 
 
-def heard(panel, line: str, unclear: bool = False) -> None:
-    """Remembers which decisions stood when the artist said that something changed, or something that
-    may be a decision and wasn't saved."""
-    if not (unclear or _IN_DOUBT.search(line or "")) or U.might(line) and U.Line(U._tokens(line)).points:
+#: The line speaks of what was settled, or of somebody who settles things.
+_SETTLING = re.compile(r"\b(?:(?:un)?approv\w*|agreed|sign(?:ed)?(?: |-)?offs?|signed|locked|decided|decisions?|client|director|sup|supervisor|dp)\b", re.I)
+_TAKES_BACK = re.compile(r"\b(?:take|took|taking) (?:that|it|this) back\b|\bnever ?mind\b|\bcancel (?:that|it|this)\b|\bout\b|\bdead\b|\bgone\b|\bscrap"
+                         r"|\b(?:delete|remove|drop|lose) (?:that|it|this)\b|\bthat one off\b", re.I)
+#: An order with one of these can be the new rule, or end the old one.
+_LASTS = re.compile(r"\b(?:from (?:now|here|today) on|instead|lock\w*|always|only|still|stands?|keep|stays?|check|make sure|whether|"
+                    r"open up|reopen|throw|toss|kill|ditch|lose|drop the)\b|[,;:]|[.!] *\w", re.I)
+#: It holds under a condition, so whether it holds now isn't known.
+_IF = re.compile(r"\b(?:if|unless|until|depend\w*|for now|provided|as long as|only)\b", re.I)
+_THAT = re.compile(r"\b(?:that|it|this|these|those|she|he|they|we|i)\b", re.I)
+#: No word against anything. "Perfect, love it" after a try can mean that the try is the level now.
+_FINE = re.compile(r"(?:(?:yes|yep|yeah|ok|okay|thanks?|thank you|thx|cheers|cool|good|done|next|please|got it|go ahead)[\s,.!]*)+", re.I)
+#: "Set the key to 4", "make the key a bit brighter": a try, with no word that makes more of it.
+_TRY = re.compile(r"(?:(?:can|could|would) you )?(?:set|make|bring|turn|dim|raise|lower|drop|push|pull|take|put|move) (?:the |my |our )?(?!(?:that|it|this|these|those)\b)[a-z_]\w*(?: light)?(?: (?:exposure|level|brightness|intensity))?"
+                  r"(?: (?:to|at|by|up|down|a|bit|little|lot|touch|half|one|two|stops?|more|less|much|brighter|darker|dimmer|warmer|cooler|softer|lower|higher|and|-?\d+(?:\.\d+)?))+\??", re.I)
+_TELL_ME = re.compile(r"(?:(?:what|which|where|how many|how big|how long) [a-z_ ]*?(?:is|are|does|do)|(?:what|where)(?:.s| is| are))\b", re.I)
+#: It can be about a light's level without naming the light.
+_LEVELS = re.compile(r"\b(?:levels?|exposures?|brightness|intensity|value|number|ratio|look|lower|higher|brighter|darker|dimmer|up|down|hot|bright|dark|approval)\b", re.I)
+
+
+#: "Render the shot", "add a new rim light": work, in so few words that nothing else is said.
+_WORK = re.compile(r"(?:(?:can|could|would) you )?(?:add|create|build|delete|select|render|frame|play|save|undo|redo|duplicate|copy|rename|show|hide|open|cache|cook)"
+                   r"(?: (?!(?:that|it|this|these|those|key|keys|levels?|decisions?|values?|numbers?|approval|main|hero|old|older|newer|baseline|target|one|her|his|their|its|ok|notes?)\b)[a-z_]+){0,5}\??", re.I)
+#: "The fill stays at 2" says something about the fill only.
+_STATED = re.compile(r"(?:the |my |our )?[\w.]+(?: light)?(?: (?:exposure|level|color|intensity))? (?:stays|stay|remains) (?:locked )?(?:at |on )?(?:exposure |frame )?-?[\d.]+\W*", re.I)
+
+
+def _harmless(text: str, saved: bool, answers: bool) -> bool:
+    """A line that leaves every decision as it was. Only the few kinds known here do: any other may have ended
+    one, in words that no list holds ("the main is cooked, fill is fine")."""
+    plain = re.sub(r"[\s,.!]*\b(?:please|pls|thanks|thank you|thx|cheers|cool|nice(?: one)?|great|ok|okay|now)\b[\s,.!]*", " ", text).strip(" .!,")
+    if _FINE.fullmatch(text):
+        return not answers                      # "Should 4 be the approved level from here on?" "Yes"
+    if _TRY.fullmatch(plain) or saved and _STATED.fullmatch(text):
+        return True
+    if any(w.search(plain) for w in (_SETTLING, _LASTS, _THAT, _LEVELS, _IF)) or U._NUMBER.search(plain) or re.search(r"\b(?:about|because|cause|cos|half|quarter)\b", plain):
+        return False
+    return bool(_WORK.fullmatch(plain)) or text.endswith("?") and bool(_TELL_ME.match(plain))
+
+
+#: "For all of the shots", "every episode": wider than this scene, whatever it was saved for.
+_WIDER = re.compile(r"\b(?:all|every|each|any|across|whole|everywhere|shows?|shots|episodes?|sequences?|seasons?|projects?|films?)\b", re.I)
+_NOT_TO = re.compile(r"(?:don.?t|do not|never|stop)\b", re.I)
+
+
+def heard(panel, line: str, unclear: bool = False, saved: bool = False) -> None:
+    """Marks the standing decisions that may have ended with this line, which wasn't saved in their place.
+    "The key is no longer 4.25": until it is decided again, the value is handed to nobody. After any other
+    line that isn't known to be harmless ("way too hot now", "make the key 4 going forward", "is 5.5 still
+    right?") it still goes along with an order, but no longer past the hold on unstated exposure."""
+    text = " ".join((line or "").lower().split())
+    if not text or U.goes_back(line):
         return
-    ids = {d["id"] for d in _standing()}
-    if ids:
-        panel._in_doubt = [*(getattr(panel, "_in_doubt", None) or [])[-19:], (U.names_in(line), ids)]
+    over, ends = bool(U.OVER.search(text)), unclear or bool(_IN_DOUBT.search(text))
+    points = U.might(line) and U.Line(U._tokens(line)).points and not _NOT_TO.match(text)
+    off = over or ends and not points
+    rows = _standing()
+    if not rows or not off and _harmless(text, saved, bool(prompt_drive._model_asked(panel))):
+        return
+    named = U.names_in(line)
+    about = {d["id"] for d in rows if named & U.names_in(d["decision"])}
+    everything = {d["id"] for d in rows}
+    # Which light "the main" is, or "that level", isn't known here. So it can be any of them.
+    marks = dict(getattr(panel, "_in_doubt", None) or {})
+    panel._in_doubt = {**marks, **{i: marks.get(i, False) for i in everything}, **{i: True for i in (about or (everything if over else ())) if off}}
 
 
-def _in_doubt(panel, row: dict) -> bool:
-    named = U.names_in(row["decision"])
-    return any(row["id"] in ids and names & named for names, ids in getattr(panel, "_in_doubt", None) or ())
+def said_again(panel, line: str, decision_id) -> None:
+    """The artist decided the same thing again, in plain words, so what was said in between doesn't count any more."""
+    if not _STATED.fullmatch(" ".join((line or "").split())):
+        return                                  # "the key stays at 5.5 because it's a placeholder"
+    panel._in_doubt = {i: off for i, off in (getattr(panel, "_in_doubt", None) or {}).items() if i != decision_id}
+
+
+def _in_doubt(panel, row: dict, off: bool = False) -> bool:
+    """``off``: the words said that it no longer holds, and not only something that may mean so."""
+    mark = (getattr(panel, "_in_doubt", None) or {}).get(row["id"])
+    return mark is not None and (mark or not off)
 
 
 def hint(panel, line: str, rows: list) -> str:
@@ -93,7 +158,7 @@ def hint(panel, line: str, rows: list) -> str:
         return {"uses": uses, "line": line, "facts": facts, "at": at, "hip": prompt_drive._hip()}
     try:
         used = _main(look, "memory:decision_uses")
-        if used and any(_in_doubt(panel, u.row) for u in used["uses"]):
+        if used and any(_in_doubt(panel, u.row, off=True) for u in used["uses"]):
             used = None
     except Exception:  # noqa: BLE001 -- the order goes on without it
         logger.warning("saved decisions were not picked for this order", exc_info=True)
@@ -105,15 +170,23 @@ def hint(panel, line: str, rows: list) -> str:
 _BRIGHT = ("exposure", "intensity")
 
 
+def _open(row: dict) -> bool:
+    """Its own words leave it open: "stays at 5.5 unless the dp says otherwise", "because it's only temporary"."""
+    words = "%s %s" % (row["decision"], row.get("reasoning") or "")
+    return bool(_IF.search(words) or U.OVER.search(words) or re.search(r"\bn(?:o|')t yet\b|\bnot (?:final|approved)\b", words, re.I))
+
+
 def handed(panel) -> list:
     """``(node, setting, value, decision id, session id)`` for each value that the hold on unstated exposure may
-    let through: the order asks to go back to it on that light, and it was decided for this scene.
-    One for the whole project, or one that came along from another shot, doesn't open the hold."""
+    let through: the order asks to set that light back to it, and the artist typed that decision, for this scene.
+    One that a model saved, one for the whole project and one from another shot don't open the hold."""
     used = getattr(panel, "_order_used", None)
-    if not used or used["hip"] != prompt_drive._hip() or not U.goes_back(used["line"]):
+    light = U.goes_back(used["line"]) if used and used["hip"] == prompt_drive._hip() else None
+    if not light:
         return []
     return [(u.node, G._plain(u.parm), u.want["value"], u.row["id"], used["at"].get(u.node)) for u in used["uses"]
-            if u.node and "value" in u.want and u.row.get("scope") == "scene" and not u.row.get("came")]
+            if u.node and light <= set(re.split(r"[_\W]+", u.node.rsplit("/", 1)[-1].lower())) and "value" in u.want
+            and u.row.get("typed") is True and not _in_doubt(panel, u.row) and u.row.get("scope") == "scene" and not _WIDER.search(u.row["decision"]) and not _open(u.row) and not u.row.get("came")]
 
 
 def with_values(panel) -> bool:
@@ -133,8 +206,8 @@ def only_handed(worker, tool: str, given) -> bool:
     from synapse.memory.decision_links import stands
     from synapse.panel.decision_hold import edits
     values = getattr(worker, "_handed", None)
-    if tool != "houdini_set_parm" or not values or not isinstance(given, dict) or set(given) - {"node", "parm", "value", "parms"} or _left_alone(worker) \
-            or getattr(worker, "_exposure_read_only", False) is True:
+    if tool != "houdini_set_parm" or not values or isinstance(given, dict) and "parms" in given and {"parm", "value"} & set(given) or not isinstance(given, dict) or set(given) - {"node", "parm", "value", "parms"} or _left_alone(worker) \
+            or _read_only(worker):
         return False
     wanted, out = edits(tool, given), []
     for e in wanted:
@@ -154,6 +227,18 @@ def only_handed(worker, tool: str, given) -> bool:
         return False
     worker._let_through = [*getattr(worker, "_let_through", ()), *(v for v in out if v[1].endswith(_BRIGHT))]
     return True
+
+
+def _read_only(worker) -> bool:
+    """No exposure is to be written in this turn, and that isn't only because the order goes back to
+    the "exposure" and gives no number: the number is the decision's."""
+    if getattr(worker, "_exposure_read_only", False) is not True:
+        return False
+    from types import SimpleNamespace
+    from synapse.panel import exposure_hold
+    line, alone = getattr(worker, "_order_typed", "") or "", SimpleNamespace()
+    exposure_hold.bind(alone, line)
+    return not (U.goes_back(line) and alone._exposure_read_only)
 
 
 def _left_alone(worker) -> bool:

@@ -43,7 +43,7 @@ def _words(text: str) -> frozenset:
 _FILLER = _words("""a an the this that these those its it my our your me us i we you please pls thanks thank ok okay hey hi
     now just again too kindly can could would lets let to at of on in for with like as back where how
     one ones value number way setting settings thing""")
-_VERBS = _words("set put bring give make restore reset revert return change adjust tweak apply use need want tint pick choose")
+_VERBS = _words("set put bring give make restore reset reapply revert return change adjust tweak apply use need want tint pick choose")
 _EVERY_ONE = _words("all every each both")
 _DETERMINERS = _words("a an the this that these those my our your its")
 
@@ -175,7 +175,7 @@ class Line:
         for i, word in enumerate(self.left):
             if not word or word in _FILLER or word in _VERBS:
                 continue
-            if word == "get" and set(self.tokens) & {"back", "ready"}:
+            if word == "get" and set(self.tokens) & {"back", "ready"} or word in ("take", "dial", "go") and "back" in self.tokens:
                 continue
             if word in _EVERY_ONE:
                 self.every = True
@@ -210,6 +210,10 @@ def might(line: str) -> bool:
     return bool(read.points or read.makes or read.prepares or read.keys and read.works)
 
 
+def asks(line: str) -> bool:
+    return next((t for t in _tokens(line) if t not in _POLITE), "") in _ASKS
+
+
 def names_in(text: str) -> set:
     """The things a line is about: "key", "fill"."""
     return {_canon(p) for t in _tokens(text) for p in [t, *t.split("_")] if p in ("key", "fill", "rim") or _canon(p) not in notes._WORK
@@ -219,26 +223,54 @@ def names_in(text: str) -> set:
 _SOMEBODY = re.compile(r"(?<!can )(?<!could )(?<!would )\b(?:you|we|they|it|its|i)\b(?! (?:need|want|would|like)\b)")
 
 
-def goes_back(line: str) -> bool:
-    """It asks for a change, back to something settled. "Thanks, key as approved" asks for none, and
-    "we put the key back to the approved level" tells of one."""
-    tokens = [t for t in _tokens(line) if t not in _POLITE]
-    said, _back = _before_the_pointer(line)
-    return bool(tokens) and not set(tokens) & {"thanks", "thank", "thx", "cheers"} and not states(line) and not _SOMEBODY.search(said) \
-        and Line(_tokens(line)).points and bool(set(tokens) & (_VERBS | {"back"}))
-
-
 _SETTLED = r"(?:usual|normal|standard|agreed|approved|signed(?: |-)?off|signed|locked|settled|decided|chosen)"
 #: A line that ends by pointing back: "the sun's color as approved", "back to the agreed level".
 _ENDS_BACK = re.compile(r"\S (?:(?:as|like|how|where|what) (?:%s (?:had |have |always )?%s(?: it| on)?|before|last time|always|discussed|promised|%s)|"
-                        r"(?:back )?(?:to|on) (?:the |its |our )?(?:%s|show)(?: (?:one|level|value|look|color|setting|number|lens))?)$" % (_WHO, _DID, _SETTLED, _SETTLED))
+                        r"(?:back )?(?:to|on) (?:the |its |our )?(?:%s|show)(?: (?:one|level|value|look|color|setting|number|lens|exposure|intensity|brightness))?|"
+                        r"back to what was %s|back to (?:what|the (?:one|level|value|look|color|setting|number|lens|exposure|intensity|brightness)) %s (?:had |have )?%s(?: on)?)$"
+                        % (_WHO, _DID, _SETTLED, _SETTLED, _SETTLED, _WHO, _DID))
+#: The only sentences that let a decided exposure be written: the whole order has to be one of them. "Bring the key
+#: back a stop, as approved", "stop setting the key back to the approved level" and "ok to put it back" are none.
+_LEVEL = r"(?:level|value|exposure|brightness)"
+#: Somebody settled it. "Back to normal" can be a default, and "set the key to approved" a mark on it.
+_BY_SOMEBODY = r"(?:(?:client )?(?:agreed|approved|signed(?: |-)?off|signed)|locked|settled|decided|chosen)"
+_LIGHT = r"(?:the |my |our )?(?P<light%d>[a-z][\w.]*(?: [\w.]+){0,3}?)"
+_THERE = (r"(?:(?:the |its |our )?%(settled)s %(level)s|what (?:was|we|(?:the )?(?:client|director|sup|supervisor|dp|lead)) %(did)s(?: on)?|"
+          r"(?:the )?%(level)s (?:that )?(?:we|(?:the )?(?:client|director|sup|supervisor|dp|lead)) %(did)s(?: on)?)"
+          % {"settled": _BY_SOMEBODY, "level": _LEVEL, "did": r"(?:had )?(?:agreed|decided|approved|locked|picked|chose|settled|signed off)"})
+_GOES_BACK = re.compile("(?:%s)" % "|".join((
+    r"(?:(?:set|put|bring|return|take|dial|move|revert|reset|get) )?%s back to %s" % (_LIGHT % 1, _THERE),
+    r"(?:set|put|bring|return|move|revert|reset) %s (?:to|at|back at) %s" % (_LIGHT % 2, _THERE),
+    r"(?:set|put|bring|return|move) %s back (?:to )?(?:how|the way) (?:the )?(?:client|director|sup|supervisor|dp|lead) (?:approved|signed off)(?: it)?" % (_LIGHT % 3),
+    r"go back to (?:the )?%s %s (?:on|for) %s" % (_BY_SOMEBODY, _LEVEL, _LIGHT % 4),
+    r"reapply (?:the )?%s %s (?:on|to) %s" % (_BY_SOMEBODY, _LEVEL, _LIGHT % 6),
+    r"(?:go back to|reapply|restore) (?:the )?%s %s %s" % (_BY_SOMEBODY, _LIGHT % 5, _LEVEL))))
+_ASKED_FOR = re.compile(r"^(?:(?:please|pls|hey|okay|ok|now|just|and|so|can you|could you|would you|i (?:want|need|would like)(?: you)? to|i (?:want|need)(?= .* back )) ?,? ?)+(?!to\b)")
+#: Words beside a light's name that leave it the light's brightness.
+_OF_A_LIGHT = _words("light lamp exposure level brightness")
+
+
+def goes_back(line: str) -> "set | None":
+    """The words that name the light, for an order that asks for nothing but to set it back to its decided
+    brightness: "set the key back to the approved level", "put the key back how the client approved it". None for any
+    other line. The caller holds the words against the light's own name."""
+    if "?" in (line or "") and not re.match(r"\W*(?:can|could|would) you\b", line.lower()):
+        return None
+    low = re.sub(r"(?:[ .!,?]|\b(?:please|pls|now|again))+$", "", " ".join(_tokens(line)))
+    said = _GOES_BACK.fullmatch(_ASKED_FOR.sub("", low))
+    if not said:
+        return None
+    words = next(v for v in said.groupdict().values() if v).split()
+    return {w for word in words for w in word.split("_")} - _OF_A_LIGHT - {"the"} or None
+
+
 #: It says what holds or what somebody does, or names a choice: that can be a new decision.
 _HOLDS = re.compile(r"\b(?:keep\w*|hold\w*|no|not|dont|from now on|leave|we|they|go|goes|runs?|uses?|gets?|renders? (?:on|at|in|with)|shoots?|delivers?|has|have|wants?|remember|cpu|gpu|xpu|off)\b|\bon$|\d")
 
 
 def _before_the_pointer(line: str) -> "tuple[str, bool]":
     """The line without its "as approved" or "like always" at the end, and whether it had one."""
-    low = " ".join(_tokens(line)).rstrip(" .!,")
+    low = re.sub(r"(?:[ .!,]|\b(?:please|pls|now|again))+$", "", " ".join(_tokens(line)))
     back = _ENDS_BACK.search(low)
     return (low[:back.start() + 1] if back else low).strip(), bool(back)
 
@@ -267,6 +299,9 @@ _NUMBER = re.compile(r"\d|\b(?:%s)\b" % "|".join(guard._NUMBER_WORDS))
 _LOOSE = re.compile(r"%|\b(?:half|quarter|third|percent|free|open|flexible|unlocked|loose|whatever|any|anything|up to|per shot|chang\w+|adjust\w*|"
                     r"redone|reset|gone|lifted|expired|anymore|unlock\w*|void|cancel\w*|withdrawn|revoked|pulled|off the table|need to|new|different|forget|ignore|scrap|drop|longer|more|less|lower|higher|brighter|dimmer|darker|warmer|cooler|wider|"
                     r"tighter|rougher|smoother|double|twice)\b")
+#: What was decided is off or open again, whatever number stands beside it.
+OVER = re.compile(r"\b(?:mistakes?|wrong|reject\w*|supersed\w*|overrul\w*|overrid\w*|on hold|hold off|rethink\w*|reconsider\w*|revisit\w*|under review|"
+                  r"up for|up in the air|in question|undecided|tbd|not final|temporary|placeholder|pending|until(?! [\w ]*\b(?:says?|tells?|otherwise|changes?)\b)|lapsed|doubts?)\b")
 #: Digits that a word goes on with: "5 and a half", "1 point 5", "12 hundred".
 _GOES_ON = re.compile(r"\bpoint\b|\d (?:and an? |half|quarter|\d)|\bpercent\b|%|"
                        r"\b(?:hundred|thousand|grand|dozen|(?:thir|four|fif|six|seven|eigh|nine)teen|forty|sixty|seventy|eighty|ninety)\b")
@@ -318,6 +353,8 @@ class _Held:
         self.muddled = bool(len(set(re.findall(r"\d+(?:\.\d+)?", self.low))) > 1 and _PUT_OUT.search(self.low))
         if {"intensity"} & {_key_of(w[1]) for w in wants} and not re.search(r"exposure|intensity|bright|strength|level", self.low):
             self.muddled = True                             # "the sun at 1": exposure or intensity?
+        self.over = bool(OVER.search(self.low))
+        self.muddled |= self.over
         self.wants = [] if self.muddled else wants
         self.keys = set().union(*read.keys, {_key_of(parm) for _n, parm, _w in wants})
         if "exposure" in self.low:                          # "stays at exposure 3" says nothing of the intensity
@@ -340,7 +377,7 @@ class _Held:
         self.subject_kinds, self.main_kinds = set(about.kinds), set(about.kinds or whole.kinds)
         self.main_words = {t.rstrip("s") for t in _tokens(self.main)}
         clear = set().union(*whole.keys) or set().union(*read.keys)
-        self.valueish = bool(_NUMBER.search(self.low) or _LOOSE.search(self.low))
+        self.valueish = bool(self.over or _NUMBER.search(self.low) or _LOOSE.search(self.low))
         #: The settings it can have changed. "Metallic" or "flat" beside a number don't say which, and 5600 is no exposure.
         numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", self.low)]
         guessed = _NUMBER.search(self.low) and (self.keys & {"color", "roughness"} or self.keys & _BRIGHT and any(n > 30 for n in numbers))
@@ -726,6 +763,8 @@ def _puts_out(held: _Held, thing: _Thing, scene: _Scene) -> Iterable[str]:
     have done so unless it gives a value here that is read, or is plainly about something else: its
     subject is another node by name or another kind of thing, or it names another setting. "The main
     light at 2.5" can be the key, and so can "the daylight is approved at 3.5" be the sun."""
+    if held.over and not scene.kept(("named", id(held)), lambda: [t for t in scene.things if _names(held, t, held.words, scene)]):
+        return _ANY                             # "that approval is superseded" doesn't say which
     if not (_names(held, thing, held.words, scene) or thing in _written_out(held, scene)):
         if any(thing.parts < t.parts and _names(held, t, held.words, scene) for t in scene.things):
             return ()                           # "key_L" is not "key"
