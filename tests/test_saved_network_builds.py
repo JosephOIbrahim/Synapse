@@ -84,3 +84,33 @@ def test_missing_type_is_refused_before_any_node(scene):
     with pytest.raises(LibraryError, match="domelight"):
         scene.service.restore("r" * 32, 1)
     assert scene.stage.children_ == []
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_an_insert_is_one_marked_step_of_the_request_that_asked(scene, monkeypatch, fails):
+    from synapse.core import undo_record
+    labels, open_ = [], []
+
+    @contextlib.contextmanager
+    def group(label):
+        open_.append(label)
+        yield
+        labels.insert(0, open_.pop())
+    if fails:
+        monkeypatch.setattr(sn, "observe", lambda nodes, parent: {**SNAPSHOT, "wires": ["another"]})
+        destroy = _Item.destroy
+        monkeypatch.setattr(_Item, "destroy", lambda node: (open_ or pytest.fail("cleaned up in a step of its own")) and destroy(node))
+        group = contextlib.contextmanager(lambda label: (yield open_.append(label)))
+    scene.hou.undos = types.SimpleNamespace(group=group, areEnabled=lambda: True, undoLabels=lambda: tuple(labels))
+    undo_record.forget()
+    request = undo_record.begin("put my key network in")
+    with undo_record.panel_call():
+        if fails:
+            with pytest.raises(LibraryError, match="The new subnet was removed"):
+                scene.service.restore("r" * 32, 1)
+            assert request.made == [] and not request.silent
+        else:
+            scene.service.restore("r" * 32, 1)
+            assert request.steps == labels == ["SYNAPSE insert saved network (request %s, step 1)" % request.id]
+            assert [path for path, _ in request.made] == [scene.stage.children()[0].path()]
+    undo_record.forget()

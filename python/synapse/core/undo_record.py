@@ -124,10 +124,11 @@ def forget() -> None:
         _requests.clear()
 
 
-def new_scene() -> None:
-    """Another scene is open: its undo list holds none of the steps. A request that runs on keeps its id."""
+def new_scene(running: bool = True) -> None:
+    """Another scene is open: its undo list holds none of the steps. A request that is still ``running``
+    keeps its id. One that ended goes too, or a later step without a request would get its name."""
     with _lock:
-        del _requests[:-1]
+        del _requests[:-1 if running else None]
         for request in _requests:
             request.steps, request.did, request.made = [], [], []
             request.silent = request.unlisted = request.files = False

@@ -16,6 +16,7 @@ import threading
 import tempfile
 import time
 
+from synapse.core import undo_record
 from synapse.recipes.library import SavedNetworkLibrary, LibraryError, default_library_path
 from synapse.touched import capture as touched
 
@@ -351,8 +352,9 @@ class SavedNetworkService:
                 raise LibraryError("Open a Solaris scene before inserting a recipe.")
             before = tuple((node, list(node.position()), bool(node.isDisplayFlagSet())) for node in stage.children())
             container = None
-            try:
-                with hou.undos.group("SYNAPSE insert saved network"):
+            with undo_record.step("SYNAPSE insert saved network", hou.undos) as step, hou.undos.group(step.label):
+                step.ran = True
+                try:
                     container = stage.createNode("subnet", "recipe_" + recipe_id[:8], run_init_scripts=False)
                     if container.children():
                         raise LibraryError("The new recipe container was not empty.")
@@ -397,35 +399,36 @@ class SavedNetworkService:
                         message += (f" Saved in Houdini {expected['houdini']}; settings and wires read back the same "
                                     f"on {hou.applicationVersionString()}. The result was not cooked or compared.")
                     touched.step("insert_saved_network", [container.path()], hou)
+                    step.made = undo_record.ids(container)
                     return {"status": "inserted", "source_houdini": expected["houdini"], "path": container.path(), "nodes": len(expected["nodes"]),
                             "dependencies": expected["dependencies"], "dependency_closure": "unverified",
                             "message": message}
-            except Exception as exc:
-                residue = None
-                if container is not None:
-                    path = container.path()
-                    try:
-                        container.destroy()
-                        if hou.node(path) is not None:
+                except Exception as exc:
+                    residue, step.refused = None, True
+                    if container is not None:
+                        path = container.path()
+                        try:
+                            container.destroy()
+                            if hou.node(path) is not None:
+                                residue = path
+                        except Exception:
                             residue = path
-                    except Exception:
-                        residue = path
-                for node, position, display in before:
-                    try:
-                        if list(node.position()) != position:
-                            node.setPosition(hou.Vector2(position))
-                        if bool(node.isDisplayFlagSet()) != display:
-                            node.setDisplayFlag(display)
-                        if list(node.position()) != position or bool(node.isDisplayFlagSet()) != display:
-                            residue = residue or "existing layout or display state differs"
-                    except Exception:
-                        residue = residue or "existing layout or display state could not be restored"
-                if residue:
-                    touched.step("insert_saved_network", ["/stage"], hou)
-                suffix = f" Cleanup is incomplete: {residue}" if residue else " The new subnet was removed."
-                origin = ("" if expected["houdini"] == hou.applicationVersionString()
-                          else f" (saved in Houdini {expected['houdini']}, this is {hou.applicationVersionString()})")
-                raise LibraryError(f"Could not insert the saved network{origin}: {exc}.{suffix}") from exc
+                    for node, position, display in before:
+                        try:
+                            if list(node.position()) != position:
+                                node.setPosition(hou.Vector2(position))
+                            if bool(node.isDisplayFlagSet()) != display:
+                                node.setDisplayFlag(display)
+                            if list(node.position()) != position or bool(node.isDisplayFlagSet()) != display:
+                                residue = residue or "existing layout or display state differs"
+                        except Exception:
+                            residue = residue or "existing layout or display state could not be restored"
+                    if residue:
+                        touched.step("insert_saved_network", ["/stage"], hou)
+                    suffix = f" Cleanup is incomplete: {residue}" if residue else " The new subnet was removed."
+                    origin = ("" if expected["houdini"] == hou.applicationVersionString()
+                              else f" (saved in Houdini {expected['houdini']}, this is {hou.applicationVersionString()})")
+                    raise LibraryError(f"Could not insert the saved network{origin}: {exc}.{suffix}") from exc
         return _main(insert)
 
     def subscribe(self, callback):

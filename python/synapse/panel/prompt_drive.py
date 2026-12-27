@@ -534,7 +534,11 @@ def take(panel, line: str) -> "bool | None":
         say(panel, T.set_aside(step.dropped))
     if step.kind == SHOW:
         return _show(panel, step.question)
-    done = _run(panel, step.action, dict(step.values), line)
+    panel._prompt_asked = step.confirmed.line if step.confirmed is not None else ""     # the line may be only a yes
+    try:
+        done = _run(panel, step.action, dict(step.values), line)
+    finally:
+        panel._prompt_asked = ""
     if step.question is not None and talk(panel) is conversation and conversation.waiting is step.question \
             and not (step.question.action == "take_back" and step.question.asks):    # it lists nothing yet, and a name still answers it
         _show(panel, step.question)                 # a look answered; the same question still waits in this chat
@@ -976,7 +980,7 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         from synapse.panel import shot_action
         return shot_action.run(panel, action, values, line)
     if action.startswith("cache"):
-        return _cache(panel, action, values)
+        return _cache(panel, action, values, line)
     if action == "light_exposure":
         from synapse.panel import exposure_offer
         return exposure_offer.run(panel, values, line)
@@ -1014,8 +1018,10 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
         from synapse.panel import prompt_saved
-        say(panel, prompt_saved.do(panel, action, values))
-        return True
+        if action != "network_insert":
+            say(panel, prompt_saved.do(panel, action, values))
+            return True
+        return _at_once(panel, line, lambda: prompt_saved.do(panel, action, values))
     if action in ("take_back", "records_strip") or action.startswith(("usd_history", "own_layer")):
         from synapse.panel import record_action
         from synapse.core import undo_record
@@ -1085,7 +1091,32 @@ def _started(reply: dict, node: str) -> None:
         capture.step("sim_cache", [node], _hou())
 
 
-def _cache(panel, action: str, values: dict) -> bool:
+def _begin(panel, line: str) -> None:
+    """A new request for "undo that", under the words that asked for it. Only while the shared slot is held."""
+    from synapse.core import undo_record
+    undo_record.begin(getattr(panel, "_prompt_asked", "") or line, panel)
+
+
+def _at_once(panel, line: str, edit) -> bool:
+    """An edit the panel makes here and now, as a request of its own. ``edit`` returns what to say."""
+    from synapse.core import undo_record
+    from synapse.host.panel_workers import active_workers
+    from synapse.panel import recipe_action
+    admission = active_workers.reserve()
+    if admission is None:
+        say(panel, recipe_action.BUSY)
+        return False
+    try:
+        _begin(panel, line)
+        with undo_record.panel_call():
+            says = edit()
+    finally:
+        active_workers.release_reservation(admission)
+    say(panel, says)
+    return True
+
+
+def _cache(panel, action: str, values: dict, line: str) -> bool:
     from synapse.sims import cache_control
     node = values.get("node")
     if action == "cache_none":
@@ -1094,8 +1125,7 @@ def _cache(panel, action: str, values: dict) -> bool:
     if action == "cache_add":
         import hou
         from synapse.sims import first_cache
-        say(panel, first_cache.words(first_cache.add(node, hou)))
-        return True
+        return _at_once(panel, line, lambda: first_cache.words(first_cache.add(node, hou)))
     if action == "cache_status":
         say(panel, cache_control.status(node)["says"])
     elif action == "cache_check":
@@ -1113,8 +1143,8 @@ def _cache(panel, action: str, values: dict) -> bool:
     else:
         nodes = (node,) if node else _world(panel, "").caches
         mode = "auto" if values["mode"] == "auto" else "manual"
-        says = [cache_control.set_mode(path, mode)["says"] for path in nodes]
-        say(panel, "\n".join(says) or "There is no File Cache node in this scene.")
+        return _at_once(panel, line, lambda: "\n".join(cache_control.set_mode(path, mode)["says"] for path in nodes)
+                        or "There is no File Cache node in this scene.")
     return True
 
 
@@ -1404,7 +1434,6 @@ def _edit(panel, call, words, line: str, touched) -> bool:
     """One tool call off the Qt thread, with the panel's receipt. ``words`` gives what to say
     from ``(result, error)``: a reply to keep in the history, or a refusal. ``touched`` is the
     nodes it changes, or a function that reads them from the result."""
-    from synapse.core import undo_record
     from synapse.host.panel_workers import active_workers
     from synapse.panel import look, recipe_action, turn_revert
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
@@ -1417,7 +1446,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
         return False
     panel._hide_turn_receipt()
     panel._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
-    undo_record.begin(line, panel)
+    _begin(panel, line)
     panel._turn_undo_after, panel._turn_revert_held = None, False
     panel._spatial_running = True                   # the one flag every panel action checks
     on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default

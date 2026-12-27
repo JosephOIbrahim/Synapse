@@ -646,3 +646,108 @@ def test_a_step_from_its_buttons_is_named_when_there_is_no_request(panel, hou, a
         hou.node("/stage").createNode("null", "moved")
     panel._send("undo that")
     assert hou.node("/stage/moved") and "Flow: Top down" in panel.said[-1] and "One Ctrl+Z" in panel.said[-1]
+
+
+# ---- the name in the reply is the request that made the step ------------------------
+def _in_one_group(hou, mark, make):  # noqa: F811
+    with undo_record.build(mark, hou.undos) as step:
+        node = make()
+        step.made = undo_record.ids(node)
+    return node
+
+
+def test_a_file_cache_typed_after_another_request_has_its_own_name(panel, hou, ask, pile, monkeypatch):  # noqa: F811
+    from synapse.panel import prompt_drive
+    from synapse.sims import first_cache
+    ask("make a null").make("/stage", "null")
+
+    def add(path, _hou):
+        node = _in_one_group(hou, "SYNAPSE: File Cache", lambda: hou.node("/obj").createNode("null", "cache"))
+        return {"cache": node.path(), "sim": path, "frames": (1, 48), "kind": "File Cache"}
+    monkeypatch.setattr(first_cache, "add", add)
+    prompt_drive.ask(panel, prompt_drive.Question("cache_add", {"node": "/obj/plume"}, line="cache the sim"), "Add one?")
+    panel._send("yes")
+    assert hou.node("/obj/cache"), panel.said[-1]
+    panel._send("undo that")
+    assert panel.said[-1].startswith('Took back "cache the sim": 1 step.'), panel.said[-1]
+    assert hou.node("/obj/cache") is None and hou.node("/stage").children()
+
+
+def test_a_setup_that_waited_for_a_yes_is_named_by_what_was_asked(panel, hou, ask, pile):  # noqa: F811
+    from synapse.panel import prompt_drive
+    ask("make a null").make("/stage", "null")
+    prompt_drive.ask(panel, prompt_drive.Question("sim_setup", {"which": "sand_pile"}, line="drop some sand in here"), "Build it?")
+    panel._send("yes")
+    assert hou.node("/obj/sand_pile"), panel.said[-1]
+    panel._send("undo that")
+    assert panel.said[-1].startswith('Took back "drop some sand in here": 1 step.'), panel.said[-1]
+    panel._send("make a sand pile")                 # typed out: its own line again
+    panel._send("undo that")
+    assert panel.said[-1].startswith('Took back "make a sand pile": 1 step.'), panel.said[-1]
+
+
+@pytest.mark.parametrize("action, values, asked", [
+    ("network_insert", {"saved": "Key"}, "put my key network in"),
+    ("cache_mode", {"node": "/obj/fc", "mode": "auto"}, "make this cache automatic")])
+def test_a_saved_network_and_the_cache_mode_can_be_taken_back(panel, hou, ask, pile, monkeypatch, action, values, asked):  # noqa: F811
+    from synapse.panel import prompt_drive, prompt_saved
+    from synapse.sims import cache_control
+    ask("make a null").make("/stage", "null")
+
+    def edit(*_a, **_k):                            # as both do it: a step, not a request of their own
+        with undo_record.step("SYNAPSE: edit", hou.undos) as step, hou.undos.group(step.label):
+            step.ran = True
+            hou.node("/obj").createNode("null", "new")
+        return "Done."
+    monkeypatch.setattr(prompt_saved, "do", edit)
+    monkeypatch.setattr(cache_control, "set_mode", lambda *a: {"says": edit()})
+    monkeypatch.setattr(prompt_drive, "_show", lambda panel, q: prompt_drive.ask(panel, q, "Sure?"))
+    prompt_drive.ask(panel, prompt_drive.Question(action, values, line=asked), "Sure?")
+    panel._send("yes")
+    assert hou.node("/obj/new") and panel.said[-1] == "Done."
+    panel._send("undo that")
+    assert panel.said[-1].startswith('Took back "%s": 1 step.' % asked), panel.said[-1]
+    assert hou.node("/obj/new") is None and hou.node("/stage").children()
+
+
+def test_an_edit_made_at_once_waits_for_the_shared_slot(panel, hou, ask):  # noqa: F811
+    from synapse.host.panel_workers import active_workers
+    from synapse.panel import prompt_drive, recipe_action
+    running = ask("a build that still runs")
+    slot = active_workers.reserve()
+    try:
+        assert prompt_drive._at_once(panel, "cache the sim", lambda: pytest.fail("ran")) is False
+    finally:
+        active_workers.release_reservation(slot)
+    assert panel.said[-1] == recipe_action.BUSY and undo_record.latest() is running.record
+
+    def fails():
+        raise RuntimeError("no")
+    with pytest.raises(RuntimeError):
+        prompt_drive._at_once(panel, "cache the sim", fails)
+    assert not active_workers                       # free again
+
+
+def test_a_new_scene_forgets_a_request_that_has_ended(hou, ask):  # noqa: F811
+    ask("light the hall").make("/stage", "null")
+    hou.hipFile.clear()
+    undo_record.new_scene(running=False)
+    with undo_record.build("SYNAPSE: made without a request", hou.undos):
+        hou.node("/stage").createNode("null", "later")
+    assert undo_record.latest() is None and undo_record.requests(hou.undos) == []
+
+
+@pytest.mark.parametrize("busy", [False, True])
+def test_file_new_tells_whether_a_request_still_runs(panel, monkeypatch, busy):  # noqa: F811
+    import types
+    from synapse.host.panel_workers import active_workers
+    told, kinds = [], types.SimpleNamespace(AfterClear="clear", AfterLoad="load")
+    monkeypatch.setitem(sys.modules, "hou", types.SimpleNamespace(
+        hipFileEventType=kinds, hipFile=types.SimpleNamespace(path=lambda: "/shots/a.hip")))
+    monkeypatch.setattr(undo_record, "new_scene", lambda running=True: told.append(running))
+    slot = active_workers.reserve() if busy else None
+    try:
+        panel._on_hip_event("clear")
+    finally:
+        active_workers.release_reservation(slot)
+    assert told == [busy]

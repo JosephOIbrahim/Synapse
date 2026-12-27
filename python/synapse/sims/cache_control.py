@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Optional
 
 from . import cache_job as J
 from . import mpm_device
+from ..core import undo_record
 from ..touched import capture
 from . import smart_cache as S
 
@@ -857,7 +858,9 @@ def set_mode(node_path: str, mode: str, *, hou_module=None) -> Dict[str, Any]:
         if node.parm(MODE_PARM) is None and mode == "manual":
             pass                                    # already the default: no edit
         else:
-            with J.undo_group(hou, f"SYNAPSE: set cache to {mode}"):
+            undos = getattr(hou, "undos", None)
+            with undo_record.step(f"SYNAPSE: set cache to {mode}", undos) as step, J.undo_group(hou, step.label):
+                step.ran = True
                 if node.parm(MODE_PARM) is None:
                     _add_mode_parm(node, hou)
                 J.set_menu(node, MODE_PARM, mode)

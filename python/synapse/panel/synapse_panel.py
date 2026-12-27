@@ -5333,7 +5333,8 @@ class SynapsePanel(QtWidgets.QWidget):
             if event in (getattr(kinds, "AfterLoad", None), getattr(kinds, "AfterClear", None)):
                 self._scenes_opened = getattr(self, "_scenes_opened", 0) + 1
                 from synapse.core import undo_record
-                undo_record.new_scene()             # the undo list is that scene's own
+                from synapse.host.panel_workers import active_workers
+                undo_record.new_scene(running=bool(active_workers))     # the undo list is that scene's own
                 self._scene_file = hou.hipFile.path()
             if event == getattr(kinds, "BeforeLoad", None):
                 self._hip_loading = True

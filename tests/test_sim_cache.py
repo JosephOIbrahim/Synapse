@@ -434,6 +434,20 @@ def test_every_node_is_manual_until_set(scene):
     assert C.run_automatic(PATH, hou_module=hou)["state"] == "needs_yes" and len(hou.cooks) == 1
 
 
+def test_the_setting_is_a_step_of_the_request_that_asked(scene, monkeypatch):
+    from contextlib import nullcontext
+    from synapse.core import undo_record
+    hou, labels = scene[0], []
+    monkeypatch.setattr(C.J, "undo_group", lambda _hou, label: labels.append(label) or nullcontext())
+    undo_record.forget()
+    request = undo_record.begin("make this cache automatic")
+    C.set_mode(PATH, "auto", hou_module=hou)                # a button, or an outside program
+    with undo_record.panel_call():
+        C.set_mode(PATH, "manual", hou_module=hou)
+    undo_record.forget()
+    assert labels == ["SYNAPSE: set cache to auto", "SYNAPSE: set cache to manual (request %s, step 1)" % request.id]
+
+
 def test_automatic_asks_when_size_is_unknown_large_or_files_would_go(scene):
     hou, cache = scene
     C.set_mode(PATH, "auto", hou_module=hou)
