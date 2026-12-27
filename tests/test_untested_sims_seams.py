@@ -9,6 +9,7 @@ from synapse.prompts.world import World
     ("make a sand pile", "sim_setup"), ("simulate a pile of sand", "sim_setup"), ("make a soft-body drop", "sim_setup"),
     ("make a cloth sim", "cloth_make"), ("make this a cloth", "cloth_make"),
     ("make a smoke test", "smoke_make"), ("make this smoke", "smoke_make"),
+    ("make a fire test", "fire_make"), ("make a campfire", "fire_make"), ("make a pyro fire sim", "fire_make"),
     ("add fur to this", "fur_setup"), ("check this fur", "groom_check"), ("give this mesh fur", "fur_setup"),
     ("make a glass", "vessel"), ("make a bowl", "vessel"), ("cut and bevel these", "cut_and_bevel"), ("check this mesh", "model_check"),
     ("make a water sim", "sim_untested"), ("make this explode", "sim_untested"),
@@ -25,3 +26,12 @@ def test_each_line_goes_to_its_own_setup(line, action):
 ])
 def test_a_simulation_that_is_there_is_never_answered_with_no_setup(line):
     assert not untested.read(line) and reader.read(line, World()).action != "sim_untested"
+
+
+@pytest.mark.parametrize("line", [
+    "update the fire", "turn the flames down", "add a rim light", "make the key light warmer", "set the focal length to 50",
+    "make the glass rougher", "check the fire and update the cache",
+])
+def test_work_on_the_scene_opens_no_page(line):
+    from synapse.prompts import pages
+    assert not pages.read(line)

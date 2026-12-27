@@ -2,6 +2,7 @@
 
 The scene and its undo list are the stand-in of undo_list.py; the calls go the panel's road,
 through the bridge and the real handler."""
+import dataclasses
 import json
 import sys
 from contextlib import nullcontext
@@ -579,9 +580,10 @@ def test_a_small_simulation_goes_back_as_one_step(panel, hou, ask, pile):  # noq
     assert panel.said[-1].startswith('Took back "make a sand pile": 1 step.') and "sand_pile" in panel.said[-1]
 
 
-@pytest.mark.parametrize("line, made", [("make a cloth sim", "cloth_test"), ("make a smoke test", "smoke_test")])
-def test_cloth_and_smoke_go_back_as_one_step(panel, hou, ask, pile, monkeypatch, line, made):  # noqa: F811
-    from synapse.sims import cloth, pyro
+@pytest.mark.parametrize("line, made", [("make a cloth sim", "cloth_test"), ("make a smoke test", "smoke_test"),
+                                        ("make a fire test", "fire_test")])
+def test_cloth_smoke_and_fire_go_back_as_one_step(panel, hou, ask, pile, monkeypatch, line, made):  # noqa: F811
+    from synapse.sims import cloth, fire, pyro
 
     def node(home, name):
         return home.createNode("null", name)
@@ -593,9 +595,10 @@ def test_cloth_and_smoke_go_back_as_one_step(panel, hou, ask, pile, monkeypatch,
     monkeypatch.setattr(cloth, "_test_scene", lambda home, rec, _hou: (node(home, "cloth"), node(home, "ball")))
     monkeypatch.setattr(cloth, "_simulate", lambda sheet, *_a: (sheet, node(sheet.parent(), "solver"), 0.01))
     monkeypatch.setattr(pyro, "_ring", lambda home, rec, _hou: node(home, "ring"))
-    monkeypatch.setattr(pyro, "_volumes", lambda ring, *_a: (ring, node(ring.parent(), "volumes")))
-    monkeypatch.setattr(pyro, "_solver", lambda volumes, *_a: node(volumes.parent(), "solver"))
-    monkeypatch.setattr(pyro, "_look", lambda cache, *_a: node(cache.parent(), "look"))
+    for module, kind in ((pyro, "SMOKE"), (fire, "FIRE")):
+        monkeypatch.setattr(module, kind, dataclasses.replace(
+            getattr(module, kind), volumes=lambda ring, *_a: (ring, node(ring.parent(), "volumes")),
+            solver=lambda volumes, *_a: node(volumes.parent(), "solver"), look=lambda cache, *_a: node(cache.parent(), "look")))
     ask("make a null").make("/stage", "null")
     panel._send(line)
     assert hou.node("/obj/" + made), panel.said[-1]
