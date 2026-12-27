@@ -29,6 +29,11 @@ RUN IT INSIDE THE TARGET BUILD:
     "C:/Program Files/Side Effects Software/Houdini 21.0.671/bin/hython.exe" \
         host/introspect_connectivity.py
 
+To add only the simulation SOPs to a list that was already measured on this build
+(a few seconds; it reads the ones it already has again and refuses when one differs):
+
+    hython host/introspect_connectivity.py --add-sims-to connectivity_<build>.json --out new.json
+
 Writes ``harness/notes/verified_connectivity_<build>.json`` with schema
 ``verified_connectivity/v2``. The v1 payload (Mile-2 §2.5 preflight: symbol
 presence, phantom list, spot-checked arity values) is PRESERVED under
@@ -61,6 +66,8 @@ NOTES_DIR = _REPO / "harness" / "notes"
 
 # Sop pattern expansion: wiring bugs cluster on multi-input types.
 SOP_NAME_PATTERN = re.compile(r"solver|merge|switch|blend", re.IGNORECASE)
+#: The nodes around a simulation's solver. Their inputs are as easy to swap as the solver's own.
+SIM_SOP_PATTERN = re.compile(r"^(?:mpm|flip|vellum|pyro|rbd|whitewater|ocean)", re.IGNORECASE)
 
 _VERSION_COMPONENT = re.compile(r"^[0-9][0-9.]*$")
 
@@ -242,7 +249,7 @@ def _collect_targets(hou, emitted_path: Path, errors: list) -> dict:
     sop_cat = cats.get("Sop")
     if sop_cat is not None:
         for full_name, node_type in sop_cat.nodeTypes().items():
-            if SOP_NAME_PATTERN.search(full_name):
+            if SOP_NAME_PATTERN.search(full_name) or SIM_SOP_PATTERN.search(full_name):
                 add("Sop", full_name, node_type, "sop_pattern")
     else:  # pragma: no cover — a Houdini without SOPs
         errors.append("no Sop category in this build")
@@ -273,6 +280,43 @@ def _source_name(path) -> str:
         return path.resolve().relative_to(_REPO).as_posix()
     except ValueError:
         return path.name
+
+
+def _stamp(entries: dict) -> str:
+    return hashlib.blake2b(json.dumps(entries, sort_keys=True, ensure_ascii=False).encode("utf-8"), digest_size=16).hexdigest()
+
+
+#: What a node says about its wires. "sources" is how it came to be read.
+WIRES = ("min_inputs", "max_inputs", "output_count", "instantiated", "input_labels", "output_labels", "num_ordered_inputs")
+
+
+def add_sims(stored: dict) -> dict:
+    """``stored`` with the simulation SOPs it doesn't have yet, read from this Houdini.
+
+    The ones it does have are read again too. When one answers differently now, nothing is added and
+    the new ones go under ``not_added``: the stored list, or this session, isn't what it claims to be.
+    """
+    import hou
+
+    build = hou.applicationVersionString()
+    if stored.get("schema") != SCHEMA or stored.get("houdini_version") != build:
+        raise SystemExit(f"The list was measured on Houdini {stored.get('houdini_version')}, and this is {build}.")
+    errors: list = []
+    containers = _Containers(hou)
+    read = {}
+    try:
+        for name, node_type in sorted(hou.nodeTypeCategories()["Sop"].nodeTypes().items()):
+            if SIM_SOP_PATTERN.search(name):
+                read[f"Sop/{name}"] = _type_entry(hou, node_type, "Sop", name, ["sop_pattern"], containers, errors)
+    finally:
+        containers.teardown()
+    have = stored["entries"]
+    differs = [f"{key}: {field} is stored as {have[key].get(field)} and reads {entry.get(field)}"
+               for key, entry in read.items() if key in have for field in WIRES if have[key].get(field) != entry.get(field)]
+    new = {key: entry for key, entry in read.items() if key not in have}
+    entries = dict(have) if differs else {**have, **new}
+    out = dict(stored, entries=entries, blake2b=_stamp(entries), probe_errors=sorted(errors + differs))
+    return dict(out, not_added=new) if differs else out
 
 
 def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
@@ -329,14 +373,10 @@ def build_catalog(emitted_path: Path = EMITTED_JSON) -> dict:
         except Exception as e:  # noqa: BLE001 — surface, don't silently drop v1
             errors.append(f"could not fold prior file: {e}")
 
-    stamp = hashlib.blake2b(
-        json.dumps(entries, sort_keys=True, ensure_ascii=False).encode("utf-8"),
-        digest_size=16,
-    ).hexdigest()
     return {
         "schema": SCHEMA,
         "houdini_version": hou.applicationVersionString(),
-        "blake2b": stamp,
+        "blake2b": _stamp(entries),
         "generated": {
             "by": "host/introspect_connectivity.py",
             "from": _source_name(emitted_path),
@@ -353,8 +393,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Probe the running Houdini build.")
     ap.add_argument("--emitted", type=Path, default=EMITTED_JSON, help="emitted_node_types.json to read")
     ap.add_argument("--out", type=Path, help="write this file instead of harness/notes")
+    ap.add_argument("--add-sims-to", type=Path, help="read only the simulation SOPs, and write this list with the missing ones added")
     args = ap.parse_args(argv)
-    catalog = build_catalog(args.emitted)
+    if args.add_sims_to:
+        if args.out is None:
+            ap.error("--add-sims-to needs --out")
+        catalog = add_sims(json.loads(args.add_sims_to.read_text(encoding="utf-8")))
+    else:
+        catalog = build_catalog(args.emitted)
     build = catalog["houdini_version"]
     out_fp = args.out or NOTES_DIR / f"verified_connectivity_{build}.json"
     out_fp.parent.mkdir(parents=True, exist_ok=True)
@@ -374,7 +420,7 @@ def main(argv=None) -> int:
     )
     for err in errors:
         sys.stdout.write(f"  ERROR: {err}\n")
-    for probe_key in ("Sop/vellumsolver", "Sop/rbdbulletsolver"):
+    for probe_key in ("Sop/vellumsolver", "Sop/rbdbulletsolver", "Sop/mpmsolver", "Sop/mpmcollider", "Sop/mpmsource"):
         e = entries.get(probe_key)
         if e:
             sys.stdout.write(

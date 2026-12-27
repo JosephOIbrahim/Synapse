@@ -468,6 +468,53 @@ def _reply(answer: str, found: bool, cap: int = COMPACT_CAP) -> Dict[str, Any]:
     return {"found": found, "compact": True, "answer": answer}
 
 
+#: Labels Houdini gives an input or output nobody named. They say nothing.
+_UNNAMED = re.compile(r"(?:sub-network )?(?:input|output) #?\d+|unused", re.I)
+_LABEL_CAP = 48
+_MOST_ENDS = 6
+
+
+def _ends(labels: Any, most: Any) -> str:
+    """``"0 = Geometry, 1 = Constraints"``, or "" unless at least two have a name of their own."""
+    named = []
+    for n, label in enumerate(labels or []):
+        text = " ".join(str(label).strip().split("\n")[0].split())
+        if text and not _UNNAMED.fullmatch(text):
+            named.append((n, text if len(text) <= _LABEL_CAP else text[:_LABEL_CAP - 1].rstrip() + "\u2026"))
+    if not isinstance(most, int) or most < 2 or len({text for _, text in named}) < 2:
+        return ""
+    left_out = len(named) - _MOST_ENDS
+    return ", ".join("%d = %s" % end for end in named[:_MOST_ENDS]) + (", and %d more" % left_out if left_out > 0 else "")
+
+
+def _wires_line(category: str, ntype: str, build: str) -> str:
+    """Which input takes what, as read from a real node in ``build``, or "" when that was never read.
+
+    The parameter list doesn't say it, and a model that guesses swaps a solver's constraints and colliders.
+    Numbers count from 0, as ``target_input`` and ``setInput`` do. Another build's list is never used.
+    """
+    try:
+        from ..core import wiring
+        # The first build of a major has the major's number only: connectivity_22.json is 22.0.400.
+        files = [wiring._PKG_CATALOG.with_name("connectivity_%s.json" % name) for name in (build, build.split(".")[0])]
+        lists = [wiring.load_connectivity_catalog(path, strict=False) for path in files if path.is_file()]
+    except (ImportError, OSError) as exc:
+        logger.debug("compact lookup: no input names: %s", exc)
+        return ""
+    measured = next((m for m in lists if m and m.get("houdini_version") == build), None)
+    if measured is None:
+        return ""
+    node = measured["entries"].get("%s/%s" % (category, ntype)) or {}
+    inputs = _ends(node.get("input_labels"), node.get("max_inputs"))
+    # Some DOPs report four outputs and name one, so a short list isn't trusted.
+    names = node.get("output_labels") or []
+    outputs = _ends(names, node.get("output_count")) if len(names) == node.get("output_count") else ""
+    parts = ["Inputs: %s." % inputs] if inputs else []
+    if outputs:
+        parts.append("Outputs: the same." if outputs == inputs else "Outputs: %s." % outputs)
+    return " ".join(parts)
+
+
 def node_answer(root: Path, category: str, ntype: str, others: List[str],
                 words: str, corpus_entry: Optional[dict], build: str,
                 running: Optional[str] = None,
@@ -484,6 +531,9 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
     header = [head]
     if others:
         header.append("Also: %s. A new node gets %s." % (", ".join(others), ntype))
+    wires = _wires_line(category, ntype, build)
+    if wires:
+        header.append(wires)
     footer = []
     if companions:
         footer.append("A USD parm X also has X_control (set/none/block); "
