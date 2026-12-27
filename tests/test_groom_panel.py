@@ -84,9 +84,10 @@ def test_the_commands_list_has_both_rows(monkeypatch):
 
 @pytest.mark.parametrize("picked", ["add fur to this", "check this groom"])
 def test_a_picked_row_is_not_sent_to_the_model(picked):
+    pytest.importorskip("PySide6")
     from synapse.panel.synapse_panel import SynapsePanel
     sent = []
-    SynapsePanel._on_tool_picked(types.SimpleNamespace(_send=lambda p, to_model: sent.append(to_model)), picked)
+    SynapsePanel._on_tool_picked(types.SimpleNamespace(_send=lambda p, to_model: sent.append(to_model) or True), picked)
     assert sent == [False]
 
 

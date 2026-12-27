@@ -10,6 +10,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..core.parm_code import refuse_backticks
 from ..server.node_placement import arrange_children, place_node
 from ..sims import h22_recipes as recipes
 
@@ -232,7 +233,7 @@ def _slider(hou, null, name: str, label: str, value, low, high) -> None:
 def _wrangle(parent, hou, rec, name: str, over: str, code: str, *inputs):
     node = _node(parent, hou, rec, "attribwrangle", name, *inputs)
     recipes.set_menu(node, "class", over, rec.parms)
-    _parms(node, rec, snippet=code)
+    _parms(node, rec, snippet=refuse_backticks(code, "The code"))
     return node
 
 

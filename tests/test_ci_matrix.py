@@ -34,5 +34,5 @@ def test_the_matrix_tests_more_than_one_python():
 def test_one_job_has_openusd_and_counts_its_skips():
     job = CI.read_text(encoding="utf-8").split("\n  usd:\n")[1]
     assert re.search(r"usd-core==\d", job)
-    assert re.search(r"pytest [^\n]*tests/dive tests/deep", job)
+    assert re.search(r"pytest [^\n]*tests/dive tests/deep tests/test_shot_", job)
     assert re.search(r'SYNAPSE_MOST_SKIPS: "\d+"', job)

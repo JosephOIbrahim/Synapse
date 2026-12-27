@@ -71,6 +71,7 @@ class _Node:
     ("/obj/geo1.a/null1", "/obj/geo1", False),
 ])
 def test_a_click_on_a_setting_shows_its_node(monkeypatch, asked, there, shown):
+    pytest.importorskip("PySide6")
     import sys
     import types
     from synapse.panel import dnd
@@ -86,6 +87,7 @@ def test_a_click_on_a_setting_shows_its_node(monkeypatch, asked, there, shown):
 
 
 def test_a_node_whose_name_holds_a_dot_is_shown_as_it_is(monkeypatch):
+    pytest.importorskip("PySide6")
     import sys
     import types
     from synapse.panel import dnd
