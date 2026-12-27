@@ -1,0 +1,1101 @@
+{"line": "update the fuse distance on fuse1 to 0.002, the seams are still splitting", "want": "work", "set": 1}
+{"line": "the pyro sim doesnt update when i scrub past frame 40, why", "want": "work", "set": 1}
+{"line": "make sure the viewport updates while im dragging the sun around", "want": "work", "set": 1}
+{"line": "i updated the alembic from anim, can you reload it in the file node", "want": "work", "set": 1}
+{"line": "when the ground height changes, the scattered pebbles should update with it", "want": "work", "set": 1}
+{"line": "my copy to points is not updating after i swapped the template geo", "want": "work", "set": 1}
+{"line": "set auto update back to manual on this sim and cook just frame 1", "want": "work", "set": 1}
+{"line": "we need an updated version of the rock hda with a seed parameter", "want": "work", "set": 1}
+{"line": "bump the camera focal length to 50 and update the framing to match", "want": "work", "set": 1}
+{"line": "so that the wet map keeps updating, feed last frame into the solver", "want": "work", "set": 1}
+{"line": "groom guides are lagging one frame behind, can you get them updating properly", "want": "work", "set": 1}
+{"line": "after the retime, update every frame range on the file caches", "want": "work", "set": 1}
+{"line": "teapot material in solaris stopped updating, any idea why", "want": "work", "set": 1}
+{"line": "pls update the python expression on switch2 so it reads the shot number", "want": "work", "set": 1}
+{"line": "i want the bounding box to update live as i move the control null", "want": "work", "set": 1}
+{"line": "the usd reference still points to v003, update it to v007", "want": "work", "set": 1}
+{"line": "velocity field updates too slowly, raise the substeps to 4", "want": "work", "set": 1}
+{"line": "can the heightfield erosion update only inside the painted mask", "want": "work", "set": 1}
+{"line": "lookdev asked for an updated roughness on the chrome, drop it to 0.15", "want": "work", "set": 1}
+{"line": "why does nothing update downstream when i edit the attribwrangle", "want": "work", "set": 1}
+{"line": "add a red alert light in the corridor that blinks every 12 frames", "want": "work", "set": 1}
+{"line": "the guard character looks too alert, soften the eyelid blendshape", "want": "work", "set": 1}
+{"line": "scatter sparks on every collision event from the pop sim", "want": "work", "set": 1}
+{"line": "emit a burst of debris when the fracture event fires at frame 88", "want": "work", "set": 1}
+{"line": "model a little phone notification badge floating above the desk, flat red circle", "want": "work", "set": 1}
+{"line": "drop a new mountain node after the grid and give it more height", "want": "work", "set": 1}
+{"line": "i want a new attribute called age on each point so i can ramp the color", "want": "work", "set": 1}
+{"line": "write the hscript command that renames all my null nodes to OUT_", "want": "work", "set": 1}
+{"line": "what command line flags do i pass hbatch to cook this rop overnight", "want": "work", "set": 1}
+{"line": "help me get rid of the flickering in the volume shadows", "want": "work", "set": 1}
+{"line": "can you help the cloth stop passing through the character's elbow", "want": "work", "set": 1}
+{"line": "the manual keyframes on the camera are fighting the constraint, remove them", "want": "work", "set": 1}
+{"line": "add some docs inside the wrangle as comments so the next artist gets it", "want": "work", "set": 1}
+{"line": "model a wooden stool with three legs, slightly splayed", "want": "work", "set": 1}
+{"line": "the character model has flipped normals on the left hand", "want": "work", "set": 1}
+{"line": "make the jet engine nacelle longer and add 24 fan blades", "want": "work", "set": 1}
+{"line": "add heat distortion volume behind the engine exhaust", "want": "work", "set": 1}
+{"line": "the connection between merge1 and the null is going through the wrong input", "want": "work", "set": 1}
+{"line": "connect the scatter output into the second input of copytopoints", "want": "work", "set": 1}
+{"line": "make sure the rbd constraints connect only neighbouring pieces", "want": "work", "set": 1}
+{"line": "key the light intensity from 0 to 5 between frames 10 and 30", "want": "work", "set": 1}
+{"line": "the key light is too hot on her cheek, pull it down half a stop", "want": "work", "set": 1}
+{"line": "render frame 101 with karma xpu and tell me why its so noisy", "want": "work", "set": 1}
+{"line": "i want the smoke to render thicker at the base", "want": "work", "set": 1}
+{"line": "boolean a window into the front wall, 1.2 by 0.9", "want": "work", "set": 1}
+{"line": "light coming through the window should fall across the floor in stripes", "want": "work", "set": 1}
+{"line": "clean up the stray nulls i left in the sop workspace of geo1", "want": "work", "set": 1}
+{"line": "make a page turning animation on the book using a bend deformer", "want": "work", "set": 1}
+{"line": "curl the corner of the page so it catches the rim light", "want": "work", "set": 1}
+{"line": "the flip fluid should flow down the gutter instead of pooling", "want": "work", "set": 1}
+{"line": "add flow noise to the river surface uvs", "want": "work", "set": 1}
+{"line": "lay out the uvs on the crate so there's no overlap", "want": "work", "set": 1}
+{"line": "lay out a row of street lamps along the curve every 4 meters", "want": "work", "set": 1}
+{"line": "organize the primitives into groups by material name", "want": "work", "set": 1}
+{"line": "organize the usd hierarchy so props sit under /world/props", "want": "work", "set": 1}
+{"line": "tidy the topology around the nostril, too many triangles", "want": "work", "set": 1}
+{"line": "the fracture pieces need a tidy pass, delete anything under 10 points", "want": "work", "set": 1}
+{"line": "arrange the chairs in a semicircle facing the stage", "want": "work", "set": 1}
+{"line": "can you arrange the copies so none of them intersect", "want": "work", "set": 1}
+{"line": "hang some power wires between the two poles with a bit of sag", "want": "work", "set": 1}
+{"line": "the vellum wires keep stretching like rubber, stiffen them", "want": "work", "set": 1}
+{"line": "i saved the bgeo sequence to disk yesterday, load it back with a file node", "want": "work", "set": 1}
+{"line": "why is the saved pose on the rig different from what i see at frame 1", "want": "work", "set": 1}
+{"line": "the vertex colors stored on the mesh arent showing in the render", "want": "work", "set": 1}
+{"line": "read the rest position stored at frame 1 and use it for the noise", "want": "work", "set": 1}
+{"line": "assign the brushed steel from the material library to the pipes", "want": "work", "set": 1}
+{"line": "add a material library lop and put a glass shader in it", "want": "work", "set": 1}
+{"line": "build a road network on this terrain from the drawn curves", "want": "work", "set": 1}
+{"line": "add a vein network growing across the leaf surface", "want": "work", "set": 1}
+{"line": "the flip setup explodes on frame 2, find out what's wrong", "want": "work", "set": 1}
+{"line": "make my three point light setup warmer on the key and cooler on the fill", "want": "work", "set": 1}
+{"line": "why does the rop report a missing texture on the hero shader", "want": "work", "set": 1}
+{"line": "make the wrangle print a report of point counts per piece to the console", "want": "work", "set": 1}
+{"line": "add a python sop that writes a summary of piece volumes into detail attribs", "want": "work", "set": 1}
+{"line": "raise the overview camera so the whole village fits in frame", "want": "work", "set": 1}
+{"line": "make the wall breakdown start at the top left and travel down", "want": "work", "set": 1}
+{"line": "delete the selected faces and cap the hole", "want": "work", "set": 1}
+{"line": "apply a polybevel to whatever edges i have selected", "want": "work", "set": 1}
+{"line": "extrude the polygons i picked by 0.3", "want": "work", "set": 1}
+{"line": "the colour i picked for the fog looks muddy, try something bluer", "want": "work", "set": 1}
+{"line": "make the camera path ease in at the start instead of jerking", "want": "work", "set": 1}
+{"line": "slow the camera move down so it lands on frame 120", "want": "work", "set": 1}
+{"line": "use a spatial falloff so points near the null get more noise", "want": "work", "set": 1}
+{"line": "i lost my sim cache after restarting the session, rebuild the dop network", "want": "work", "set": 1}
+{"line": "animate two background characters leaning in to chat, just head turns", "want": "work", "set": 1}
+{"line": "light the cafe table so the two in conversation read against the dark wall", "want": "work", "set": 1}
+{"line": "add a message in a bottle half buried in the sand", "want": "work", "set": 1}
+{"line": "model a screw with a proper spiral thread, m6 ish", "want": "work", "set": 1}
+{"line": "hang a loose thread off the button using a vellum curve", "want": "work", "set": 1}
+{"line": "delete the construction history style nulls before the merge and keep the output clean", "want": "work", "set": 1}
+{"line": "push the back wall further out by two units", "want": "work", "set": 1}
+{"line": "add a back light behind the statue, narrow and blue", "want": "work", "set": 1}
+{"line": "extrude some 3d text that says EXIT and put it over the door", "want": "work", "set": 1}
+{"line": "the text on the signboard texture is mirrored, flip the uvs", "want": "work", "set": 1}
+{"line": "switch the font sop to something with serifs", "want": "work", "set": 1}
+{"line": "add bubbles rising behind the diver, small and irregular", "want": "work", "set": 1}
+{"line": "the foam bubbles pop too fast, give them a longer life", "want": "work", "set": 1}
+{"line": "pose the doctor character so the clipboard is in the left hand", "want": "work", "set": 1}
+{"line": "check why the collision geo is missing from the sim", "want": "work", "set": 1}
+{"line": "can you check the scale of this scene, everything sims like its tiny", "want": "work", "set": 1}
+{"line": "the crowd agents make a turn decision too late, start it 10 frames earlier", "want": "work", "set": 1}
+{"line": "why doesnt the solver remember the previous frame values", "want": "work", "set": 1}
+{"line": "the sim is eating all my memory, lower the voxel resolution", "want": "work", "set": 1}
+{"line": "give me a python list of every file cache path used in this hip", "want": "work", "set": 1}
+{"line": "make the guides show as curves in the viewport not tubes", "want": "work", "set": 1}
+{"line": "i cant get the displacement to show up on the ground plane", "want": "work", "set": 1}
+{"line": "open the lid of the chest about 70 degrees", "want": "work", "set": 1}
+{"line": "leave the ends of the tube open, no caps", "want": "work", "set": 1}
+{"line": "frame the hero so hes centered from the shot cam view", "want": "work", "set": 1}
+{"line": "the particles look fine in the viewport but vanish from the camera view, fix it", "want": "work", "set": 1}
+{"line": "when a new piece breaks off, give it a slightly random spin", "want": "work", "set": 1}
+{"line": "unwrap only the shells that are picked out by the group on the selected input", "want": "work", "set": 1}
+{"line": "stagger the bridge breakdown so the middle span drops last", "want": "work", "set": 1}
+{"line": "torn page edges would help the old diary prop, rough them up with a remesh", "want": "work", "set": 1}
+{"line": "delete every key on the translate channels of the drone after frame 200", "want": "work", "set": 1}
+{"line": "the shop window glass needs a faint dirt layer", "want": "work", "set": 1}
+{"line": "retopo the headphone wires so they bend without pinching", "want": "work", "set": 1}
+{"line": "the history solver trail behind the comet should fade after 30 frames", "want": "work", "set": 1}
+{"line": "double check that no two lights are sitting on top of each other", "want": "work", "set": 1}
+{"line": "send the fog bank further back so the lighthouse reads", "want": "work", "set": 1}
+{"line": "any updates?", "want": "updates", "set": 1}
+{"line": "show me my notifications", "want": "updates", "set": 1}
+{"line": "did the cache finish", "want": "updates", "set": 1}
+{"line": "open alerts", "want": "updates", "set": 1}
+{"line": "whats new from synapse", "want": "updates", "set": 1}
+{"line": "is my render done yet", "want": "updates", "set": 1}
+{"line": "notifications", "want": "updates", "set": 1}
+{"line": "updates pls", "want": "updates", "set": 1}
+{"line": "anything i missed while i was at lunch", "want": "updates", "set": 1}
+{"line": "take me to the updates list", "want": "updates", "set": 1}
+{"line": "where do i find the alerts", "want": "updates", "set": 1}
+{"line": "can i see the synapse notifications", "want": "updates", "set": 1}
+{"line": "any new alerts", "want": "updates", "set": 1}
+{"line": "pull up updates", "want": "updates", "set": 1}
+{"line": "has anything finished cooking since i left, show me the notices", "want": "updates", "set": 1}
+{"line": "show updats", "want": "updates", "set": 1}
+{"line": "there was a popup about a finished cache, where did it go", "want": "updates", "set": 1}
+{"line": "let me see recent notifications", "want": "updates", "set": 1}
+{"line": "any news on that overnight render", "want": "updates", "set": 1}
+{"line": "bring up the alerts panel", "want": "updates", "set": 1}
+{"line": "what can you do", "want": "commands", "set": 1}
+{"line": "show all commands", "want": "commands", "set": 1}
+{"line": "list of commands", "want": "commands", "set": 1}
+{"line": "where can i see everything the panel is able to do", "want": "commands", "set": 1}
+{"line": "commnads", "want": "commands", "set": 1}
+{"line": "run the doctor", "want": "doctor", "set": 1}
+{"line": "is synapse installed correctly", "want": "doctor", "set": 1}
+{"line": "health check", "want": "doctor", "set": 1}
+{"line": "something feels broken with the synapse install, can you diagnose the plugin", "want": "doctor", "set": 1}
+{"line": "open doctor", "want": "doctor", "set": 1}
+{"line": "switch model", "want": "models", "set": 1}
+{"line": "which ai models can i pick", "want": "models", "set": 1}
+{"line": "open the model picker", "want": "models", "set": 1}
+{"line": "i wanna use a different llm", "want": "models", "set": 1}
+{"line": "models", "want": "models", "set": 1}
+{"line": "where do i paste my api key", "want": "connect", "set": 1}
+{"line": "connect my ai account", "want": "connect", "set": 1}
+{"line": "open connections", "want": "connect", "set": 1}
+{"line": "i need to enter a new key for the ai service", "want": "connect", "set": 1}
+{"line": "how do i hook up a provider", "want": "connect", "set": 1}
+{"line": "what setups can you build", "want": "setups", "set": 1}
+{"line": "show me the ready made scenes", "want": "setups", "set": 1}
+{"line": "setups", "want": "setups", "set": 1}
+{"line": "got any premade scenes, a list or something", "want": "setups", "set": 1}
+{"line": "setup catalog pls", "want": "setups", "set": 1}
+{"line": "go to the render page", "want": "render", "set": 1}
+{"line": "open the render workspace", "want": "render", "set": 1}
+{"line": "jump me over to the render side of the panel", "want": "render", "set": 1}
+{"line": "render page", "want": "render", "set": 1}
+{"line": "show my saved networks", "want": "saved", "set": 1}
+{"line": "where are the node setups i saved before", "want": "saved", "set": 1}
+{"line": "open my library", "want": "saved", "set": 1}
+{"line": "saved", "want": "saved", "set": 1}
+{"line": "can i browse the networks i stashed earlier", "want": "saved", "set": 1}
+{"line": "help", "want": "help", "set": 1}
+{"line": "open the help pages", "want": "help", "set": 1}
+{"line": "where is the synapse manual", "want": "help", "set": 1}
+{"line": "show me the docs for this panel", "want": "help", "set": 1}
+{"line": "how do i use synapse, is there a guide", "want": "help", "set": 1}
+{"line": "make the text bigger", "want": "text", "set": 1}
+{"line": "smaller font please", "want": "text", "set": 1}
+{"line": "the writing in this panel is tiny, enlarge it", "want": "text", "set": 1}
+{"line": "text size", "want": "text", "set": 1}
+{"line": "new chat", "want": "new_chat", "set": 1}
+{"line": "start a fresh conversation", "want": "new_chat", "set": 1}
+{"line": "wipe this chat and begin again", "want": "new_chat", "set": 1}
+{"line": "can we start over with an empty thread", "want": "new_chat", "set": 1}
+{"line": "new convo pls", "want": "new_chat", "set": 1}
+{"line": "bring back my last chat", "want": "restore", "set": 1}
+{"line": "restore the previous conversation", "want": "restore", "set": 1}
+{"line": "i closed the chat by accident, get it back", "want": "restore", "set": 1}
+{"line": "where did our earlier conversation go, reload it", "want": "restore", "set": 1}
+{"line": "undo the new chat", "want": "restore", "set": 1}
+{"line": "give me a report of the scene", "want": "report", "set": 1}
+{"line": "summarize the whole hip for me", "want": "report", "set": 1}
+{"line": "scene overview", "want": "report", "set": 1}
+{"line": "whats in this scene, full breakdown", "want": "report", "set": 1}
+{"line": "can i get a summary of everything in the file", "want": "report", "set": 1}
+{"line": "what are these nodes i have selected", "want": "selected", "set": 1}
+{"line": "whats selected", "want": "selected", "set": 1}
+{"line": "tell me what i just picked", "want": "selected", "set": 1}
+{"line": "identify the highlighted nodes", "want": "selected", "set": 1}
+{"line": "what did i click on, the two nodes", "want": "selected", "set": 1}
+{"line": "show the camera path", "want": "camera_path", "set": 1}
+{"line": "draw where my camera travels", "want": "camera_path", "set": 1}
+{"line": "how close does the cam get to the geometry along its move", "want": "camera_path", "set": 1}
+{"line": "plot the camera route", "want": "camera_path", "set": 1}
+{"line": "can i see the path of the camera and its clearance", "want": "camera_path", "set": 1}
+{"line": "lay out my nodes", "want": "flow", "set": 1}
+{"line": "tidy up the network", "want": "flow", "set": 1}
+{"line": "this node graph is a mess, arrange it neatly", "want": "flow", "set": 1}
+{"line": "organize the nodes", "want": "flow", "set": 1}
+{"line": "make the wires straight", "want": "wires", "set": 1}
+{"line": "smooth wires please", "want": "wires", "set": 1}
+{"line": "can the noodles in the network editor be curvy", "want": "wires", "set": 1}
+{"line": "toggle wire style", "want": "wires", "set": 1}
+{"line": "show decisions", "want": "decisions", "set": 1}
+{"line": "what did i ask you to remember", "want": "decisions", "set": 1}
+{"line": "list the things you're keeping in memory for me that i decided", "want": "decisions", "set": 1}
+{"line": "open the decision list", "want": "decisions", "set": 1}
+{"line": "quick one, the lop import is stale, force an update on the sublayer", "want": "work", "set": 2}
+{"line": "sup notes say the dust is too dense, so update the pscale ramp accordingly", "want": "work", "set": 2}
+{"line": "updating the voxel size shouldnt blow away my source settings, keep them", "want": "work", "set": 2}
+{"line": "vdbfrompolygons never updates once i freeze the input, unfreeze it", "want": "work", "set": 2}
+{"line": "hey could the instancer refresh itself whenever the point file gets updated on disk", "want": "work", "set": 2}
+{"line": "frame range updated by editorial, its 1001 to 1096 now, fix the playbar", "want": "work", "set": 2}
+{"line": "the lighting rig needs updating for the dusk version of this shot", "want": "work", "set": 2}
+{"line": "i keep seeing the old mesh, nothing i update on the sphere comes through", "want": "work", "set": 2}
+{"line": "once you've updated the collider, resim from the start", "want": "work", "set": 2}
+{"line": "boolean output goes red after each update to cutter geo, whats wrong", "want": "work", "set": 2}
+{"line": "turn off update on parameter drag for the slow erosion node", "want": "work", "set": 2}
+{"line": "whitewater emission: update it to use curvature instead of speed", "want": "work", "set": 2}
+{"line": "theres an update cached attribute from last week still on the points, strip it", "want": "work", "set": 2}
+{"line": "feather positions update one substep late relative to the wing", "want": "work", "set": 2}
+{"line": "if i update the base curve the fence posts must follow", "want": "work", "set": 2}
+{"line": "dof values need an update to match the plate, f2.8 ish", "want": "work", "set": 2}
+{"line": "kinda urgent, update the file path on every texture to the new drive", "want": "work", "set": 2}
+{"line": "does this vex even update Cd or just v@Cd_temp", "want": "work", "set": 2}
+{"line": "an updated foliage scatter with fewer ferns near the path would be lovely", "want": "work", "set": 2}
+{"line": "chops export isnt updating the tz channel on the piston", "want": "work", "set": 2}
+{"line": "villagers should snap to an alert stance when the horn blows, blend the clips", "want": "work", "set": 2}
+{"line": "the warning beacon on the tower reads more like decoration than an alert, pulse it harder", "want": "work", "set": 2}
+{"line": "pyro source should kick in only after the impact event around f56", "want": "work", "set": 2}
+{"line": "trigger metadata on each contact event so i can drive audio later", "want": "work", "set": 2}
+{"line": "the hologram prop needs floating notification cards, three thin rounded rects", "want": "work", "set": 2}
+{"line": "same wall but with new brick proportions, longer and flatter", "want": "work", "set": 2}
+{"line": "brand new geo container please, call it debris_hero", "want": "work", "set": 2}
+{"line": "the robot should raise its arm as if giving a command, pose at f24", "want": "work", "set": 2}
+{"line": "hou.hipFile.save in a shelf tool, is that the right command for versioning up", "want": "work", "set": 2}
+{"line": "the bevel is making pinched corners, a support loop might help, try it", "want": "work", "set": 2}
+{"line": "manual tangents on that fcurve went weird, flatten them", "want": "work", "set": 2}
+{"line": "does the vex docs way of doing pcfilter apply here or should i just loop", "want": "work", "set": 2}
+{"line": "rough model of a fire hydrant, chunky proportions", "want": "work", "set": 2}
+{"line": "uvs on the car model stretch badly over the wheel arches", "want": "work", "set": 2}
+{"line": "smoke trail off each engine, thinner on the left one since its damaged", "want": "work", "set": 2}
+{"line": "broken connection on the switch after i deleted the box, rewire it", "want": "work", "set": 2}
+{"line": "polywire wont connect the dots across the gap, bridge them", "want": "work", "set": 2}
+{"line": "i need rivets where the two hull plates connect", "want": "work", "set": 2}
+{"line": "warm key from camera left, cool bounce from below", "want": "work", "set": 2}
+{"line": "door twitches at the start, stray key on frame 1 maybe?", "want": "work", "set": 2}
+{"line": "region render around the eyes only, samples at 256", "want": "work", "set": 2}
+{"line": "renders are coming out 8bit, i need half float exr", "want": "work", "set": 2}
+{"line": "ten windows along the facade, randomly lit", "want": "work", "set": 2}
+{"line": "the materials i made sit in the obj workspace not under stage, move them", "want": "work", "set": 2}
+{"line": "parchment page floating in the void, slow drift and a little flutter", "want": "work", "set": 2}
+{"line": "lava needs to flow slower, bump the viscosity near the front", "want": "work", "set": 2}
+{"line": "optical flow retime on the plate is out of scope, just retime the geo caches", "want": "work", "set": 2}
+{"line": "help me lay out cobblestones so theyre not obviously tiled", "want": "work", "set": 2}
+{"line": "would you organize these mats into a single subnet per asset", "want": "work", "set": 2}
+{"line": "keep the silhouette but tidy the edge flow on the shoulder", "want": "work", "set": 2}
+{"line": "books on the shelf, arranged by height with a couple leaning", "want": "work", "set": 2}
+{"line": "barbed wires wrapped around the post, rusty", "want": "work", "set": 2}
+{"line": "telephone wires need to sway when the truck passes", "want": "work", "set": 2}
+{"line": "the takes i saved earlier arent switching the light values", "want": "work", "set": 2}
+{"line": "did my saved camera bookmark get its focal length wrong, its way wider", "want": "work", "set": 2}
+{"line": "packed prims have the transform stored in intrinsics, pull it out to a point attrib", "want": "work", "set": 2}
+{"line": "orientation quats stored on the guides look flipped near the tip", "want": "work", "set": 2}
+{"line": "point the reference node at the oak asset in our usd library folder", "want": "work", "set": 2}
+{"line": "usd asset from the prop library is coming in at 100x scale", "want": "work", "set": 2}
+{"line": "cracked mud pattern, a network of fissures widening toward the centre", "want": "work", "set": 2}
+{"line": "neural network looking thing made of curves and glowing points", "want": "work", "set": 2}
+{"line": "finish the wedge setup so it runs five viscosity values", "want": "work", "set": 2}
+{"line": "whoever built this vellum setup left the pins unconnected, sort it", "want": "work", "set": 2}
+{"line": "add error handling so the hda will report which input is empty", "want": "work", "set": 2}
+{"line": "print a quick summary of prim counts per material in the python shell", "want": "work", "set": 2}
+{"line": "i need a top down overview cam for layout sign off", "want": "work", "set": 2}
+{"line": "the sand castle breakdown needs to begin from the base not the turrets", "want": "work", "set": 2}
+{"line": "render passes for the compositing breakdown, beauty, depth and crypto", "want": "work", "set": 2}
+{"line": "isolate the pieces i selected and give them more initial spin", "want": "work", "set": 2}
+{"line": "make a group from the selected points called pinned", "want": "work", "set": 2}
+{"line": "blast everything except the island i picked", "want": "work", "set": 2}
+{"line": "that green we picked for the slime is way too saturated", "want": "work", "set": 2}
+{"line": "the trees are clipping through the camera path, nudge them aside", "want": "work", "set": 2}
+{"line": "add a tiny bit of handheld shake on top of the existing camera move", "want": "work", "set": 2}
+{"line": "the noise needs more spatial variation, it repeats across the field", "want": "work", "set": 2}
+{"line": "hython session keeps dying on this cook, find the heavy node", "want": "work", "set": 2}
+{"line": "the two npcs by the well should look like theyre mid chat", "want": "work", "set": 2}
+{"line": "reframe for the conversation between the knights, over the shoulder", "want": "work", "set": 2}
+{"line": "chalk lettering on the blackboard, the message should look scrawled", "want": "work", "set": 2}
+{"line": "the python error message on the hda says index out of range, fix it", "want": "work", "set": 2}
+{"line": "spider dangling on a single thread, slight pendulum motion", "want": "work", "set": 2}
+{"line": "run this wedge cook on fewer threads so my machine stays usable", "want": "work", "set": 2}
+{"line": "the onion skin history of the walk would be useful as trails", "want": "work", "set": 2}
+{"line": "roll the sim back to the state before the glue constraints broke", "want": "work", "set": 2}
+{"line": "her back is intersecting the chair, adjust the pose", "want": "work", "set": 2}
+{"line": "3d text for the title, bevelled, gold", "want": "work", "set": 2}
+{"line": "animate the neon text flickering on one letter", "want": "work", "set": 2}
+{"line": "keep the lettering but try a condensed font on the storefront", "want": "work", "set": 2}
+{"line": "soap bubbles with thin film colour drifting up past the bath", "want": "work", "set": 2}
+{"line": "underwater shot needs a column of bubbles from the vent", "want": "work", "set": 2}
+{"line": "add a stethoscope around the doctor's neck, curve plus sweep", "want": "work", "set": 2}
+{"line": "sanity check my normals before export", "want": "work", "set": 2}
+{"line": "before i submit, check that every rop writes to a versioned folder", "want": "work", "set": 2}
+{"line": "could you wire in a switch so the comp decision between snow or rain stays easy", "want": "work", "set": 2}
+{"line": "in the crowd setup the left or right decision at the fork is always left", "want": "work", "set": 2}
+{"line": "the solver sop should remember which points already got wet", "want": "work", "set": 2}
+{"line": "i can never remember, is it @ptnum or i@ptnum here, fix my wrangle either way", "want": "work", "set": 2}
+{"line": "flip cache is blowing past memory at frame 90, compress the fields", "want": "work", "set": 2}
+{"line": "the shot list wants rain first, so sim rain before the puddles", "want": "work", "set": 2}
+{"line": "groom only shows at 10 percent, raise the viewport density", "want": "work", "set": 2}
+{"line": "reflections of the neon should show in the puddle", "want": "work", "set": 2}
+{"line": "an umbrella that opens over twenty frames", "want": "work", "set": 2}
+{"line": "doors swing open as the elevator arrives", "want": "work", "set": 2}
+{"line": "the geo isnt watertight, there are open edges near the base", "want": "work", "set": 2}
+{"line": "switch the viewport to look through cam_main and fit the statue", "want": "work", "set": 2}
+{"line": "make the grid bigger, it cuts off in the top view", "want": "work", "set": 2}
+{"line": "cross thread stitching along the saddle seam", "want": "work", "set": 2}
+{"line": "letters from the font node come in as separate prims, fuse them", "want": "work", "set": 2}
+{"line": "the displacement texture from the megascan library is tiling visibly", "want": "work", "set": 2}
+{"line": "curtains by the open window, light breeze", "want": "work", "set": 2}
+{"line": "exclude the ground from the shadow pass in the render settings lop", "want": "work", "set": 2}
+{"line": "rim light is fine but the key needs to be softer, bigger area", "want": "work", "set": 2}
+{"line": "im after a new angle on the splash, mirror the emitter across x", "want": "work", "set": 2}
+{"line": "more substeps might help here, bump them and see", "want": "work", "set": 2}
+{"line": "the checker pattern swims on the flag, pin the uvs before deforming", "want": "work", "set": 2}
+{"line": "whats the parent list for that constrained lantern", "want": "work", "set": 2}
+{"line": "spatial hash the points so nearby ones share a random seed", "want": "work", "set": 2}
+{"line": "a speech balloon over the parrot for the chat gag, just the geo", "want": "work", "set": 2}
+{"line": "shatter breakdown feels uniform, mix big chunks with fine grit", "want": "work", "set": 2}
+{"line": "leave the drip size decision to a slider on the hda", "want": "work", "set": 2}
+{"line": "hey did anything come in while i was rendering", "want": "updates", "set": 2}
+{"line": "the notif list, gimme", "want": "updates", "set": 2}
+{"line": "i heard a ping, what was it", "want": "updates", "set": 2}
+{"line": "whats in my alerts", "want": "updates", "set": 2}
+{"line": "is there news on the cache job", "want": "updates", "set": 2}
+{"line": "open up the updates", "want": "updates", "set": 2}
+{"line": "let me check my notifications real quick", "want": "updates", "set": 2}
+{"line": "got any finished-job alerts for me", "want": "updates", "set": 2}
+{"line": "synapse updates?", "want": "updates", "set": 2}
+{"line": "where did the render-finished message end up, open notifications", "want": "updates", "set": 2}
+{"line": "alerts", "want": "updates", "set": 2}
+{"line": "have i got unread notices", "want": "updates", "set": 2}
+{"line": "show the update feed", "want": "updates", "set": 2}
+{"line": "did anything complete overnight", "want": "updates", "set": 2}
+{"line": "pls show alerts", "want": "updates", "set": 2}
+{"line": "can you bring me to notifications", "want": "updates", "set": 2}
+{"line": "view recent updates", "want": "updates", "set": 2}
+{"line": "notifcations", "want": "updates", "set": 2}
+{"line": "are there updates waiting for me", "want": "updates", "set": 2}
+{"line": "i want to read the alerts", "want": "updates", "set": 2}
+{"line": "command list please", "want": "commands", "set": 2}
+{"line": "everything you're able to do, listed", "want": "commands", "set": 2}
+{"line": "open commands", "want": "commands", "set": 2}
+{"line": "some kind of menu with all your actions would be great, open it", "want": "commands", "set": 2}
+{"line": "doctor", "want": "doctor", "set": 2}
+{"line": "check that the synapse install is healthy", "want": "doctor", "set": 2}
+{"line": "run diagnostics on the plugin", "want": "doctor", "set": 2}
+{"line": "can you verify synapse was set up right", "want": "doctor", "set": 2}
+{"line": "change the ai model", "want": "models", "set": 2}
+{"line": "let me choose which brain you're running on", "want": "models", "set": 2}
+{"line": "is there a model picker", "want": "models", "set": 2}
+{"line": "show available models", "want": "models", "set": 2}
+{"line": "swap to another model please", "want": "models", "set": 2}
+{"line": "api key setup", "want": "connect", "set": 2}
+{"line": "i wanna plug in an ai service", "want": "connect", "set": 2}
+{"line": "where are connections managed", "want": "connect", "set": 2}
+{"line": "connect a provider", "want": "connect", "set": 2}
+{"line": "which prebuilt scene setups do you offer", "want": "setups", "set": 2}
+{"line": "see the setup catalogue", "want": "setups", "set": 2}
+{"line": "what ready made rigs can synapse build for me, show the list", "want": "setups", "set": 2}
+{"line": "starter setups, lemme see em", "want": "setups", "set": 2}
+{"line": "got any starter scenes i can pick from", "want": "setups", "set": 2}
+{"line": "switch the panel over to rendering", "want": "render", "set": 2}
+{"line": "workspace for renders", "want": "render", "set": 2}
+{"line": "how do i reach the render screen inside synapse", "want": "render", "set": 2}
+{"line": "rendering tab, open it up", "want": "render", "set": 2}
+{"line": "panel render view pls", "want": "render", "set": 2}
+{"line": "my saved stuff", "want": "saved", "set": 2}
+{"line": "open the saved networks library", "want": "saved", "set": 2}
+{"line": "i stored a node tree last week, where is it kept, show me", "want": "saved", "set": 2}
+{"line": "library of my saved node networks", "want": "saved", "set": 2}
+{"line": "list what i've saved so far", "want": "saved", "set": 2}
+{"line": "i need the help section", "want": "help", "set": 2}
+{"line": "synapse documentation", "want": "help", "set": 2}
+{"line": "this thing got a manual anywhere", "want": "help", "set": 2}
+{"line": "need to get into the help area", "want": "help", "set": 2}
+{"line": "halp", "want": "help", "set": 2}
+{"line": "bigger text", "want": "text", "set": 2}
+{"line": "can the panel font be larger, my eyes", "want": "text", "set": 2}
+{"line": "shrink the chat text a bit", "want": "text", "set": 2}
+{"line": "increase font size in synapse", "want": "text", "set": 2}
+{"line": "make your replies easier to read, larger letters", "want": "text", "set": 2}
+{"line": "new conversation", "want": "new_chat", "set": 2}
+{"line": "clear the chat, fresh start", "want": "new_chat", "set": 2}
+{"line": "i want an empty chat now", "want": "new_chat", "set": 2}
+{"line": "start over, new session", "want": "new_chat", "set": 2}
+{"line": "open a blank thread", "want": "new_chat", "set": 2}
+{"line": "restore chat", "want": "restore", "set": 2}
+{"line": "get my old conversation back", "want": "restore", "set": 2}
+{"line": "can you reopen what we were talking about before i cleared it", "want": "restore", "set": 2}
+{"line": "previous chat pls", "want": "restore", "set": 2}
+{"line": "load the last session's messages again", "want": "restore", "set": 2}
+{"line": "scene report", "want": "report", "set": 2}
+{"line": "write up an overview of this entire scene", "want": "report", "set": 2}
+{"line": "summary of the scene please", "want": "report", "set": 2}
+{"line": "could you break down everything that's in my hip file", "want": "report", "set": 2}
+{"line": "report on the whole scene", "want": "report", "set": 2}
+{"line": "describe my selection", "want": "selected", "set": 2}
+{"line": "what have i got selected here", "want": "selected", "set": 2}
+{"line": "these highlighted ones, what are they", "want": "selected", "set": 2}
+{"line": "explain which nodes are currently picked", "want": "selected", "set": 2}
+{"line": "camera path", "want": "camera_path", "set": 2}
+{"line": "visualise the cam's trajectory through the set", "want": "camera_path", "set": 2}
+{"line": "will my camera hit anything, draw its path", "want": "camera_path", "set": 2}
+{"line": "show clearance along the camera move", "want": "camera_path", "set": 2}
+{"line": "auto layout the graph please", "want": "flow", "set": 2}
+{"line": "clean up node positions", "want": "flow", "set": 2}
+{"line": "boxes are all over the place in the network editor, line them up", "want": "flow", "set": 2}
+{"line": "neaten these node boxes for me", "want": "flow", "set": 2}
+{"line": "flow", "want": "flow", "set": 2}
+{"line": "straight connectors in the node view instead of curves", "want": "wires", "set": 2}
+{"line": "curved wires", "want": "wires", "set": 2}
+{"line": "i prefer smooth noodles", "want": "wires", "set": 2}
+{"line": "switch the network wires to straight lines", "want": "wires", "set": 2}
+{"line": "change how the wires are drawn, curved or not", "want": "wires", "set": 2}
+{"line": "what have you got written down as my decisions", "want": "decisions", "set": 2}
+{"line": "which choices of mine did you write down to remember", "want": "decisions", "set": 2}
+{"line": "decision log", "want": "decisions", "set": 2}
+{"line": "open remembered decisions", "want": "decisions", "set": 2}
+{"line": "which calls did i ask you to keep in mind", "want": "decisions", "set": 2}
+{"line": "update the file cache so it picks up the new sim on disk", "want": "work", "set": 3}
+{"line": "the alembic got re-exported, can you update the import to point at v004", "want": "work", "set": 3}
+{"line": "why doesnt the viewport update when i move the control null", "want": "work", "set": 3}
+{"line": "make sure the material updates on every instance not just the first one", "want": "work", "set": 3}
+{"line": "set the python sop so it only updates when the input geo actually changes", "want": "work", "set": 3}
+{"line": "when i change the seed the scatter isnt updating", "want": "work", "set": 3}
+{"line": "i want the key light exposure updated to 11.5", "want": "work", "set": 3}
+{"line": "could you update all the rop output paths to use $JOB", "want": "work", "set": 3}
+{"line": "updated the model this morning, swap the old one in the layout", "want": "work", "set": 3}
+{"line": "so that the bbox updates live, put an expression on the box size", "want": "work", "set": 3}
+{"line": "switch update mode to manual before i touch the flip solver", "want": "work", "set": 3}
+{"line": "the hda definition is out of date, update it to match my changes", "want": "work", "set": 3}
+{"line": "pls update the frame range on the pyro cache to 1001-1180", "want": "work", "set": 3}
+{"line": "his hair guides stopped updating after i froze the groom", "want": "work", "set": 3}
+{"line": "the motion vectors need updating since we retimed the plate", "want": "work", "set": 3}
+{"line": "fix the channel ref so width updates whenever height does", "want": "work", "set": 3}
+{"line": "i updated the camera lens, redo the dof values on karma", "want": "work", "set": 3}
+{"line": "is there a way to stop the volume visualisation updating while i scrub", "want": "work", "set": 3}
+{"line": "go through the stage and update any sublayer still pointing at the old asset version", "want": "work", "set": 3}
+{"line": "the wrangle should update @N after the deform", "want": "work", "set": 3}
+{"line": "add a spare parm that turns red as an alert if the sim explodes past the bounds", "want": "work", "set": 3}
+{"line": "trigger a debris burst on the impact event at frame 1042", "want": "work", "set": 3}
+{"line": "the pop event isnt firing when particles hit the collider", "want": "work", "set": 3}
+{"line": "i want the pdg graph to send a notification email when the wedges finish cooking", "want": "work", "set": 3}
+{"line": "make a new geo container called rubble_A", "want": "work", "set": 3}
+{"line": "new shader for the wet asphalt, rough around 0.15", "want": "work", "set": 3}
+{"line": "write the hscript command that renames all these nulls", "want": "work", "set": 3}
+{"line": "help me get rid of the flickering in this pyro", "want": "work", "set": 3}
+{"line": "set the tangents to manual on that animated curve", "want": "work", "set": 3}
+{"line": "the vex docs say pcfind should work here but it returns nothing, look at my wrangle", "want": "work", "set": 3}
+{"line": "the model has flipped normals on the left fender", "want": "work", "set": 3}
+{"line": "model a simple gear with 18 teeth", "want": "work", "set": 3}
+{"line": "boolean the engine block out of the chassis before fracturing", "want": "work", "set": 3}
+{"line": "there's a broken connection between the merge and the null, rewire it", "want": "work", "set": 3}
+{"line": "connect the noise output into the displacement input", "want": "work", "set": 3}
+{"line": "set a key on tx at frame 24", "want": "work", "set": 3}
+{"line": "the key light is way too hot on her cheek", "want": "work", "set": 3}
+{"line": "karma render is coming out black, why", "want": "work", "set": 3}
+{"line": "drop the render samples to 64 for this test", "want": "work", "set": 3}
+{"line": "add a window frame to the facade, four panes each", "want": "work", "set": 3}
+{"line": "light should spill through the window onto the floorboards", "want": "work", "set": 3}
+{"line": "the alembics sit in the workspace folder, load them all into one subnet", "want": "work", "set": 3}
+{"line": "scale the page geo so it curls like paper in the vellum sim", "want": "work", "set": 3}
+{"line": "the river flow looks too uniform, add some turbulence near the rocks", "want": "work", "set": 3}
+{"line": "use flow noise in the smoke shader so it churns", "want": "work", "set": 3}
+{"line": "lay out the uvs on the crate with no overlaps", "want": "work", "set": 3}
+{"line": "organize the primitive groups on this mesh by material name", "want": "work", "set": 3}
+{"line": "tidy up the attribute list, delete everything except P N and uv", "want": "work", "set": 3}
+{"line": "the wires hanging between the poles need more sag", "want": "work", "set": 3}
+{"line": "sim the power wires with vellum and pin both ends", "want": "work", "set": 3}
+{"line": "i saved over the good version, rebuild the scatter the way it was", "want": "work", "set": 3}
+{"line": "read the velocity stored on the points and use it for motion blur", "want": "work", "set": 3}
+{"line": "add this chrome shader to the material library node", "want": "work", "set": 3}
+{"line": "pull the rock asset from the library folder and copy it to these points", "want": "work", "set": 3}
+{"line": "this network is cooking way too slow, find the bottleneck", "want": "work", "set": 3}
+{"line": "build a sop network that fractures the wall from the inside out", "want": "work", "set": 3}
+{"line": "the light setup feels flat, add a rim from camera left", "want": "work", "set": 3}
+{"line": "can you fix my rbd setup so the glue actually breaks", "want": "work", "set": 3}
+{"line": "why does the rop report a missing camera", "want": "work", "set": 3}
+{"line": "write the point count and bounds into a detail attribute as a summary string", "want": "work", "set": 3}
+{"line": "make an overview camera looking straight down on the city block", "want": "work", "set": 3}
+{"line": "render separate aovs so comp can do a breakdown of the fire", "want": "work", "set": 3}
+{"line": "delete the selected faces", "want": "work", "set": 3}
+{"line": "apply the brushed steel material to whatever i have selected", "want": "work", "set": 3}
+{"line": "the points i picked should be pinned in the cloth sim", "want": "work", "set": 3}
+{"line": "make the camera path ease in and out, its too mechanical", "want": "work", "set": 3}
+{"line": "add a subtle handheld feel to the camera move", "want": "work", "set": 3}
+{"line": "resample the curve im using as a camera path so the speed stays even", "want": "work", "set": 3}
+{"line": "use a spatial offset so the columns dont all fall at once", "want": "work", "set": 3}
+{"line": "i restarted the session and the python module wont import, sort the hda script", "want": "work", "set": 3}
+{"line": "two characters chat by the fountain, place a soft light on each", "want": "work", "set": 3}
+{"line": "block out a camera over the shoulder for the conversation shot", "want": "work", "set": 3}
+{"line": "print a warning message from the wrangle if pscale is zero", "want": "work", "set": 3}
+{"line": "the thread geo on the button is intersecting, offset it a bit", "want": "work", "set": 3}
+{"line": "turn off multithreading on that solver and see if the sim stays deterministic", "want": "work", "set": 3}
+{"line": "delete the construction history baked into this fbx import", "want": "work", "set": 3}
+{"line": "the back faces are showing through the cloth", "want": "work", "set": 3}
+{"line": "move the fill light back about two meters", "want": "work", "set": 3}
+{"line": "extrude the 3d text and bevel the front edges", "want": "work", "set": 3}
+{"line": "the font sop letters are overlapping, add more tracking", "want": "work", "set": 3}
+{"line": "swap the font on the title geo to something bold", "want": "work", "set": 3}
+{"line": "add small bubbles rising behind the diver with a pop sim", "want": "work", "set": 3}
+{"line": "model a doctor's bag with a metal clasp", "want": "work", "set": 3}
+{"line": "check my normals before i export", "want": "work", "set": 3}
+{"line": "make sure the collider has no holes, check it with a vdb", "want": "work", "set": 3}
+{"line": "add a switch so the lighting decision between day and dusk is one toggle", "want": "work", "set": 3}
+{"line": "remember that this shot is 25fps and set the playbar to match", "want": "work", "set": 3}
+{"line": "why doesnt the solver remember the previous frame", "want": "work", "set": 3}
+{"line": "give me a list of every node with a warning on it", "want": "work", "set": 3}
+{"line": "show the velocity vectors on these points", "want": "work", "set": 3}
+{"line": "make the guide hairs show in the render", "want": "work", "set": 3}
+{"line": "open up the crack wider along the fracture line", "want": "work", "set": 3}
+{"line": "animate the door so it swings open on frame 1060", "want": "work", "set": 3}
+{"line": "set the view to the render cam and frame the hero prop", "want": "work", "set": 3}
+{"line": "add a new subdivide after the bevel and keep the creases sharp", "want": "work", "set": 3}
+{"line": "add a shelf tool that runs my hython command on the current file", "want": "work", "set": 3}
+{"line": "i added a lattice to help the deform but it does nothing", "want": "work", "set": 3}
+{"line": "manual lens shift on the shot cam please, 0.05 up", "want": "work", "set": 3}
+{"line": "model needs a subdivision level before the displacement", "want": "work", "set": 3}
+{"line": "switch the render engine on the rop from mantra to karma xpu", "want": "work", "set": 3}
+{"line": "why wont these two curves connect into one poly", "want": "work", "set": 3}
+{"line": "key the dome light intensity from 0 to 1 over twelve frames", "want": "work", "set": 3}
+{"line": "when the frame finishes rendering copy it to the dailies folder with a top node", "want": "work", "set": 3}
+{"line": "the window glass is rendering opaque, fix the transmission", "want": "work", "set": 3}
+{"line": "point $JOB at the shot workspace and repath the textures", "want": "work", "set": 3}
+{"line": "a page of the book should flip open on frame 1010", "want": "work", "set": 3}
+{"line": "make water flow down the gutter and into the drain", "want": "work", "set": 3}
+{"line": "the edge loops around the eye arent tidy, redo that bit of topo", "want": "work", "set": 3}
+{"line": "group and organize the rbd pieces so the big ones sim first", "want": "work", "set": 3}
+{"line": "use the saved point positions from frame 1001 as the rest pose", "want": "work", "set": 3}
+{"line": "mtlx wood from the material library looks too glossy on this table", "want": "work", "set": 3}
+{"line": "have the wrangle report bad prims by painting them red", "want": "work", "set": 3}
+{"line": "duplicate the crowd setup and swap in the second agent", "want": "work", "set": 3}
+{"line": "add spatial noise to the growth so it doesnt spread in a perfect circle", "want": "work", "set": 3}
+{"line": "read the shot names from the text file and make a null for each", "want": "work", "set": 3}
+{"line": "keep a history of the last five positions per particle for trails", "want": "work", "set": 3}
+{"line": "which group is stored on these prims, the delete node needs its name", "want": "work", "set": 3}
+{"line": "add a move to the cam that pushes in slowly over the whole shot", "want": "work", "set": 3}
+{"line": "any updates", "want": "updates", "set": 3}
+{"line": "show me the notifications", "want": "updates", "set": 3}
+{"line": "open updates", "want": "updates", "set": 3}
+{"line": "did i miss any alerts", "want": "updates", "set": 3}
+{"line": "wheres the list that tells me when a render is done", "want": "updates", "set": 3}
+{"line": "take me to my notifications", "want": "updates", "set": 3}
+{"line": "anything new from synapse since i stepped away", "want": "updates", "set": 3}
+{"line": "is there an alert waiting for me", "want": "updates", "set": 3}
+{"line": "where do i see if the cache finished", "want": "updates", "set": 3}
+{"line": "open the alerts panel", "want": "updates", "set": 3}
+{"line": "can i see what synapse has been flagging for me", "want": "updates", "set": 3}
+{"line": "whats in my updates", "want": "updates", "set": 3}
+{"line": "bring up recent alerts please", "want": "updates", "set": 3}
+{"line": "i thought something pinged, show me the notification list", "want": "updates", "set": 3}
+{"line": "any news on finished jobs", "want": "updates", "set": 3}
+{"line": "synapse updates", "want": "updates", "set": 3}
+{"line": "pull up the update feed", "want": "updates", "set": 3}
+{"line": "check my notifications", "want": "updates", "set": 3}
+{"line": "list all the commands", "want": "commands", "set": 3}
+{"line": "show me everything this panel is capable of", "want": "commands", "set": 3}
+{"line": "commands", "want": "commands", "set": 3}
+{"line": "where do i find the full menu of things i can ask for", "want": "commands", "set": 3}
+{"line": "is synapse installed properly", "want": "doctor", "set": 3}
+{"line": "health check please", "want": "doctor", "set": 3}
+{"line": "something feels off with the synapse install, can you diagnose it", "want": "doctor", "set": 3}
+{"line": "which models can i pick from", "want": "models", "set": 3}
+{"line": "let me switch to a different model", "want": "models", "set": 3}
+{"line": "model picker", "want": "models", "set": 3}
+{"line": "show me the llm options", "want": "models", "set": 3}
+{"line": "connect an ai service", "want": "connect", "set": 3}
+{"line": "i need to hook up my provider account", "want": "connect", "set": 3}
+{"line": "open the connections screen", "want": "connect", "set": 3}
+{"line": "add api key", "want": "connect", "set": 3}
+{"line": "what ready made setups do you have", "want": "setups", "set": 3}
+{"line": "show the setup list", "want": "setups", "set": 3}
+{"line": "which prebuilt scenes can synapse make for me", "want": "setups", "set": 3}
+{"line": "take me to the scene templates you can build", "want": "setups", "set": 3}
+{"line": "open the render page", "want": "render", "set": 3}
+{"line": "take me to the render workspace", "want": "render", "set": 3}
+{"line": "switch the panel to render", "want": "render", "set": 3}
+{"line": "go to the render tab of synapse", "want": "render", "set": 3}
+{"line": "where are the node setups i stashed last week", "want": "saved", "set": 3}
+{"line": "list the networks ive saved", "want": "saved", "set": 3}
+{"line": "i want to see my saved stuff", "want": "saved", "set": 3}
+{"line": "open the synapse help", "want": "help", "set": 3}
+{"line": "where are the docs for this panel", "want": "help", "set": 3}
+{"line": "take me to the manual for this thing", "want": "help", "set": 3}
+{"line": "font in the panel is tiny, enlarge it", "want": "text", "set": 3}
+{"line": "smaller text please", "want": "text", "set": 3}
+{"line": "can you shrink the chat lettering", "want": "text", "set": 3}
+{"line": "wipe this and begin an empty thread", "want": "new_chat", "set": 3}
+{"line": "can we start over with a blank chat", "want": "new_chat", "set": 3}
+{"line": "open a new conversation", "want": "new_chat", "set": 3}
+{"line": "bring back my last conversation", "want": "restore", "set": 3}
+{"line": "restore previous chat", "want": "restore", "set": 3}
+{"line": "where did the chat from before go, put it back", "want": "restore", "set": 3}
+{"line": "undo the new chat, i want the old one", "want": "restore", "set": 3}
+{"line": "give me a report on the whole scene", "want": "report", "set": 3}
+{"line": "summarize this scene", "want": "report", "set": 3}
+{"line": "scene overview please", "want": "report", "set": 3}
+{"line": "can i get a breakdown of everything in the hip", "want": "report", "set": 3}
+{"line": "what have i got selected", "want": "selected", "set": 3}
+{"line": "whats this node i just clicked", "want": "selected", "set": 3}
+{"line": "tell me what the selected nodes are", "want": "selected", "set": 3}
+{"line": "identify my selection", "want": "selected", "set": 3}
+{"line": "draw the camera path", "want": "camera_path", "set": 3}
+{"line": "show me how close the camera gets to stuff along its move", "want": "camera_path", "set": 3}
+{"line": "visualise the cam's trajectory and clearance", "want": "camera_path", "set": 3}
+{"line": "can i see the route the camera takes and how near it passes things", "want": "camera_path", "set": 3}
+{"line": "tidy up this network, the nodes are all over the place", "want": "flow", "set": 3}
+{"line": "auto arrange the node graph", "want": "flow", "set": 3}
+{"line": "organise the nodes neatly", "want": "flow", "set": 3}
+{"line": "clean up the node layout pls", "want": "flow", "set": 3}
+{"line": "switch to curvy wires in the network editor", "want": "wires", "set": 3}
+{"line": "i hate these bendy noodles, straight lines please", "want": "wires", "set": 3}
+{"line": "smooth wires", "want": "wires", "set": 3}
+{"line": "show my decisions", "want": "decisions", "set": 3}
+{"line": "open the list of things youre keeping in mind for me", "want": "decisions", "set": 3}
+{"line": "which choices have i told synapse to remember", "want": "decisions", "set": 3}
+{"line": "where do i sign in to the ai service", "want": "connect", "set": 3}
+{"line": "whats the list of models i can run", "want": "models", "set": 3}
+{"line": "got any premade setups", "want": "setups", "set": 3}
+{"line": "the deformer doesnt update after i repaint the weights", "want": "work", "set": 4}
+{"line": "update the merge so the new debris branch goes into it", "want": "work", "set": 4}
+{"line": "can you make the lop import update when the sop geo changes", "want": "work", "set": 4}
+{"line": "make sure the cache updates, i think its still reading stale bgeo", "want": "work", "set": 4}
+{"line": "client notes came in, update the sun angle so shadows are longer", "want": "work", "set": 4}
+{"line": "i need the usd reference updated to the latest publish of the chair", "want": "work", "set": 4}
+{"line": "the expression should update the copy count from the curve length", "want": "work", "set": 4}
+{"line": "why is the texture not updating in karma when i overwrite the exr", "want": "work", "set": 4}
+{"line": "updating the collider broke my vellum drape, help me fix it", "want": "work", "set": 4}
+{"line": "auto update is choking houdini, set it to on mouse up", "want": "work", "set": 4}
+{"line": "when the guide curve moves the rail geo should update with it", "want": "work", "set": 4}
+{"line": "our rig update changed the point order, repair the wrangle that uses ptnum", "want": "work", "set": 4}
+{"line": "update the sticky note above the sim so it says approved settings", "want": "work", "set": 4}
+{"line": "bump the version and update the output path on the usd rop", "want": "work", "set": 4}
+{"line": "hey can you update pscale so the far sparks are smaller", "want": "work", "set": 4}
+{"line": "the lookdev turntable needs updating with the new hdri", "want": "work", "set": 4}
+{"line": "i keep updating the resample length and nothing changes downstream", "want": "work", "set": 4}
+{"line": "set the foreach to update its piece count automatically", "want": "work", "set": 4}
+{"line": "update the groom density map, too thin around the ears", "want": "work", "set": 4}
+{"line": "the packed prims arent updating their transforms in the solver", "want": "work", "set": 4}
+{"line": "the smoke should billow up right as the alert lights start flashing on the ship set", "want": "work", "set": 4}
+{"line": "make the glass shatter be a timed event at frame 1088", "want": "work", "set": 4}
+{"line": "emit sparks off each collision event from the rbd sim", "want": "work", "set": 4}
+{"line": "add a phone prop with a little notification badge on the screen", "want": "work", "set": 4}
+{"line": "plug the new heightfield into the erode node", "want": "work", "set": 4}
+{"line": "add a new camera at eye height facing the doorway", "want": "work", "set": 4}
+{"line": "the hou command in my button callback throws an attribute error", "want": "work", "set": 4}
+{"line": "can you help the cloth stop poking through the shoulder", "want": "work", "set": 4}
+{"line": "add helper geo to help me line up the set extension", "want": "work", "set": 4}
+{"line": "i did a manual bake of the normals and they look wrong, redo it procedurally", "want": "work", "set": 4}
+{"line": "according to the docs this solver supports substeps, turn them up to 4", "want": "work", "set": 4}
+{"line": "clean the model, fuse the unshared points", "want": "work", "set": 4}
+{"line": "block out a low poly model of a lighthouse", "want": "work", "set": 4}
+{"line": "add exhaust smoke coming off the engine nacelle", "want": "work", "set": 4}
+{"line": "the jet engine blades need a motion blur that reads at 24fps", "want": "work", "set": 4}
+{"line": "the connection to the second input of the solver is missing, add it", "want": "work", "set": 4}
+{"line": "connect each scattered point to its nearest neighbour with a polyline", "want": "work", "set": 4}
+{"line": "hook up the roughness map and connect the normal map too", "want": "work", "set": 4}
+{"line": "delete every key on the focal length channel", "want": "work", "set": 4}
+{"line": "key to fill ratio should be nearer 4 to 1", "want": "work", "set": 4}
+{"line": "render region looks noisy in the fog, denoise it", "want": "work", "set": 4}
+{"line": "make the collision geo not render", "want": "work", "set": 4}
+{"line": "put warm practicals behind the window cards on the tower", "want": "work", "set": 4}
+{"line": "cut a round window into the hull", "want": "work", "set": 4}
+{"line": "the project workspace moved drives, fix all the broken file paths", "want": "work", "set": 4}
+{"line": "turn the grid into a torn page with ragged edges", "want": "work", "set": 4}
+{"line": "advect the leaves along the velocity flow from the sim", "want": "work", "set": 4}
+{"line": "the lava flow needs to cool and darken at the edges", "want": "work", "set": 4}
+{"line": "lay out rocks along the shoreline, denser near the pier", "want": "work", "set": 4}
+{"line": "i want to lay out the set dressing on a grid first then jitter it", "want": "work", "set": 4}
+{"line": "organize these assets into xforms under /world/props", "want": "work", "set": 4}
+{"line": "arrange the point instances so no two trees overlap", "want": "work", "set": 4}
+{"line": "model the loose wires coming out of the broken control panel", "want": "work", "set": 4}
+{"line": "the suspension bridge wires should shiver when the truck passes", "want": "work", "set": 4}
+{"line": "the hip saved with the wrong frame range, set it to 1001-1096", "want": "work", "set": 4}
+{"line": "load the saved attribute from disk instead of recomputing it", "want": "work", "set": 4}
+{"line": "where is the rest position stored on this geo, the shader cant find it", "want": "work", "set": 4}
+{"line": "the asset library usd is missing a proxy purpose, add one", "want": "work", "set": 4}
+{"line": "make the material library node export all its shaders to the stage", "want": "work", "set": 4}
+{"line": "the dop network isnt picking up my source volume", "want": "work", "set": 4}
+{"line": "road network from these curves with proper intersections please", "want": "work", "set": 4}
+{"line": "my bokeh setup is mushy, sharpen the highlights", "want": "work", "set": 4}
+{"line": "add a second bounce light to the interview setup", "want": "work", "set": 4}
+{"line": "the cook reports a recursion error on the switch, find it", "want": "work", "set": 4}
+{"line": "store a summary of min and max age as detail attributes", "want": "work", "set": 4}
+{"line": "animate a slow overview pass above the whole terrain", "want": "work", "set": 4}
+{"line": "the breakdown of the wall starts too early, delay the glue release", "want": "work", "set": 4}
+{"line": "group the selected edges and call it seam", "want": "work", "set": 4}
+{"line": "polyextrude only the prims i have selected by 0.2", "want": "work", "set": 4}
+{"line": "use the color i picked for the neon tubes on the sign too", "want": "work", "set": 4}
+{"line": "the camera move clips through the arch near frame 1050, nudge it", "want": "work", "set": 4}
+{"line": "constrain the cam to this spline as its path", "want": "work", "set": 4}
+{"line": "bake the tracked camera move onto a null", "want": "work", "set": 4}
+{"line": "measure spatial distance between the two hero props and print it", "want": "work", "set": 4}
+{"line": "python state from the last session is stale, reload my tool script", "want": "work", "set": 4}
+{"line": "add a chat bubble model floating over the robot's head", "want": "work", "set": 4}
+{"line": "warm up the lighting as the conversation in the shot gets tense", "want": "work", "set": 4}
+{"line": "put a message in the hda help field about the units", "want": "work", "set": 4}
+{"line": "model a screw thread on this cylinder", "want": "work", "set": 4}
+{"line": "build a trail so each drop shows its motion history", "want": "work", "set": 4}
+{"line": "go back to the old falloff on the noise, the new one is too sharp", "want": "work", "set": 4}
+{"line": "add a backlight so his silhouette separates from the back wall", "want": "work", "set": 4}
+{"line": "scatter points across the text geo and dissolve it into dust", "want": "work", "set": 4}
+{"line": "the font node wont accept my expression for the frame number", "want": "work", "set": 4}
+{"line": "the soda bubbles are too regular, randomize size", "want": "work", "set": 4}
+{"line": "the doctor character's coat collar is intersecting the neck", "want": "work", "set": 4}
+{"line": "check for overlapping uvs", "want": "work", "set": 4}
+{"line": "run a quick sanity check on the sim scale, gravity looks floaty", "want": "work", "set": 4}
+{"line": "keep both fracture versions on a switch until the supervisor makes a decision", "want": "work", "set": 4}
+{"line": "i want the particles to remember their birth color", "want": "work", "set": 4}
+{"line": "cache to disk instead of memory on that solver", "want": "work", "set": 4}
+{"line": "list the attributes on the output of the scatter", "want": "work", "set": 4}
+{"line": "show me point numbers on the grid", "want": "work", "set": 4}
+{"line": "the displacement doesnt show in the viewport", "want": "work", "set": 4}
+{"line": "the parachute should open over 8 frames", "want": "work", "set": 4}
+{"line": "open the ends of the tube, remove the caps", "want": "work", "set": 4}
+{"line": "why does the object vanish when i view it through the shot camera", "want": "work", "set": 4}
+{"line": "isolate the hero asset in the viewport so i can view it alone", "want": "work", "set": 4}
+{"line": "is there a new way to do this without the foreach, its crawling", "want": "work", "set": 4}
+{"line": "turn that rename into a python command i can run from a shelf button", "want": "work", "set": 4}
+{"line": "change the white balance manually on the dome, a bit cooler", "want": "work", "set": 4}
+{"line": "make a null called DOCS_REF to hold the reference image planes", "want": "work", "set": 4}
+{"line": "the sim model for the flag is too stiff, lower the bend", "want": "work", "set": 4}
+{"line": "the keyframes on the hinge are popping at 1033", "want": "work", "set": 4}
+{"line": "are my motion vectors set up to render as a separate aov", "want": "work", "set": 4}
+{"line": "rain should streak down the window pane", "want": "work", "set": 4}
+{"line": "make the brick rows tidy, they're drifting off level", "want": "work", "set": 4}
+{"line": "arrange the letters along a circle and face them outward", "want": "work", "set": 4}
+{"line": "color the collision branch of the network red", "want": "work", "set": 4}
+{"line": "the pighead rig has old history on it, clean out the dead transforms", "want": "work", "set": 4}
+{"line": "the two npcs stand chatting, offset their idle cycles so they dont sync", "want": "work", "set": 4}
+{"line": "print a report of nan velocities to the console from a python sop", "want": "work", "set": 4}
+{"line": "bring the text prim forward so it stops z fighting with the sign", "want": "work", "set": 4}
+{"line": "thread the rope through the pulley using a curve", "want": "work", "set": 4}
+{"line": "the voxels picked up by the mask should burn first", "want": "work", "set": 4}
+{"line": "my textures live outside the workspace, copy them in and repath", "want": "work", "set": 4}
+{"line": "lock the selected parameters on this null so nobody nudges them", "want": "work", "set": 4}
+{"line": "the hair looks fine in the view but renders bald", "want": "work", "set": 4}
+{"line": "the retopo model has a few ngons near the mouth, fix them", "want": "work", "set": 4}
+{"line": "there's an open seam along the bottom of the hull, fill it", "want": "work", "set": 4}
+{"line": "got any notifications for me", "want": "updates", "set": 4}
+{"line": "let me see the updates", "want": "updates", "set": 4}
+{"line": "did the render finish, check the notifications", "want": "updates", "set": 4}
+{"line": "where do the alerts live", "want": "updates", "set": 4}
+{"line": "take me to updates", "want": "updates", "set": 4}
+{"line": "open my notification list", "want": "updates", "set": 4}
+{"line": "show synapse's latest updates", "want": "updates", "set": 4}
+{"line": "updtes", "want": "updates", "set": 4}
+{"line": "what notifications are unread", "want": "updates", "set": 4}
+{"line": "is there anything in the updates list", "want": "updates", "set": 4}
+{"line": "where can i find the heads up about my finished cache", "want": "updates", "set": 4}
+{"line": "pull up notifications", "want": "updates", "set": 4}
+{"line": "anything i should know about, any alerts", "want": "updates", "set": 4}
+{"line": "see updates", "want": "updates", "set": 4}
+{"line": "theres a little dot on the panel, show me that notification", "want": "updates", "set": 4}
+{"line": "recent updates please", "want": "updates", "set": 4}
+{"line": "could you open the alerts for me", "want": "updates", "set": 4}
+{"line": "open the command list", "want": "commands", "set": 4}
+{"line": "whats on offer here, show me all your abilities", "want": "commands", "set": 4}
+{"line": "is there a list of things i can type", "want": "commands", "set": 4}
+{"line": "all commands pls", "want": "commands", "set": 4}
+{"line": "show commands", "want": "commands", "set": 4}
+{"line": "check that synapse itself is healthy", "want": "doctor", "set": 4}
+{"line": "run diagnostics on the install", "want": "doctor", "set": 4}
+{"line": "can you do a health check on the plugin", "want": "doctor", "set": 4}
+{"line": "pick a model", "want": "models", "set": 4}
+{"line": "open the model list", "want": "models", "set": 4}
+{"line": "i want a different ai brain for this, where do i choose", "want": "models", "set": 4}
+{"line": "swap llm", "want": "models", "set": 4}
+{"line": "set up my api key", "want": "connect", "set": 4}
+{"line": "how do i link an ai account, open that", "want": "connect", "set": 4}
+{"line": "connections", "want": "connect", "set": 4}
+{"line": "enter a new key for the ai provider", "want": "connect", "set": 4}
+{"line": "take me where i log in to the model service", "want": "connect", "set": 4}
+{"line": "list the scene setups", "want": "setups", "set": 4}
+{"line": "what can you set up for me out of the box", "want": "setups", "set": 4}
+{"line": "open setups", "want": "setups", "set": 4}
+{"line": "show me the canned scene builds", "want": "setups", "set": 4}
+{"line": "any starter setups", "want": "setups", "set": 4}
+{"line": "render workspace", "want": "render", "set": 4}
+{"line": "show me the render page", "want": "render", "set": 4}
+{"line": "open the panels render view", "want": "render", "set": 4}
+{"line": "jump to the render section of synapse", "want": "render", "set": 4}
+{"line": "take me to render mode in this panel", "want": "render", "set": 4}
+{"line": "my saved networks", "want": "saved", "set": 4}
+{"line": "open saved", "want": "saved", "set": 4}
+{"line": "where did the node trees i saved end up", "want": "saved", "set": 4}
+{"line": "pull up the library of stuff ive kept", "want": "saved", "set": 4}
+{"line": "show me what networks i stored earlier", "want": "saved", "set": 4}
+{"line": "synapse help", "want": "help", "set": 4}
+{"line": "i need the help pages", "want": "help", "set": 4}
+{"line": "is there documentation for synapse", "want": "help", "set": 4}
+{"line": "open help please", "want": "help", "set": 4}
+{"line": "bigger font", "want": "text", "set": 4}
+{"line": "i cant read this, increase the text size", "want": "text", "set": 4}
+{"line": "decrease panel text size", "want": "text", "set": 4}
+{"line": "text is huge, dial it down", "want": "text", "set": 4}
+{"line": "zoom the panel text up a notch", "want": "text", "set": 4}
+{"line": "clear chat and start a new one", "want": "new_chat", "set": 4}
+{"line": "fresh chat please", "want": "new_chat", "set": 4}
+{"line": "i want a blank conversation", "want": "new_chat", "set": 4}
+{"line": "new session of chat, empty", "want": "new_chat", "set": 4}
+{"line": "get the previous chat back", "want": "restore", "set": 4}
+{"line": "reopen what we were talking about before i cleared it", "want": "restore", "set": 4}
+{"line": "restore conversation", "want": "restore", "set": 4}
+{"line": "oops closed the chat, recover the last one", "want": "restore", "set": 4}
+{"line": "load my earlier conversation again", "want": "restore", "set": 4}
+{"line": "whats in this scene overall, write it up", "want": "report", "set": 4}
+{"line": "give me a summary of the entire file", "want": "report", "set": 4}
+{"line": "i just opened this hip, give me the rundown of the whole thing", "want": "report", "set": 4}
+{"line": "what is selected right now", "want": "selected", "set": 4}
+{"line": "describe the nodes ive highlighted", "want": "selected", "set": 4}
+{"line": "what are these selected things", "want": "selected", "set": 4}
+{"line": "say what i picked in the network", "want": "selected", "set": 4}
+{"line": "show camera path", "want": "camera_path", "set": 4}
+{"line": "plot the camera move in the viewport and flag near misses", "want": "camera_path", "set": 4}
+{"line": "how close does my cam come to the geo, draw its path", "want": "camera_path", "set": 4}
+{"line": "trace out where the camera travels", "want": "camera_path", "set": 4}
+{"line": "camera path pls", "want": "camera_path", "set": 4}
+{"line": "straighten out the node layout", "want": "flow", "set": 4}
+{"line": "arrange my network neatly", "want": "flow", "set": 4}
+{"line": "the graph is spaghetti, line the nodes up", "want": "flow", "set": 4}
+{"line": "tidy nodes", "want": "flow", "set": 4}
+{"line": "straight wires please", "want": "wires", "set": 4}
+{"line": "toggle wire style to smooth", "want": "wires", "set": 4}
+{"line": "can the connector lines between nodes be curved", "want": "wires", "set": 4}
+{"line": "square off the noodles in the network view", "want": "wires", "set": 4}
+{"line": "list the decisions", "want": "decisions", "set": 4}
+{"line": "what have you been told to remember", "want": "decisions", "set": 4}
+{"line": "show the things i decided that you saved", "want": "decisions", "set": 4}
+{"line": "where is the decisions list", "want": "decisions", "set": 4}
+{"line": "give me the rundown of every command you have", "want": "commands", "set": 4}
+{"line": "open the api key screen", "want": "connect", "set": 4}
+{"line": "is my synapse setup broken, run its self check", "want": "doctor", "set": 4}
+{"line": "can you update the fog density on the atmosphere volume to half what it is now", "want": "work", "set": 5}
+{"line": "the flip sim doesnt update when i scrub past frame 40, why", "want": "work", "set": 5}
+{"line": "updating the grain source wiped my groups, put them back", "want": "work", "set": 5}
+{"line": "i updated the hda definition and now the instances still show the old parms", "want": "work", "set": 5}
+{"line": "make sure the camera focal length updates when i change the null's distance", "want": "work", "set": 5}
+{"line": "why is my viewport not updating after i touch the switch node", "want": "work", "set": 5}
+{"line": "update every file sop so it points at $HIP/geo instead of my desktop", "want": "work", "set": 5}
+{"line": "when the rig changes, the fur should update too. right now it stays frozen", "want": "work", "set": 5}
+{"line": "the usd reference wont update, its still pulling v002 of the set", "want": "work", "set": 5}
+{"line": "pls update rock_scatter to use 3000 points", "want": "work", "set": 5}
+{"line": "i want the bounding box to update live so that the light stays framed on it", "want": "work", "set": 5}
+{"line": "did that last change actually update the material on the teapot", "want": "work", "set": 5}
+{"line": "write a python snippet that updates all my cache version parms by one", "want": "work", "set": 5}
+{"line": "stop the sim from updating while im painting the mask", "want": "work", "set": 5}
+{"line": "the attribute wrangle needs updating, it still references @oldid", "want": "work", "set": 5}
+{"line": "update the frame range on the rop to 1001-1120 please", "want": "work", "set": 5}
+{"line": "everything downstream of merge3 is slow to update, find the culprit", "want": "work", "set": 5}
+{"line": "after updating houdini my shelf tool throws an error, can you fix the script", "want": "work", "set": 5}
+{"line": "keep the up vector updated per frame on the instanced leaves", "want": "work", "set": 5}
+{"line": "change the seed and let the debris update so i can see it", "want": "work", "set": 5}
+{"line": "the label under each null should be updated to say what feeds it", "want": "work", "set": 5}
+{"line": "how do i force pdg to update the work items without recooking it all", "want": "work", "set": 5}
+{"line": "updated the displacement scale and nothing moved... check the shader bind", "want": "work", "set": 5}
+{"line": "make an expression so the light intensity updates from the slider on the control null", "want": "work", "set": 5}
+{"line": "the collision geo isnt updating inside the vellum solver", "want": "work", "set": 5}
+{"line": "can u refresh the textures, the roughness map got updated on disk", "want": "work", "set": 5}
+{"line": "swap the old sweep for the new one and update anything that was wired to it", "want": "work", "set": 5}
+{"line": "add a python warning alert if the pscale goes negative on any point", "want": "work", "set": 5}
+{"line": "the guard crowd agents should turn to alert pose after frame 80", "want": "work", "set": 5}
+{"line": "trigger a splash event when the rbd pieces hit the water plane", "want": "work", "set": 5}
+{"line": "add an onCreated event script to this hda that sets the node color", "want": "work", "set": 5}
+{"line": "the pop collision should create an event attribute i can use for sparks", "want": "work", "set": 5}
+{"line": "send me a desktop notification from the rop post render script when frame 200 is done", "want": "work", "set": 5}
+{"line": "make a new geo node called cliff_b next to cliff_a", "want": "work", "set": 5}
+{"line": "the new points from the resample have no normals, give them some", "want": "work", "set": 5}
+{"line": "whats the hscript command to change the fps to 25", "want": "work", "set": 5}
+{"line": "run a shell command in the pre frame script that makes the output folder", "want": "work", "set": 5}
+{"line": "help me get the smoke to stop looking like cotton balls", "want": "work", "set": 5}
+{"line": "can you help with these intersecting cloth panels", "want": "work", "set": 5}
+{"line": "add help text to each parm on my asset so the next artist knows what it does", "want": "work", "set": 5}
+{"line": "switch the camera exposure to manual and set it to 0.5 stops up", "want": "work", "set": 5}
+{"line": "i dont want auto substeps, put the dop net on manual 4", "want": "work", "set": 5}
+{"line": "add a sticky note in the network that docs what this wrangle does", "want": "work", "set": 5}
+{"line": "according to the docs vellum struts should hold this shape, why is mine collapsing", "want": "work", "set": 5}
+{"line": "the chair model came in a hundred times too big, scale it down", "want": "work", "set": 5}
+{"line": "remesh the dragon model so the sim doesnt choke", "want": "work", "set": 5}
+{"line": "i need to model a simple lamp post with a curved arm", "want": "work", "set": 5}
+{"line": "why does the karma xpu engine drop my volume, check the render settings", "want": "work", "set": 5}
+{"line": "set up a jet engine exhaust with pyro coming out of the nozzle", "want": "work", "set": 5}
+{"line": "there is a broken connection between xform2 and the merge, repair it", "want": "work", "set": 5}
+{"line": "connect the noise output into the displacement input of the shader", "want": "work", "set": 5}
+{"line": "can you connect these three spheres with a polywire bridge", "want": "work", "set": 5}
+{"line": "set a key on the light rotation at frame 1 and another at 96", "want": "work", "set": 5}
+{"line": "push the key light further camera left and warm it up", "want": "work", "set": 5}
+{"line": "the green screen key is leaving a fringe in cops, tighten it", "want": "work", "set": 5}
+{"line": "render frame 1042 with karma at half res so i can judge the motion blur", "want": "work", "set": 5}
+{"line": "why does the hair render black but look fine in the viewport", "want": "work", "set": 5}
+{"line": "make the rop render only the beauty and depth aovs", "want": "work", "set": 5}
+{"line": "cut a window hole in the front wall of the house, two panes", "want": "work", "set": 5}
+{"line": "the light through the window should make a hard shaft on the floor", "want": "work", "set": 5}
+{"line": "my desk workspace tools broke after i added this shelf script, fix the python", "want": "work", "set": 5}
+{"line": "scatter paper sheets that flutter like pages torn from a book", "want": "work", "set": 5}
+{"line": "make each page of the flipbook geo a separate packed prim", "want": "work", "set": 5}
+{"line": "make the lava flow down the slope and pool at the bottom", "want": "work", "set": 5}
+{"line": "the curl noise flow is too uniform, break it up near the edges", "want": "work", "set": 5}
+{"line": "lay out the city blocks on a grid with random heights between 4 and 20 floors", "want": "work", "set": 5}
+{"line": "uv lay out the crate pieces without overlaps", "want": "work", "set": 5}
+{"line": "organize the point groups by material so the assign is cleaner", "want": "work", "set": 5}
+{"line": "i want the usd hierarchy organized into /assets /lights and /cameras", "want": "work", "set": 5}
+{"line": "tidy the topology around the nose, too many tiny triangles", "want": "work", "set": 5}
+{"line": "the vex in this wrangle is a mess, tidy the code without changing results", "want": "work", "set": 5}
+{"line": "arrange the barrels in a circle around the campfire", "want": "work", "set": 5}
+{"line": "can you arrange the chairs so they all face the stage", "want": "work", "set": 5}
+{"line": "model some hanging telephone wires between the poles with a bit of sag", "want": "work", "set": 5}
+{"line": "the vellum wires are stretching like rubber, stiffen them", "want": "work", "set": 5}
+{"line": "i saved the hip as v014, now bump the cache paths to match", "want": "work", "set": 5}
+{"line": "is the sim saved to disk or is it cooking live every time", "want": "work", "set": 5}
+{"line": "which attribute has the velocity stored on these points", "want": "work", "set": 5}
+{"line": "the rest position should be stored before the deformer not after", "want": "work", "set": 5}
+{"line": "drag the brushed steel from the material library onto the railing", "want": "work", "set": 5}
+{"line": "assign materials in the material library lop to each prim under /geo", "want": "work", "set": 5}
+{"line": "the road network curves overlap at the junctions, fuse them", "want": "work", "set": 5}
+{"line": "build me a sop network that fractures the statue and drops it", "want": "work", "set": 5}
+{"line": "set up a basic rain setup with splashes on the pavement", "want": "work", "set": 5}
+{"line": "my pyro setup is clipping at the top of the container", "want": "work", "set": 5}
+{"line": "print the point count per piece and report which ones are under 50", "want": "work", "set": 5}
+{"line": "why does the rop report zero samples on the volume light", "want": "work", "set": 5}
+{"line": "write the summary of min and max velocity into detail attributes", "want": "work", "set": 5}
+{"line": "place an overview camera high above looking straight down on the terrain", "want": "work", "set": 5}
+{"line": "animate the breakdown of the bridge starting from the middle span", "want": "work", "set": 5}
+{"line": "put a subdivide after the selected node", "want": "work", "set": 5}
+{"line": "the primitives i picked should get a red Cd", "want": "work", "set": 5}
+{"line": "make the crowd agent that got picked by the random seed wear the hat", "want": "work", "set": 5}
+{"line": "animate the camera along a curve so the camera path arcs around the tower", "want": "work", "set": 5}
+{"line": "the camera move feels robotic, ease in and out on both ends", "want": "work", "set": 5}
+{"line": "add a subtle handheld shake to the camera move from 1001 to 1060", "want": "work", "set": 5}
+{"line": "use a spatial hash in vex to find neighbours faster on this cloud", "want": "work", "set": 5}
+{"line": "this session my cooks got way slower, find what is eating memory in the scene", "want": "work", "set": 5}
+{"line": "add two characters sitting on a bench, posed like they're having a chat", "want": "work", "set": 5}
+{"line": "block out a cafe table where two mannequins face each other mid conversation", "want": "work", "set": 5}
+{"line": "the error message on the foreach node says missing input, sort it out", "want": "work", "set": 5}
+{"line": "make the screw thread on the bolt with a sweep along a helix", "want": "work", "set": 5}
+{"line": "is the wrangle multi threaded or running as detail", "want": "work", "set": 5}
+{"line": "delete history isnt a thing here but can you collapse these edits into a stash", "want": "work", "set": 5}
+{"line": "keep a history of each point's position for a trail", "want": "work", "set": 5}
+{"line": "flip the normals on the back faces", "want": "work", "set": 5}
+{"line": "move the ship back 12 units on z and drop it a little", "want": "work", "set": 5}
+{"line": "put the old color ramp back on the sunset sky", "want": "work", "set": 5}
+{"line": "extrude the text in the font sop and bevel the edges", "want": "work", "set": 5}
+{"line": "shatter the 3d text letter by letter", "want": "work", "set": 5}
+{"line": "change the font on the sign geo to something bolder", "want": "work", "set": 5}
+{"line": "add bubbles rising behind the diver with varied sizes", "want": "work", "set": 5}
+{"line": "the soap bubbles need thin film color on the shader", "want": "work", "set": 5}
+{"line": "model a doctor's office chair with five casters", "want": "work", "set": 5}
+{"line": "check the normals on the hull before i send it to sim", "want": "work", "set": 5}
+{"line": "can you check why frame 57 explodes in the rbd", "want": "work", "set": 5}
+{"line": "write a wrangle where each agent makes a left or right decision at the fork", "want": "work", "set": 5}
+{"line": "have the solver remember which points already burned", "want": "work", "set": 5}
+{"line": "the pieces need to remember their original transforms after fracture", "want": "work", "set": 5}
+{"line": "the flip sim is running out of memory at 0.02 separation, what can i lower", "want": "work", "set": 5}
+{"line": "cut the memory footprint of these instanced pines", "want": "work", "set": 5}
+{"line": "give me a string list of all prim paths on the stage in a detail attrib", "want": "work", "set": 5}
+{"line": "make the menu parm list every group on the input geo", "want": "work", "set": 5}
+{"line": "show the velocity vectors on the smoke points in the viewport", "want": "work", "set": 5}
+{"line": "make sure the guides show only on the hero character", "want": "work", "set": 5}
+{"line": "open up the mouth of the cave, its too narrow for the camera", "want": "work", "set": 5}
+{"line": "the box lid should swing open over 20 frames", "want": "work", "set": 5}
+{"line": "render view looks washed out compared to mplay, is it the ocio transform", "want": "work", "set": 5}
+{"line": "frame the view on the selected geo", "want": "work", "set": 5}
+{"line": "the retime is stuttering, any help smoothing it", "want": "work", "set": 5}
+{"line": "split the car model into body glass and wheels as separate prims", "want": "work", "set": 5}
+{"line": "color the nodes in this network by what stage they belong to", "want": "work", "set": 5}
+{"line": "add a post render script that writes a report of frame times to a txt file", "want": "work", "set": 5}
+{"line": "double check the flip scale, the waves read like a bathtub", "want": "work", "set": 5}
+{"line": "sort the point list by height and number them bottom up", "want": "work", "set": 5}
+{"line": "connect pieces within 0.1 with glue constraints", "want": "work", "set": 5}
+{"line": "try a new noise type on the mountain, the current one looks repetitive", "want": "work", "set": 5}
+{"line": "the rain on the window glass should streak downward", "want": "work", "set": 5}
+{"line": "reuse the smoke setup on the second chimney", "want": "work", "set": 5}
+{"line": "load the saved bgeo sequence back in and offset it ten frames", "want": "work", "set": 5}
+{"line": "remember to keep uvs when you remesh that rock", "want": "work", "set": 5}
+{"line": "add a flow solver so the ink drifts to the right", "want": "work", "set": 5}
+{"line": "make this ramp command the scale of the spikes from base to tip", "want": "work", "set": 5}
+{"line": "set up a chop network that fires an event on every beat of the audio", "want": "work", "set": 5}
+{"line": "the manual keyframes on the jaw got overwritten by the expression, restore only those channels", "want": "work", "set": 5}
+{"line": "create a top down ortho camera so we get an overview of the crowd layout", "want": "work", "set": 5}
+{"line": "split the shot geo into foreground mid and background for the layer breakdown", "want": "work", "set": 5}
+{"line": "group the selected points as pin so vellum holds them", "want": "work", "set": 5}
+{"line": "add spatial noise to the wind so it isnt the same everywhere", "want": "work", "set": 5}
+{"line": "trace this text curve and grow vines along it", "want": "work", "set": 5}
+{"line": "why wont the second input connect on this solver", "want": "work", "set": 5}
+{"line": "the render time doubled after i added the glass, which samples should i drop", "want": "work", "set": 5}
+{"line": "save a copy of this material into the asset library folder with a python script", "want": "work", "set": 5}
+{"line": "convert the power lines to wires and let them sway in the wind", "want": "work", "set": 5}
+{"line": "add a switch so i can show either the proxy or the hires mesh", "want": "work", "set": 5}
+{"line": "hide the collision geo from view but keep it working in the sim", "want": "work", "set": 5}
+{"line": "use an if statement for the decision between sand and mud based on wetness", "want": "work", "set": 5}
+{"line": "make the hda report a clear error when no input is plugged in", "want": "work", "set": 5}
+{"line": "animate the two robot heads nodding like theyre in conversation", "want": "work", "set": 5}
+{"line": "did my render finish? show me the updates list", "want": "updates", "set": 5}
+{"line": "where do i find the notifications", "want": "updates", "set": 5}
+{"line": "updates", "want": "updates", "set": 5}
+{"line": "take me to the alerts", "want": "updates", "set": 5}
+{"line": "anything new from synapse for me", "want": "updates", "set": 5}
+{"line": "whats in my notifications", "want": "updates", "set": 5}
+{"line": "any alerts i missed", "want": "updates", "set": 5}
+{"line": "can i see the synapse updates", "want": "updates", "set": 5}
+{"line": "notifcations pls", "want": "updates", "set": 5}
+{"line": "is there a notification that the cache ended", "want": "updates", "set": 5}
+{"line": "open the updates panel", "want": "updates", "set": 5}
+{"line": "let me see what finished while i was at lunch", "want": "updates", "set": 5}
+{"line": "where did that alert that popped up go", "want": "updates", "set": 5}
+{"line": "show updates", "want": "updates", "set": 5}
+{"line": "pull up my alerts", "want": "updates", "set": 5}
+{"line": "any news on finished caches or renders in the updates", "want": "updates", "set": 5}
+{"line": "synapse updates please", "want": "updates", "set": 5}
+{"line": "i'd like to read the notifications", "want": "updates", "set": 5}
+{"line": "unread notifications?", "want": "updates", "set": 5}
+{"line": "bring up the list of alerts", "want": "updates", "set": 5}
+{"line": "updtaes", "want": "updates", "set": 5}
+{"line": "show me all the commands", "want": "commands", "set": 5}
+{"line": "list of everything this panel can do", "want": "commands", "set": 5}
+{"line": "where do i see what i can type here", "want": "commands", "set": 5}
+{"line": "run the health check", "want": "doctor", "set": 5}
+{"line": "something seems off with synapse, check the install", "want": "doctor", "set": 5}
+{"line": "open the doctor page", "want": "doctor", "set": 5}
+{"line": "health check pls", "want": "doctor", "set": 5}
+{"line": "switch ai model", "want": "models", "set": 5}
+{"line": "i want to use a different model for this chat", "want": "models", "set": 5}
+{"line": "where do i choose the model synapse runs on", "want": "models", "set": 5}
+{"line": "where do i put my api key", "want": "connect", "set": 5}
+{"line": "i need to enter a new key for the ai provider", "want": "connect", "set": 5}
+{"line": "take me to where the api keys go", "want": "connect", "set": 5}
+{"line": "how do i hook up my ai account", "want": "connect", "set": 5}
+{"line": "show me the scene setups", "want": "setups", "set": 5}
+{"line": "list of setups synapse can build", "want": "setups", "set": 5}
+{"line": "setups pls", "want": "setups", "set": 5}
+{"line": "where are the premade scene setups", "want": "setups", "set": 5}
+{"line": "what premade setups can you build for me", "want": "setups", "set": 5}
+{"line": "go to render tab", "want": "render", "set": 5}
+{"line": "bring up the panel's render workspace", "want": "render", "set": 5}
+{"line": "where are the node setups i saved earlier", "want": "saved", "set": 5}
+{"line": "open my library of saved node networks", "want": "saved", "set": 5}
+{"line": "can i see the networks i stashed in synapse before", "want": "saved", "set": 5}
+{"line": "take me to my saved node library", "want": "saved", "set": 5}
+{"line": "open the synapse help pages", "want": "help", "set": 5}
+{"line": "where is the manual for this panel", "want": "help", "set": 5}
+{"line": "show me the help docs for synapse", "want": "help", "set": 5}
+{"line": "how do i get to synapse help", "want": "help", "set": 5}
+{"line": "panel font is too large, shrink it", "want": "text", "set": 5}
+{"line": "i cant read this, increase the text size in the chat", "want": "text", "set": 5}
+{"line": "can the writing in this panel be larger", "want": "text", "set": 5}
+{"line": "text size up please", "want": "text", "set": 5}
+{"line": "clear this and start over with an empty chat", "want": "new_chat", "set": 5}
+{"line": "open a new session in the panel", "want": "new_chat", "set": 5}
+{"line": "give me an empty chat to start over", "want": "new_chat", "set": 5}
+{"line": "bring back the previous conversation", "want": "restore", "set": 5}
+{"line": "restore my last chat", "want": "restore", "set": 5}
+{"line": "can i get the old chat back", "want": "restore", "set": 5}
+{"line": "i closed the conversation by accident, undo that", "want": "restore", "set": 5}
+{"line": "restore", "want": "restore", "set": 5}
+{"line": "give me a report of the whole scene", "want": "report", "set": 5}
+{"line": "summarize my scene", "want": "report", "set": 5}
+{"line": "scene summary please", "want": "report", "set": 5}
+{"line": "whats in this hip, overall breakdown", "want": "report", "set": 5}
+{"line": "i need an overview of everything in the file", "want": "report", "set": 5}
+{"line": "write up a report on the entire scene", "want": "report", "set": 5}
+{"line": "what did i select", "want": "selected", "set": 5}
+{"line": "what are these selected nodes", "want": "selected", "set": 5}
+{"line": "tell me what ive got selected", "want": "selected", "set": 5}
+{"line": "whats this node i have highlighted", "want": "selected", "set": 5}
+{"line": "identify the selection", "want": "selected", "set": 5}
+{"line": "visualise my camera's route and clearance", "want": "camera_path", "set": 5}
+{"line": "can i see the path the camera takes and how near it passes things", "want": "camera_path", "set": 5}
+{"line": "tidy up the nodes", "want": "flow", "set": 5}
+{"line": "lay out this network neatly", "want": "flow", "set": 5}
+{"line": "my node graph is spaghetti, organize the layout", "want": "flow", "set": 5}
+{"line": "auto arrange the nodes please", "want": "flow", "set": 5}
+{"line": "clean up the node positions", "want": "flow", "set": 5}
+{"line": "switch to smooth wires", "want": "wires", "set": 5}
+{"line": "can the network editor noodles be curved", "want": "wires", "set": 5}
+{"line": "i hate these bendy connection lines, straighten them", "want": "wires", "set": 5}
+{"line": "wire style straight pls", "want": "wires", "set": 5}
+{"line": "show the decisions list", "want": "decisions", "set": 5}
+{"line": "open my remembered decisions", "want": "decisions", "set": 5}
+{"line": "which calls have i told synapse to keep in mind", "want": "decisions", "set": 5}
+{"line": "decisions", "want": "decisions", "set": 5}

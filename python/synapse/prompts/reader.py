@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, modeling, saved, seen, shot, simulation, smoke, subnet, untested, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, modeling, pages, saved, seen, shot, simulation, smoke, subnet, untested, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -147,12 +147,10 @@ _LOOKS: tuple[tuple[str, str, str], ...] = (
      r"\b(?:open|show|bring|pull|get|see|go to|take me|launch|where|up|pls|please)\b|^\W*(?:the )?render[- ]?(?:workspace|window)\W*$"),
     ("open_saved_networks", r"\b(?:saved|stored) (?:networks?|recipes?|setups?|graphs?)\b|\bnetwork (?:library|recipes)\b|"
      r"\b(?:networks?|recipes?|setups?) (?:i|we|i've|we've|that i|that we) (?:have )?(?:saved|stored|kept)\b|\b(?:saved|stored|kept) (?:a|some|my|the) (?:networks?|setups?)\b.*\b(?:browse|look through|see|show|find|open)\b", r""),
-    ("open_updates", r"\b(?:updates|notifications|alerts|events)\b(?: (?:list|panel|window|log))?|\bnotification (?:list|panel|center)\b",
-     r"\b(?:open|show|check|see|view|any|anything|list|bring|pull|go to|page|new|what|read|unread|look|got|my)\b|^\W*\w+\W*$"),
     ("restore_session", r"\b(?:session|chat|conversation|talk|messages|thread|history)\b",
      r"\b(?:restore|reopen|recover|lost|resume|bring|get|pull|load|continue|pick)\b(?=.*\b(?:back|previous|last|old|earlier|"
      r"restore|reopen|recover|yesterday|before|restart\w*|crash\w*|resume|left off)\b)|\bback\b"),
-    ("spatial_read", r"\bspatial(?:ly)?(?: (?:read|check|view|report))?\b|\bcamera'?s? ?(?:path|move(?:ment)?|motion|trail|travel|track)\b|"
+    ("spatial_read", r"\bspatial (?:read|check|view|report)\b|\bspatial(?:ly)?\b(?=.*\bcam)|\bcamera'?s? ?(?:path|move(?:ment)?|motion|trail|travel|track)\b|"
      r"\b(?:path|move|motion) of (?:the |my )?cam(?:era)?\b|\bhow (?:near|close|far)\b.*\bcam(?:era)?\b|"
      r"\bcam(?:era)?\b.*\bhow (?:near|close|far)\b|\bcam (?:path|move|trail)\b|\bwhere (?:does|is) (?:the |my )?cam(?:era)? (?:go|going|travel)|"
      r"\bhow (?:near|close|far)\b.*\bcam_\w+|\b(?:gap|distances?|clearance|space) (?:between|from|of) (?:the |my )?cam\w*|\bcam(?:era)? clearance\b|"
@@ -200,11 +198,9 @@ def _look(text: Text, world: World) -> Reading | None:
         rest = re.sub(r"\bwrite[- ]?up\b|\b(?:anything|what's|something) new\b", " ", low[:hit.start()] + " " + low[hit.end():])
         if action == "scene_report":
             rest = re.sub(r"\bwrite (?:me |us |up )?(?:a |the )?", " ", rest)
-        if _MAKES_ONE.search(re.sub(r"\bhow close\b", " ", rest)) or re.search(r"\b(?:how (?:do|does|can|would)|why)\b", low):
+        if _MAKES_ONE.search(re.sub(r"\bhow close\b|\b(?:its|the|this|my|whole) move\b", " ", rest)) or re.search(r"\b(?:how (?:do|does|can|would)|why)\b", low):
             continue
         if action == "restore_session" and re.search(r"\bsave\b", low):
-            continue
-        if action == "open_updates" and not re.search(r"\b(?:show|open|go to|see|check)\b(?: me)?(?: the| my)? (?:updates|notifications|alerts|events)\b", low) and re.search(r"\b(?:houdini|synapse|version|install|karma|driver|software)\b", rest):
             continue
         return Reading(ACT, action)
     return None
@@ -296,8 +292,10 @@ def _consent(text: Text, world: World) -> Reading | None:
         return Reading(ACT, "cache_status", {"node": near[0]} if len(near) == 1 else {})
     if question or blocked:
         return None
+    if re.search(r"\bupdate mode\b|\b(?:auto|manual)\w*[- ]updat", low):
+        return None                                         # Houdini's own update mode
     mode = ("auto" if re.search(r"\bauto(?:matic(?:ally)?)?\b|\b(?:by|on) (?:itself|its own|themselves|their own)\b", low) else
-            "manual" if re.search(r"\bmanual(?:ly)?\b|\bby hand\b|\bonly when i (?:say|ask|tell)", low) else
+            "manual" if re.search(r"\bmanual(?:ly)?\b(?! (?:updat\w*|range))|\bby hand\b|\bonly when i (?:say|ask|tell)", low) else
             "use_default" if re.search(r"\b(?:use|follow|back to)\b.*\bdefault\b", low) else None)
     negated = _NOT.search(re.sub(r"\b(?:stop|not? longer)\b", "", low))
     if mode and not negated:
@@ -788,7 +786,7 @@ def _which(low: str, told: str, text: Text, world: World) -> str | None:
 _WRONG_FOR = {
     "light_rig": r"\b(?:soft ?box|spot ?lights?|area lights?|sun|sky|hdri?s?|ibl|portal|neon|practical|volumetric|god ?rays|gobo|mesh light|"
                  r"(?<!3 )(?<!three )(?<!3-)(?<!three-)point light|distant|exposure|intensity|color|temperature|shadows?|one light|single light|link\w*)\b",
-    "camera": r"\b(?:obj(?:ect)? level|in obj|cameras|cams|dolly|animated?|orbit\w*|handheld|frames? \d|crane|zoom|rack|turntable|stereo|\d+ ?fps|aperture|f/?\d|"
+    "camera": r"\b(?:path|jitter\w*|obj(?:ect)? level|in obj|cameras|cams|dolly|animated?|orbit\w*|handheld|frames? \d|crane|zoom|rack|turntable|stereo|\d+ ?fps|aperture|f/?\d|"
               r"viewport|follow|track\w*|projection)\b",
     "karma_settings": r"\b(?:samples?|noise|denois\w*|aovs?|passes|motion blur|dof|bounces|fireflies)\b",
     "material": r"\b(?:textures?|maps?|uvs?|glass|hdri?|displace\w*|bump|normal|transparent|emissi\w*|glow\w*|subsurface|sss|skin|velvet|"
@@ -904,6 +902,20 @@ def _change(text: Text, world: World) -> Reading:
     return Reading(ACT, action, values)
 
 
+#: What a page or a button is called, and what a scene can hold by the same name.
+_SAME_NAME = {"text_larger": r"text|font|title|logo|letter", "text_default": r"text|font|title|logo|letter", "clear_bubbles": r"bubble",
+              "flow": r"tree", "wires_smooth": r"wire|cable|noodle", "wires_straight": r"wire|cable|noodle"}
+_OF_THE_PANEL = re.compile(r"\b(?:panel|chat|synapse|your|network|nodes?|graph|editor)\b")
+
+
+def _in_the_scene(action: str, line: str, world: World) -> bool:
+    """"Make the text bigger" is about the panel, unless the scene has a text. Then it is the model's."""
+    name, low = _SAME_NAME.get(action), words.norm(line).lower()
+    if not name or not re.search(r"\b(?:%s)" % name, low) or _OF_THE_PANEL.search(low):
+        return False
+    return any(re.search(name, ("%s %s" % (k.path.rpartition("/")[2], k.type)).lower()) for k in world.things)
+
+
 def _read(line: str, world: World) -> Reading:
     if len(line or "") > _LONGEST or "\n" in (line or "").strip() or not (line or "").strip():
         return _pass("not one short request")
@@ -933,9 +945,15 @@ def _read(line: str, world: World) -> Reading:
     if _QUOTE.search(text.said):
         return _pass("it quotes someone")
     command = commands.match(line)
-    if command:
+    if command and not _in_the_scene(command.id, line, world):
         return Reading(ASK if command.risk == CONSENT else ACT, command.id)
-    for step in (_pick_model, _repair, _consent, _render, _look):
+    model = _pick_model(Text(line), world)
+    if model:
+        return model
+    page = pages.read(line)
+    if page and not _in_the_scene(page, line, world):
+        return Reading(ACT, page)
+    for step in (_repair, _consent, _render, _look):
         reading = step(Text(line), world)
         if reading:
             return reading
@@ -1019,13 +1037,6 @@ _LABEL_WORDS = frozenset((
     "named type kind sort identify label explain describe tell say remind show about and or so ok okay hey hi hm um please "
     "pls plz can could would will want to know no not idea clue sure don't dont dunno remember forgot forget exactly actually "
     "even again something quick quickly thanks synapse supposed mean means meant").split())
-_UPDATE_WORDS = frozenset((
-    "what what's whats which is are was were did do does have has i i've ive i'm we me my us the a an any anything something "
-    "all of on in to from for since while new latest recent unread missed miss got get getting see show open check view read "
-    "look looking list bring pull up go page pages pg panel window log screen tab center update updates notification "
-    "notifications notifs alert alerts event events there here away gone out afk lunch back today yesterday last night this "
-    "morning can could would you please pls plz ok okay hey so and synapse now again just quick quickly happened came come "
-    "arrived waiting left").split())
 _NOT_THE_WHOLE_SCENE = re.compile(
     r"\b(?:scene|file|hip|project|stage|setup|here)\b,? (?:could|might|causing|making|using|slowing|to (?:cause|make|slow)|"
     r"(?:that|which)(?: \w+)? (?:uses?|causes?|makes?|slows?|takes?|breaks?|needs?|could|might|can|would|(?:is|are|'s) (?:too|not|so|slow\w*|causing|making|using|breaking)))\b|"
@@ -1033,20 +1044,25 @@ _NOT_THE_WHOLE_SCENE = re.compile(
 _NOT_THE_PATH = re.compile(r"\b(?:lens|focal|mm|aperture|f-?stop|exposure|resolution|sensor|focus|shutter|film ?back|expression|keyframes?|keys)\b")
 
 
-def _answers(action: str, line: str) -> bool:
+#: How far a cache is: "check why the collider is missing from the sim" asks for more.
+_CACHE_WORDS = frozenset((
+    "cache caches caching cached cache's filecache filecaches sim sims simulation simulations file files disk write writing written writes wrote run runs running going "
+    "goes done finished finish finishes finishing complete completed frame frames percent percentage progress status eta remaining left far long much many "
+    "still yet ready through along stuck job node until till take taking overnight bake baking baked saved smoke fire water cloth pyro flip vellum rbd grains").split())
+
+
+def _answers(action: str, line: str, world: World = World(read=False)) -> bool:
     """Whether what this action shows is all the line asks for."""
     low = words.norm(line).lower()
-    if action == "open_updates":                    # "while i was at lunch" is when, not what
-        low = re.sub(r"\b(?:while|since|when) (?:i|we)\b[^.?!,]*", " ", low)
     said = set(re.findall(r"[a-z][a-z']*", re.sub(r"(?<=[a-z])'s\b", "", low)))
     if action == "identify_selected":
-        return said <= _LABEL_WORDS
-    if action == "open_updates":
-        return said <= _UPDATE_WORDS or not is_question(low) or bool(re.search(
-            r"\b(?:show|open|go to|see|check|list|view)(?: me)?(?: the| my| all)* (?:updates|notifications|alerts)\b", low))
-    if action == "scene_report":
-        return not _NOT_THE_WHOLE_SCENE.search(low)
-    return action != "spatial_read" or not _NOT_THE_PATH.search(low)
+        return said <= _LABEL_WORDS or pages.read(line) == action
+    if action == "cache_status" and not re.search(r"\b(?:stop|kill|cancel|abort|halt|quit|end|interrupt|plug|enough)\b", low):
+        names = {part for path in world.caches for part in re.split(r"[/_\d]+|(?<=[a-z])(?=\d)", path.lower())} | {p.rpartition("/")[2].lower() for p in world.caches}
+        return not pages.beyond(line, _CACHE_WORDS | names)
+    if action == "scene_report" and _NOT_THE_WHOLE_SCENE.search(low) or action == "spatial_read" and _NOT_THE_PATH.search(low):
+        return False
+    return pages.read(line) == action or pages.only(action, line)
 
 
 def read(line: str, world: World) -> Reading:
@@ -1083,7 +1099,7 @@ def read(line: str, world: World) -> Reading:
         return _pass("it asks for one light")
     if got.route != PASS and risk(got) != LOOK and not commands.match(line) and _two_jobs(line, world):
         return _pass("two jobs in one line")
-    if got.route != PASS and not commands.match(line) and not _answers(got.action, line):
+    if got.route != PASS and not commands.match(line) and not _answers(got.action, line, world):
         return _pass("it asks for more than that shows")
     about = got.values.get("target") if got.action == "material" else None
     named = _nodes_named(line, world, str(about or "")) if got.action in _SETUPS else ()
@@ -1362,7 +1378,7 @@ def might(line: str, asked: bool = True) -> bool:
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
 
 
 def risk(reading: Reading) -> str:

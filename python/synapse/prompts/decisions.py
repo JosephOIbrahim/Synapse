@@ -111,6 +111,18 @@ def _asks_for_all(low: str) -> bool:
     return len(bare.split()) <= 7 and not re.search(r"\b(?:is|are|was|were|be|must|should|goes|go|stays?|gets?|we|i|they)\b", bare)
 
 
+#: "A new attribute called age on each point", "what this function calls": the scene's words, and nothing decided.
+_OF_THE_SCENE = re.compile(
+    r"\b(?:an?|new|another|each|every|these|this|those|two|three)\b(?: \w+){1,3} (?:called|named) \w+|\b(?:attrib\w*|functions?|loops?|wrangles?|vex|vertices|(?:each|every|per|all) points?|points? group|point group)\b|\bcalls? (?:to|out)\b")
+#: "What did i ask you to remember": the same list, by what the artist did.
+_TOLD_YOU = re.compile(
+    r"^(?:(?:please|show|open|see|view|me|up|pull|bring|the|our|my|your|where|is|can|i|you) )*decisions? (?:log|list|page|history|record)(?: (?:please|pls))?\W*$|"
+    r"\b(?:what|whatever|everything|all|things?|stuff|anything|notes|list|the ones)(?: (?:all|that|which|else))?(?: (?:did|have|has|had))? (?:i|we)(?:ve)?(?: (?:have|had|ever))? (?:ask(?:ed)?|t[eo]ll?d?|told|wanted|had|got) (?:you|u|synapse) (?:to )?"
+    r"(?:remember|keep in mind|keep track of|hold on ?to|note(?: down)?|write down|memori[sz]e|not forget)(?: (?:so far|for me|please|pls|today|yesterday|earlier|before))*\W*$|"
+    r"\bwhat (?:have you|were you|did you get|are you) (?:been )?(?:told|asked) to (?:remember|keep in mind|keep track of|note)(?: (?:so far|for me|please|pls))*\W*$|"
+    r"\b(?:what|what all) (?:do|have) you (?:have |got |kept |stored )+in (?:your )?memory(?: (?:so far|for me|please|pls))*\W*$")
+
+
 def _lists(low: str) -> bool:
     """Asks for the decisions in general. One about a named thing ("about the rim") is a question about that one."""
     if _SCENE_LOCKS.search(low) or not (_WE_SETTLED.search(low) or _PLURAL.search(low)):
@@ -458,7 +470,7 @@ def by_marks(line: str, *, taken_back: bool = True) -> Said:
     low = fold(line)
     if not low or len(low) > _LONGEST or low.startswith("/") or "\n\n" in (line or "") or _OURS.search(low):
         return NONE
-    if _lists(low) or _asks_for_all(low):
+    if _TOLD_YOU.search(low) or not _OF_THE_SCENE.search(low) and (_lists(low) or _asks_for_all(low)):
         return Said(LIST)
     if taken_back and _takes_back(low) and not _instead(low):
         return Said(UNDO)

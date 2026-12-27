@@ -244,7 +244,6 @@ _JOBS = tuple((re.compile(a), re.compile(b), c) for a, b, c in (
      r"\b(?:open|show|take|go|get|bring|switch|jump|see|need|want|pls|please|to)\b", "open the render workspace"),
     (r"\b(?:saved|stored|kept|library of|my) (?:nets?|networks?|setups?|graphs?)\b|\b(?:nets?|networks?|setups?|graphs?) (?:i|we) (?:saved|stored|kept|put away)\b",
      r"", "open saved networks"),
-    (r"\b(?:notifications?|alerts?|updates?)\b|\bwhat(?:'s| did| have)? (?:i|we)? ?(?:miss(?:ed)?|new)\b|\banything (?:new|i missed)\b", r"", "open updates"),
     (r"\b(?:chat|convo|conversation|session|messages|talking about|discussing|left off|we were on)\b",
      r"\b(?:bring|get|restore|reload|recover|resume|reopen|pick up|lost|back|continue|carry on|gone|vanished|disappeared|return)\b", "restore the last session"),
     (r"\b(?:lay of the land|overview|rundown|summary|tour|what's (?:here|there|going on|in here)|whats (?:here|there|in here)|what is (?:all this|in here)|"
@@ -257,13 +256,19 @@ _NOT_A_JOB = re.compile(r"\b(?:how (?:do|does|can|would)|why|should (?:i|we)|del
 _CACHES = re.compile(r"\b(?:cach\w*|filecache\w*|writ(?:e|es|ing)|on disk|to disk|bak(?:e|es|ing)|sims?)\b")
 
 
+#: "Update the frame range on the cache": the node's settings are to change, and nothing is to be written yet.
+_EDITS_IT = re.compile(r"\b(?:updat\w*|chang\w*|edit\w*|adjust\w*|renam\w*|repoint|point|switch|frame range|range|file ?path|path|folder|file ?name|version)\b")
+#: "Write a callback", "bake the trail into a curve", "flipbook the sim": written or started, and no cache.
+_WRITES_ELSE = re.compile(r"\b(?:attrib\w*|callback|h?script|command|code|python|wrangle|expression|notes?|curves?|flip ?book\w*|mplay|session|textures?|maps?|keyframes?|summary|report)\b")
+
+
 def _cache(low: str, world: World) -> "str | None":
     """Which of the four cache jobs. A cache has to be there."""
-    if not _CACHES.search(low) or not world.caches or re.search(r"\b(?:how (?:do|does|big)|disk space|size|delete|clear|last week|yesterday|took|might|maybe|if i|last time|should i|(?:we|i)'ll|going to|gonna|tonight|overnight|tomorrow|later|corrupt\w*|which|what|why|up[ -]to[ -]date|stale|outdated|current|still (?:valid|good))\b", low):
+    if not _CACHES.search(low) or not world.caches or re.search(r"\bupdate mode\b|\b(?:auto|manual)\w*[- ]updat|\b(?:how (?:do|does|big)|disk space|size|delete|clear|last week|yesterday|took|might|maybe|if i|last time|should i|(?:we|i)'ll|going to|gonna|tonight|overnight|tomorrow|later|corrupt\w*|which|what|why|up[ -]to[ -]date|stale|outdated|current|still (?:valid|good))\b", low):
         return None
     node = [p for p in world.caches if any(w in low.split() for w in re.split(r"[_/\d]+", p.lower()) if len(w) > 3 and w not in ("cache", "filecache", "stage"))]
     name = node[0] if len(node) == 1 else world.caches[0] if len(world.caches) == 1 else "the cache"
-    if re.search(r"\bonly\b.*\bwhen (?:i|we)\b|\bmanual\w*|\bby hand\b|\b(?:stop|quit|don't want)\b.*\b(?:itself|its own|every time|whenever|each time)\b", low):
+    if re.search(r"\bonly\b.*\bwhen (?:i|we)\b|\bmanual\w*(?! (?:updat\w*|range))|\bby hand\b|\b(?:stop|quit|don't want)\b.*\b(?:itself|its own|every time|whenever|each time)\b", low):
         return "set %s to manual" % name if "cache" in name else None
     if re.search(r"\b(?:itself|its own|automatic\w*|auto|whenever|every time)\b", low):
         return "set %s to auto" % name if "cache" in name else None
@@ -273,6 +278,8 @@ def _cache(low: str, world: World) -> "str | None":
         if "?" in low or re.search(r"\b(?:pause|hold|freeze|suspend)\b|\b(?:at|after|on) frame \d", low):
             return None
         return "stop the cache" if world.running else "cache status"      # which says nothing is writing
+    if not re.search(r"\bcach|\bdisk\b", low) and _WRITES_ELSE.search(low) or _EDITS_IT.search(low):
+        return None
     if re.search(r"\b(?:start|write|bake|cache|kick|get|need|want|put)\b", low) and "?" not in low and not re.search(r"\b(?:don't|not|no|until|till|after|once|leave)\b", low):
         return "start %s" % name if "cache" in name else None
     return None

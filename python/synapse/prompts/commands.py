@@ -38,6 +38,9 @@ def _switch(name, to):
 
 _NET = r"(?:(?:this|the|my|these|those|all the|all|selected|current) )*(?:network|nodes|graph|selection|selected|layout|it|this|node graph|tree)"
 _LAY = r"(?:lay out|layout|tidy(?: up)?|clean up|organi[sz]e|arrange|straighten(?: out| up)?|neaten(?: up)?|flow)"
+#: "Straighten it" and "arrange this" can mean a pole or a row of chairs. "Tidy this" can't.
+_LAY_NET = (r"(?:(?!(?:clean up|arrange|straighten(?: out| up)?|neaten(?: up)?) (?:it|this|the selection|selection|(?:the )?selected)\b(?! (?:network|nodes|graph|layout)))"
+            + _LAY + " " + _NET + ")")
 
 _WIRES = r"(?:(?:the|my|all|these|those|this|network|node|flow) )*(?:wires?|wiring)"
 _WIRED = r"(?: (?:between|in|for|on) (?:(?:the|my|all|these|those|this|selected) )*(?:nodes|network|graph|flow))?"
@@ -58,16 +61,17 @@ COMMANDS: tuple[Command, ...] = (
             r"(?: (?:coming(?: along| on| together)?|going|doing|looking|progressing|shaping up))(?: so far)?|"
             r"how far (?:along )?is (?:the |my |this )?(?:network|node graph)|"
             r"(?:(?:show me |what's |what is )?(?:the )?)?(?:network progress|progress (?:on|of) (?:the |my |this )?(?:network|node graph))"),
-    Command("open_commands", "Commands", LOOK, _window("commands?(?: palette)?")),
+    Command("open_commands", "Commands", LOOK, _window("commands|command(?: palette| list| menu| window| page)")),
     Command("run_doctor", "Doctor", LOOK, _window("doctor") + r"|(?:run |start )?(?:the )?doctor|"
             r"(?:check|verify|diagnose) (?:the |my |this )?(?:synapse )?(?:install|installation|setup of synapse)"),
-    Command("open_model_picker", "Model list", LOOK, _window("models?(?: picker| menu)?") +
-            r"|(?:change|switch|pick|choose|swap)(?: to)?(?: the| my| a| another| a different)? (?:model|engine)"),
-    Command("open_connect_models", "Connect models", LOOK, _window("connect models|connections?|model connections?") +
-            r"|connect (?:a |another |my |the )?models?|(?:add|change|update|remove|replace) (?:my |the |an |a )?(?:api )?keys?"),
+    Command("open_model_picker", "Model list", LOOK, _window("models|model(?: picker| menu| list| page| window)") +
+            r"|(?:change|switch|pick|choose|swap)(?: to)?(?: the| my| a| another| a different)? (?:model|ai engine)"),
+    Command("open_connect_models", "Connect models", LOOK, _window("connect models|model connections?|connections? (?:page|window|settings|panel|list)") +
+            r"|(?:open|go to|take me to|bring up) (?:the |my )?connections" +
+            r"|connect (?:a |another |my )?models?|(?:add|change|update|remove|replace) (?:my |the |an |a )?api keys?"),
     Command("see_connection_details", "Connection details", LOOK, _window("connection details") +
             r"|where (?:does|is) (?:my|this|the) (?:work|data|scene|project|prompt|content|stuff) (?:go|going|sent|being sent)(?: to)?"),
-    Command("open_setup_list", "Setup list", LOOK, _window("setups?|solaris setups?|build(?:able)? setups?|scene setups?") +
+    Command("open_setup_list", "Setup list", LOOK, _window("(?:solaris |build(?:able)? |scene )?(?:setups|setup (?:list|page|menu|window))") +
             r"|what (?:setups )?can you build"),
     Command("open_hda_form", "Build HDA form", LOOK, _window("(?:build )?hda(?: build)?") + r"|build hda"),
     Command("open_selected_network", "Selected network", LOOK, _window("selected network|selection inspector")),
@@ -75,15 +79,15 @@ COMMANDS: tuple[Command, ...] = (
     Command("open_lookdev_suggestion", "Lookdev suggestion", LOOK, _window("(?:saved )?lookdev suggestions?") +
             r"|(?:suggest|any|a) (?:a )?lookdev(?: suggestions?)?"),
     Command("open_help", "Help", LOOK, _window("help|manual|documentation|docs") + r"|help"),
-    Command("text_larger", "Larger text", LOOK, r"(?:make (?:the |your )?(?:text|font|panel)|(?:use )?(?:a )?)\s*(?:bigger|larger)(?: text| font)?|"
-            r"(?:increase|bump) (?:the )?(?:text|font)(?: size)?|(?:bigger|larger) (?:text|font)"),
+    Command("text_larger", "Larger text", LOOK, r"make (?:the |your )?(?:text|font|panel) (?:bigger|larger)(?: text| font)?|(?:use )?(?:a )?(?:bigger|larger) (?:text|font)|"
+            r"(?:increase|bump) (?:the )?(?:text|font)(?: size)?"),
     Command("text_default", "Default text", LOOK, r"(?:make (?:the |your )?(?:text|font) (?:smaller|normal)|(?:default|normal|smaller) (?:text|font)(?: size)?|"
             r"reset (?:the )?(?:text|font)(?: size)?)"),
     Command("new_conversation", "New conversation", LOOK,
             r"(?:(?:start|open|begin|create|make|give me|i want|let's start|let's have) )?(?:a |an |the )?(?:brand )?(?:new|fresh|empty|blank) (?:conversation|convo|chat(?: thread| session)?)|"
             r"(?:clear|reset|restart|wipe|forget) (?:the |this |our |my )?(?:whole |entire )?(?:conversation|convo|chat)(?: history)?"),
     Command("copy_conversation", "Copy conversation", LOOK, r"copy (?:this|the|our|my) (?:conversation|chat|whole chat)(?: to (?:the |my )?clipboard)?"),
-    Command("clear_bubbles", "Clear bubbles", LOOK, r"(?:clear|hide|remove|close) (?:the |all the |those )?bubbles"),
+    Command("clear_bubbles", "Clear bubbles", LOOK, r"(?:clear|hide|close) (?:the |all the |those )?bubbles"),
     Command("mark_updates_read", "Mark updates read", LOOK, r"mark (?:all |the |my )*(?:updates|notifications)(?: as)? read"),
     Command("alerts_quiet", "Quiet updates", LOOK, r"(?:mute|silence|quiet) (?:the |my |all )?(?:updates|notifications|alerts)|" + _switch("quiet mode|quiet updates", True)),
     Command("alerts_normal", "Updates with alerts", LOOK, r"unmute (?:the |my |all )?(?:updates|notifications|alerts)|" + _switch("quiet mode|quiet updates", False)),
@@ -97,10 +101,10 @@ COMMANDS: tuple[Command, ...] = (
             r"|(?:always )?organi[sz]e after (?:each|every) build"),
     Command("organize_off", "Do not organize after each build", CHANGE, _switch(r"organi[sz](?:e|ing)(?: after)?(?: each| every)? builds?", False) +
             r"|(?:stop organi[sz]ing|don't organi[sz]e) after (?:each|every) build"),
-    Command("flow_across", "Lay out across", CHANGE, _LAY + " " + _NET + r" (?:across|left to right|horizontally|sideways)"),
-    Command("flow_down", "Lay out down", CHANGE, _LAY + " " + _NET + r" (?:down|downwards?|top to bottom|vertically)"),
-    Command("flow_compact", "Compact layout", CHANGE, _LAY + " " + _NET + r" (?:compact(?:ly)?|tight(?:ly)?)|compact (?:layout|" + _NET + ")"),
-    Command("flow", "Lay out the network", CHANGE, _LAY + " " + _NET),
+    Command("flow_across", "Lay out across", CHANGE, _LAY_NET + r" (?:across|left to right|horizontally|sideways)"),
+    Command("flow_down", "Lay out down", CHANGE, _LAY_NET + r" (?:down|downwards?|top to bottom|vertically)"),
+    Command("flow_compact", "Compact layout", CHANGE, _LAY_NET + r" (?:compact(?:ly)?|tight(?:ly)?)|compact (?:layout|" + _NET + ")"),
+    Command("flow", "Lay out the network", CHANGE, _LAY_NET),
     Command("wires_smooth", "Smooth wires", CHANGE, _wires(_SMOOTH) + r"|(?:smooth(?: out)?|round|curve) " + _WIRES + _WIRED),
     Command("wires_straight", "Straight wires", CHANGE, _wires(_STRAIGHT) + r"|straighten(?: out)? " + _WIRES + _WIRED +
             "|" + _switch(r"(?:the |my )?(?:%s) (?:wires?|wiring)" % _SMOOTH, False)),
