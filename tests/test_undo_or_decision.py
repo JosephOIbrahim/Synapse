@@ -116,3 +116,12 @@ def test_a_decision_of_another_line_is_not_brought_up(both):
     both.build()
     both._send("undo that")
     assert both.boxes == [] and "still stands" not in both.said[-1]
+
+
+def test_save_it_pressed_under_a_build_is_the_newest(both):
+    both._chat.append_save_offer = lambda text, line: both.said.append(text)
+    both.build()
+    decision_action.offer(both, "the key stays at 5.5")
+    assert decision_action.save_offered(both, "the key stays at 5.5") and len(standing(both)) == 1
+    both._send("undo that")
+    assert standing(both) == [] and both.boxes == ["box"], both.said[-1]
