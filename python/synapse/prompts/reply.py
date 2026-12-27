@@ -16,7 +16,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import library, names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import detail, dive, reader, words
+from . import detail, dive, reader, scene_file, words
 from .actions import ACTIONS
 from .words import Text
 from .world import World
@@ -399,6 +399,9 @@ def _read(line: str, waiting, world: World) -> Reply:
         if named is None:
             return Reply(OTHER)
         return Reply(ANSWER, named) if isinstance(named, dict) else Reply(ANSWER, {}, named.options, "several nodes fit")
+    if waiting.action == "scene_save":
+        name = scene_file.answer(line, waiting.asks == "name")
+        return Reply(ANSWER if waiting.asks else AMEND, {"how": "as", "name": name}) if name else Reply(OTHER, why="no file name")
     changed, options = _values(text, waiting, world)
     same = {k for k, v in changed.items() if waiting.values.get(k) == v}
     changed = {k: v for k, v in changed.items() if waiting.values.get(k) != v or k == waiting.asks}

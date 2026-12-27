@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, saved, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, saved, scene_file, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -932,6 +932,11 @@ def _in_the_scene(action: str, line: str, world: World) -> bool:
 def _read(line: str, world: World) -> Reading:
     if len(line or "") > _LONGEST or "\n" in (line or "").strip() or not (line or "").strip():
         return _pass("not one short request")
+    file = scene_file.read(line)
+    if file:
+        action, values = file
+        return Reading(ASK if ACTIONS[action].risk_of(values) == CONSENT else ACT, action, values,
+                       "name" if values["how"] == "as" and not values.get("name") else None)
     kept = saved.read(line, world)
     if kept:
         action, values, asks, options = kept
@@ -1431,7 +1436,7 @@ def might(line: str, asked: bool = True) -> bool:
     the artist's own words about a node or a value doesn't count: only the scene can answer it, no second call to a model."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
+        _MIGHT.search(low) or saved.MIGHT.search(low) or scene_file.hears(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
         _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or records.might(line) or cache_check.MIGHT.search(low) or first_cache.asked(line) or one_light.hears(line) or asked and (cloth.hears(line) or fire.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
 
 

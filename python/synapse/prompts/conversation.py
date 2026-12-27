@@ -93,7 +93,7 @@ class Conversation:
         elif bare_answer(line) and not model_asked:
             return Step(SAY, text=NOTHING_WAITS)
         got = reader.read(line, world)
-        if got.route == reader.PASS or model_asked and got.action == "one_light" and one_light.says_only_what(line):
+        if got.route == reader.PASS or model_asked and (got.action == "one_light" and one_light.says_only_what(line) or got.values.get("vague")):
             return Step(MODEL, dropped=self.drop())
         if got.route == reader.ACT and ACTIONS[got.action].risk == LOOK:
             return Step(RUN, got.action, dict(got.values), question=waiting)

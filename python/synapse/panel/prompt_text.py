@@ -10,6 +10,8 @@ YES_NO = "Type yes or no."
 CHANGES = "Type yes or no, or change a value, such as \u201c%s\u201d."
 _EXAMPLE = {"camera": "35mm", "karma_settings": "1280x720", "material": "roughness 0.4", "light_rig": "no rim",
             "scatter_copies": "50 copies", "sop_import": "put it at /world/rock", "render": "frames 1-10"}
+SAVE_NAME = ("What should the file be called? Type a name, or a whole path to pick the folder. "
+             "Without a path it goes beside the scene that is open. You see the whole path before anything is written.")
 _SENTENCES = {
     "clear_updates": "Clear every finished update from the list? They can't be brought back.",
     "sight_on": "Turn the picture check on with this Python? SYNAPSE starts it once now to test it.\n%(python)s",
@@ -50,7 +52,9 @@ def question(q: Question, plan: str = "") -> str:
     told = [] if plan and not q.asks else [
             "%s: %s" % (label(q.action, slot), shown(q.values[slot]))
             for slot in ACTIONS[q.action].slots if slot in q.values and slot not in ("request_id", "digest", "on", "nodes")]
-    if q.asks:
+    if q.action == "scene_save" and q.asks:
+        lines.append(SAVE_NAME)
+    elif q.asks:
         lines += [*told, _choose(q)]
     elif plan:
         lines.append(plan)

@@ -25,6 +25,8 @@ class Action:
             return CONSENT
         if self.id == "light_exposure" and values.get("stated") and len(values.get("about") or ()) == 1:
             return CHANGE                                       # "make it 2.5": the artist gave the number
+        if self.id == "scene_save" and values.get("sure") and "target" not in values:
+            return CHANGE                                       # "save the scene": the order is the yes, for the open file alone
         return self.risk
 
 
@@ -67,6 +69,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("open_saved_networks", "Saved networks", LOOK),
     Action("network_find", "Saved networks", LOOK, ("words",)),
     Action("network_save", "Save a network", CONSENT, ("name", "tags", "nodes"), ("name",)),
+    Action("scene_save", "Save the scene", CONSENT, ("how", "name"), ("how",)),
     Action("network_insert", "Insert a saved network", CONSENT, ("saved",), ("saved",)),
     Action("open_updates", "Updates", LOOK),
     Action("restore_session", "Previous conversation", LOOK),

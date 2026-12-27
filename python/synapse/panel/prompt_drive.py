@@ -743,6 +743,17 @@ def _show(panel, q: Question) -> bool:
             say(panel, nothing)
             return True
         q = replace(q, values=values)
+    elif q.asks is None and q.action == "scene_save":
+        from synapse.panel import scene_save
+        plan, values, nothing = scene_save.plan(q.values, _hou())
+        if nothing == scene_save.NEEDS_NAME:
+            q = replace(q, values={"how": "as"}, asks="name")
+        elif nothing:
+            talk(panel).drop()
+            say(panel, nothing)
+            return True
+        else:
+            q = replace(q, values=values)
     elif q.action == "held_edit":
         from synapse.panel import decision_hold
         plan = decision_hold.plan(q.values["found"])
@@ -1123,6 +1134,15 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return modeling(panel, action, values, line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
+    if action == "scene_save":
+        from synapse.panel import scene_save
+        if "target" not in values:                  # "save the scene": the order is the yes for the open file, and for no other
+            _says, kept, nothing = scene_save.plan(values, _hou())
+            if nothing or not kept["itself"]:
+                return _show(panel, Question(action, {**values, "sure": False}, line=line))
+            values = kept
+        say(panel, scene_save.do(values, _hou()))
+        return True
     if action.startswith("network"):
         from synapse.panel import prompt_saved
         if action != "network_insert":

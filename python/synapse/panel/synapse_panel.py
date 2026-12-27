@@ -5223,7 +5223,8 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import worked_on
             about = "" if left or stopped else worked_on.context(self, text)
             view = exposure_offer.for_an_opinion(self) if thinks else ""
-            told = [*self._pending_context, *told, *(t for t in (left, stopped, about, view) if t)]
+            from synapse.prompts import scene_file
+            told = [*self._pending_context, *told, *(t for t in (left, stopped, about, view, scene_file.for_the_model(display)) if t)]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
