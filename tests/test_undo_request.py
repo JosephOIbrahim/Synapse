@@ -413,7 +413,8 @@ def test_what_the_artist_redid_can_be_taken_back_again(hou, ask):  # noqa: F811
     assert '"make a camera"' in said(hou)[1] and len(hou.node("/stage").children()) == 1
 
 
-@pytest.mark.parametrize("name", ["Change Selection", "Clear Node Selection"])
+@pytest.mark.parametrize("name", [
+    "Change Selection", "Clear Node Selection", "Change selection", "Clear selection", "Clear DopeSheet Selection"])
 @pytest.mark.parametrize("when", ["after", "between"])
 def test_selecting_a_node_is_not_in_the_way(hou, ask, when, name):  # noqa: F811
     empty = hou.picture()
@@ -434,7 +435,8 @@ def test_selecting_a_node_is_not_in_the_way(hou, ask, when, name):  # noqa: F811
 
 
 @pytest.mark.parametrize("name", [
-    "hou.ObjNode.setDisplayFlag", "Change Selection 2", "change selection", "Clear Selection", "SYNAPSE: Change Selection"])
+    "hou.ObjNode.setDisplayFlag", "Change Selection 2", "change selection", "Clear Selection", "SYNAPSE: Change Selection",
+    "Delete selection", "Move selection", "Clear DopeSheet", ""])
 def test_a_step_that_only_sounds_like_selecting_is_in_the_way(hou, ask, name):  # noqa: F811
     ask("make a null").make("/stage", "null")
     with hou.undos.group(name):
@@ -550,7 +552,7 @@ def test_the_probe_finds_the_stand_in_as_expected(hou, request_, monkeypatch, tm
     hou.setFrame = lambda frame: None
     hou.hipFile.save, hou.hipFile.load = lambda path: None, lambda path, **_: hou.hipFile.clear()
     seen = {name: function(hou, tmp_path) for name, _, function in probe.CHECKS}
-    assert len(seen) == 11 and {name: said for name, (said, right) in seen.items() if not right} == {}
+    assert len(seen) == 12 and {name: said for name, (said, right) in seen.items() if not right} == {}
 
 
 # ---- what the panel builds itself, without a tool call ------------------------------

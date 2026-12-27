@@ -237,6 +237,25 @@ def looking(hou, folder):
     return {"steps": list(hou.undos.undoLabels())[:len(hou.undos.undoLabels()) - before]}, True
 
 
+# hython has no mouse. A step with a click's name shows that the rule passes over that name; that a click
+# really leaves that name was read in a window.
+@check("U12 the names a mouse click leaves", "each one is passed over and the build is taken back whole; Delete selection stays in the way")
+def clicking(hou, folder):
+    seen, right = {}, True
+    for name in ("Change selection", "Clear selection", "Clear DopeSheet Selection", "Delete selection"):
+        mine, start = _start(hou)
+        _five(hou)
+        with hou.undos.group(name):
+            mine.setSelected(True, clear_all_selected=True)
+        on_top = list(hou.undos.undoLabels())[:1]
+        done, _ = _take(hou)
+        back = _seen(hou) == start
+        seen[name] = {"on top": on_top, "answer": done.how, "as at the start": back}
+        selects = name != "Delete selection"
+        right = right and on_top == [name] and done.how == ("taken" if selects else "newer") and back == selects
+    return seen, right
+
+
 # Last: if this one takes Houdini down, the rows above are saved.
 @check("U11 undo inside an open group (info)", "refused, as in Houdini 21")
 def inside_group(hou, folder):
