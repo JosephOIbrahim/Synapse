@@ -60,7 +60,7 @@ _SETTINGS = tuple((key, re.compile(words), names, re.compile(home) if home else 
     ("sensor width", r"\b(?:sensor|film ?back|filmback|back(?= (?:to|on|for|for all))|wide back|gate|aperture width)\b", ("horizontalaperture", "aperture"), _CAMERAS),
     ("focus distance", r"\bfocus(?:ed)?(?: distance)?\b", ("focusdistance", "focus"), _CAMERAS),
     ("f-stop", r"\bf ?/ ?\d|\bf ?-?stops?\b|\bf\d(?:\.\d)?\b|\baperture\b|\bt ?-?stop\b", ("fstop",), _CAMERAS),
-    ("focal length", r"\bfocal(?: ?lengths?)?\b|\d ?mm\b|\b(?:lens|lenses|millimet\w+)\b", ("focallength", "focal"), _CAMERAS),
+    ("focal length", r"\bfocal(?: ?lengths?)?\b|\d ?mm\b|\b(?:lens(?:es)?(?![ -](?:flar\w+|distortion|dirt)\b)|millimet\w+)\b", ("focallength", "focal"), _CAMERAS),
     ("exposure", r"(?<![ft]-)\b(?:exposures?|ev|stops?|expo)\b", ("exposure", "light_exposure"), _LIGHTS),
     ("intensity", r"\b(?:intensity|intensities|brightness|dimmer)\b", ("intensity", "light_intensity"), _LIGHTS),
     ("color temperature", r"\b(?:color temp(?:erature)?|kelvin|temperature)\b|\b\d{4,5} ?k\b", ("colortemperature", "temperature"), _LIGHTS),

@@ -240,6 +240,26 @@ _PAST = re.compile(r"\b(?:before|previously|originally|used to|last time)\b")
 _JOINED = re.compile(r"\band\b|\bor\b|\bplus\b|&|,")
 
 
+def _asked_for(low: str) -> list:
+    """(the word that asks, how a decision names it) for each property in the question."""
+    return [(found[0], named) for asked, named in _PROPERTIES for found in [asked.search(low)] if found]
+
+
+def _kept(texts, guards) -> str:
+    """Where a property can be named. A node's name is left out: "karmarendersettings" says no renderer."""
+    return fold(" ".join([*texts, *(parm for _, parm in guards)])).replace("_", " ")
+
+
+def with_property(line: str, rows: list, called: list) -> list:
+    """``rows`` less those that don't have a property the question names, "renderer" or "lens". All of
+    them when none has one, or when it asks for two things. ``called``: (words, decision, guards)."""
+    low = fold(line)
+    asked = [] if _JOINED.search(low) else _asked_for(low)
+    has = [d for text, d, guards in called for kept in [_kept([text], guards)]
+           if any(word in kept or named.search(kept) for word, named in asked)]
+    return [d for d in rows if d in has] or rows
+
+
 def covers(line: str, words, rows: list) -> bool:
     """``rows``: (the decision's words, [(node name, setting name)]) of the decisions that would be
     given. They have every word of the question that says something, and each property it asks for.
@@ -248,11 +268,9 @@ def covers(line: str, words, rows: list) -> bool:
     if not rows or _PAST.search(low):
         return False
     has = [_words(" ".join([text, *("%s %s" % g for g in guards)])) for text, guards in rows]
-    kept = fold(" ".join(" ".join([text, *(parm for _, parm in guards)]) for text, guards in rows)).replace("_", " ")
-    for asked, named in _PROPERTIES:
-        found = asked.search(low)
-        if found and not (named.search(kept) or found[0] in kept):
-            return False
+    kept = _kept([text for text, _ in rows], [g for _, guards in rows for g in guards])
+    if not all(word in kept or named.search(kept) for word, named in _asked_for(low)):
+        return False
     words = set(words)
     return all(words <= h for h in has) or bool(_JOINED.search(low)) and words <= set().union(*has)
 
@@ -299,7 +317,8 @@ _A_QUESTION = (r"(?:whats|which|who|whos|whose|where|wheres|when|whens|why(?! do
                r"do (?:we|they)|any (?:decision|rule|word|reason|record)|(?:do we|have we) )\b")
 _QUESTION = _any(_OPENS + _A_QUESTION, r"[,:;] ?" + _A_QUESTION,
                  _OPENS + r"(?:the|our|we) .*\b(?:right|yeah|correct)\W*$", r"\bremind me\W*$")
-_ASKS_WORK = re.compile(r"\b(?:can|could|would|will) (?:you|u)\b(?! (?:tell|remind|know|remember))|\bplease\b(?! (?:tell|remind))|\bany chance\b")
+_ASKS_WORK = re.compile(r"\b(?:can|could|would|will) (?:you|u)\b(?! (?:tell|remind|know|remember))|\bplease\b(?! (?:tell|remind))|\bany chance\b|"
+                        r"\b(?:who (?:can|could|will|would)(?! have)|whos (?:up for|gonna)|who is (?:up for|going to)|who do (?:i|we) have to)\b(?! (?:tell|remind|know|remember))")
 _SCENE_ONLY = re.compile(r"\b(?:nodes?|networks?|parm\w*|python|vex|hscript)\b|/\w")
 
 

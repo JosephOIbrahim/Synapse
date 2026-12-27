@@ -592,6 +592,7 @@ def about(panel, line: str):
               for d in rows]
     fit = Q.match(asked.words, [(" ".join([text, *("%s %s" % g for g in guards)]), d) for text, d, guards in called])
     near, clear = Q.rank(line, asked.words, called)
+    fit = fit._replace(rows=Q.with_property(line, fit.rows, called))
     good = fit.share == 1 and Q.covers(line, asked.words, [(text, guards) for text, d, guards in called if d in fit.rows])
     if clear and not good and not Q.why(line):
         fit, good = Q.Match([clear], 1.0, 1), True
@@ -741,8 +742,9 @@ def _of(d: dict, names: frozenset = frozenset()) -> set:
 def _take_back_that(panel, line: str, saved: str):
     """ "Undo that" as the first line after a decision was saved means the decision. Without this it
     would undo the build before it. None: the line says something else."""
-    order = undo_words.read(line, [])
-    if (order is None or order.everything) and _fold(line) not in ("forget that", "forget it"):
+    bare = D.without_second_thought(line)
+    order = undo_words.read(bare, [])
+    if (order is None or order.everything) and _fold(bare) not in ("forget that", "forget it"):
         return None
     found = _asked(lambda bridge: bridge.handle_decisions_standing({"only": [saved]}))
     row = next(iter(found.get("decisions") or ()), None)
@@ -775,20 +777,21 @@ def _changed_since(panel) -> bool:
 def take_back(panel, line: str):
     """True when dealt with, ``GO_ON`` when the line also asks for work, None when no saved
     decision is meant and the line can be something else."""
-    named = bool(_A_DECISION.search(line))
-    if not _TAKES_BACK.search(line) and not named:
+    bare = D.without_second_thought(line)           # its opener names no decision
+    named = bool(_A_DECISION.search(bare))
+    if not _TAKES_BACK.search(bare) and not named:
         return None                                 # "the slider is dead" names a setting, and no decision
-    asks = named and re.match(r"\W*(?:\w+ ){0,3}(?:forget|scrap|cancel|withdraw|lift|revoke|undo)\b", line, re.I)
+    asks = named and re.match(r"\W*(?:\w+ ){0,3}(?:forget|scrap|cancel|withdraw|lift|revoke|undo)\b", bare, re.I)
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     if found.get("error"):
         if not asks:
             return None
         _show(panel, line, "The saved decisions could not be read, so nothing was taken back: %s" % found["error"])
         return True
-    work = D.has_work(line)
+    work = D.has_work(bare)
     rows = found.get("decisions") or []
-    names = _node_words(rows, line)
-    words = _content(D.without_work(line) if work else line, names)
+    names = _node_words(rows, bare)
+    words = _content(D.without_work(bare) if work else bare, names)
     if not words or words <= {"previous", "latest", "newest", "just"}:
         if not named and _changed_since(panel):
             return None

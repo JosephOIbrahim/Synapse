@@ -953,3 +953,54 @@ def test_the_words_said_to_be_missing_are_missing_from_the_first_row(studio, mon
         first, rule = out["close_decisions"][0]["content"], out["answer_rule"].split("close_decisions")[0]
         assert len(out["close_decisions"]) == 2 and '"flicker"' in rule
         assert ("The key stays at 5.5" in first) is turned and ('"colour"' in rule) is turned
+
+
+@pytest.mark.parametrize("opener", ["Actually, ", "wait, ", "Hmm, ", "no, ", "On second thought, ", "ok actually "])
+def test_a_second_thought_still_takes_it_back(studio, opener):
+    studio._send("Key exposure is locked at 3.5, director's call.")
+    studio._send("We are keeping the fill at exposure 1.")          # so that the key's is not the one just saved
+    studio._send(opener + "scrap the key exposure rule")
+    assert [d["decision"] for d in standing(studio)] == ["We are keeping the fill at exposure 1."]
+
+
+def test_a_second_thought_right_after_saving_takes_that_one_back(studio):
+    studio._send("The key stays at 5.5")
+    studio._send("actually, forget that")
+    assert standing(studio) == []
+
+
+@pytest.mark.parametrize("line", ["no drop shadows on the hero, that's the rule", "wait for the sup before the next cache"])
+def test_an_opener_alone_takes_nothing_back(line):
+    assert D.read(line).kind != D.UNDO
+
+
+def test_a_named_property_leaves_out_the_decisions_without_it(studio):
+    studio._send("We always render at 1920x1080.")
+    studio._send("Decided: we render with Karma XPU.")
+    studio._send("what renderer did we choose?")
+    assert "Karma XPU" in studio.said[-1] and "1920" not in studio.said[-1]
+
+
+def test_without_that_property_or_with_two_things_no_row_is_left_out():
+    called = [("key 5.5", "a", [("key", "exposure")]), ("fill warm", "b", [("fill", "color")])]
+    assert Q.with_property("which renderer did we pick?", ["a", "b"], called) == ["a", "b"]
+    assert Q.with_property("what did we set for the key and the fill colour?", ["a", "b"], called) == ["a", "b"]
+    assert Q.with_property("what colour did we pick?", ["a", "b"], called) == ["b"]
+
+
+@pytest.mark.parametrize("line", ["No lens flares. Ever.", "no lens distortion on any shot, locked"])
+def test_a_lens_effect_is_no_focal_length(studio, line):
+    studio._send(line)
+    assert [d["guards"] for d in standing(studio)] == [[]]
+
+
+@pytest.mark.parametrize("line", ["who can bring the key down?", "who's up for raising the key?",
+                                  "who do I have to bribe to get a brighter key?"])
+def test_a_request_put_as_who_gets_no_list(line):
+    assert not Q.takes_the_list(line, 1.0)
+
+
+@pytest.mark.parametrize("line", ["who approved the key?", "who picked the lens?", "who signed off the fill?",
+                                  "who would have approved that?"])
+def test_asking_who_did_it_still_gets_the_list(line):
+    assert Q.takes_the_list(line, 1.0)

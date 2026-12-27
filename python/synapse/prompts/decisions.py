@@ -181,8 +181,17 @@ def _instead(low: str) -> bool:
     return len(parts) > 1 and any(_INSTEAD.search(p) and not _TAKES_BACK.search(p) and not _CALLED_BACK.search(p) and len(p.split()) > 2 for p in parts)
 
 
+#: "Actually, scrap ...": said on the way to what the line says. "No" only with its comma: "no drop shadows" is a rule.
+_SECOND_THOUGHT = re.compile(r"^\W*(?:(?:(?:ok|okay|so|um|actually|wait|hmm+|on second thought)\b|no(?=\s*[,.;:!-]))[\s,.;:!-]*)+(?=\w)", re.IGNORECASE)
+
+
+def without_second_thought(line: str) -> str:
+    return _SECOND_THOUGHT.sub("", line)
+
+
 def _takes_back(low: str) -> bool:
     """Broad on purpose: the caller still needs a saved decision that the line is about."""
+    low = without_second_thought(low)
     if _WHOLE_BACK.match(low) or re.search(r"\?[ \W]*$", low):
         return False
     return bool(_TAKES_BACK.search(low) or _CALLED_BACK.search(low))
