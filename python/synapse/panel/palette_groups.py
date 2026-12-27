@@ -39,6 +39,7 @@ FRONT: Tuple[Tuple[int, str, str, str], ...] = (
     (CHECK, "Fix", "What's wrong with the selected nodes?", "fix diagnose errors red broken problems"),
     (CHECK, "synapse_validate_frame", "Is this rendered frame clean?", "black frames nan fireflies clipping quality noise"),
     (CHECK, "check this groom", "Check this groom", "hair fur"),
+    (CHECK, "check this mesh", "Check this mesh", "model topology geometry holes normals uvs faces"),
 
     (DIRECT, "line:undo that", "Undo the last request", "take back revert go back"),
     (DIRECT, "synapse_light_by_role", "Light a subject", "key fill rim lighting lights exposure"),
@@ -57,6 +58,8 @@ FRONT: Tuple[Tuple[int, str, str, str], ...] = (
     (BUILD, "make a sand pile", "Make a sand pile", "mpm grains simulation"),
     (BUILD, "make a soft-body drop", "Make a soft-body drop", "mpm jelly squash simulation"),
     (BUILD, "make a cloth sim", "Make a cloth sim", "vellum fabric drape simulation"),
+    (BUILD, "make a glass", "Make a glass, bottle or bowl", "vessel model liquid"),
+    (BUILD, "cut and bevel these", "Cut and bevel", "boolean hard surface model subtract"),
 
     (RENDER, "/render", "Set up and run a render", "workspace farm jobs frames submit history"),
     (RENDER, "line:how is the render going?", "How is the render going?", "progress status eta frames done"),

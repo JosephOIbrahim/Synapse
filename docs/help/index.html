@@ -697,6 +697,36 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     </div>
   </div>
 
+  <div class="row" id="t-modeling">
+    <div><h4>Modeling</h4><p class="where">No model &middot; one undo step each</p></div>
+    <div>
+      <span class="well" data-does="vessel">make a glass</span>
+      <p>Type <code>bottle</code> or <code>bowl</code> for the others. Each has a real wall, base and lip, and
+      its liquid is a separate piece. The sliders are on the node named CONTROLS. It comes in a usual size, beside
+      whatever you have selected. Type <code>make a glass as tall as this</code> to match the selection’s
+      height.</p>
+      <span class="well" data-does="cut_and_bevel">cut and bevel these</span>
+      <p>Select the body and one or more cutters. SYNAPSE takes the cutters out of the body in a new object, then
+      bevels the edges where they meet it. Your own objects are not changed.</p>
+      <dl class="terms">
+        <dt>Which one is the body</dt>
+        <dd>The biggest, if it is clearly the biggest. If not, SYNAPSE asks and builds nothing.</dd>
+        <dt>What it refuses</dt>
+        <dd>Objects with open edges, objects that aren’t polygons, and cutters that don’t reach the body. An object with more than
+        50,000 faces isn’t checked for this first, and the reply says so.</dd>
+        <dt>Curved bodies</dt>
+        <dd>Tested on one curved shape only, so look closely at the bevel there.</dd>
+      </dl>
+      <span class="well" data-does="model_check">check this mesh</span>
+      <p>Select one object first. SYNAPSE looks for turned faces, edges shared by too many faces, faces that meet
+      without being joined, faces that are there twice, slivers, folded faces, stray points and pieces that are
+      inside out. Open edges, small holes, hollows, double-sided cards and faces with no area in UV are only
+      noted, because many good models have them. It changes nothing.</p>
+      <p>It doesn’t check whether faces pass through each other, or UV overlap. It can’t tell a missing face from
+      a small hole that is meant, and it can miss a point that was moved a little. It reads up to 200,000 faces, and a bigger mesh is not read at all.</p>
+    </div>
+  </div>
+
   <h3 class="group">Write files</h3>
 
   <div class="row" id="t-sim">

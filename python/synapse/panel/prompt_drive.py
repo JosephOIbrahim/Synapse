@@ -754,7 +754,17 @@ def _coming_along(panel):
 
 
 def _groom_check(panel):
-    """Read the selected groom on Houdini's main thread and say what was found. It changes nothing."""
+    from synapse.groom import selected
+    _read_selected(panel, "groom", selected.check_selected)
+
+
+def _model_check(panel):
+    from synapse.model import selected
+    _read_selected(panel, "model", selected.check_selected)
+
+
+def _read_selected(panel, what, read):
+    """Run ``read(hou)`` on the selection, on Houdini's main thread, and say its words. It changes nothing."""
     from synapse.panel import recipe_action
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
@@ -770,18 +780,17 @@ def _groom_check(panel):
         try:
             try:
                 import hou
-                from synapse.groom import selected
                 from synapse.server.main_thread import run_on_main
-                words = run_on_main(lambda: selected.check_selected(hou), timeout=60.0, label="groom_check")
+                words = run_on_main(lambda: read(hou), timeout=60.0, label=what + "_check")
             except Exception as exc:  # noqa: BLE001 -- shown in the chat
-                logger.exception("the groom check did not report back")
-                words = "The groom was not checked. %s Nothing in the scene was changed." % (
-                    "Houdini did not answer in time." if _timed_out(exc) else
+                logger.exception("the %s check did not report back", what)
+                words = "The %s was not checked. %s Nothing in the scene was changed." % (
+                    what, "Houdini did not answer in time." if _timed_out(exc) else
                     "%s: %s." % (type(exc).__name__, exc))
             on_main(lambda: done(words))
         except Exception:  # noqa: BLE001 -- the Qt thread never got it
             panel._spatial_running = False
-            logger.exception("the groom check could not be shown")
+            logger.exception("the %s check could not be shown", what)
     try:
         (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
     except Exception:
@@ -848,6 +857,7 @@ _DO = {
     **_WINDOWS,
     "network_progress": _coming_along,
     "groom_check": _groom_check,
+    "model_check": _model_check,
     "open_setup_list": _setups,
     "open_hda_form": _hda_form,
     "open_selected_network": lambda p: p._open_selection_inspector(),
@@ -943,6 +953,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return cloth_read(panel, action, values, line)
     if action.startswith("smoke_"):
         return smoke(panel, action, values, line)
+    if action in ("vessel", "cut_and_bevel"):
+        return modeling(panel, action, values, line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
@@ -1116,26 +1128,38 @@ def simulation(panel, which: str, line: str) -> bool:
 
 
 def fur(panel, line: str) -> bool:
-    """Fur on the selected mesh, as one undo step. A refusal is said as the setup wrote it."""
+    """Fur on the selected mesh, as one undo step."""
     from synapse.groom import setups
+    return _own_setup(panel, line, setups, "fur_on_mesh", "fur", lambda hou: setups.make("fur_on_mesh", hou))
+
+
+def modeling(panel, which: str, values: dict, line: str) -> bool:
+    """A vessel, or the selected objects cut and beveled, as one undo step."""
+    from synapse.model import setups
+    name = values.get("shape") or "cut"
+    return _own_setup(panel, line, setups, which, name, lambda hou: setups.make(which, hou, **values))
+
+
+def _own_setup(panel, line: str, setups, which: str, name: str, make) -> bool:
+    """Build one of SYNAPSE's own setups on the selection. A refusal is said as the setup wrote it."""
     refused = []
 
     def words(made, error):
         if error:
-            return "", error if refused else "The fur was not built. %s" % error
-        return setups.words("fur_on_mesh", made), ""
+            return "", error if refused else "The %s was not built. %s" % (name, error)
+        return setups.words(which, made), ""
 
     def build():
         import hou
         from synapse.server.main_thread import run_on_main
         try:
-            return run_on_main(lambda: setups.make("fur_on_mesh", hou), timeout=60.0, label="fur_setup"), None
+            return run_on_main(lambda: make(hou), timeout=60.0, label=which), None
         except setups.Refused as exc:
-            logger.info("fur refused: %s", exc)
+            logger.info("%s refused: %s", name, exc)
             refused.append(True)
             return None, str(exc)
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
-            logger.exception("the fur did not report back")
+            logger.exception("the %s did not report back", name)
             return None, _timed_out(exc) or str(exc) or type(exc).__name__
     return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
 

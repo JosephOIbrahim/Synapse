@@ -604,6 +604,26 @@ def test_cloth_and_smoke_go_back_as_one_step(panel, hou, ask, pile, monkeypatch,
     assert panel.said[-1].startswith('Took back "%s": 1 step.' % line)
 
 
+@pytest.mark.parametrize("line", ["make a glass", "cut and bevel these"])
+def test_a_model_goes_back_as_one_step(panel, hou, ask, pile, monkeypatch, line):  # noqa: F811
+    from synapse.model import setups as model
+    for name in ("arrange_children", "place_node", "check_output"):
+        monkeypatch.setattr(model, name, lambda *_a: None)
+    for name in ("_plan_vessel", "_plan_cut", "_face_outwards", "_edges_found"):
+        monkeypatch.setattr(model, name, lambda *_a: {})
+    for name in ("_vessel", "_cut_and_bevel"):
+        monkeypatch.setattr(model, name, lambda home, _hou, _plan: {"out": home.createNode("null", "OUT").path()})
+    monkeypatch.setattr(model, "words", lambda *_a: "Built.")
+    monkeypatch.setattr(hou, "selectedNodes", lambda: (), raising=False)
+    ask("make a null").make("/stage", "null")
+    before = hou.node("/obj").children()
+    panel._send(line)
+    assert len(hou.node("/obj").children()) == len(before) + 1, panel.said[-1]
+    panel._send("undo that")
+    assert hou.node("/obj").children() == before and hou.node("/stage").children(), panel.said[-1]
+    assert panel.said[-1].startswith('Took back "%s": 1 step.' % line)
+
+
 def test_a_simulation_that_failed_does_not_hand_over_the_request_before(panel, hou, ask, pile, monkeypatch):  # noqa: F811
     ask("make a null").make("/stage", "null")
 

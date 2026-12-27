@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, saved, seen, shot, simulation, smoke, subnet, untested, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, modeling, saved, seen, shot, simulation, smoke, subnet, untested, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -920,6 +920,9 @@ def _read(line: str, world: World) -> Reading:
     fur = groom.read(line)
     if fur:
         return Reading(ACT, fur)
+    model = modeling.read(line)
+    if model:
+        return Reading(ACT, *model)
     if (world.running or world.cache_news) and _HOW_IS_IT.fullmatch(commands.plain(line)):
         return Reading(ACT, "cache_status")
     sight = seen.read(line)
@@ -1327,6 +1330,8 @@ def _reading(line: str, world: World) -> Reading:
         return first                        # what was asked about is not read again as an order
     plain = loose.plainer(line, world) if first.why not in _FINAL else None
     again = _read(plain, world) if plain else first
+    if again.action in modeling.ACTIONS:    # "make this a glass" is about a material, not a new glass
+        again = first
     if again.route != PASS and risk(again) == LOOK:
         return again
     if again.route == PASS or risk(again) == CONSENT:
@@ -1338,8 +1343,8 @@ def _reading(line: str, world: World) -> Reading:
         return again
     plain = evidence.job(line, world)
     single = _read(plain, world) if plain else first
-    if single.route == PASS or risk(single) == LOOK:
-        return single
+    if single.route == PASS or risk(single) == LOOK or single.action in modeling.ACTIONS:
+        return first if single.action in modeling.ACTIONS else single
     return Reading(ASK, single.action, single.values, single.asks, single.options, (), "it was put another way")
 
 
@@ -1356,7 +1361,7 @@ def might(line: str, asked: bool = True) -> bool:
     the artist's own words about a node or a value doesn't count: only the scene can answer it, no second call to a model."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or
+        _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
         _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line))
 
 

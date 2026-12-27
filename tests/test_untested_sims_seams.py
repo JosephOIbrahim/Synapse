@@ -10,6 +10,7 @@ from synapse.prompts.world import World
     ("make a cloth sim", "cloth_make"), ("make this a cloth", "cloth_make"),
     ("make a smoke test", "smoke_make"), ("make this smoke", "smoke_make"),
     ("add fur to this", "fur_setup"), ("check this fur", "groom_check"), ("give this mesh fur", "fur_setup"),
+    ("make a glass", "vessel"), ("make a bowl", "vessel"), ("cut and bevel these", "cut_and_bevel"), ("check this mesh", "model_check"),
     ("make a water sim", "sim_untested"), ("make this explode", "sim_untested"),
 ])
 def test_each_line_goes_to_its_own_setup(line, action):

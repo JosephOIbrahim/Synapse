@@ -11,7 +11,15 @@ Newest first. Each block is the short version. The linked note has the detail an
 - **Fur:** select a mesh and type `add fur to this`. SYNAPSE builds short fur in its own object, as one undo step.
 - **Check:** select the fur object and type `check this fur`. It reads the cooked hair and changes nothing.
 
-**Limits.** It suits short fur. Long hair that should bend or swing needs moving guides or a simulation. A large groom is read in part, and the reply says how much. Neither one renders a picture.
+**Modeling, and a mesh check.** These need no model either.
+
+- **Glass, bottle or bowl:** type `make a glass`. It has a real wall, and the liquid is its own piece.
+- **Cut and bevel:** select a body and its cutters and type `cut and bevel these`. Your objects are not changed.
+- **Mesh check:** select an object and type `check this mesh`. It changes nothing.
+
+**Modeling limits.** The cut is tested on one curved body only. The check reads up to 200,000 faces, can’t tell a missing face from a small hole that is meant, and can miss a point that was moved a little.
+
+**Fur limits.** It suits short fur. Long hair that should bend or swing needs moving guides or a simulation. A large groom is read in part, and the reply says how much. Neither one renders a picture.
 
 ## 5.111.0
 

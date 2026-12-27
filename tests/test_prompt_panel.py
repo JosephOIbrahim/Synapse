@@ -344,7 +344,7 @@ def test_every_action_is_wired(panel):
     elsewhere = {"scene_report", "spatial_read", "local_only", "pick_model", "repair_shader", "build_hda",
                  "cache_start", "cache_stop", "cache_mode", "cache_status", "cache_check",
                  "render", "render_start", "render_cancel", "render_status",
-                 "network_find", "network_save", "network_insert", "held_edit", "sight_on", "subnet", "sim_setup", "sim_untested", "fur_setup",
+                 "network_find", "network_save", "network_insert", "held_edit", "sight_on", "subnet", "sim_setup", "sim_untested", "fur_setup", "vessel", "cut_and_bevel",
                  "cloth_make", "cloth_check", "cloth_explain", "smoke_make", "smoke_step", "smoke_check", "smoke_explain",
                  "dive_trace", "dive_why", "dive_reach", "dive_model", "dive_cook", "dive_learn", "dive_build",
                  "decisions_along", "decisions_merged",
