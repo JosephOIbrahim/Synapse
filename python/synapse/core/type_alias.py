@@ -84,6 +84,7 @@ _ABBREVIATIONS = {"cam": "camera"}
 _LOP_SYNONYMS = {"box": "cube", "grid": "plane"}
 
 _SEPARATORS = re.compile(r"[_\-\s]+")
+_BEHIND = re.compile(r"(?:[_\-\s]*[0-9]+|[_\-\s]*(?:create|lop|node))\Z")
 _LIGHT_FIRST = re.compile(r"light[_\-\s]*([a-z]+)")
 _VERSIONED = re.compile(r"(.+)::([0-9]+(?:\.[0-9]+)*)")
 
@@ -156,6 +157,10 @@ def _forms(name: str, category: str, every_prefix: bool = False) -> List[str]:
         # 'camera::2.0' where that version does not exist: try the bare stem,
         # which Houdini resolves to the latest version.
         given = versioned.group(1)
+    context, _, bare_type = given.partition("::")
+    if category and context == category.lower() and "::" not in bare_type:
+        # 'lop::null': the network's own kind, not a namespace.
+        given = bare_type
     if "::" in given:
         # Namespaced ('karma::light', 'labs::x::1.0') is deliberate.
         return out
@@ -175,6 +180,11 @@ def _forms(name: str, category: str, every_prefix: bool = False) -> List[str]:
             add(_ABBREVIATIONS.get(form, ""))
             if lop:
                 add(_LOP_SYNONYMS.get(form, ""))
+        # 'null_2', 'camcreate', 'cameralop': the type with something behind it.
+        bare = _BEHIND.sub("", stem)
+        if bare != stem:
+            add(bare)
+            add(_ABBREVIATIONS.get(bare, ""))
         light_first = _LIGHT_FIRST.fullmatch(stem)
         if light_first:
             add(light_first.group(1) + "light")

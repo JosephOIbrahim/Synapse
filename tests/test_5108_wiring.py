@@ -94,6 +94,28 @@ def test_a_new_node_says_whether_it_is_in_view(env, monkeypatch):  # noqa: F811
     assert made["in_view"] == made["path"]
 
 
+@pytest.mark.parametrize("free, made_before, asked, wired", [
+    (True, False, "null", True), (False, False, "null", False), (True, True, "null", False),
+    (True, False, "light", False), (True, False, None, False)])
+def test_only_the_first_node_of_a_request_without_a_place_is_wired(env, monkeypatch, free, made_before, asked, wired):  # noqa: F811
+    from synapse.core import request_scope
+    from synapse.server import handlers_node
+    handler, hou, rec = env
+    parent = _MockNode(rec, "/stage", "stage", "stage")
+    hou.node = lambda path: parent
+    monkeypatch.setattr(handlers_node.wiring, "into_view", lambda node: {"wired_after": "/stage/look"})
+    scope = request_scope.begin("test")
+    try:
+        scope.any_place, scope.asked_for = free, asked
+        if made_before:
+            scope.record(["/stage/first"])
+        given = {"parent": "/stage", "type": "null", "name": "n1"}
+        made = handler._handle_create_node(request_scope.dispatch_input("houdini_create_node", given, scope))
+        assert ("wired_after" in made) is wired
+    finally:
+        request_scope.end(scope)
+
+
 def test_a_wire_moves_the_display_and_says_so(env, monkeypatch):  # noqa: F811
     from synapse.server import handlers_node
     handler, hou, rec = env

@@ -62,6 +62,9 @@ def _connect_texture_input(target, name, source):
 
 # Material presets — common physically-based starting points.
 # Keys map to mtlxstandard_surface parm names.
+#: Words sent for the shader's type that mean the standard one.
+_STANDARD_SURFACE_WORDS = ("", "mtlx", "materialx", "standard_surface", "standardsurface", "mtlxsurface")
+
 MATERIAL_PRESETS: Dict[str, Dict] = {
     "glass": {
         "base_color": (1.0, 1.0, 1.0), "specular_roughness": 0.0,
@@ -301,6 +304,8 @@ class MaterialHandlerMixin:
         shader_type = resolve_param_with_default(
             payload, "shader_type", MTLX_STANDARD_SURFACE
         )
+        if str(shader_type).strip().lower() in _STANDARD_SURFACE_WORDS:
+            shader_type = MTLX_STANDARD_SURFACE
         set_display = _coerce_bool(
             resolve_param(payload, "set_display", required=False), default=True
         )

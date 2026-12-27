@@ -95,6 +95,12 @@ class RequestScope:
         #: False once the panel has read the request and found no word about showing something else
         #: (panel/view_words.py). A new node beside the chain then can't take the display.
         self.view_may_move = True
+        #: The one new thing the request asks for ("light", "camera", ...), when its words are
+        #: that plain (panel/one_thing.py). It fills a node type the model left out, nothing else.
+        self.asked_for: Optional[str] = None
+        #: True when the request says nothing about where in the network things go. A new light
+        #: or camera then goes after the node on display instead of staying loose.
+        self.any_place = False
         self._created: List[str] = []
         self._lock = threading.Lock()
 

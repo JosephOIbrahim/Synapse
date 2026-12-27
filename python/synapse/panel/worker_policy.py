@@ -360,7 +360,7 @@ SMALL_WINDOW_TEXT.update({
     "synapse_light_by_role": (
         "Light a subject by role in one step: set lights that skip it, hero lights "
         "that light only it, a fill dome and a Karma render tail. Use when the artist "
-        "says which lights skip or light only a subject.",
+        "says which lights skip or light only a subject, not for one light.",
         None,
         {"subject": "Prim name or path", "rule": "The artist's sentence, word for word",
          "node": "Node to build after (default: display node)"},

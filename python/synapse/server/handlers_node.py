@@ -199,7 +199,11 @@ class NodeHandlerMixin:
                         new_node = parent_node.createNode(created_type)
 
                 relock.touched()   # a node now exists inside: never re-lock
+                scope, placed = request_scope.from_payload(payload), {}
                 try:
+                    if (scope is not None and scope.any_place and not scope.created()
+                            and wiring.is_the_one_asked_for(created_type, scope.asked_for)):
+                        placed = wiring.into_view(new_node)
                     place_node(new_node)
                 except Exception as exc:
                     warn_partial(exc, "%s was made." % new_node.path())
@@ -237,7 +241,7 @@ class NodeHandlerMixin:
             device = mpm_device.note_for([new_node], hou)
             if device:
                 result["simulation_warning"] = device
-            result.update(wiring.not_in_view(new_node))
+            result.update(placed or wiring.not_in_view(new_node))
             # TRUST-2: the receipt names the group above; it never opens one.
             result.update(undo_receipt("synapse_node_create"))
             return result

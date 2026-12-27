@@ -192,7 +192,10 @@ def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
     reused node -- it is what turns a full-reuse rebuild from 'unchanged' into
     'updated' when a parm value actually moved.
     """
-    in_words = _MOVE_AND_TURN.get(parm_name.lower()) if isinstance(value, (list, tuple)) and len(value) == 3 else None
+    from ..core.vector_value import as_list, bracketed
+    value = as_list(value)
+    in_words = _MOVE_AND_TURN.get(parm_name.lower()) if len(
+        value if isinstance(value, (list, tuple)) else bracketed(value) or ()) == 3 else None
     for candidate in (parm_name, _punycode_encoded(parm_name), in_words):
         if not candidate:
             continue
@@ -208,7 +211,7 @@ def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
         if tup is not None:
             try:
                 prior = tuple(tup.eval())
-                tup.set(value)
+                tup.set(bracketed(value) or value)
                 return True, (tuple(tup.eval()) != prior)
             except Exception:  # noqa: BLE001
                 return False, False
@@ -323,6 +326,48 @@ def _look_up_live(parent_path, refs, scope=None) -> Dict[str, bool]:
     except Exception as exc:  # noqa: BLE001 -- unchecked: the refusal claims nothing
         logger.debug("build_graph: live nodes not checked: %s", exc)
         return {}
+
+
+def _look_around(parent_path, targets, types, scope=None) -> Dict[str, Any]:
+    """What ``graph_reading.place`` asks about a /stage network. Read-only, on the main thread.
+    {} when it can't be read, and the graph is then built or refused as it was sent."""
+    from . import locked_hda
+    from ..core.type_alias import resolve
+    from .main_thread import run_on_main
+
+    def _on_main():
+        parent = hou.node(parent_path)
+        if parent is None:
+            return {}
+        parent = locked_hda.plan_parent(parent, scope=scope).node
+        if parent.childTypeCategory().name() != "Lop":
+            return {}
+        held = {}
+        for path in targets:
+            node = hou.node(path)
+            if node is not None and node.parent() == parent and node.type().maxNumInputs() == 1:
+                sources = [node_.path() for node_ in node.inputs() if node_ is not None and node_.parent() == parent]
+                if len(sources) == 1 and observed_inputs(node).get(0) == (sources[0], 0):
+                    held[path] = sources[0]
+        shown = parent.displayNode()
+        if shown is not None and (shown.parent() != parent or shown.type().maxNumOutputs() < 1):
+            shown = None
+        takes = {}
+        for name in types:
+            node_type = hou.preferredNodeType("Lop/" + name, parent)
+            if node_type is None:           # 'lop_light' is repaired further on, so read it that way here too
+                real = resolve(name, lambda kind: hou.nodeType(parent.childTypeCategory(), kind) is not None, category="Lop")
+                node_type = hou.preferredNodeType("Lop/" + real, parent) if real else None
+            takes[name] = node_type is not None and node_type.maxNumInputs() > 0
+        return {"held": held, "shown": shown.path() if shown is not None else None, "takes": takes,
+                "names": [node.path() for node in parent.children()]}
+
+    try:
+        return run_on_main(_on_main, record_stall=False, label="solaris_graph:look_around")
+    except Exception as exc:  # noqa: BLE001 -- unread: the graph stands as it was sent
+        logger.debug("build_graph: the network was not read: %s", exc)
+        return {}
+
 
 
 # ── On-camera polish (G1 badge check, G2 framing) ────────────────────────
@@ -1301,7 +1346,13 @@ class SolarisGraphMixin:
         if not template_name:
             raw_nodes, raw_connections, display_node_id, read_notes = graph_reading.read(
                 raw_nodes, raw_connections, display_node_id, parent_path,
-                lambda refs: _look_up_live(parent_path, refs, _scope_of(payload)))
+                lambda refs: _look_up_live(parent_path, refs, _scope_of(payload)),
+                getattr(_scope_of(payload), "asked_for", None))
+            raw_nodes, raw_connections, placed = graph_reading.place(
+                raw_nodes, raw_connections, display_node_id, parent_path,
+                lambda targets, types: _look_around(parent_path, targets, types, _scope_of(payload)),
+                getattr(_scope_of(payload), "any_place", False))
+            read_notes += placed
 
         # ── Template expansion ──
         if template_name:

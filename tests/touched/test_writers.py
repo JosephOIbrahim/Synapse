@@ -51,6 +51,7 @@ WRITERS = {
     "server/solaris_lookdev.py": (5, HANDLE, "lookdev command"),
     "sims/cache_job.py": (11, HANDLE, "sim_cache; a start from the panel calls step in prompt_drive"),
     "sims/h22_recipes.py": (24, HANDLE, "sim_cache"),
+    "server/wiring.py": (1, HANDLE, "create_node puts a light after the one on display, then records it"),
     "validation/parm_gate.py": (2, HANDLE, "cops commands"),
     "dive/learn/network.py": (23, STEP, "the preview subnet built from the panel"),
     "host/saved_networks.py": (2, STEP, "insert from the panel"),

@@ -158,6 +158,17 @@ def _wire_to_insert_in(conn, slots, taken, paths, bindings, connections):
     return found[0] if found else None
 
 
+def _way_in(holder, source, target, bindings, connections):
+    """The two wires that put the new nodes into the held wire, ready to send."""
+    first, seen = source, set()
+    while first not in seen:
+        seen.add(first)
+        first = next((c["from"] for c in connections if c["to"] == first and bindings[c["from"]] is None), first)
+    return ('To add %s there, send these wires and no other into it: {"from": "%s", "to": "%s"}, {"from": "%s", "to": "%s"}. '
+            "Only to give up %s, use replace:true. Nothing was changed."
+            % (source, holder, first, source, target, holder.rsplit("/", 1)[-1]))
+
+
 def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existing):
     """Return resolved bindings, paths, and an ordered, unambiguous wire plan."""
     bindings, paths, node_types = {}, {}, {}
@@ -232,9 +243,9 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
             raise SynapseUserError(
                 "%s has no free input: %s" % (paths[target], ", ".join(
                     "input %d is connected to %s" % (i, slots[i][0]) for i in sorted(slots)[:4])),
-                suggestion=("To put new nodes into that wire, wire the first one after the node that is "
-                            "connected there now. To give up that wire, set its input number and replace:true. "
-                            "Nothing was changed."))
+                suggestion=_way_in(slots[0][0], source, target, bindings, connections) if len(slots) == 1 and 0 in slots else (
+                    "To put new nodes into one of those wires, wire the first one after the node that is "
+                    "connected there now. To give up a wire, set its input number and replace:true. Nothing was changed."))
         if index >= ports or output >= node_types[source].maxNumOutputs():
             raise SynapseUserError("Connection %s[%d] -> %s[%d] exceeds the live node's port count"
                                    % (paths[source], output, paths[target], index),
@@ -265,7 +276,9 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
                 and (prior[0] != desired[0] or (protected and prior != desired))):
             raise SynapseUserError("Input %d of %s is already connected to %s output %d"
                                    % (index, paths[target], prior[0], prior[1]),
-                                   suggestion=("Choose an unused input or omit input to append to an existing node. "
+                                   suggestion=_way_in(prior[0], source, target, bindings, connections) if (
+                                       protected and ports == 1 and bindings[source] is None) else (
+                                               "Choose an unused input or omit input to append to an existing node. "
                                                "To insert between two existing nodes, reference both with "
                                                "existing:true and mark the wire into the downstream one insert:true. "
                                                "To rewire this input anyway, mark the wire replace:true (the old "

@@ -1694,6 +1694,15 @@ class ClaudeWorker(QThread):
                     "content": json.dumps({"error": said, "outcome": "refused", "dispatched": "no",
                                            "reason": named_node.REASON}, sort_keys=True)}
 
+        # A request for one thing gets one thing (one_thing): no whole rig for a rim light.
+        from synapse.panel import one_thing
+        beyond = one_thing.too_much(self._asked(), tool_name, tool_input) if _may_mutate(tool_name) else None
+        if beyond is not None:
+            self.tool_status.emit(tool_name, "error", one_thing.status(beyond))
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps({"error": one_thing.refusal(beyond), "outcome": "refused",
+                                           "dispatched": "no", "reason": one_thing.REASON}, sort_keys=True)}
+
         # --- F2 retry circuit-breaker ---
         cmd_key = (tool_name, json.dumps(tool_input, sort_keys=True, default=str))
         breaker_msg = self._check_retry_breaker(cmd_key)
@@ -1731,6 +1740,10 @@ class ClaudeWorker(QThread):
             from synapse.panel import link_words, view_words
             self._request_scope.links_may_go = link_words.may_go(self._asked(), self._replied_before())
             self._request_scope.view_may_move = view_words.may_move(self._asked())
+        if tool_name in ("synapse_solaris_build_graph", "houdini_create_node") and (
+                getattr(self, "_request_scope", None) is not None):
+            self._request_scope.asked_for = one_thing.one(self._asked())
+            self._request_scope.any_place = one_thing.names_no_place(self._asked())
         dispatch_args = dispatch_input(tool_name, tool_input,
                                        getattr(self, "_request_scope", None))
 

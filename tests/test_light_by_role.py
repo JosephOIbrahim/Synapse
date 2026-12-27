@@ -262,7 +262,7 @@ def test_a_rule_the_artist_never_typed_is_not_passed_on_as_theirs():
     assert light_rule.checked(plain, []) is plain and given["rule"] == RULE
 
 
-@pytest.mark.parametrize("typed, kept", [("Add a rim light on the teapot", False), (RULE, True)])
+@pytest.mark.parametrize("typed, kept", [("Light the teapot by role", False), (RULE, True)])
 def test_the_worker_sends_only_the_artists_own_rule(monkeypatch, typed, kept):
     from synapse.panel import claude_worker as cw
     sent = {}

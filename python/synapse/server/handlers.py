@@ -42,6 +42,7 @@ from ..core.aliases import (
     USD_PARM_ALIASES,
 )
 from ..core.audit import audit_log, AuditLevel, AuditCategory
+from ..core.vector_value import as_list, bracketed
 from ..core.floor_gate import FloorGate, FloorContext
 from ..core.errors import (
     SynapseUserError,
@@ -860,6 +861,12 @@ def _noop_annotate(payload: Dict, result, before, node_path):
     except Exception as exc:  # noqa: BLE001 -- observation only
         _log.debug("set_parm: no-op check skipped: %s", exc)
     return result
+
+
+def _vector(value, parm_tuple):
+    """The numbers of "{0 0 3}" when the parameter holds that many, else None."""
+    numbers = bracketed(value)
+    return numbers if numbers and len(numbers) == len(parm_tuple) else None
 
 
 class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin, SimCacheHandlerMixin, DiveHandlerMixin):
@@ -2041,7 +2048,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
 
         node_path = resolve_param(payload, "node")
         parm_name = resolve_param(payload, "parm")
-        value = resolve_param(payload, "value")
+        value = as_list(resolve_param(payload, "value"))
 
         # Guard: reject NaN/Inf before they reach Houdini (they persist and corrupt)
         if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
@@ -2227,7 +2234,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             if parm_tuple is not None:
                 # W5-UNDOB: group the tuple write (grouping only, not rollback).
                 values = (list(value) if isinstance(value, (list, tuple))
-                          else [value] * len(parm_tuple))
+                          else _vector(value, parm_tuple) or [value] * len(parm_tuple))
                 with hou.undos.group("synapse_set_parm"):
                     applied = parm_write.write(
                         node, list(parm_tuple), values, mode, parm_tuple=parm_tuple,
@@ -2348,6 +2355,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             if single not in raw:
                 entries.append((str(single), single_value))
         entries += [(str(k), v) for k, v in raw.items()]
+        entries = [(k, as_list(v)) for k, v in entries]
         for name, value in entries:
             for v in (value if isinstance(value, (list, tuple)) else [value]):
                 if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
@@ -2378,7 +2386,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             if parm is not None:
                 return name, [parm], [value], requested
             if tup is not None:
-                values = list(value) if isinstance(value, (list, tuple)) else [value] * len(tup)
+                values = (list(value) if isinstance(value, (list, tuple))
+                          else _vector(value, tup) or [value] * len(tup))
                 return name, list(tup), values, requested
             return None
 

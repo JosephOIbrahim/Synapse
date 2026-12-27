@@ -173,9 +173,58 @@ def test_a_new_loose_node_says_it_is_not_in_view():
     assert note["display"] == "not_set" and note["display_node"] == box.path()
     assert wiring.not_in_view(box) == {}
     stage = Net("Lop")
-    stage.shown = Node(stage, "look")
+    look = stage.shown = Node(stage, "look")
     note = wiring.not_in_view(Node(stage, "new"))
-    assert note["display_node"] == stage.shown.path() and "Not wired in" in note["display_note"]
+    assert note["display_node"] == look.path() and "Not wired in" in note["display_note"]
+    assert wiring.not_in_view(look) == {}
+
+
+def _free(net, name, takes=1):
+    node = Node(net, name)
+    node._type.maxNumInputs = lambda: takes
+    node.setInput = lambda _index, source, _output: node.wire(source)
+    return node
+
+
+def test_a_new_lop_without_a_place_goes_after_what_is_shown():
+    stage = Net("Lop")
+    look = stage.shown = stage.rendered = Node(stage, "look")
+    dome = _free(stage, "dome")
+    placed = wiring.into_view(dome)
+    assert placed["wired_after"] == placed["display_was"] == look.path() and placed["display"] == "set"
+    assert dome.inputs() == (look,) and stage.shown is dome and stage.rendered is dome
+
+
+def test_into_view_leaves_alone_what_it_cannot_place():
+    stage = Net("Lop")
+    look = stage.shown = Node(stage, "look")
+    assert wiring.into_view(_free(stage, "no_input", takes=0)) == {}
+    wired = _free(stage, "wired")
+    wired.wire(Node(stage, "other"))
+    assert wiring.into_view(wired) == {} and stage.shown is look
+    stage.shown = Node(stage, "rop", outputs=0)
+    assert wiring.into_view(_free(stage, "dome")) == {}
+    geometry = Net()
+    geometry.shown = Node(geometry, "box1")
+    assert wiring.into_view(_free(geometry, "new")) == {}
+
+
+def test_a_view_that_does_not_follow_still_tells_the_wire():
+    stage = Net("Lop")
+    look = stage.shown = Node(stage, "look")
+    dome = _free(stage, "dome")
+
+    def refuse(_on):
+        raise RuntimeError("no")
+    dome.setDisplayFlag = refuse
+    assert wiring.into_view(dome) == {"display": "not_set", "display_node": look.path(), "wired_after": look.path()}
+
+
+@pytest.mark.parametrize("kind, asked, yes", [
+    ("light::2.0", "light", True), ("domelight", "light", True), ("xform", "light", False), ("camera", "camera", True),
+    ("materiallibrary", "material", True), ("null", "null", True), ("light", None, False), ("light", "camera", False)])
+def test_only_the_thing_asked_for_is_placed(kind, asked, yes):
+    assert wiring.is_the_one_asked_for(kind, asked) is yes
 
 
 # ── 2. the stage, in a small window ──────────────────────────────────

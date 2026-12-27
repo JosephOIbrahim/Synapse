@@ -145,6 +145,37 @@ def no_longer_shown(node) -> Dict[str, Any]:
         return {}
 
 
+def is_the_one_asked_for(type_name: str, asked: Optional[str]) -> bool:
+    """Whether a new node is the light, camera, null or material the request asked for."""
+    base = str(type_name).split("::")[0]
+    return base.endswith("light") if asked == "light" else (
+        asked is not None and base == {"material": "materiallibrary"}.get(asked, asked))
+
+
+def into_view(node) -> Dict[str, Any]:
+    """Wire a new, loose LOP after the node on display and show it. For a request that names no
+    place: a LOP that nothing goes through changes nothing in the scene. {} when it can't be done."""
+    wired: Dict[str, Any] = {}
+    try:
+        network, current = _display_node(node)
+        if (current is None or network.childTypeCategory().name() != "Lop" or current.path() == node.path()
+                or current.parent() != network or current.type().maxNumOutputs() < 1
+                or node.type().maxNumInputs() < 1 or any(node.inputs() or ())):
+            return {}
+        rendered = getattr(network, "renderNode", lambda: None)()
+        node.setInput(0, current, 0)
+        wired = dict(_not_shown(current.path()), wired_after=current.path())
+        node.setDisplayFlag(True)
+        if rendered is not None and rendered.path() == current.path() and hasattr(node, "setRenderFlag"):
+            node.setRenderFlag(True)
+        return {"display": "set" if node.isDisplayFlagSet() else "not_set", "display_node": node.path(),
+                "display_was": current.path(), "wired_after": current.path(),
+                "place_note": "No place was asked for, so it went after the node on display. It is wired; do not wire it again."}
+    except Exception as exc:  # noqa: BLE001 -- the node was made; its place is extra
+        _log.debug("the new node was not placed: %s", exc)
+        return wired
+
+
 def not_in_view(node) -> Dict[str, Any]:
     """For a new SOP or LOP while another node is on display: where the view is."""
     try:

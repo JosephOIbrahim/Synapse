@@ -230,6 +230,7 @@ def _exists2(name):
     ("lop_cam::2.0", "camera"),
     ("lop:cam::2.0", "camera"),
     ("lop:camera", "camera"),
+    ("lop::null", "null"),
     ("lop_sphere::2.0", "sphere"),
     ("domelight::9.0", "domelight"),
     ("box", "cube"),

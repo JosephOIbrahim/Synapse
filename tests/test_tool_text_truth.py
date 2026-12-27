@@ -64,9 +64,9 @@ def build(monkeypatch):
 
 
 def test_a_typeless_node_with_an_absent_path_is_told_so(build):
-    text = build([{"id": "key_light", "path": "/stage/key_light1"}])
-    assert "Node 'key_light' needs a node type" in text
-    assert "There is no node at /stage/key_light1" in text
+    text = build([{"id": "helper", "path": "/stage/helper1"}])
+    assert "Node 'helper' needs a node type" in text
+    assert "There is no node at /stage/helper1" in text
     assert "existing: true will not work" in text
     assert "live node at" not in text
 

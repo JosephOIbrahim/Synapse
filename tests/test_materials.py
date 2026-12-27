@@ -933,3 +933,9 @@ class TestReadOnlyClassification:
     def test_read_material_is_read_only(self):
         """read_material should not trigger memory logging."""
         assert "read_material" in handlers_mod._READ_ONLY_COMMANDS
+
+
+def test_a_word_for_materialx_as_the_shader_type_means_the_standard_surface():
+    from synapse.server import handlers_material as M
+    assert "mtlx" in M._STANDARD_SURFACE_WORDS and "materialx" in M._STANDARD_SURFACE_WORDS
+    assert "mtlxmix" not in M._STANDARD_SURFACE_WORDS
