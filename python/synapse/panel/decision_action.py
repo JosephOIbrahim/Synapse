@@ -181,6 +181,7 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
         panel._last_decision = saved.get("id") or (saved.get("already") or {}).get("id")
         panel._decision_turn = undo_record.typed()
         panel._decision_just_saved = None if work else saved.get("id")
+        panel._decision_beside_work = saved.get("id") if work else None
     else:
         text = NOT_SAVED % (saved.get("error") or "the decision store gave no answer")
     panel._decision_told = work and ok
@@ -534,6 +535,16 @@ def _take_back_that(panel, line: str, saved: str):
     if rest:
         panel._keep_in_box = rest
     return True
+
+
+def still_stands(panel, request) -> str:
+    """What to add when this request was undone and the same line had saved a decision, or ""."""
+    saved = getattr(panel, "_decision_beside_work", None)
+    if not saved or request.turn != getattr(panel, "_decision_turn", None):
+        return ""
+    if not _asked(lambda bridge: bridge.handle_decisions_standing({"only": [saved]})).get("decisions"):
+        return ""
+    return "The decision in that line still stands. To take it back, say \u201cforget that decision\u201d."
 
 
 def _changed_since(panel) -> bool:

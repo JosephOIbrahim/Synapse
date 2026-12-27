@@ -158,6 +158,10 @@ def take(panel, line):
     done = record.take_back(undos)
     left = record.requests(undos)
     text = words(done, hou, left[-1] if left else None)
+    if done.how == record.TAKEN:
+        from synapse.panel import decision_action
+        stands = decision_action.still_stands(panel, known[-1])
+        text += "\n\n" + stands if stands else ""
     if order.rest:
         if done.how == record.TAKEN:
             text += "\n\nThe rest of your line is in the box. Press Send for it."

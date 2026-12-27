@@ -19,8 +19,8 @@ def both(studio, monkeypatch):  # noqa: F811
     undos, studio.boxes = UndoList(), []
     monkeypatch.setattr(undo_request, "_hou", lambda: SimpleNamespace(undos=undos))
 
-    def build(line="make a box"):
-        assert decision_action.take(studio, line) is None and undo_request.take(studio, line) is None      # as _send asks them
+    def build(line="make a box", asked=True):
+        assert not asked or decision_action.take(studio, line) is None and undo_request.take(studio, line) is None      # as _send asks them
         undo_record.begin(line, studio)
         with undo_record.panel_call(), undo_record.step("SYNAPSE: a box", undos) as step, undos.group(step.label):
             undos.write("box", lambda: studio.boxes.append("box"), studio.boxes.pop)
@@ -83,3 +83,36 @@ def test_a_new_request_in_the_line_is_not_lost(both):
     both._input.setPlainText("undo that and make a camera")
     both._on_submit()
     assert "make a camera" in both._input.toPlainText()
+
+
+def test_said_again_it_was_not_saved_now(both):
+    both._send("the key stays at 5.5")
+    both.build()
+    both._send("the key stays at 5.5")
+    assert "Already decided" in both.said[-1]
+    both._send("undo that")
+    assert len(standing(both)) == 1 and both.boxes == []
+
+
+def test_work_and_a_decision_in_one_line(both, monkeypatch):
+    send = both._send
+
+    def to_the_model(text, to_model=False):
+        if to_model != decision_action.GO_ON:
+            return send(text, to_model)
+        both.build(text, asked=False)
+        return True
+    monkeypatch.setattr(both, "_send", to_the_model)
+    both._send("set the key to 5.5 and keep it there for the rest of the show")
+    assert both.boxes == ["box"] and len(standing(both)) == 1
+    both._send("undo that")
+    assert both.boxes == [] and len(standing(both)) == 1 and "still stands" in both.said[-1]
+    both._send("forget that decision")
+    assert standing(both) == []
+
+
+def test_a_decision_of_another_line_is_not_brought_up(both):
+    both._send("the key stays at 5.5")
+    both.build()
+    both._send("undo that")
+    assert both.boxes == [] and "still stands" not in both.said[-1]
