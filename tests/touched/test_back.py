@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from synapse.core import undo_record
 from synapse.core.errors import SynapseUserError
 from synapse.touched import back, capture, ledger, read, record
 from tests.touched.made import NOW, changed, made
@@ -161,7 +162,7 @@ def test_nothing_private_and_one_undo_step(scene, run, asking, box, monkeypatch)
     groups, real = [], scene.hou.undos.group
     monkeypatch.setattr(scene.hou.undos, "group", lambda label: groups.append(label) or real(label))
     take(scene, box)
-    assert groups == [back.UNDO_LABEL] and not scene.loose
+    assert [undo_record.plain(label) for label in groups] == [back.UNDO_LABEL] and not scene.loose     # its mark is random
     held = box.userData(record.KEY)
     assert "warmer" not in held and "local-model" not in held
     assert ledger.whole(record.scene(scene.hou)["id"])
