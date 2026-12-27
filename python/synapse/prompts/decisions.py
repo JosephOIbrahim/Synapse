@@ -396,6 +396,8 @@ def read(line: str, *, taken_back: bool = True) -> Said:
 
 #: Measured on lines held back from the weighing (scripts/train_decision_words.py --check).
 ASK_ABOVE, DOUBT_BELOW = 0.6, 0.3
+#: Lower once the model has answered and changed nothing: an offer under its reply stops no work.
+OFFER_ABOVE = 0.5
 _SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|always|never|signed)\b" % _POLITE)
 
 
@@ -403,11 +405,28 @@ _SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|be
 _ASKS_INSIDE = re.compile(r"\b(?:any idea|any clue|no clue|confused|curious|wonder\w*|whose|why|how come|(?:any(?:one|body)|who) knows?|(?:dont|do not) (?:\w+ ){1,5}anything)\b")
 
 
+def orders(line: str) -> bool:
+    low = fold(line)
+    return bool(_ORDER.match(low)) and not _A_NAME.match(low)
+
+
+def might_settle(line: str) -> bool:
+    """Close enough to a decision to say, after the reply, that it wasn't saved."""
+    from .decision_words import BIAS, WEIGHTS
+    return read(line).kind in (SAVE, BOTH) or (is_statement(line) and settles(line, WEIGHTS, BIAS) > OFFER_ABOVE)
+
+
+#: "Render cameras start at 1001", "publish location is assets/geo": a thing's name that begins like an order.
+_A_NAME = re.compile(r"^\W*(?:render|frame|cache|key|fill|scale|flip|publish|wedge|comp|sim|light|display|group|export|test|scatter|paint|tint|blur|crop|center|centre|save|build|merge|point|pin|rig|cut|colou?r) "
+                     r"(?!(?:the|an?|it|that|this|these|those|them|some|all|every|each|my|our|your|to|at|up|down|out|only|just|and|when|before)\b)"
+                     r"(?:[\w./-]+ ){1,5}?(?:is|are|starts?|sits?|goes|lives?|stays?|gets?|runs?|ends?|comes?|belongs?|has|have)\b")
+
+
 def is_statement(line: str) -> bool:
     """It says something, and doesn't ask, order, wonder, list or take back."""
     low = fold(line)
     return bool(low) and len(low) <= _LONGEST and not low.startswith("/") and "\n\n" not in line and len(_HAS_SUBJECT.findall(low)) > 0 and not (
-        ("?" in low and not _TAG.search(low)) or _ASKS.match(low) or _ASKS_INSIDE.search(low) or _ORDER.match(low) or _OPEN.search(low) or _OURS.search(low)
+        ("?" in low and not _TAG.search(low)) or _ASKS.match(low) or _ASKS_INSIDE.search(low) or (_ORDER.match(low) and not _A_NAME.match(low)) or _OPEN.search(low) or _OURS.search(low)
         or _WHOLE_BACK.match(low) or _takes_back(low) or _lists(low) or _asks_for_all(low) or _wants_work(low))
 
 

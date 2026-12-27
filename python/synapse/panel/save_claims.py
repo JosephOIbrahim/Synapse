@@ -20,6 +20,8 @@ _SAVES_ON_THE_SIDE = "synapse_light_by_role"
 
 NOTHING_SAVED = ("Nothing was saved in this request. To keep it, say it as a decision, "
                  "for example: the camera stays at 35mm.")
+#: The same above an offer to save the line, which says how.
+NOTHING_SAVED_YET = "Nothing was saved in this request."
 NOT_CONFIRMED = ("Saving was not confirmed. Ask what was decided before relying on it.")
 
 _ADV = (r"(?:(?:also|now|then|just|already|successfully|duly|officially|formally|safely|"
@@ -61,6 +63,8 @@ _CLAIMS = [re.compile(p, re.I) for p in (
     r"(?:^\W*|[,:]\s+)" + _ADV + r"(?:added|committed|entered|written)\s+(?:(?:that|this|it)\s+)?" + _PLACE,
     r"(?:^\W*|[,:]\s+)(?:making|made|taking)\s+(?:a\s+)?note\b|(?:^\W*|[,:]\s+)(?:saving|logging|recording|noting|storing)\s+"
     + _IT + r"\b",
+    r"^\W*(?:(?:new|your|the|that)\s+)?(?:decision|rule|preference)\s+(?:is\s+|has\s+been\s+)?(?:saved|noted|recorded|logged|stored|set)\b",
+    r"\b(?:I|we)(?:'ve|\s+have)?\s+" + _ADV + r"(?:set|made|recorded)\s+(?:the|this|that|your|a)\s+(?:decision|rule|preference)\b",
     r"\bgot\s+" + _IT + r"\s+(?:noted|saved|recorded|logged|written\s+down)\b",
     r"(?:\bis|'s)\s+now\s+(?:a\s+)?(?:saved|recorded|stored|logged)\s+(?:decision|rule|preference|note)\b",
     r"\bconsider\s+" + _IT + r"\s+(?:noted|saved|recorded|logged|remembered|done\s+and\s+noted)\b",

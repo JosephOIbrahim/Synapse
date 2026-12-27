@@ -157,6 +157,15 @@ def copy_href(code):
     return COPY_SCHEME + raw.rstrip("=")
 
 
+#: "Save it" under a line that was not saved: the line rides in the link, as above.
+KEEP_SCHEME = "synapse-keep:"
+
+
+def format_save_link(line, words, font_scale=1.0):
+    return '<a href="%s" style="color:%s; font-size:%dpx;">%s</a>' % (
+        html.escape(KEEP_SCHEME + copy_href(line)[len(COPY_SCHEME):], quote=True), _SIGNAL, _scale(_SMALL_PX, font_scale), html.escape(words))
+
+
 def decode_copy_href(href):
     """The code a ``synapse-copy:`` href carries, or None if it is not one.
 

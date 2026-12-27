@@ -1694,6 +1694,8 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat = QtWidgets.QTextBrowser()
         if hasattr(self._chat, "node_clicked"):
             self._chat.node_clicked.connect(self._on_node_clicked)
+        if hasattr(self._chat, "keep_clicked"):
+            self._chat.keep_clicked.connect(self._on_keep_clicked)
         # Apply the host-matched scale BEFORE the greeting renders, so even the
         # first line is at Houdini's body size.
         try:
@@ -5428,6 +5430,9 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(finished, "_held_call", None):
             from synapse.panel import prompt_drive
             prompt_drive.hold(self, finished._held_call)
+        elif getattr(finished, "_save_offer", ""):
+            from synapse.panel import decision_action
+            decision_action.offer(self, finished._save_offer)
         if getattr(self, "_conversation_rebind_pending", False):
             # PUX-01b: the scene changed during this turn; the turn is saved
             # to its own scene above, so the panel can follow now.
@@ -6072,6 +6077,11 @@ class SynapsePanel(QtWidgets.QWidget):
             event.acceptProposedAction()
         except Exception:
             pass
+
+    def _on_keep_clicked(self, line):
+        """"Save it" under a line that was not saved as a decision."""
+        from synapse.panel import decision_action
+        decision_action.save_offered(self, line)
 
     def _on_node_clicked(self, node_path):
         """Results-out / locate: a node link selects + frames the node in the

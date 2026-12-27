@@ -22,7 +22,9 @@ from synapse.panel.message_formatter import (
     format_timestamp_divider,
     format_typing_indicator,
     COPY_SCHEME,
+    KEEP_SCHEME,
     decode_copy_href,
+    format_save_link,
 )
 # W2-S2 (F4): the off-main formatting pipeline. Qt-free / hou-free by construction,
 # so importing it never pulls Qt and the ordering/off-main proof is unit-testable
@@ -103,6 +105,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
     """
 
     node_clicked = Signal(str)
+    keep_clicked = Signal(str)
 
     # W2-S2 (F4): emitted from the off-main formatter's WORKER thread when a job
     # finishes rendering. Connected with a QueuedConnection so the drain (insertHtml)
@@ -504,6 +507,10 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         if url_str.startswith("node:"):
             node_path = url_str[5:]
             self.node_clicked.emit(node_path)
+        elif url_str.startswith(KEEP_SCHEME):
+            line = decode_copy_href(COPY_SCHEME + url_str[len(KEEP_SCHEME):])
+            if line:
+                self.keep_clicked.emit(line)
         elif url_str.startswith(COPY_SCHEME):
             self._copy_code(url_str)
         else:
@@ -908,6 +915,15 @@ class ChatDisplay(QtWidgets.QTextBrowser):
                 fmt.stop()
             except Exception:
                 pass
+
+    def append_save_offer(self, text, line, link="Save it"):
+        """A line of the panel's own with one link, which hands ``line`` back when pressed."""
+        self.append_system_message(text)
+        cursor = self.textCursor()
+        cursor.movePosition(QtGui.QTextCursor.End)
+        cursor.insertHtml(format_save_link(line, link, self._font_scale))
+        cursor.insertBlock()
+        self.setTextCursor(cursor)
 
     def append_system_message(self, text):
         """Append a system/status message to the chat history.

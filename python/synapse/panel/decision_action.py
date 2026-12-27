@@ -30,6 +30,8 @@ TAKEN = "SYNAPSE already took back the saved decision that this line ends, so on
 QUESTION = ("\u201c%s\u201d\n\nThis could be a decision to keep, or something to do now. "
             "Yes saves it. No sends it to the model as a request.")
 NOT_SAVED = "This was not saved: %s"
+NOT_KEPT = "Not saved as a decision: \u201c%s\u201d. To keep it, press Save it, or type \u201csave that\u201d."
+NOT_NOW = "That offer to save is over. Say the decision again, and it is saved."
 NONE_YET = ("Nothing has been decided yet, as far as SYNAPSE's records for this scene and its project go. "
             "Say it in plain words, for example \u201cthe key stays at 5.5\u201d, and it is saved.")
 NO_MATCH = "No saved decision fits that, so nothing was taken back. Ask \u201cwhat have we decided so far?\u201d to see them."
@@ -67,6 +69,10 @@ def take(panel, line: str):
     just_saved, panel._decision_just_saved = getattr(panel, "_decision_just_saved", None), None
     if not prompt_drive.enabled() or (line or "").lstrip().startswith("/") or getattr(panel, "_pending_context", None):
         return None
+    just_offered, panel._just_offered = getattr(panel, "_just_offered", None), None
+    if just_offered and _SAVE_THAT.match(line) and just_offered in [o[0] for o in _offered(panel)]:
+        prompt_drive._heard(panel, line)
+        return save_offered(panel, just_offered)
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
     said = D.read(line)
     if _answers_a_question(panel, line):
@@ -274,12 +280,79 @@ def guard_line(guards, today: bool = True) -> str:
 def not_saved(panel, line: str) -> bool:
     """No to "save this?": the line was a request, so the model gets it."""
     prompt_drive.say(panel, "Not saved.")
-    panel._line_shown = line
+    panel._line_shown = panel._not_to_save = line
     try:
         panel._send(line, to_model=True)
         return True
     finally:
         panel._line_shown = None
+
+
+# -- a decision that went to the model and wasn't saved -------------------------------------
+
+_SAVE_THAT = re.compile(r"^\W*(?:(?:yes|yeah|ok|okay|please|pls)\W+)*(?:save|remember|record|note) that(?: as a (?:decision|rule|note))?(?: please| pls)?\W*$", re.I)
+_ASKS_TO_KEEP = re.compile(r"\b(?:remember|keep (?:that|this|it) in mind|bear (?:that|this|it) in mind|note|from now on|from here on|always|never|stays?)\b", re.I)
+_CONTEXT = re.compile(r"\A\[Context: [^\n]*\]\n")
+
+
+def _typed(messages) -> list:
+    """What the artist typed, oldest first."""
+    from synapse.panel.claim_check import _is_typed_message
+    return [_CONTEXT.sub("", m["content"]).strip() for m in messages or ()
+            if isinstance(m, dict) and isinstance(m.get("content"), str) and _is_typed_message(m)]
+
+
+def unsaved_line(worker, findings: dict, saved: bool) -> str:
+    """The artist's line to offer for saving under this reply, else "". A reply that says it will
+    remember is enough. Without one the line itself has to read like a decision."""
+    from synapse.panel.claim_check import request_calls
+    from synapse.panel.save_claims import _kept
+    messages = getattr(worker, "_messages", None)
+    typed, promised = _typed(messages), findings.get("unsaved") == ["unsaved"]
+    if saved or not typed or not prompt_drive.enabled() or not hasattr(worker, "_not_to_save"):     # no panel to press it in
+        return ""
+    line = typed[-1]
+    if _SAVE_THAT.match(line):                      # "remember that": the line before it
+        line = typed[-2] if len(typed) > 1 else ""
+        promised = True
+    if not line or len(line) > 600 or line.startswith("/") or line == getattr(worker, "_not_to_save", None) or Q.asks(line) or Q.may_ask(line):
+        return ""
+    if any(_kept(c) for c in request_calls(messages)) or findings.get("unsaved") == ["unconfirmed"]:
+        return ""
+    if promised:
+        return line if D.might_settle(line) or not D.orders(line) or _ASKS_TO_KEEP.search(line) else ""
+    if D.read(line).kind in (D.SAVE, D.BOTH):
+        return line
+    return line if D.might_settle(line) and not getattr(worker, "_turn_edits", None) else ""
+
+
+def offer(panel, line: str) -> None:
+    text, panel._just_offered = NOT_KEPT % spoken(line), line
+    panel._save_offers = [o for o in _offered(panel) if o[0] != line][-4:] + [(line, prompt_drive._hip())]
+    show = getattr(panel._chat, "append_save_offer", None)
+    if callable(show):
+        show(text, line)
+    else:
+        prompt_drive.say(panel, text)
+    if callable(getattr(panel, "_keep_panel_line", None)):
+        panel._keep_panel_line(text)
+
+
+def _offered(panel) -> list:
+    """The offers made for the scene that is open."""
+    return [o for o in getattr(panel, "_save_offers", None) or () if o[1] == prompt_drive._hip()]
+
+
+def save_offered(panel, line: str) -> bool:
+    if line not in [o[0] for o in _offered(panel)]:
+        prompt_drive.say(panel, NOT_NOW)
+        return False
+    worker = getattr(panel, "_worker", None)
+    if worker is not None and worker.isRunning():
+        prompt_drive.say(panel, "Still working on the last task. Press it again when that is done.")
+        return False
+    panel._save_offers = [o for o in _offered(panel) if o[0] != line]
+    return save(panel, line, heard=True)
 
 
 # -- with work for the model ---------------------------------------------------------------
@@ -297,6 +370,7 @@ def context(panel) -> list:
 def bind(panel, worker) -> None:
     """This turn's "that's saved" is true: the panel did it."""
     worker._saved_by_panel = getattr(panel, "_decision_told", False) is True
+    worker._not_to_save = getattr(panel, "_not_to_save", None)      # no was the answer: not asked again
 
 
 def turn_ended(panel, finished: bool = True) -> None:

@@ -1973,6 +1973,8 @@ class ClaudeWorker(QThread):
                             if isinstance(b, dict) and b.get("type") == "text")
             saved = getattr(self, "_saved_by_panel", False) is True
             findings = reply_findings(text, self._messages, saved)
+            from .decision_action import unsaved_line
+            self._save_offer = unsaved_line(self, findings, saved)
             from .saved_reasons import note as records_note
             from .unread_facts import UNREAD_NOTE, states_unread_facts
             called = request_calls(self._messages)
@@ -1989,6 +1991,9 @@ class ClaudeWorker(QThread):
                     ledger["unbacked_claims"] = findings["unbacked"]
                 ledger["reply_findings"] = findings
                 line = reply_note(text, self._messages, told, saved) or ""
+                if self._save_offer:
+                    from .save_claims import NOTHING_SAVED, NOTHING_SAVED_YET
+                    line = line.replace(NOTHING_SAVED, NOTHING_SAVED_YET)
                 if set(findings) != {"unsaved"}:
                     return line + records or None
                 kept = line     # words about saving only: the scene checks below still run
