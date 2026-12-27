@@ -781,3 +781,74 @@ def test_the_check_after_a_reply_names_what_stands(studio):
     worker = SimpleNamespace(_messages=[{"role": "user", "content": "anything I should know before I touch the lights?"}])
     said = [{"type": "text", "text": "There are no saved decisions in this scene."}]
     assert "The key stays at 5.5" in ClaudeWorker._check_claimed_actions(worker, said, {})
+
+
+# -- a question in other words than the decision's ------------------------------------------
+
+@pytest.mark.parametrize("line", [
+    "how hot should the window light hit the counter?", "how mirror-like should the window pane look?",
+    "what do the rough previews look like in pixels?", "do the curbside bulbs cast their own occlusion?"])
+def test_a_plain_question_is_read(line):
+    assert Q.read(line) is not None
+
+
+@pytest.mark.parametrize("line", [
+    "how much should we lower the key?", "how bright should a key light be?", "how should the key look?",
+    "could we swap in a tighter glass later?", "what does a dome light do?"])
+def test_advice_and_work_are_still_not(line):
+    assert Q.read(line) is None
+
+
+@pytest.mark.parametrize("line", ["how strong should the main light be?", "how punchy is the main light meant to be?"])
+def test_a_property_and_a_thing_find_it_in_code(at_work, line):
+    at_work._send("The key stays at 5.5")
+    at_work._send("The fill stays at 2")
+    line = line.replace("punchy", "bright")
+    assert at_work._send(line) is True and at_work.sent == []
+    assert "1 saved decision about that" in at_work.said[-1] and "The key stays at 5.5" in at_work.said[-1]
+
+
+@pytest.mark.parametrize("line", [
+    "how strong should the fog be?",                        # a property alone
+    "what is the main light for?",                          # a thing alone
+    "how strong should the witness camera be?"])
+def test_one_anchor_only_hands_the_list(studio, line):
+    studio._send("The key stays at 5.5")
+    studio._send("The fill stays at 2")
+    assert decision_action.take(studio, line) is None
+    (told,) = decision_action.context(studio)
+    assert "all the saved decisions that stand" in told and "The key stays at 5.5" in told and "The fill stays at 2" in told
+    assert "never that nothing was decided" in told and "\n" not in told
+
+
+def test_the_nearest_is_first_and_a_long_list_is_cut(studio):
+    studio._send("The key stays at 5.5")
+    for thing in "bridge tower canal market station harbor forest tunnel garden stadium temple bunker orchard".split():
+        studio._send("from now on the %s caches go to the farm disk" % thing)
+    assert decision_action.take(studio, "where is the main light meant to sit?") is None
+    (told,) = decision_action.context(studio)
+    count = len(standing(studio))
+    assert count > 12 and "the 8 saved decisions nearest to this line, of %d" % count in told
+    assert told.index("The key stays at 5.5") < told.index("farm disk") and told.count("farm disk") == 7
+
+
+@pytest.mark.parametrize("line", [
+    "make the main light stronger", "can you make the main light brighter?", "please warm up the fill, ok?",
+    "how about a softer fill?", "which nodes are under /stage?"])
+def test_orders_and_scene_questions_get_no_list(studio, line):
+    studio._send("The key stays at 5.5")
+    decision_action.take(studio, line)
+    assert decision_action.context(studio) == []
+
+
+def test_with_nothing_saved_no_list_is_handed(studio):
+    assert decision_action.take(studio, "how strong should the main light be?") is None
+    assert decision_action.context(studio) == []
+
+
+def test_two_that_fit_alike_are_not_picked_between():
+    rows = [("lens is 35mm", "a", [("shot_cam", "focalLength")]), ("lens is 50mm", "b", [("wide_cam", "focalLength")])]
+    near, clear = Q.rank("what glass is on the camera?", [], rows)
+    assert clear is None and len(near) == 2
+    assert Q.rank("what glass is on the camera?", [], rows[:1])[1] == "a"
+    assert Q.rank("what glass is on the witness camera?", [], rows[:1])[1] is None

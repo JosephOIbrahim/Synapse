@@ -858,6 +858,7 @@ class SynapseBridge:
         ``fields`` key -- recall does not widen the contract.
         """
         from ..memory.kind_schema import resolve_kinds
+        from ..prompts import decision_questions
 
         if not self._synapse:
             return {"error": "Memory not available", "found": False}
@@ -941,9 +942,11 @@ class SynapseBridge:
             close = None if raw_types or elsewhere or notes else self._synapse.recall_close(query, tier=tier)
             if close is not None and close.rows:
                 # Under its own key: found and matches are for decisions that answer every word.
+                near, _ = decision_questions.rank(query, query.split(), [
+                    (m.content, m, [(t["node"].rsplit("/", 1)[-1], t.get("parm") or "") for t in m.targets or ()]) for m in close.rows])
                 out["close_decisions"] = [
                     {"id": m.id, "content": m.content, "date": _recall_date(m),
-                     **({"decided_by": m.decided_by} if m.decided_by else {})} for m in close.rows]
+                     **({"decided_by": m.decided_by} if m.decided_by else {})} for m in near]
                 out["answer_rule"] = (
                     "%sclose_decisions holds the saved decision%s nearest to it. If one is about what "
                     "the artist means, it is the answer: give the decision with its reason, in its "

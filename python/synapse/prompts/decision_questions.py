@@ -50,6 +50,7 @@ _MAYBE = _any(
     r"\b(?:supposed|meant) to\b|\bby agreement\b|\bon this (?:show|job|project|one)\b|\bfor this (?:show|job|project)\b",
     r"\bare we (?:still |going |doing |using |on |all )|\bwe (?:still )?(?:going with|on)\b",
     r"\bdid we (?:say|want|go|pick|choose)\b|\bwas (?:chosen|picked|approved)\b|\bwe (?:said|wanted|chose|picked|locked)\b",
+    r"\bhow (?:[\w-]+ )+?should\b",                                              # "how hot should the key be"
     r"\bwas (?:it )?[\w.]*\d[\w.]*\b.*(?:\?|\bright\b|\byeah\b|\byes\b|\bagain\b|$)|\d[\w.]*,? (?:right|yeah|correct)\b",
 )
 #: "Sample count we agreed for final frames": the thing alone, and no value. It asks.
@@ -68,6 +69,11 @@ _NOT = _any(
     r"\b(?:wont|doesnt|isnt working|not working|looking (?:black|wrong|weird)|exploding|keeps?|broken|missing|washed out|whats wrong)\b",
     r"^%s(?:is|are|was) (?:the |my |this |that |our )?(?:\w+ ){1,4}(?:locked|selected|connected|loaded|cooked|approved)\b" % r"(?:hey |so |ok )*",
 )
+#: Plain questions that the words above would turn away: what one thing here should be or looks like.
+_WANTED = re.compile(_OPENS + r"(?:how (?!should\b)(?:[\w-]+ ){1,4}?should (?=(?:the|this|that|these|those|our|its|my) )|"
+                     r"what (?:do|does) (?=(?:the|our) [\w -]+? (?:look like|get \w+)\b))")
+#: "Do the bulbs cast shadows?" asks. It only starts like an order.
+_DOES = re.compile(r"^do (?:the|our|these|those) (?:[\w-]+ ){0,3}?[\w-]+s (?:still )?(?:cast|have|get|use|need|keep|show|carry|go|come|render|look)\b.*\?\W*$")
 _WORDY = r"""a an the of for on in to at by with about regarding around as and or if is are was were be been do does did doing done has have had we they i you our my your us
 it its that this these those there here what whats which who whos whose when why whys where wheres how hows much many any anything something thing things ok okay so hey hi also now wait sorry um
 quick question remind me again can could tell know remember show give read find not no yet already ever exactly actually finally really just please sure forget forgot cant cannot dont unsure idea
@@ -146,9 +152,10 @@ def may_ask(line: str) -> bool:
 
 def read(line: str) -> Optional[Asked]:
     low = fold(line).strip()
-    if not low or len(low) > _LONGEST or "\n" in (line or "").strip() or _NOT.search(low):
+    wanted = _WANTED.match(low)
+    if not low or len(low) > _LONGEST or "\n" in (line or "").strip() or _NOT.search(low[wanted.end():] if wanted else low):
         return None
-    if _ORDER.match(low) or mentions(line):     # "set it to what we agreed": work, and the model needs the decision for it
+    if (_ORDER.match(low) and not _DOES.match(low)) or mentions(line):     # "set it to what we agreed": work, and the model needs the decision for it
         how = OPEN if leans(line) else None
     elif _SURE.search(low) or _NAMES_IT.match(low):
         how = SURE
@@ -189,6 +196,84 @@ def match(words, rows: list) -> Match:
         count += len(took)
         left -= took
     return Match(found, count / len(words) if words else 0.0, count)
+
+
+# -- what artists call things -----------------------------------------------------------
+
+#: A property: how a question asks for it, and how a decision or its setting names it.
+_PROPERTIES = tuple((re.compile(r"\b(?:%s)\b" % asked), re.compile(kept)) for asked, kept in (
+    (r"strong|strength|hot|bright|brightness|power|dim", r"exposure|intensity"),
+    (r"colou?r|tint|hue|warm|cool|kelvin|temperature", r"colou?r|temperature|kelvin|tint"),
+    (r"shiny|shine|gloss\w*|matte|satin|rough", r"rough"),
+    (r"metallic|metalness", r"metal"),
+    (r"lens|focal|(?:what|which)(?: length)? glass|(?:tighter|wider|longer) glass", r"focal|lens|\d ?mm\b"),
+    (r"blur\w*|bokeh|depth of field|dof|aperture|f ?stop", r"f ?stop|fstop|aperture|\bf/?\d"),
+    (r"clean|noise|noisy|grain\w*", r"sampl|\bspp\b|denois"),
+    (r"big|large|wide|tall|size|pixels?", r"resolution|\bres[xy]?\b|\d{3,5} ?(?:x|by|wide)\b"),
+    (r"frame ?rate|fps|per second", r"\bfps\b|frame ?rate"),
+    (r"format|file type", r"\bexr\b|\bpng\b|\btiff?\b|format|\bjpe?g\b"),
+    (r"renderer|engine|gpu|cpu", r"engine|karma|\bxpu\b|\bcpu\b|\bgpu\b"),
+    (r"folder|disk|saved to", r"folder|disk|directory|path"),
+))
+#: A thing: how a question calls it, what its node is named, and the settings only its type has.
+_THINGS = tuple((re.compile(r"\b(?:%s)\b" % asked), re.compile(node), re.compile(parms or r"(?!)")) for asked, node, parms in (
+    (r"key(?: ?light)?|main light", r"key", ""),
+    (r"fill(?: ?light)?", r"fill", ""),
+    (r"rim(?: ?light)?|edge light|back ?light|hair light|kicker", r"rim|back|kick", ""),
+    (r"sun(?: ?light)?|daylight", r"sun", ""),
+    (r"sky|dome(?: ?light)?|environment|hdri", r"dome|sky|env", ""),
+    (r"camera|cam", r"cam", r"focal|fstop|aperture|focusdistance"),
+    (r"picture|image|render|frames?|output", r"render|karma|beauty", r"resolution|samplesperpixel|engine"),
+    (r"cache|bake", r"cache", ""),
+    (r"floor|ground", r"floor|ground", ""),
+))
+_ANY_NODE = frozenset("light lights node geo main out null mats".split())
+_UNNAMED = _FILLER | frozenset("main final whole".split())
+
+
+def rank(line: str, words, rows: list) -> tuple:
+    """``rows``: (the decision's words, the decision, [(node name, setting name)]). The decisions,
+    nearest first, and THE answer or None. An answer needs a property and, in other words of the
+    line, a thing that a guarded node confirms, with no other decision as near."""
+    low, props = fold(line), []
+    for asked, kept in _PROPERTIES:
+        if asked.search(low):
+            props.append(kept)
+            low = asked.sub(" ", low)                   # one word can't be both anchors
+    things, said, scored = [t for t in _THINGS if t[0].search(low)], _words(low), []
+    for age, (text, row, guards) in enumerate(rows):
+        kept = fold(" ".join([text, *("%s %s" % g for g in guards)])).replace("_", " ")
+        has = _words(kept)
+        prop = any(p.search(kept) for p in props)
+        confirmed, mentioned = set(), {t for t in things if t[0].search(kept)}
+        for thing in things:
+            before = re.search(r"([a-z]+) (?:%s)" % thing[0].pattern, low)       # "the witness camera": which one
+            if before and before[1] not in _UNNAMED and not _words(before[1]) <= has:
+                continue
+            for node, parm in guards:
+                rest = {w for w in re.split(r"[\W_\d]+", node.lower()) if w and w not in _ANY_NODE and not thing[1].search(w)}
+                if (thing[1].search(node.lower()) and _words(" ".join(rest)) <= said) or thing[2].search(parm.lower()):
+                    confirmed.add(thing)
+        named = any(n and n <= said for n in (_words(node) - _ANY_NODE for node, _ in guards))
+        sure = prop and (confirmed or named) and all(t in confirmed or t in mentioned for t in things)
+        score = 2 * prop + 2 * len(confirmed) + len(mentioned - confirmed) + 2 * named + len(set(words) & has)
+        scored.append((-score, age, sure, row))
+    scored.sort(key=lambda s: s[:2])
+    clear = scored and scored[0][2] and (len(scored) == 1 or scored[0][0] < scored[1][0])
+    return [s[3] for s in scored], scored[0][3] if clear else None
+
+
+_AN_ORDER = re.compile(r"^(?:\W|ok|okay|hey|so|and)*(?:(?:can|could|would|will) (?:you|we)\b(?! (?:tell|remind))|please\b|how about\b|what about (?:\w+ing)\b|any chance\b)")
+_SCENE_ONLY = re.compile(r"\b(?:nodes?|networks?|parm\w*|python|vex|hscript)\b|/\w")
+
+
+def takes_the_list(line: str, share: float) -> bool:
+    """A question that a saved decision could answer. An order gets none: handed decisions with
+    one, a small model refused the work."""
+    low = fold(line).strip()
+    if (_ORDER.match(low) and not _DOES.match(low)) or mentions(line) or _AN_ORDER.match(low):
+        return False
+    return share > 0 or not _SCENE_ONLY.search(low)
 
 
 # -- a reply that says there are none ------------------------------------------------------

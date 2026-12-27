@@ -26,6 +26,9 @@ GO_ON = "go on"                 # the decision is dealt with; the rest of the li
 TOLD = "SYNAPSE already saved the decision in this line, so don't save it again and only do the work it asks for"
 HINT = ("saved decisions that this line may be about: %s. They say what was decided, not what the scene holds now. "
         "If the line asks what was decided, answer from them; otherwise leave them out")
+LIST = ("%s: %s. If one of them is what the question means, give that one in its own words with its date; if none is, say that "
+        "no saved decision covers it, and never that nothing was decided. They are not what the scene holds now")
+_ALL, _NEAREST = 12, 8
 OWN_EDIT = ("if this asks why you made your last change%s, answer from the request before it and what you did, not from saved "
             "decisions, and if there was no special reason, say so")
 TAKEN = "SYNAPSE already took back the saved decision that this line ends, so only do the work it asks for"
@@ -415,7 +418,7 @@ def context(panel) -> list:
                if e.get("node") and e.get("parm") and "value" in e][:4]
         own = [OWN_EDIT % (" (%s)" % "; ".join(did) if did else "")]
     hint, panel._decision_hint = getattr(panel, "_decision_hint", None), None
-    return own + ([HINT % "; ".join("\u201c%s\u201d" % h for h in hint)] if isinstance(hint, list) and hint else [])
+    return own + ([hint] if isinstance(hint, str) and hint else [])
 
 
 def bind(panel, worker) -> None:
@@ -547,6 +550,12 @@ def told(reply: str):
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
 
 
+def _told_of(d: dict, dated: bool = True) -> str:
+    return "\u201c%s\u201d" % (spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
+                                + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) + (
+        " on %s" % d["date"] if dated and d["date"] else "")
+
+
 def about(panel, line: str):
     """"What did we decide about the key?" Read from the saved decisions in code. A model that was
     asked to look didn't always, and then said that there were none. None: not such a question, or
@@ -556,14 +565,24 @@ def about(panel, line: str):
         return None
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
-    fit = Q.match(asked.words, [(" ".join([d["decision"], d["decided_by"], *(
-        "%s %s" % (node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"]))]), d) for d in rows])
+    called = [(" ".join([d["decision"], d["decided_by"]]), d, [(node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"])])
+              for d in rows]
+    fit = Q.match(asked.words, [(" ".join([text, *("%s %s" % g for g in guards)]), d) for text, d, guards in called])
+    near, clear = Q.rank(line, asked.words, called)
     good = fit.share == 1 or (fit.count >= 3 and fit.share >= 0.6)
-    if not (good and asked.how != Q.OPEN) and (asked.how != Q.SURE or Q.why(line)):
-        if not Q.why(line) and (fit.count >= 2 or fit.share >= 0.5):    # a why has its own look (saved_reasons.py)
-            panel._decision_hint = [spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
-                                    + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "") for d in fit.rows[:3]]
+    known = (good or clear) and asked.how != Q.OPEN and not (Q.why(line) and not good)
+    if not known and (asked.how != Q.SURE or Q.why(line)):
+        if not Q.why(line) and rows:    # a why has its own look (saved_reasons.py)
+            if Q.takes_the_list(line, fit.share):
+                shown = near if len(near) <= _ALL else near[:_NEAREST]
+                head = ("these are all the saved decisions that stand, the nearest first" if len(shown) == len(near) else
+                        "these are the %d saved decisions nearest to this line, of %d" % (len(shown), len(near)))
+                panel._decision_hint = LIST % (head, "; ".join(_told_of(d) for d in shown))
+            elif fit.count >= 2 or fit.share >= 0.5:
+                panel._decision_hint = HINT % "; ".join(_told_of(d, dated=False) for d in fit.rows[:3])
         return None
+    if clear and not good and known:
+        fit, good = Q.Match([clear], 1.0, 1), True
     if found.get("error"):
         text = "The saved decisions could not be read: %s" % found["error"]
     elif not rows:
