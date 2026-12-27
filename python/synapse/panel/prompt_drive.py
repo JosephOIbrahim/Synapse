@@ -140,6 +140,17 @@ def hold(panel, call: dict) -> None:
     panel._prompt_declined = None
     question, plan = Question("held_edit", {**call, "line": line}, line=line), decision_hold.plan(call["found"])
     ask(panel, question, plan)
+    asked_about(panel, call["found"])
+
+
+def asked_about(panel, found: list) -> None:
+    """The artist sees this question now. Ordered again after it, the change goes through."""
+    from synapse.panel import decision_hold
+    panel._notes_asked = {*getattr(panel, "_notes_asked", ()), *((_hip(), *key) for key in decision_hold.note_keys(found))}
+
+
+def notes_asked(panel) -> frozenset:
+    return frozenset(key[1:] for key in getattr(panel, "_notes_asked", ()) if key[0] == _hip())
 
 
 # -- a held change, and a panel that is closed while it waits ------------------------------

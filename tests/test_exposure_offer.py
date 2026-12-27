@@ -109,7 +109,7 @@ def lit(panel, monkeypatch):  # noqa: F811
     from synapse.panel import decision_hold
     panel.scene, panel.calls, panel.against = {light.name: light.value for light in lights()}, [], []
     monkeypatch.setattr(offer, "_scene_lights", lambda: lights(**panel.scene))
-    monkeypatch.setattr(decision_hold, "conflicts", lambda tool, given: [f for f in panel.against if f["node"] == given["node"]])
+    monkeypatch.setattr(decision_hold, "conflicts", lambda tool, given, **_: [f for f in panel.against if f["node"] == given["node"]])
 
     def call(tool, given):
         assert tool == "houdini_set_parm" and given["parm"] == PARM

@@ -727,3 +727,29 @@ def _by_value(scene: _Scene, low: str) -> Guard:
         node = next(n for n, f in zip([n for n in found if n.path() not in {t["node"] for t in out}], unclear) if f is fits)
         out.append(_entry(node, same[0][1], same[0][2], same[0][3]))
     return Guard(targets=out[:MANY]) if out else Guard(why="value")
+
+
+# -- for a decision that is only words -------------------------------------------------------
+
+def as_said(hou, edits) -> List[tuple]:
+    """``(edit, what it does in plain names, what the scene's other nodes are called)`` for each edit
+    of a node that exists: the parameter without USD's encoding, and its value today."""
+    from ..prompts.decision_notes import _called
+    from ..panel.prompt_world import _nodes
+    nodes = list(_nodes(hou)[0])
+    out = []
+    for edit in edits or ():
+        node = hou.node(str(edit.get("node") or "")) if isinstance(edit, dict) else None
+        if node is None:
+            continue
+        told = {"op": edit.get("op"), "node": node.path(), "type": _types(node)}
+        if edit.get("op") == "set_parm":
+            name, value = str(edit.get("parm") or ""), edit.get("value")
+            told.update(parm=_plain(name), value=value, now=None)
+            parm = node.parm(name)
+            if parm is not None:
+                told["now"] = _value(parm)
+        own = _called(told)[0]
+        others = {w for n in nodes if n.path() != node.path() for w in _called({"node": n.path()})[0]} - own
+        out.append((edit, told, others))
+    return out

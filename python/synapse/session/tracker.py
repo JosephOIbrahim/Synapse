@@ -767,12 +767,33 @@ class SynapseBridge:
                 from ..server.decided_nodes import resolve
                 edits = resolve(hou, edits)
             found = self._synapse.decision_conflicts(edits)
+            if payload.get("line") and HOU_AVAILABLE:
+                found += self._notes_against(str(payload["line"]), edits, {row["id"] for row in found})
         except Exception as exc:  # noqa: BLE001
             logger.warning("Decision check failed: %s", exc)
             return {"conflicts": [], "error": f"Decision check failed: {exc}"}
         for row in found:
             row["date"] = _stamp_date(row["date"])
         return {"conflicts": found}
+
+    def _notes_against(self, line: str, edits: List[Dict], known: set) -> List[Dict]:
+        """The decisions that guard no node and still give another value for what these edits set
+        (prompts/decision_notes.py). ``line``: the order the edits are for."""
+        from ..memory.decision_links import _decision_text
+        from ..prompts import decision_notes
+        from ..server.decision_guard import as_said
+        notes = [m for m in self._synapse.standing_decisions() if not m.targets and m.id not in known]
+        if not notes:
+            return []
+        out, seen = [], set()
+        for edit, told, others in as_said(hou, edits):
+            for m in notes:
+                if m.id not in seen and decision_notes.breaks(_decision_text(m), told, others):
+                    seen.add(m.id)
+                    out.append({"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning, "date": m.created_at,
+                                "decided_by": m.decided_by, "op": edit["op"], "node": edit["node"], "parm": edit.get("parm") or "",
+                                "decided": None, "asked": edit.get("value"), "note": True})
+        return out
 
     def handle_memory_context(self, payload: Dict) -> Dict:
         """Handle context request -- now includes file-based scene memory."""

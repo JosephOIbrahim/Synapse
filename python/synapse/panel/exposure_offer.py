@@ -884,13 +884,16 @@ def run(panel, values: dict, line: str) -> bool:
         prompt_drive.ask(panel, Question(ACTION, {**values, "lights": fresh}, line=line))
         return True
     calls = [{"node": path, "parm": parm, "value": new} for _n, path, parm, _old, new in rows]
-    against = [(call, found) for call in calls for found in (decision_hold.conflicts("houdini_set_parm", call),) if found]
+    against = [(call, found) for call in calls for found in (decision_hold.conflicts(
+        "houdini_set_parm", call, line=line, asked=prompt_drive.notes_asked(panel)),) if found]
     if len(calls) == 1 and against:
         call, found = against[0]
         prompt_drive.ask(panel, Question("held_edit", {"tool": "houdini_set_parm", "input": call, "found": found, "line": line}, line=line),
                          decision_hold.plan(found))
+        prompt_drive.asked_about(panel, found)
         return True
     if against:
+        prompt_drive.asked_about(panel, [c for _call, found in against for c in found])
         names = {path: name for name, path, *_ in rows}
         prompt_drive.say(panel, "Nothing was changed. A saved decision stands against changing %s. Name the lights to change without it." %
                          ", ".join(names[call["node"]] for call, _found in against))

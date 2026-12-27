@@ -4,7 +4,9 @@ The model asks for a change. Before it runs, the edit is compared in code with w
 decided about that node (``handle_decision_check``, session/tracker.py), also after a
 rename, and also when a new wire would take that node out of the chain. When it differs,
 the call is held, the turn ends, and the artist is asked. Only a typed yes runs it, and
-it runs exactly the held call. A decision that names no node never holds anything.
+it runs exactly the held call. A decision that names no node holds a change only when it gives
+another value for that very setting (prompts/decision_notes.py), and only once: ordered again,
+the change goes through.
 
 Also the other half: which edits a new decision is about. That comes from the calls that
 ran, never from the model.
@@ -127,24 +129,34 @@ def _landing(wanted: list[dict]) -> list[dict]:
         return []
 
 
-def _check(wanted: list[dict]) -> list[dict]:
+def _check(wanted: list[dict], line: str = "") -> list[dict]:
     from synapse.server.main_thread import run_on_main
     from synapse.session.tracker import get_bridge
 
     def look():
         bridge = get_bridge()
         check = getattr(bridge, "handle_decision_check", None)
-        return check({"edits": wanted + _landing(wanted)}) if callable(check) else {}
+        return check({"edits": wanted + _landing(wanted), **({"line": line} if line else {})}) if callable(check) else {}
     return (run_on_main(look, label="memory:decision_check") or {}).get("conflicts") or []
 
 
-def conflicts(tool: str, given) -> list[dict]:
-    """Saved decisions this call would go against. A check that fails holds nothing back."""
+def note_keys(found: list[dict]) -> set:
+    """What was asked about: a decision that is only words, and the setting it was held against."""
+    return {(c["id"], c.get("node"), c.get("parm")) for c in found if c.get("note")}
+
+
+def conflicts(tool: str, given, line: str = "", asked=()) -> list[dict]:
+    """Saved decisions this call would go against. A check that fails holds nothing back.
+
+    ``line``: the artist's order. With it, a decision that names no node counts too, by the
+    value it gives. ``asked``: the ones the artist was asked about already (:func:`note_keys`). Ordered
+    again after that, the change goes through."""
     wanted = edits(tool, given)
     if not wanted:
         return []
     try:
-        found = [dict(c) for c in _check(wanted) if isinstance(c, dict) and c.get("decision")]
+        found = [dict(c) for c in _check(wanted, line) if isinstance(c, dict) and c.get("decision")]
+        found = [c for c in found if not (c.get("note") and note_keys([c]) & set(asked))]
     except Exception:  # noqa: BLE001 -- memory must not stop an edit the artist asked for
         logger.warning("saved decisions were not checked before %s", tool, exc_info=True)
         return []

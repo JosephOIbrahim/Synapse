@@ -405,6 +405,8 @@ def bind(panel, worker) -> None:
     """This turn's "that's saved" is true: the panel did it."""
     worker._saved_by_panel = getattr(panel, "_decision_told", False) is True
     worker._asks_own_edit = getattr(panel, "_asks_own_edit", "")
+    worker._order_typed = getattr(panel, "_last_request_text", "") or ""
+    worker._notes_asked = prompt_drive.notes_asked(panel)
     worker._not_to_save = getattr(panel, "_not_to_save", None)      # no was the answer: not asked again
 
 
