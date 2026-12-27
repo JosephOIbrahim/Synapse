@@ -328,6 +328,30 @@ def _look_up_live(parent_path, refs, scope=None) -> Dict[str, bool]:
         return {}
 
 
+#: What ends a chain for the render. A light below one of these isn't in the settings' stage.
+_RENDER_ENDS = {"karmarendersettings", "karmarenderproperties", "rendersettings", "renderproduct", "rendervar",
+                "karmastandardrendervars", "usdrender_rop", "usdrender", "karma", "usd_rop"}
+
+
+def _render_end(parent, shown):
+    """(the node before, then the render nodes that end the chain on display, last first), or None.
+    A null at the very end is passed only when a render node is above it."""
+    end, node, seen = None, shown, []
+    while node is not None and node.parent() == parent and node.path() not in seen:
+        seen.append(node.path())
+        kind = node.type().name().split("::")[0]
+        inputs = observed_inputs(node)
+        if kind not in _RENDER_ENDS and (kind != "null" or end is not None) or set(inputs) != {0}:
+            break
+        above = hou.node(inputs[0][0])
+        if above is None or above.parent() != parent or inputs[0][1] != 0:
+            break
+        if kind in _RENDER_ENDS:
+            end = (above.path(), *seen)
+        node = above
+    return end
+
+
 def _look_around(parent_path, targets, types, scope=None) -> Dict[str, Any]:
     """What ``graph_reading.place`` asks about a /stage network. Read-only, on the main thread.
     {} when it can't be read, and the graph is then built or refused as it was sent."""
@@ -350,6 +374,10 @@ def _look_around(parent_path, targets, types, scope=None) -> Dict[str, Any]:
                 if len(sources) == 1 and observed_inputs(node).get(0) == (sources[0], 0):
                     held[path] = sources[0]
         shown = parent.displayNode()
+        chain, end = [], None
+        if shown is not None and shown.parent() == parent:
+            chain = [shown.path()] + [node.path() for node in shown.inputAncestors(include_ref_inputs=False)]
+            end = _render_end(parent, shown)
         if shown is not None and (shown.parent() != parent or shown.type().maxNumOutputs() < 1):
             shown = None
         takes = {}
@@ -360,7 +388,7 @@ def _look_around(parent_path, targets, types, scope=None) -> Dict[str, Any]:
                 node_type = hou.preferredNodeType("Lop/" + real, parent) if real else None
             takes[name] = node_type is not None and node_type.maxNumInputs() > 0
         return {"held": held, "shown": shown.path() if shown is not None else None, "takes": takes,
-                "names": [node.path() for node in parent.children()]}
+                "chain": chain, "end": end, "names": [node.path() for node in parent.children()]}
 
     try:
         return run_on_main(_on_main, record_stall=False, label="solaris_graph:look_around")

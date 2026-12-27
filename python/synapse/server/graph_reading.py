@@ -8,8 +8,8 @@ a wire from "/stage/chair", "source" and "target" for "from" and "to", the lists
 only. What can be read two ways stays as it was sent, so the check after it still refuses that.
 
 ``place`` then wires what was sent without a place. A new light with nothing above it, wired into
-a node whose only input is taken, goes into that wire; a lone new node goes after the one that is
-shown. No wire of the artist's is lost by either, and each says what it did.
+a node whose only input is taken, goes into that wire; a lone new light or camera goes before the
+render settings, or after the node that is shown. No wire of the artist's is lost by either, and each says what it did.
 
 Pure Python: ``live`` and ``around`` answer what is in the network.
 """
@@ -167,13 +167,74 @@ def _chain(tail: str, new: Dict[str, Any], into: Dict[str, List[str]]) -> Option
         line.insert(0, above[0])
 
 
+def _in_the_picture(nodes, connections, parent, new, live, around, any_place) -> Optional[Tuple[Any, Any, List[str]]]:
+    """New lights and cameras put where the picture gets them: before the render settings that end the
+    chain on display, else after the node on display.
+
+    That is for a request that names no place, also when the call hangs them beside that chain, and for
+    a call that wires them into the render settings: a Karma one has a second input, and a light in it
+    is not in the picture. None when the call or the network says otherwise."""
+    paths = {name: path for path, name in live.items()}
+    line, start, goal = list(new), next(iter(live)) if len(live) == 1 else None, None
+    if connections:
+        first = [conn for conn in connections if conn["from"] not in new]
+        last = [conn for conn in connections if conn["to"] not in new]
+        if (len(first) > 1 or len(last) > 1 or not any_place and not last or any(conn in last for conn in first)
+                or len(connections) != len(new) - 1 + len(first) + len(last)
+                or any(conn.get("output") or conn.get("replace") is True or conn.get("insert") is False for conn in connections)):
+            return None
+        below = {conn["from"]: conn["to"] for conn in connections}
+        at = first[0]["to"] if first else next((name for name in new if name not in below.values()), None)
+        line = []
+        while at in new and at not in line:
+            line.append(at)
+            at = below.get(at)
+        start = paths.get(first[0]["from"]) if first else None
+        goal = paths.get(last[0]["to"]) if last else None
+        if len(line) != len(new) or first and not start or last and not goal:
+            return None
+    types = [spec["type"] for spec in new.values()]
+    look = around([], types)
+    shown, end = look.get("shown"), look.get("end")
+    own = ["%s/%s" % (parent.rstrip("/"), spec.get("name") or name) for name, spec in new.items()]
+    if (not shown and not end or not all(look.get("takes", {}).get(name) for name in types)
+            or any(path in look.get("names", ()) for path in own)):
+        return None
+    in_chain = start is None or start in look.get("chain", ())
+    if goal and (not end or goal != end[-1] or not in_chain or start == end[0]):
+        return None
+    if connections and (not in_chain or not end and start == shown):
+        return None
+    if goal and start and not any_place:            # "after the key" was said, and the call is wired so
+        return None
+    before, after = (end[0], end[-1]) if end and in_chain else (shown if in_chain else start, None)
+    if not before:
+        return None
+    ids = dict(live)
+    for path in (before, after):
+        if path and path not in ids:
+            nodes, ids[path] = nodes + [{"id": path, "existing": True, "path": path}], path
+    whole = [ids[before]] + line + ([ids[after]] if after else [])
+    one, who = len(line) == 1, " and ".join(line)
+    if not connections:
+        why = "%s sent without a wire" % ("was" if one else "were")
+    elif goal:
+        why = "%s wired into the render settings without the rest of the scene" % ("was" if one else "were")
+    else:
+        why = "would come after the render settings" if end and start in end[1:] else "would hang beside the chain on display"
+    where = "between %s and %s, where the render gets %s" % (before, after, "it" if one else "them") if after else "after %s" % before
+    return nodes, [{"from": a, "to": b} for a, b in zip(whole, whole[1:])], [
+        "%s %s, so %s went %s" % (who, why, "it" if one else "they", where)]
+
+
 def place(nodes: Any, connections: Any, display: Any, parent: str,
           around: Callable[[List[str], List[str]], Dict[str, Any]], any_place: bool = False) -> Tuple[Any, Any, List[str]]:
     """``nodes`` and ``connections`` with the wires that were left open, and a line for each.
 
     ``around(targets, types)`` gives ``held``: what feeds each target that has one input and has it
     taken; ``shown``: the node on display, or None when nothing can go after it; ``takes``: whether
-    each type has an input. Only called when something was sent without a place.
+    each type has an input; ``chain``: the node on display and all above it; ``end``: the node before the
+    render settings that end that chain, and then those, last first. Only called when something was sent without a place.
     ``any_place``: the request names no place, so a light or camera without a wire may get one."""
     try:
         new = {spec["id"]: spec for spec in nodes if not spec.get("existing")}
@@ -205,23 +266,12 @@ def place(nodes: Any, connections: Any, display: Any, parent: str,
         return nodes, [conn for conn in connections if conn not in back], [
             "%s goes after %s, so the wire back into %s was left out" % (c["from"], c["to"], c["to"]) for c in back]
 
+    if (any_place or connections) and all(_LENS_OR_LIGHT.search(spec["type"].split("::")[0]) for spec in new.values()):
+        found = _in_the_picture(nodes, connections, parent, new, live, around, any_place)
+        if found:
+            return found
     if not connections:
-        if not any_place or not all(_LENS_OR_LIGHT.search(spec["type"].split("::")[0]) for spec in new.values()):
-            return nodes, connections, []
-        types = [spec["type"] for spec in new.values()]
-        look = around([], types)
-        shown = look.get("shown")
-        own = ["%s/%s" % (parent.rstrip("/"), spec.get("name") or only) for only, spec in new.items()]
-        after = next(iter(live)) if len(live) == 1 else shown
-        if (not after or not shown or not all(look.get("takes", {}).get(name) for name in types)
-                or any(path in look.get("names", ()) for path in own)):
-            return nodes, connections, []
-        if after not in live:
-            nodes = nodes + [{"id": after, "existing": True, "path": after}]
-        line = [live.get(after, after)] + list(new)
-        return nodes, [{"from": before, "to": this} for before, this in zip(line, line[1:])], [
-            "%s sent without a wire, so %s went after %s"
-            % (" and ".join(new) + (" was" if len(new) == 1 else " were"), "it" if len(new) == 1 else "they", after)]
+        return nodes, connections, []
 
     # New nodes with nothing above them, into a live node.
     loose: Dict[str, List[Tuple[Dict[str, Any], List[str]]]] = {}

@@ -230,8 +230,8 @@ def test_a_wire_that_gives_up_the_old_one_is_not_changed():
 
 def test_a_light_with_a_source_of_its_own_is_not_moved():
     given = [{"from": "look_fade_10", "to": "kicker"}, {"from": "kicker", "to": "demo_dome"}]
-    wires, notes, asked = _placed([LIGHT], given)
-    assert sorted(wires) == sorted([(FADE, KICKER), (KICKER, DOME)]) and not notes and not asked
+    wires, notes, _ = _placed([LIGHT], given)
+    assert sorted(wires) == sorted([(FADE, KICKER), (KICKER, DOME)]) and not notes
 
 
 def test_a_lone_light_goes_after_what_is_shown_and_says_so():
