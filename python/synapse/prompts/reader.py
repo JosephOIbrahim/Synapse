@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, loose, modeling, no_change, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, no_change, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1097,6 +1097,9 @@ def read(line: str, world: World) -> Reading:
         return _pass("it tells something, and asks nothing")
     if got.action in _BUILDS and whole.asks_how_it_is(line):
         return _pass("it asks how things are")
+    unread = leftover.says(line, got.action, got.values, world, got.asks or "") if got.action in _SETUPS else ""
+    if unread:
+        return _pass("a setup would leave out: " + unread)
     if got.action == "spatial_read":                # the path and how near it comes are one picture, and _answers knows its words
         return _pass("it asks two things") if whole.asks_past_the_path(line) else got
     if (got.action in _SCENE_ANSWERS or got.action in _ALSO_TOLD or got.action == "cache_start") and whole.asks_twice(line) and (pages.read(line) != got.action or whole.COUNTS.search(line)):

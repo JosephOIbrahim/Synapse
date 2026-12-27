@@ -152,6 +152,20 @@ def rgb(text: Text):
     return three if all(0 <= v <= 1 for v in three) else None
 
 
+#: What stands before a word that says how something looks today, and what makes it a wish.
+NOW = re.compile(r"\b(?:is|are|was|were|looks?|reads?|seems?|feels?|came out|comes out|turned|went|got|still|currently|stays?)(?: (?:so|way|too|very|really|kinda|all|a bit|just|still|already|currently|quite|pretty|super|like|in))* (?:cheap )?$|\b(?:its|(?:it|he|she|that|this|\w+)'s) (?:(?:so|way|too|very|really|all|still|already|just) )*$")
+WISHES = re.compile(r"\b(?:should|must|needs? to|has to|have to|want|wants|wanted|make|supposed|let's|lets|gotta|could|can|would|please|pls|if|until|once|'d|like (?:it|the|to))\b")
+
+
+def is_now(low: str, at: int) -> bool:
+    """The word at ``at`` says how it looks: "it is red". Not "it should be red" or "I want it to be red"."""
+    now = NOW.search(low[:at])
+    if not now:
+        return False
+    clause = re.split(r"[,;:.!?]| but | and (?:i|it|the|we) | so ", low[:now.start()] + " ")[-1]
+    return not WISHES.search(clause)
+
+
 def color(text: Text):
     """A color word on its own. "dark red" is left for a question, since the shade is a guess."""
     names_ = "|".join(COLORS)
@@ -159,6 +173,11 @@ def color(text: Text):
     if not found:
         return None
     text.mark(*found.span())
+    if is_now(text.low, found.start()):             # "it's gray, make it red"
+        for other in re.finditer(r"\b(%s)\b" % names_, text.low):
+            if text.free(*other.span()) and not is_now(text.low, other.start()):
+                text.mark(*other.span())
+                return other.group(1)
     return found.group(1)
 
 
