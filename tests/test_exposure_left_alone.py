@@ -67,7 +67,8 @@ def test_a_line_that_orders_nothing_goes_on_with_the_exposure_shut(line):
     assert exposure_route(line) in ("read", "leave")
 
 
-@pytest.mark.parametrize("line", ["nudge the key exposure upwards", "incraese the exposure", "key exposure to two", "exposure up please"])
+@pytest.mark.parametrize("line", ["nudge the key exposure upwards", "incraese the exposure", "key exposure to two", "exposure up please", "one more stop on key light",
+                                  "make the new light dimmer", "add half a stop on the rim"])
 def test_an_order_without_a_value_still_waits(line):
     assert exposure_route(line) == "hold"
 
@@ -104,3 +105,12 @@ def test_only_the_stated_number_is_written_in_any_spelling(line, value, held):
     hold.bind(worker, line, SimpleNamespace())
     write = {"node": "/stage/key", "parm": "xn__inputsexposure_vya", "value": value}
     assert bool(hold.blocks(worker, "houdini_set_parm", write)) is held
+
+
+def test_a_new_light_set_against_one_that_is_there_leaves_that_one_shut():
+    worker = SimpleNamespace(_request_scope=SimpleNamespace(covers=lambda path: path == "/stage/light2"))
+    hold.bind(worker, "add one more light, a bit dimmer than the key", SimpleNamespace())
+    on = lambda node, parm: hold.blocks(worker, "houdini_set_parm", {"node": node, "parm": parm, "value": 1.0})
+    for parm in ("xn__inputsexposure_vya", "xn__inputsintensity_i0a"):
+        assert on("/stage/key", parm) and not on("/stage/light2", parm)
+    assert not hold.blocks(worker, "houdini_create_node", {"parent": "/stage", "type": "light"})

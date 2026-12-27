@@ -454,11 +454,31 @@ def _orders_a_change(text):
                 or _REPEAT.fullmatch(text))
 
 
+_MAKES_ONE = re.compile(r"\b(?:add|create|build|insert|another|new|extra|one more|a second)\b")
+
+#: "One more stop on key light" and "add a bit more light" are about what is there.
+_MORE_OF_IT = re.compile(r"\b(?:stops?|ev) (?:on|to|of|in|for)\b|(?<!one )\bmore light\b")
+
+
+def _for_a_new_light(text):
+    """"Add one more light, a bit dimmer than the key": how bright the new one is, set against one that is there.
+    Taking a line so wrong writes nothing on a light that was there: ``bind`` keeps those shut."""
+    from synapse.panel import one_thing
+    # "Key down 1.5 stops" reads as one light too, so the line has to say that it is a new one.
+    if one_thing.one(text) != one_thing.LIGHT or not _MAKES_ONE.search(text.lower()) or _MORE_OF_IT.search(text.lower()):
+        return False
+    lamp = r"(?:[\w'-]+ ){0,3}?" + one_thing._LAMP + r"\b"
+    rest = re.sub(r"\b(?:than|as|under|over|below|above|like|after|before|behind|beside|opposite|next to) (?:the|my|our|that|this) " + lamp,
+                  " ", text.lower())
+    return not re.search(r"\b(?:the|my|our|that|this|those|these|both|all|every|each|other|existing) " + lamp
+                         + r"|\b(?:everything|else|others|rest|both|all of|them|overall|scene|shot|render|picture|image)\b", rest)
+
+
 def refuse_request(panel, request):
     """Hold an order. A line that neither asks nor orders goes on: ``bind`` keeps the model off the
     exposure there, so taking it wrong costs a sentence and never a light."""
     text = _text(request)
-    if _left_alone(text) or not _orders_a_change(text) or _only_tells(text):
+    if _left_alone(text) or not _orders_a_change(text) or _only_tells(text) or _for_a_new_light(text):
         return False
     if not _related(panel, text) or _question(text) or _stated_value(text) or _left_to_synapse(text):
         return False
@@ -470,12 +490,13 @@ def accepted(panel, request):
     # A rejected connection is not a new task. Keep the hold through a read
     # about that Exposure, then release generic retries for unrelated work.
     text = _text(request)
-    panel._exposure_deferred = _related(panel, text) and not _left_alone(text)
+    panel._exposure_deferred = _related(panel, text) and not _left_alone(text) and not _for_a_new_light(text)
 
 
 def bind(worker, request, panel=None):
     text = _text(request)
-    related = _related(panel, text)
+    new = not _left_alone(text) and not _stated_value(text) and _for_a_new_light(text)
+    related = _related(panel, text) and not new
     kept = _left_alone(text)
     # An Intensity with its number in the same line was asked for. Any other would stand in for the exposure.
     worker._exposure_kept = kept and ("exposure" if _INTENSITY_IS.search(_without_the_kept(text)) else "brightness")
@@ -484,7 +505,7 @@ def bind(worker, request, panel=None):
         related and not kept and not _question(text) and _stated_value(text) and not _only_tells(text))
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
-    worker._exposure_dim = bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
+    worker._exposure_dim = new or bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
     worker._exposure_refused = None
     unclear = related and not kept and not worker._exposure_value_turn and not _question(text) and (
         not _orders_a_change(text) or _only_tells(text))
