@@ -125,6 +125,15 @@ def _size_menu(node, parms):
         return None
 
 
+def links_stay(payload) -> bool:
+    """True when the panel request behind this call has no word about taking a link off."""
+    from ..core.request_scope import SCOPE_ARG, from_payload
+    if SCOPE_ARG not in payload:
+        return False
+    scope = from_payload(payload)
+    return scope is None or not scope.links_may_go
+
+
 def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]:
     """``author_parm_write`` with the two additions above. Call it inside the
     undo group: the menu change belongs to the same step as the size."""

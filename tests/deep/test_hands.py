@@ -401,4 +401,4 @@ def test_a_vector_write_keeps_the_link_it_did_not_change(rig):
     assert "left_alone" in said, said
     assert box.parm("tx").eval() == 4 and box.parm("ty").expression() == "$F*0+2"
     said = rig.call("set_parm", node=box.path(), parms={"t": [5, 3, 0]})
-    assert "driven by the expression $F*0+2" in said and box.parm("tx").eval() == 4 and lift
+    assert "$F*0+2" in said and "Nothing was written" in said and box.parm("tx").eval() == 4 and lift

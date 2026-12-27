@@ -297,7 +297,37 @@ def _same_as_read(held, value) -> bool:
     return places >= 3 and _close(round(held, places), value)
 
 
-def _plan_write(parm, mode, frame=None):
+_CONTROL = re.compile(r"""\bch[sf]?\(\s*["']([^"']+)["']\s*\)""")
+
+
+def controls(parm, link) -> List[Any]:
+    """The other settings that the expression ``link`` on ``parm`` reads, as far as ch() names them."""
+    out = []
+    for path in dict.fromkeys(_CONTROL.findall(link or "")):
+        try:
+            found = parm.node().parm(path)
+        except _READ_ERRORS:
+            continue
+        if found is not None:
+            out.append(found)
+    return out
+
+
+def _link_refusal(parm, link) -> str:
+    """What to do about a setting that follows an expression. A small model is sent the first 300
+    characters, so the way on stands before the expression."""
+    named = controls(parm, link)
+    if len(named) == 1:
+        control = _label(named[0])
+        follows, way = f"follows {control}{_held(named[0])}", (
+            f"If the change is for everything that follows it, set {control} instead. ")
+    else:
+        follows, way = f"is driven by an expression{_held(parm)}", "Leave it and say what drives it. "
+    return (f"{_label(parm)} {follows}. Nothing was written. {way}A number here would remove that link "
+            f"for good, so ask the artist first. The expression: {link[:200]}")
+
+
+def _plan_write(parm, mode, frame=None, keep_links=False):
     """Resolve what will actually be written, or refuse before any mutation.
 
     ``frame`` is the declared frame context for ``key_at_frame``; it is carried
@@ -330,15 +360,14 @@ def _plan_write(parm, mode, frame=None):
                 code="parm.inspection_unknown")
 
     keys = state["keyframe_count"] or 0
-    if keys and mode == "refuse":
+    # "replace" clears keys. An expression goes only when the artist's words ask for it.
+    if keys and (mode == "refuse" or mode == "replace" and keep_links):
         link = link_text(parm)
         if link is not None and default_expression(parm) is None:
             raise ParmWriteRefused(
-                f"{_label(parm)} is driven by the expression {link[:200]}{_held(parm)}. "
-                "Nothing was written. A number here would remove that link for "
-                "good. Unless the artist asked for that, leave it and say what "
-                "drives it.",
-                code="parm.animated_requires_mode")
+                _link_refusal(parm, link),
+                code="parm.link_stays" if mode == "replace" else "parm.animated_requires_mode")
+    if keys and mode == "refuse":
         raise ParmWriteRefused(
             f"{_label(parm)} has {keys} keyframe(s). Nothing was written. "
             "Pass mode='replace' to clear them, mode='key_at_frame' to add a "
@@ -943,7 +972,7 @@ def _check_expect(targets, expect) -> None:
 
 def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
                       request=None, frame=None, queued=False,
-                      expect=None) -> Dict[str, Any]:
+                      expect=None, keep_links=False) -> Dict[str, Any]:
     """Write one parm or a tuple, then report what the parm actually holds.
 
     Every component is checked before any is written, so a tuple write is
@@ -1003,7 +1032,7 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
     # What they hold is what is reported: a rounded copy of it is no miss.
     values = [parm.eval() if at in alone else value for at, (parm, value) in enumerate(zip(parms, values))]  # noqa: S307
     try:
-        targets = [(parm, "keep") if at in alone else _plan_write(parm, mode, declared_frame)
+        targets = [(parm, "keep") if at in alone else _plan_write(parm, mode, declared_frame, keep_links)
                    for at, parm in enumerate(parms)]
     except ParmWriteRefused as exc:
         if not isinstance(exc.receipt, dict):

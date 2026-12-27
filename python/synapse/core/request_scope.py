@@ -53,6 +53,7 @@ SCOPE_CARRYING_TOOLS = frozenset({
     "houdini_create_node",          # unlock of a locked parent
     "houdini_connect_nodes",        # unlock of the target's network
     "synapse_solaris_build_graph",  # unlock of a locked parent
+    "houdini_set_parm",             # whether "replace" may take an expression off
 })
 
 
@@ -88,6 +89,9 @@ class RequestScope:
         # What this computer's change log keeps of the request (touched/capture.py). None of it
         # grants anything.
         self.words = self.model = self.by = ""
+        #: False once the panel has read the request and found no word about taking a link off
+        #: (panel/link_words.py). set_parm's "replace" then clears keys, never an expression.
+        self.links_may_go = True
         self._created: List[str] = []
         self._lock = threading.Lock()
 

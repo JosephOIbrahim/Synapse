@@ -1727,6 +1727,9 @@ class ClaudeWorker(QThread):
         # delete/unlock checks and the change log, core/request_scope.py); tool_input itself, used
         # for logs and retry keys, never holds it.
         from synapse.core.request_scope import dispatch_input
+        if tool_name == "houdini_set_parm" and getattr(self, "_request_scope", None) is not None:
+            from synapse.panel import link_words
+            self._request_scope.links_may_go = link_words.may_go(self._asked(), self._replied_before())
         dispatch_args = dispatch_input(tool_name, tool_input,
                                        getattr(self, "_request_scope", None))
 
@@ -2096,6 +2099,13 @@ class ClaudeWorker(QThread):
         from synapse.panel.claim_check import _message_text, _request_start
         messages = [m for m in getattr(self, "_messages", None) or () if isinstance(m, dict)]
         return _message_text(messages[_request_start(messages)]) if messages else ""
+
+    def _replied_before(self):
+        """SYNAPSE's reply right before the artist's newest message, or ""."""
+        from synapse.panel.claim_check import _message_text, _request_start
+        messages = [m for m in getattr(self, "_messages", None) or () if isinstance(m, dict)]
+        said = [m for m in messages[:_request_start(messages)] if m.get("role") == "assistant"] if messages else []
+        return _message_text(said[-1]) if said else ""
 
     def _made(self):
         """The nodes this request created."""

@@ -40,8 +40,9 @@ def test_the_endpoint_knows_the_request_and_the_handler_never_sees_the_token(sco
     def handle(command):
         seen.append((request_scope.asker(), dict(command.payload)))
         return SynapseResponse(id=command.id, success=True, data={})
+    # set_parm's handler reads the token (links_stay); set_keyframe's doesn't.
     args = {"node": "/stage/key", "parm": "x", "value": 1}
-    for sent in (request_scope.dispatch_input("houdini_set_parm", args, scope), args, {**args, request_scope.SCOPE_ARG: "guessed"}):
-        dispatch_tool(SimpleNamespace(handle=handle), "houdini_set_parm", sent)
+    for sent in (request_scope.dispatch_input("houdini_set_keyframe", args, scope), args, {**args, request_scope.SCOPE_ARG: "guessed"}):
+        dispatch_tool(SimpleNamespace(handle=handle), "houdini_set_keyframe", sent)
     assert [who for who, _ in seen] == [scope, None, None] and request_scope.asker() is None
     assert not any(request_scope.SCOPE_ARG in payload for _, payload in seen)

@@ -136,6 +136,13 @@ def _filter_keys(keys):
     return _builder
 
 
+def _set_parm_payload(args: dict) -> dict:
+    """The write, and the panel worker's request record (core/request_scope.py)."""
+    from synapse.core.request_scope import SCOPE_ARG
+    return _filter_keys(("node", "parm", "value", "parms", "mode", "frame", "queued", "expect", "request_id",
+                         "flags", "repair", SCOPE_ARG))(args)
+
+
 def _network_explain_payload(args: dict) -> dict:
     """Rename root_path -> node for the network_explain handler."""
     return {**{k: v for k, v in args.items() if k != "root_path"}, "node": args["root_path"]}
@@ -237,8 +244,7 @@ TOOL_DEFS: list[tuple] = [
      True, False, True),
 
     ("houdini_set_parm", "set_parm",
-     _filter_keys(("node", "parm", "value", "parms", "mode", "frame", "queued",
-                   "expect", "request_id", "flags", "repair")),
+     _set_parm_payload,
      "Set a parameter value on a Houdini node. "
      "To set several parameters on one node in one call, pass `parms` as "
      "{name: value, ...} instead of `parm` and `value`; nothing is written "

@@ -2131,6 +2131,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 mode=mode, values=[value], frame=frame, queued=queued)
 
         repaired: List[str] = []
+        keep_links = parm_write.links_stay(payload)
 
         def _on_main():
             nonlocal parm_name
@@ -2190,14 +2191,14 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                                 node, list(parm_tuple), list(value), mode,
                                 parm_tuple=parm_tuple,
                                 request=request_context, frame=frame,
-                                queued=queued, expect=expect)
+                                queued=queued, expect=expect, keep_links=keep_links)
                         return {"node": node_path, "parm": parm_name,
                                 **applied, **undo_receipt("synapse_set_parm")}
                 shorter = multiparm.cut(node, [parm], [value])
                 with hou.undos.group("synapse_set_parm"):
                     applied = parm_write.write(
                         node, [parm], [value], mode, request=request_context,
-                        frame=frame, queued=queued, expect=expect)
+                        frame=frame, queued=queued, expect=expect, keep_links=keep_links)
                 result = {"node": node_path, "parm": parm_name,
                           **applied, **undo_receipt("synapse_set_parm")}
                 if shorter:
@@ -2231,7 +2232,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     applied = parm_write.write(
                         node, list(parm_tuple), values, mode, parm_tuple=parm_tuple,
                         request=request_context, frame=frame, queued=queued,
-                        expect=expect)
+                        expect=expect, keep_links=keep_links)
                 result = {"node": node_path, "parm": parm_name,
                           **applied, **undo_receipt("synapse_set_parm")}
                 # Lighting Law: soft warning when intensity > 1.0 on light nodes
@@ -2427,7 +2428,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             request_context["parm"] = [r[0] for r in resolved]
             with hou.undos.group("synapse_set_parm"):
                 applied = parm_write.write(node, parms, values, mode, request=request_context,
-                                           frame=frame)
+                                           frame=frame, keep_links=parm_write.links_stay(payload))
             return resolved, applied, shorter
 
         def _on_main():
