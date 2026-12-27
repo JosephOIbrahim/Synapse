@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+pytest.importorskip("PySide6")          # the panel these tests open is Qt
+
 from synapse.panel import dnd, message_formatter as mf
 from synapse.panel.recall_card import latest_recall_result, this_turn, worth_showing
 from tests.panel.test_panel_editorial import make_panel, settle  # noqa: F401  (the fixture)
