@@ -81,7 +81,7 @@ def test_a_size_mode_that_moves_a_decided_size_is_asked_about(mode, side):
     from types import SimpleNamespace
     from synapse.memory.decision_links import conflicts
     from synapse.panel.decision_hold import edits
-    kept = SimpleNamespace(id="a", created_at="2026-12-27", links=[], content="**Decision:** 2048x858", summary="2048x858", reasoning="", decided_by="",
+    kept = SimpleNamespace(id="a", created_at="2026-12-27", tier=None, hip_file="", links=[], content="**Decision:** 2048x858", summary="2048x858", reasoning="", decided_by="",
                            targets=[{"node": "/stage/karma", "parm": "resolutionx", "value": 2048}, {"node": "/stage/karma", "parm": "resolutiony", "value": 858}])
     found = conflicts([kept], edits("houdini_set_parm", {"node": "/stage/karma", "parm": "res_mode", "value": mode}))
     assert [f["parm"] for f in found] == ([side] if side else [])
