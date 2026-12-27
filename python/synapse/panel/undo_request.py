@@ -71,11 +71,25 @@ def _left(hou, request):
     return there
 
 
+def _newest(hou):
+    try:
+        labels = hou.undos.undoLabels()
+        newest = record.plain(labels[0]) if labels else ""
+        return newest if isinstance(newest, str) else ""
+    except Exception as exc:  # noqa: BLE001 -- no Houdini, or unreadable: nothing is claimed about it
+        logger.debug("undo labels unreadable: %s", exc)
+        return ""
+
+
 def words(done, hou=None, before=None):
     """What to tell the artist. ``done``: an ``undo_record.Outcome``. ``before``: the request that
     the next "undo that" would take."""
     request = done.request
     if done.how == record.NOTHING:
+        newest = _newest(hou)
+        if newest.lower().startswith("synapse"):  # its own buttons: a layout, a saved network put in
+            return ("The newest step in Houdini's undo list is \"%s\". SYNAPSE can't take that one back by itself. "
+                    "One Ctrl+Z in Houdini's window does. Nothing was changed." % newest)
         return "SYNAPSE has changed nothing here that it could take back. " + BY_HAND
     named = _named(request)
     if done.how == record.TAKEN:

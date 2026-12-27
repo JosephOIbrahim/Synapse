@@ -3,6 +3,7 @@
 The scene and its undo list are the stand-in of undo_list.py; the calls go the panel's road,
 through the bridge and the real handler."""
 import json
+import sys
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from synapse.core.protocol import SynapseCommand, SynapseResponse
 from synapse.panel import bridge_adapter as adapter
 from synapse.panel import organise_hook, undo_request
 from synapse.server import network_organise as org
+from synapse.sims import setups
 
 from test_prompt_panel import panel  # noqa: F401
 from test_undo_steps import hou, request_  # noqa: F401
@@ -548,3 +550,49 @@ def test_the_probe_finds_the_stand_in_as_expected(hou, request_, monkeypatch, tm
     hou.hipFile.save, hou.hipFile.load = lambda path: None, lambda path, **_: hou.hipFile.clear()
     seen = {name: function(hou, tmp_path) for name, _, function in probe.CHECKS}
     assert len(seen) == 11 and {name: said for name, (said, right) in seen.items() if not right} == {}
+
+
+# ---- what the panel builds itself, without a tool call ------------------------------
+@pytest.fixture
+def pile(panel, hou, monkeypatch):  # noqa: F811
+    """The small simulation, with a stand-in for its network."""
+    monkeypatch.setitem(sys.modules, "hou", hou)
+    monkeypatch.setattr("synapse.server.main_thread.run_on_main", lambda fn, **_: fn())
+    panel._spatial_launch, panel._spatial_run_on_main = (lambda work: work()), (lambda fn: fn())
+    monkeypatch.setattr(setups, "arrange_children", lambda home: None)
+    monkeypatch.setattr(setups, "place_node", lambda home: None)
+    monkeypatch.setattr(hou, "frame", lambda: 1, raising=False)
+    for flag in ("setDisplayFlag", "setRenderFlag"):
+        monkeypatch.setattr(type(hou.node("/obj")), flag, lambda node, on: None, raising=False)
+    monkeypatch.setitem(setups.SETUPS, "sand_pile", ("Sand pile", lambda home, hou_module: {
+        "sim_node": home.createNode("null", "solver").path()}, "A block of sand falls."))
+    monkeypatch.setattr(setups.recipes, "cache_sim_versioned", lambda sim, **_: {
+        "cache_node": sim.parent().createNode("null", "cache").path()})
+
+
+def test_a_small_simulation_goes_back_as_one_step(panel, hou, ask, pile):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    panel._send("make a sand pile")
+    assert hou.node("/obj/sand_pile"), panel.said[-1]
+    panel._send("undo that")
+    assert hou.node("/obj/sand_pile") is None and hou.node("/stage").children(), panel.said[-1]
+    assert panel.said[-1].startswith('Took back "make a sand pile": 1 step.') and "sand_pile" in panel.said[-1]
+
+
+def test_a_simulation_that_failed_does_not_hand_over_the_request_before(panel, hou, ask, pile, monkeypatch):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+
+    def fails(*_a, **_k):
+        raise RuntimeError("no such node type")
+    monkeypatch.setattr(setups.recipes, "cache_sim_versioned", fails)
+    panel._send("make a sand pile")
+    assert hou.node("/obj/sand_pile") is None
+    panel._send("undo that")
+    assert hou.node("/stage").children(), panel.said[-1]
+
+
+def test_a_step_from_its_buttons_is_named_when_there_is_no_request(panel, hou, ask):  # noqa: F811
+    with hou.undos.group("SYNAPSE: Flow: Top down"):
+        hou.node("/stage").createNode("null", "moved")
+    panel._send("undo that")
+    assert hou.node("/stage/moved") and "Flow: Top down" in panel.said[-1] and "One Ctrl+Z" in panel.said[-1]

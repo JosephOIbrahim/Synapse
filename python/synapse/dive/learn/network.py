@@ -31,6 +31,7 @@ from typing import List, Optional
 
 import numpy as np
 
+from ...core import undo_record
 from . import enabled, fit, store, vex
 from .worker import MIN_SPEEDUP, sampling_for
 
@@ -130,7 +131,7 @@ def build_network(hou, target, job: dict, folder: str, normals: str, note: str):
     refer to them (``$HIP/...``). One undo step. Returns ``(preview subnet, switch)``."""
     parent = target.parent()
     sliders = job["sliders"]
-    with _one_undo(hou, "SYNAPSE: add preview"):
+    with undo_record.build("SYNAPSE: add preview", getattr(hou, "undos", None)) as step:
         held, made = _flags(parent), []
         try:
             subnet = parent.createNode("subnet", f"{target.name()}_preview")
@@ -150,6 +151,7 @@ def build_network(hou, target, job: dict, folder: str, normals: str, note: str):
             _keep_flags(parent, held)
         _place(subnet)
         _place(switch)
+        step.made = undo_record.ids(subnet, switch)
     return subnet, switch
 
 

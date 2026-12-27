@@ -20,7 +20,7 @@ import re
 import secrets
 import threading
 import weakref
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
@@ -174,6 +174,24 @@ def step(label, undos):
             request.unlisted = request.unlisted or made.ran and now is None
             request.made.extend(made.made)
             request.files = request.files or made.files
+
+
+@contextmanager
+def build(label, undos):
+    """``step`` with its undo group, for what the panel builds itself, without a tool call."""
+    with panel_call(), step(label, undos) as made:
+        made.ran = True
+        try:
+            with undos.group(made.label) if undos is not None else nullcontext():
+                yield made
+        except Exception:
+            made.refused, made.made = True, ()   # it took away what it had made
+            raise
+
+
+def ids(*nodes):
+    """Nodes as a step keeps them. The id tells one from a later node of the same name."""
+    return tuple((node.path(), node.sessionId() if hasattr(node, "sessionId") else None) for node in nodes)
 
 
 #: How ``take_back`` ended.

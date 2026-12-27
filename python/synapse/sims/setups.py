@@ -10,6 +10,7 @@ import logging
 from typing import Any, Dict
 
 from . import h22_recipes as recipes
+from ..core import undo_record
 from ..server.node_placement import arrange_children, place_node
 
 logger = logging.getLogger(__name__)
@@ -27,7 +28,7 @@ SETUPS = {
 def make(which: str, hou: Any) -> Dict[str, Any]:
     """Build one setup. When a step fails, what it made is removed and the error is raised."""
     title, build, _says = SETUPS[which]
-    with hou.undos.group("SYNAPSE: " + title):
+    with undo_record.build("SYNAPSE: " + title, hou.undos) as step:
         home = hou.node("/obj").createNode("geo", which)
         try:
             built = build(home, hou_module=hou)
@@ -42,6 +43,7 @@ def make(which: str, hou: Any) -> Dict[str, Any]:
             shown.setRenderFlag(True)
             arrange_children(home)
             place_node(home)
+            step.made = undo_record.ids(home)
         except Exception:
             home.destroy()
             raise
