@@ -1,5 +1,5 @@
 {
- "blake2b": "cda9a1f3cbcc5b2c99a100a6015bcc75",
+ "blake2b": "158115098c5f964b5821afc68243de43",
  "entries": {
   "Chop/cop2net": {
    "category": "Chop",
@@ -6687,6 +6687,91 @@
    ],
    "type_name": "filemerge::2.0"
   },
+  "Sop/flipboundary": {
+   "category": "Sop",
+   "input_labels": [
+    "Sources",
+    "Container",
+    "Collisions",
+    "Geometry to Source"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Sources",
+    "Container",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "flipboundary"
+  },
+  "Sop/flipcollide": {
+   "category": "Sop",
+   "input_labels": [
+    "Sources",
+    "Container",
+    "Collisions",
+    "New Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Sources",
+    "Container",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "flipcollide"
+  },
+  "Sop/flipcontainer": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry for Container"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Sources",
+    "Container",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "flipcontainer"
+  },
+  "Sop/flipmodifyvolume": {
+   "category": "Sop",
+   "input_labels": [
+    "Sources",
+    "Source Geometry or Volumes"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "flipmodifyvolume"
+  },
   "Sop/flipsolver": {
    "category": "Sop",
    "input_labels": [
@@ -6710,6 +6795,45 @@
     "sop_pattern"
    ],
    "type_name": "flipsolver"
+  },
+  "Sop/flipsource": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Source From"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "flipsource"
+  },
+  "Sop/flipvolumecombine": {
+   "category": "Sop",
+   "input_labels": [
+    "Low-Resolution Fields",
+    "High-Resolution Fields",
+    "High-Resolution Container",
+    "Clipping Bounding Box"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Combined Fields"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "flipvolumecombine"
   },
   "Sop/gltf": {
    "category": "Sop",
@@ -7331,6 +7455,100 @@
    ],
    "type_name": "mountain::2.0"
   },
+  "Sop/mpmcollider": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to use as a Collider",
+    "MPM Container"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "MPM Collider"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmcollider"
+  },
+  "Sop/mpmcontainer": {
+   "category": "Sop",
+   "input_labels": [
+    "Domain Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "MPM Container"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmcontainer"
+  },
+  "Sop/mpmdebrissource": {
+   "category": "Sop",
+   "input_labels": [
+    "MPM Particles",
+    "MPM Surface and Vel"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmdebrissource"
+  },
+  "Sop/mpmdeformpieces": {
+   "category": "Sop",
+   "input_labels": [
+    "Named Pieces to Deform",
+    "MPM Particles"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmdeformpieces"
+  },
+  "Sop/mpmpostfracture": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Fracture",
+    "MPM Particles"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Fractured Geometry at Rest"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmpostfracture"
+  },
   "Sop/mpmsolver": {
    "category": "Sop",
    "input_labels": [
@@ -7350,6 +7568,46 @@
     "sop_pattern"
    ],
    "type_name": "mpmsolver"
+  },
+  "Sop/mpmsource": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Fill with Particles",
+    "MPM Container"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "MPM Particles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmsource"
+  },
+  "Sop/mpmsurface": {
+   "category": "Sop",
+   "input_labels": [
+    "MPM Particles",
+    "MPM Surface and Vel",
+    "Rest Source Model",
+    "Polygon Mesh Surface Mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "mpmsurface"
   },
   "Sop/musclemerge": {
    "category": "Sop",
@@ -7506,6 +7764,24 @@
    ],
    "type_name": "oceanevaluate::2.0"
   },
+  "Sop/oceanfoam": {
+   "category": "Sop",
+   "input_labels": [
+    "Ocean Spectrum"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Foam Particles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "oceanfoam"
+  },
   "Sop/oceansource": {
    "category": "Sop",
    "input_labels": [
@@ -7563,6 +7839,25 @@
     "emitted:oceanspectrum"
    ],
    "type_name": "oceanspectrum"
+  },
+  "Sop/oceanwaves": {
+   "category": "Sop",
+   "input_labels": [
+    "Wave Instancing Points",
+    "Mask"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Spectrum Layer"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "oceanwaves"
   },
   "Sop/opencl": {
    "category": "Sop",
@@ -7682,6 +7977,96 @@
    ],
    "type_name": "primitive"
   },
+  "Sop/pyrobakevolume": {
+   "category": "Sop",
+   "input_labels": [
+    "Volume to Apply Look"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Volumes to Render"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrobakevolume"
+  },
+  "Sop/pyroburstsource": {
+   "category": "Sop",
+   "input_labels": [
+    "Points for Pyro Bursts"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Pyro Burst Points for Source Volume Generation"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyroburstsource"
+  },
+  "Sop/pyropostprocess": {
+   "category": "Sop",
+   "input_labels": [
+    "Pyro Volumes to Post-Process"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyropostprocess"
+  },
+  "Sop/pyropostprocess::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Pyro Volumes to Post-Process"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Processed Pyro Volumes"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyropostprocess::2.0"
+  },
+  "Sop/pyroscatterfromburst": {
+   "category": "Sop",
+   "input_labels": [
+    "Points to Replicate"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Replicated Points for Trail Generation / Simulation"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyroscatterfromburst"
+  },
   "Sop/pyrosolver": {
    "category": "Sop",
    "input_labels": [
@@ -7701,6 +8086,153 @@
     "sop_pattern"
    ],
    "type_name": "pyrosolver"
+  },
+  "Sop/pyrosource": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry to Source From",
+    "Rest Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Particles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrosource"
+  },
+  "Sop/pyrosourceinstance": {
+   "category": "Sop",
+   "input_labels": [
+    "Spawn Points",
+    "Packed Source Sets"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Instance Points"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrosourceinstance"
+  },
+  "Sop/pyrosourcepack": {
+   "category": "Sop",
+   "input_labels": [
+    "Sources"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Packed Source Set"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrosourcepack"
+  },
+  "Sop/pyrosourcespread": {
+   "category": "Sop",
+   "input_labels": [
+    "Sub-Network Input #1"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrosourcespread"
+  },
+  "Sop/pyrospawnsources": {
+   "category": "Sop",
+   "input_labels": [
+    "Input Points"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Spawn Points"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrospawnsources"
+  },
+  "Sop/pyrothrusterexhaust": {
+   "category": "Sop",
+   "input_labels": [
+    "Single Polygon with Normal"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Volumes",
+    "Particles"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrothrusterexhaust"
+  },
+  "Sop/pyrotrailpath": {
+   "category": "Sop",
+   "input_labels": [
+    "Points to Replicate for Trail Generation"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Pyro Trail Paths"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrotrailpath"
+  },
+  "Sop/pyrotrailsource": {
+   "category": "Sop",
+   "input_labels": [
+    "Ballistic Paths"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Pyro Trail Points for Source Volume Generation"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "pyrotrailsource"
   },
   "Sop/python": {
    "category": "Sop",
@@ -7749,6 +8281,271 @@
    ],
    "type_name": "rbdbulletsolver"
   },
+  "Sop/rbdcardeform": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Reference",
+    "Heightfield Collisions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Geometry",
+    "Output Rig Attributes"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcardeform"
+  },
+  "Sop/rbdcarfollowpath": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Input Curve"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcarfollowpath"
+  },
+  "Sop/rbdcarfracture": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Simulation Points"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcarfracture"
+  },
+  "Sop/rbdcarrig": {
+   "category": "Sop",
+   "input_labels": [
+    "Input Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcarrig"
+  },
+  "Sop/rbdcartransform": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Simulation Points or Animated RBD Car"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 4,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcartransform"
+  },
+  "Sop/rbdcluster": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry ",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcluster"
+  },
+  "Sop/rbdcluster::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry ",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcluster::2.0"
+  },
+  "Sop/rbdconcretefracture::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Proxy Geometry",
+    "Impact Regions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconcretefracture::3.0"
+  },
+  "Sop/rbdconcretefracture::4.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Proxy Geometry",
+    "Impact Regions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconcretefracture::4.0"
+  },
+  "Sop/rbdconetwistconstraintproperties": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconetwistconstraintproperties"
+  },
+  "Sop/rbdconfigure": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Static Bounds Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconfigure"
+  },
+  "Sop/rbdconnectedfaces": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconnectedfaces"
+  },
   "Sop/rbdconstraintproperties": {
    "category": "Sop",
    "input_labels": [
@@ -7791,6 +8588,51 @@
    ],
    "type_name": "rbdconstraintproperties::2.0"
   },
+  "Sop/rbdconstraintsfromcurves": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Curves"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconstraintsfromcurves"
+  },
+  "Sop/rbdconstraintsfromlines": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconstraintsfromlines"
+  },
   "Sop/rbdconstraintsfromrules": {
    "category": "Sop",
    "input_labels": [
@@ -7813,6 +8655,357 @@
     "emitted:rbdconstraintsfromrules"
    ],
    "type_name": "rbdconstraintsfromrules"
+  },
+  "Sop/rbdconvertconstraints": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdconvertconstraints"
+  },
+  "Sop/rbdcustomfracture::1.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Proxy Geometry",
+    "Cutting Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcustomfracture::1.0"
+  },
+  "Sop/rbdcustomfracture::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Proxy Geometry",
+    "Cutting Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdcustomfracture::2.0"
+  },
+  "Sop/rbddeformingtoanimated": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbddeformingtoanimated"
+  },
+  "Sop/rbddeformpieces": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbddeformpieces"
+  },
+  "Sop/rbddisconnectedfaces": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbddisconnectedfaces"
+  },
+  "Sop/rbdexplodedview": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdexplodedview"
+  },
+  "Sop/rbdfindinstances": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdfindinstances"
+  },
+  "Sop/rbdglassfracture::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Glass Panel",
+    "Impact Points"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdglassfracture::3.0"
+  },
+  "Sop/rbdglassfracture::4.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Glass Panel",
+    "Impact Points"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdglassfracture::4.0"
+  },
+  "Sop/rbdgroupconstraints": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdgroupconstraints"
+  },
+  "Sop/rbdguidesetup": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Guide Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Guide Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdguidesetup"
+  },
+  "Sop/rbdinteriordetail": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Optional SDF for Depth Sampling"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdinteriordetail"
+  },
+  "Sop/rbdio": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraints",
+    "Proxy Geometry",
+    "Simulation Points"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdio"
+  },
+  "Sop/rbdio::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraints",
+    "Proxy Geometry",
+    "Simulation Points"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 4,
+   "output_labels": [
+    "Geometry",
+    "Constraints",
+    "Proxy Geometry",
+    "Simulation Points"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdio::2.0"
+  },
+  "Sop/rbdmatchtransforms": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Reference Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 4,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdmatchtransforms"
   },
   "Sop/rbdmaterialfracture": {
    "category": "Sop",
@@ -7901,6 +9094,219 @@
     "emitted:rbdmaterialfracture"
    ],
    "type_name": "rbdmaterialfracture::4.0"
+  },
+  "Sop/rbdmetalfracture": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Proxy Geometry",
+    "Impact Regions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdmetalfracture"
+  },
+  "Sop/rbdpack": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Packed Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdpack"
+  },
+  "Sop/rbdpaint": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdpaint"
+  },
+  "Sop/rbdrecursivefracture": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdrecursivefracture"
+  },
+  "Sop/rbdrecursivefracture::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdrecursivefracture::2.0"
+  },
+  "Sop/rbdrecursivefracture::3.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry",
+    "Extra Input"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdrecursivefracture::3.0"
+  },
+  "Sop/rbdrewireconstraints": {
+   "category": "Sop",
+   "input_labels": [
+    "Fractured Constraint",
+    "Original Constraint",
+    "Fractured Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Rewired Constraint"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdrewireconstraints"
+  },
+  "Sop/rbdunpack": {
+   "category": "Sop",
+   "input_labels": [
+    "Packed Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdunpack"
+  },
+  "Sop/rbdwoodfracture::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdwoodfracture::2.0"
+  },
+  "Sop/rbdxform": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraint Geometry",
+    "Proxy Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "rbdxform"
   },
   "Sop/ripplesolver": {
    "category": "Sop",
@@ -8293,6 +9699,97 @@
    ],
    "type_name": "vdbvectormerge"
   },
+  "Sop/vellumattachconstraints": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumattachconstraints"
+  },
+  "Sop/vellumbrush": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumbrush"
+  },
+  "Sop/vellumconfiguremuscles": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry",
+    "Bones",
+    "Activation Attribute Reference"
+   ],
+   "instantiated": true,
+   "max_inputs": 5,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumconfiguremuscles"
+  },
+  "Sop/vellumconfiguretissue": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry",
+    "Internal Attach Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 4,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumconfiguretissue"
+  },
   "Sop/vellumconstraintproperty": {
    "category": "Sop",
    "input_labels": [
@@ -8337,6 +9834,28 @@
    ],
    "type_name": "vellumconstraints"
   },
+  "Sop/vellumconstraints_grain": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumconstraints_grain"
+  },
   "Sop/vellumdrape": {
    "category": "Sop",
    "input_labels": [
@@ -8358,6 +9877,111 @@
     "emitted:vellumdrape"
    ],
    "type_name": "vellumdrape"
+  },
+  "Sop/vellumio": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumio"
+  },
+  "Sop/vellumio::2.0": {
+   "category": "Sop",
+   "input_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 0,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Geometry",
+    "Constraints",
+    "Collisions"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumio::2.0"
+  },
+  "Sop/vellumpack": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 2,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Packed Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumpack"
+  },
+  "Sop/vellumpostprocess": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Collision Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumpostprocess"
+  },
+  "Sop/vellumrefframe": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Reference Frame Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 3,
+   "num_ordered_inputs": 0,
+   "output_count": 3,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Reference Frame Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumrefframe"
   },
   "Sop/vellumrestblend": {
    "category": "Sop",
@@ -8405,6 +10029,45 @@
    ],
    "type_name": "vellumsolver"
   },
+  "Sop/vellumunpack": {
+   "category": "Sop",
+   "input_labels": [
+    "Packed Geometry"
+   ],
+   "instantiated": true,
+   "max_inputs": 1,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 2,
+   "output_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumunpack"
+  },
+  "Sop/vellumxformpieces": {
+   "category": "Sop",
+   "input_labels": [
+    "Vellum Geometry",
+    "Constraint Geometry",
+    "Geometry to Transform"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 2,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Output 1"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "vellumxformpieces"
+  },
   "Sop/volumemerge": {
    "category": "Sop",
    "input_labels": [
@@ -8441,6 +10104,26 @@
     "emitted:volumerasterizeattributes"
    ],
    "type_name": "volumerasterizeattributes"
+  },
+  "Sop/whitewaterpostprocess": {
+   "category": "Sop",
+   "input_labels": [
+    "Whitewater Simulation",
+    "Container",
+    "Collisions"
+   ],
+   "instantiated": true,
+   "max_inputs": 3,
+   "min_inputs": 1,
+   "num_ordered_inputs": 0,
+   "output_count": 1,
+   "output_labels": [
+    "Whitewater"
+   ],
+   "sources": [
+    "sop_pattern"
+   ],
+   "type_name": "whitewaterpostprocess"
   },
   "Sop/whitewatersolver": {
    "category": "Sop",
