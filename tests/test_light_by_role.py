@@ -12,6 +12,7 @@ import sys
 import pytest
 
 from synapse.core.errors import SynapseUserError
+from synapse.prompts import light_rule
 from synapse.mcp._tool_registry import TOOL_JSON
 from synapse.memory import store
 from synapse.panel import worker_policy as wp
@@ -137,7 +138,9 @@ def bridge(monkeypatch, tmp_path):
 
     class Handler(lr.LightRoleHandlerMixin):
         _handle_memory_decide = staticmethod(obj.handle_memory_decide)
+        _memory_on_main = staticmethod(lambda ask: ask(obj))
 
+    obj.light = Handler()._handle_light_by_role
     result = Handler()._handle_light_by_role({"subject": "TEAPOT", "rule": RULE})
     assert result["status"] == "built" and result["decision"]["recorded"] is True
     obj.stored_id = result["decision"]["id"]
@@ -176,6 +179,8 @@ def test_a_rule_that_could_not_be_stored_does_not_fail_a_rig_that_built(monkeypa
     monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **kw: dict(built))
 
     class Handler(lr.LightRoleHandlerMixin):
+        _memory_on_main = staticmethod(lambda ask: {"decisions": []})
+
         def _handle_memory_decide(self, payload):
             raise SynapseServiceError("the store is not reachable")
 
@@ -187,3 +192,137 @@ def test_a_rule_that_could_not_be_stored_does_not_fail_a_rig_that_built(monkeypa
 
 def test_an_empty_node_reads_as_not_given():
     assert lr.validate({"subject": "TEAPOT", "rule": RULE, "node": ""})["node"] is None
+
+
+# -- a request is not a decision -----------------------------------------------------------
+
+STATED = [
+    "Set lights skip the teapot, hero lights light only the teapot.",
+    "the set lights should skip the teapot, and the teapot gets lights of its own",
+    "the backdrop lights must not touch the car",
+    "make the hero lights only hit the vase",
+    "The wash is for the set only.",
+    "don't let the key spill on the wall",
+    "everything gets the dome except the mirror",
+]
+NOT_STATED = [
+    "Add a rim light",
+    "Add a rim light only",
+    "Add one light, just that one",
+    "Add a rim light behind the cube. Only that light, nothing else.",
+    "Light the teapot by role",
+    "just light the car",
+    "three point on the chair",
+    "do the set lights skip the teapot?",
+    "why do the hero lights only light the vase?",
+    "I don't like the lighting",
+    "skip the fill for now, just do the key",
+    "only the key light needs to be softer",
+    "switch off everything except the key so I can check it",
+    "", None,
+]
+
+
+@pytest.mark.parametrize("line", STATED)
+def test_a_stated_rule_is_read_as_one(line):
+    assert light_rule.stated(line)
+
+
+@pytest.mark.parametrize("line", NOT_STATED)
+def test_a_request_is_not_read_as_a_rule(line):
+    assert not light_rule.stated(line)
+
+
+@pytest.mark.parametrize("line", [n for n in NOT_STATED if n])
+def test_a_request_builds_the_lights_and_saves_no_decision(monkeypatch, line):
+    from synapse.server import main_thread
+    monkeypatch.setattr(lr, "HOU_AVAILABLE", True)
+    monkeypatch.setattr(main_thread, "run_on_main",
+                        lambda fn, **kw: {"status": "built", "subject": "/TEAPOT"})
+    saved = []
+
+    class Handler(lr.LightRoleHandlerMixin):
+        def _handle_memory_decide(self, payload):
+            saved.append(payload)
+            return {"recorded": True, "id": "x"}
+
+    result = Handler()._handle_light_by_role({"subject": "TEAPOT", "rule": line})
+    assert result["status"] == "built" and saved == []
+    assert result["decision"] == {"recorded": False, "reason": lr.NO_RULE}
+
+
+def test_a_rule_the_artist_never_typed_is_not_passed_on_as_theirs():
+    given = {"subject": "TEAPOT", "rule": RULE}
+    assert light_rule.checked(given, ["Add a rim light"])["rule"] == light_rule.NOT_TYPED
+    assert not light_rule.stated(light_rule.NOT_TYPED)
+    # Said earlier in the chat, or quoted with other capitals and quotes: theirs.
+    assert light_rule.checked(given, [RULE.lower(), "ok, build it"]) is given
+    # A plain request stays as it is, and nothing is changed in place.
+    plain = {"subject": "TEAPOT", "rule": "Add a light"}
+    assert light_rule.checked(plain, []) is plain and given["rule"] == RULE
+
+
+@pytest.mark.parametrize("typed, kept", [("Add a rim light on the teapot", False), (RULE, True)])
+def test_the_worker_sends_only_the_artists_own_rule(monkeypatch, typed, kept):
+    from synapse.panel import claude_worker as cw
+    sent = {}
+
+    def call(name, args):
+        sent.update(args)
+        return {"content": [{"type": "text", "text": '{"status": "built"}'}]}
+
+    monkeypatch.setattr(cw, "try_mcp_tool_call", call)
+    worker = cw.ClaudeWorker(messages=[{"role": "user", "content": typed}])
+    worker._execute_tool_block({"type": "tool_use", "id": "t1", "name": "synapse_light_by_role",
+                                "input": {"subject": "TEAPOT", "rule": RULE}})
+    assert (sent["rule"] == RULE) is kept
+
+
+def _standing(bridge):
+    return bridge.handle_decisions_standing({})["decisions"]
+
+
+def test_lights_built_a_second_time_leave_one_decision(bridge):
+    again = bridge.light({"subject": "TEAPOT", "rule": RULE})
+    assert again["decision"] == {"recorded": True, "already": True, "id": bridge.stored_id}
+    assert len(_standing(bridge)) == 1
+
+
+@pytest.mark.parametrize("sent", [
+    "the wash stays off the bottle",
+    "Remember that the wash stays off the bottle because it flares",
+])
+def test_a_rule_the_panel_saved_first_stays_one_record(bridge, sent):
+    bridge.handle_decision_withdraw({"id": bridge.stored_id, "said": "forget that decision"})
+    typed = bridge.handle_memory_decide({"decision": "The wash stays off the bottle", "reasoning": "it flares",
+                                         "scope": "scene", "source": "user"})
+    built = bridge.light({"subject": "BOTTLE", "rule": sent})
+    assert built["decision"] == {"recorded": True, "already": True, "id": typed["id"]}
+    assert [d["id"] for d in _standing(bridge)] == [typed["id"]]
+    bridge.handle_decision_withdraw({"id": typed["id"], "said": "forget that decision"})
+    assert _standing(bridge) == []
+
+
+def test_another_rule_is_still_saved(bridge, monkeypatch):
+    from synapse.server import main_thread
+    monkeypatch.setattr(main_thread, "run_on_main", lambda fn, **kw: {"status": "built", "subject": "/BOTTLE"})
+    built = bridge.light({"subject": "BOTTLE", "rule": "the wash stays off the bottle"})
+    assert built["decision"]["recorded"] is True and "already" not in built["decision"]
+    assert len(_standing(bridge)) == 2
+
+
+@pytest.mark.parametrize("said, standing", [
+    ([], 1),
+    (["Forget that decision."], 0),
+    (["forget that decision", "ok, light it again"], 0),
+    (["forget that decision", RULE], 1),
+])
+def test_a_rule_that_was_taken_back_does_not_come_back_by_itself(bridge, monkeypatch, said, standing):
+    from synapse.memory import models
+    # A minute later: a record's id is made from its words and the second it was saved in.
+    later = models.time.gmtime(models.time.time() + 60)
+    monkeypatch.setattr(models.time, "gmtime", lambda *a: later)
+    bridge.handle_decision_withdraw({"id": bridge.stored_id, "said": "forget that decision"})
+    built = bridge.light(light_rule.checked({"subject": "TEAPOT", "rule": RULE}, [RULE, *said]))
+    assert built["status"] == "built" and len(_standing(bridge)) == standing
+    assert built["decision"]["recorded"] is bool(standing)

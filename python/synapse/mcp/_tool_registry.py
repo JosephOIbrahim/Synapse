@@ -1341,7 +1341,7 @@ TOOL_DEFS: list[tuple] = [
      "Light a subject by role in one step. Builds set lights that skip the subject, hero "
      "lights that light only the subject, a fill dome, the light links (checked on the "
      "cooked stage) and a Karma render tail, boxes them SCENE / SET LIGHTS / HERO LIGHTS / "
-     "FILL + LINKS / RENDER, notes on a sticky what the links do, and stores the rule as the reason "
+     "FILL + LINKS / RENDER, notes on a sticky what the links do, and stores a rule the artist stated as the reason "
      "for later recall. One undo step. Use it when the artist asks to light something by "
      "role or says which lights skip or light only a subject.",
      {"type": "object", "properties": {

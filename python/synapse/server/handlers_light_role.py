@@ -25,8 +25,9 @@ Take-back. Everything sits in one undo group. A build whose links do not read
 back as the rule says (computed membership on the cooked stage, not just the
 authored targets) is taken back out by hand before the error is raised, the
 same way handlers_apex does, and nothing is stored. Only a build that read
-back is recorded as a decision, with the rule as its reason, so a later
-"why" gets the artist's sentence back. A second call finds its own boxes and
+back, and only when the artist's sentence says which lights skip or light only
+a thing (prompts/light_rule.py), is recorded as a decision, with the rule as
+its reason, so a later "why" gets that sentence back. A second call finds its own boxes and
 changes nothing.
 
 Symbol provenance: ``createNode``/``setInput``/``setPosition``/``position``/
@@ -55,6 +56,7 @@ from ..core.errors import (HoudiniUnavailableError, NodeNotFoundError, SynapseEr
                            SynapseUserError)
 from ..core.parm_code import parm_code
 from ..core.layout_direction import current_direction
+from ..prompts.light_rule import saved_already, stated
 from .handler_helpers import undo_receipt
 
 UNDO_LABEL = "SYNAPSE: light by role"
@@ -205,6 +207,11 @@ def check_links(stage, subject_path: str, witness: Optional[str]) -> List[str]:
 def decision_text(subject_name: str) -> str:
     return (f"Light {subject_name} by role: set lights skip {subject_name}, "
             f"hero lights light only {subject_name}")
+
+
+#: Why a rig was built and no decision saved.
+NO_RULE = ("No decision was saved: the artist did not say which lights skip or light only "
+           "the subject, or took it back since. Don't say one was saved.")
 
 
 def links_text(subject_name: str) -> str:
@@ -425,11 +432,22 @@ class LightRoleHandlerMixin:
                              label="light_by_role:build")
         if result.get("status") != "built":
             return result
+        if not stated(settings["rule"]):
+            result["decision"] = {"recorded": False, "reason": NO_RULE}
+            return result
         # Store last, and only for a build that read back: Ctrl+Z does not
         # take a memory back, and a reason stored for a failed rig would let
         # recall answer for something that is not there.
         name = result["subject"].rsplit("/", 1)[-1]
         try:
+            # The panel may have saved the artist's sentence before this call. That one record stays
+            # the only one: with two, "forget that decision" would leave the other standing.
+            standing = self._memory_on_main(  # type: ignore[attr-defined]
+                lambda bridge: bridge.handle_decisions_standing({}))
+            same = saved_already(settings["rule"], standing.get("decisions"), decision_text(name))
+            if same is not None:
+                result["decision"] = {"recorded": True, "already": True, "id": same["id"]}
+                return result
             stored = self._handle_memory_decide({  # type: ignore[attr-defined]
                 "decision": decision_text(name),
                 "reasoning": settings["rule"],

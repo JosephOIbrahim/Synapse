@@ -1665,7 +1665,12 @@ class ClaudeWorker(QThread):
             dispatch_args = {k: v for k, v in dispatch_args.items() if k != "targets"}
             if named:
                 dispatch_args["targets"] = named
-        elif getattr(self, "_asks_before_undoing", False) is True and _may_mutate(tool_name):
+        elif tool_name == "synapse_light_by_role":
+            from synapse.panel.claim_check import _is_typed_message, _message_text
+            from synapse.prompts import light_rule
+            dispatch_args = light_rule.checked(
+                dispatch_args, [_message_text(m) for m in self._messages if _is_typed_message(m)])
+        if tool_name != "synapse_decide" and getattr(self, "_asks_before_undoing", False) is True and _may_mutate(tool_name):
             found = decision_hold.conflicts(tool_name, tool_input)
             if found:
                 self._held_call = {"tool": tool_name, "input": dict(tool_input), "found": found}
