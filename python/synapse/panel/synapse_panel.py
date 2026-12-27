@@ -11,7 +11,10 @@ Entry point: ``createInterface()`` (Houdini Python Panel convention). The
 """
 
 import logging
+import threading
 import time
+import traceback
+import weakref
 from functools import partial
 
 try:
@@ -98,6 +101,28 @@ def _remove_hip_callback(callback, *_):
         hou.hipFile.removeEventCallback(callback)
     except Exception as exc:  # noqa: BLE001 -- already removed, or no host
         logger.debug("hipFile callback not removed: %s", exc)
+
+
+def _box_deleted(panel_ref, *_):
+    """Qt is deleting the widget that holds the prompt box. While that happens the call stack still
+    shows who asked for it, so it is kept for the log. A panel that closes never gets the signal."""
+    panel = panel_ref()
+    if panel is None:
+        return
+    by = "thread %s\n%s" % (threading.current_thread().name, "".join(traceback.format_stack(limit=12)[:-1]))
+    try:
+        panel._box_lost.emit(by)
+    except RuntimeError:
+        pass                                    # the panel is going too
+
+
+def _still_there(widget):
+    """False for a widget that Qt deleted while Python kept its name."""
+    try:
+        widget.objectName()
+    except RuntimeError:
+        return False
+    return True
 
 
 def _release_panel_worker(worker):
@@ -450,6 +475,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
 
     def _weigh_send(self):
         """Coral marks the next step. With nothing typed Send isn't it."""
+        self.draft = self.toPlainText()     # outlives the box itself (_bring_box_back)
         send, ready = self._send_widget, not self.document().isEmpty()
         if send.property("ready") != ready:
             send.setProperty("ready", ready)
@@ -886,6 +912,7 @@ class SynapsePanel(QtWidgets.QWidget):
     _context_ready = Signal(dict)
     _offers_ready = Signal(object)      # welcome_offer.Facts, from the thread that read them
     _render_check_done = Signal(object)
+    _box_lost = Signal(str)             # who deleted the prompt box; queued, since it may come from any thread
 
     def focusNextPrevChild(self, forward):
         """Tab and Shift+Tab for everything in the panel. Qt hands them up from parent to parent, and
@@ -1057,6 +1084,7 @@ class SynapsePanel(QtWidgets.QWidget):
         self._region_cache = {}
         self._recompose_hidden = set()
         self.setAcceptDrops(True)
+        self._box_lost.connect(self._bring_box_back, Qt.ConnectionType.QueuedConnection)
         self._build_ui()
         if self._boot_note:
             try:
@@ -1330,6 +1358,22 @@ class SynapsePanel(QtWidgets.QWidget):
             connect.setVisible(True)
             connect.setEnabled(not busy)
 
+    def _make_stop(self, w):
+        self._stop_btn = QtWidgets.QPushButton("Stop", w)
+        # The composer reparents this manifest-owned control below Send.
+        # The persistent mark continues to invoke the same cancellation handler.
+        self._stop_btn.setObjectName("DsStop")
+        self._stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._stop_btn.setFont(fontload.tracked_font(
+            "BODY", t.SIZE_UI, scale=self._chrome_scale, weight=500))
+        self._stop_btn.setAccessibleName("Stop current task")
+        self._stop_btn.setToolTip(
+            "Stop this task. An operation already sent to Houdini may still be finishing.")
+        self._stop_btn.setMinimumWidth(t.SPACE_48)
+        self._stop_btn.clicked.connect(self._on_stop)
+        self._stop_btn.setEnabled(False)
+        self._stop_btn.setVisible(False)   # state-gated: shown only while working
+
     def _build_rail(self):
         """The persistent rail (bc-wave BC-2): one truth, two identities.
 
@@ -1461,20 +1505,7 @@ class SynapsePanel(QtWidgets.QWidget):
         overflow.setToolTip(
             "Tools and settings — commands, saved suggestions, engine, health and help")
         overflow.clicked.connect(self._show_overflow)
-        self._stop_btn = QtWidgets.QPushButton("Stop", w)
-        # The composer reparents this manifest-owned control below Send.
-        # The persistent mark continues to invoke the same cancellation handler.
-        self._stop_btn.setObjectName("DsStop")
-        self._stop_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._stop_btn.setFont(fontload.tracked_font(
-            "BODY", t.SIZE_UI, scale=self._chrome_scale, weight=500))
-        self._stop_btn.setAccessibleName("Stop current task")
-        self._stop_btn.setToolTip(
-            "Stop this task. An operation already sent to Houdini may still be finishing.")
-        self._stop_btn.setMinimumWidth(t.SPACE_48)
-        self._stop_btn.clicked.connect(self._on_stop)
-        self._stop_btn.setEnabled(False)
-        self._stop_btn.setVisible(False)   # state-gated: shown only while working
+        self._make_stop(w)
         # Force-connect the bridge server (the hwebserver serving /synapse for
         # external MCP clients + the /mcp endpoint the tool executor uses). The
         # panel's chat runs in-process, but tools + external tools need this up,
@@ -1966,7 +1997,9 @@ class SynapsePanel(QtWidgets.QWidget):
         self._lookdev_suggestion = LookdevSuggestionCard()
         self._lookdev_suggestion.draft_ready.connect(self._prepare_lookdev_prompt)
         col.addWidget(self._lookdev_suggestion)
-        col.addWidget(self._build_input())
+        self._composer = self._build_input()
+        self._composer.destroyed.connect(partial(_box_deleted, weakref.ref(self)))
+        col.addWidget(self._composer)
         return page
 
     def _build_turn_receipt(self):
@@ -3711,6 +3744,42 @@ class SynapsePanel(QtWidgets.QWidget):
         QTimer.singleShot(0, self._refresh_engine_selector)
         return w
 
+    def _bring_box_back(self, by):
+        """A guard, not a repair. Once, in a real Houdini window, the prompt box was deleted with Send, Stop
+        and the footer, and what deleted it isn't known. The panel makes it again, with the draft."""
+        old = self._input
+        if _still_there(old):
+            return
+        logger.warning("The prompt box was deleted, so the panel makes it again with its text. "
+                       "This was running when it went: %s", by)
+        self._location_timer.stop()             # _build_input starts its own
+        self._location_timer.deleteLater()
+        self._no_room_for = [part for part in getattr(self, "_no_room_for", ()) if _still_there(part)]
+        page = self._consent_slot.parentWidget()
+        self._make_stop(page)
+        self._composer = self._build_input()
+        self._composer.destroyed.connect(partial(_box_deleted, weakref.ref(self)))
+        page.layout().addWidget(self._composer)
+        self._recompose(self._layout_profile)   # the spacing of the other parts, and Stop's own rule
+        inp = self._input
+        if old._height_settled:
+            inp.settle_height(old._user_h)
+        inp.offers.set_offers(old.offers._offers, old.offers._scene)
+        inp.order_tabs()
+        inp.setPlainText(old.draft)
+        inp.moveCursor(QtGui.QTextCursor.MoveOperation.End)
+        busy = bool(self._was_busy)
+        self._send_btn.setEnabled(not busy)
+        self._stop_btn.setEnabled(busy and not getattr(self, "_stopping", False))
+        self._composer.setVisible(self._recipe_picker is None
+                                  or self._converse_stack.currentWidget() is not self._recipe_picker)
+        self._sync_offers()
+        self._refresh_engine_selector()         # what the empty box says, and the header
+        self._render_state()                    # the header's ring presses the new Stop
+        self._fit_composer_to_pane()
+        if self.isActiveWindow() and QtWidgets.QApplication.focusWidget() is None:
+            inp.setFocus()
+
     def _sync_offers(self):
         """The box offers its first steps while the conversation is empty."""
         offers = getattr(getattr(self, "_input", None), "offers", None)
@@ -4726,7 +4795,7 @@ class SynapsePanel(QtWidgets.QWidget):
         from .selection_inspector import SelectionInspectorDialog
         dialog = getattr(self, "_selection_inspector", None)
         if dialog is None:
-            dialog = SelectionInspectorDialog(self, draft_reader=self._input.toPlainText)
+            dialog = SelectionInspectorDialog(self, draft_reader=lambda: self._input.toPlainText())
             dialog.draft_ready.connect(self._prepare_selection_prompt)
             self._selection_inspector = dialog
         dialog.open_inspection()
