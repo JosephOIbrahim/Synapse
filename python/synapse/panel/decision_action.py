@@ -26,6 +26,8 @@ GO_ON = "go on"                 # the decision is dealt with; the rest of the li
 TOLD = "SYNAPSE already saved the decision in this line, so don't save it again and only do the work it asks for"
 HINT = ("saved decisions that this line may be about: %s. They say what was decided, not what the scene holds now. "
         "If the line asks what was decided, answer from them; otherwise leave them out")
+OWN_EDIT = ("if this asks why you made your last change%s, answer from the request before it and what you did, not from saved "
+            "decisions, and if there was no special reason, say so")
 TAKEN = "SYNAPSE already took back the saved decision that this line ends, so only do the work it asks for"
 QUESTION = ("\u201c%s\u201d\n\nThis could be a decision to keep, or something to do now. "
             "Yes saves it. No sends it to the model as a request.")
@@ -74,10 +76,13 @@ def take(panel, line: str):
         prompt_drive._heard(panel, line)
         return save_offered(panel, just_offered)
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
-    said = D.read(line)
+    edited = not just_saved and _just_edited(panel)
+    said = D.read(line, after_edit=edited)
     if _answers_a_question(panel, line):
         return None
-    panel._decision_hint = None
+    panel._decision_hint, panel._asks_own_edit = None, Q.own_edit(line) if edited else ""
+    if panel._asks_own_edit == Q.SURE:
+        return None                     # the chat has the answer, and no record does
     if just_saved:
         done = _take_back_that(panel, line, just_saved)
         if done is not None:
@@ -90,7 +95,7 @@ def take(panel, line: str):
         done = take_back(panel, line)
         if done is not None:
             return done
-        said = D.read(line, taken_back=False)
+        said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
             return None
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
@@ -102,6 +107,15 @@ def take(panel, line: str):
     goes_on = said.kind == D.BOTH or asked
     done = save(panel, line, heard=False, work=goes_on)
     return GO_ON if goes_on else done
+
+
+def _just_edited(panel) -> bool:
+    """The line before this one changed the scene."""
+    if getattr(panel, "_last_edits", None):
+        return True
+    from synapse.panel import undo_request
+    known = undo_record.requests(getattr(undo_request._hou(), "undos", None))
+    return bool(known) and undo_record.just_now(known[-1])
 
 
 def _a_request(panel, line: str) -> bool:
@@ -322,6 +336,8 @@ def unsaved_line(worker, findings: dict, saved: bool) -> str:
         return ""
     if any(_kept(c) for c in request_calls(messages)) or findings.get("unsaved") == ["unconfirmed"]:
         return ""
+    if D.corrects(line, bool(getattr(worker, "_earlier_edits", None))) and D.read(line, after_edit=True).kind != D.BOTH:
+        return ""                                   # it put the last edit right
     if promised:
         return line if D.might_settle(line) or not D.orders(line) or _ASKS_TO_KEEP.search(line) else ""
     if D.read(line).kind in (D.SAVE, D.BOTH):
@@ -367,13 +383,19 @@ def context(panel) -> list:
         return [TAKEN]
     if getattr(panel, "_decision_told", False) is True:
         return [TOLD]
+    own = []
+    if getattr(panel, "_asks_own_edit", "") in (Q.SURE, Q.MAYBE):
+        did = ["%s %s to %s" % (e["node"], e["parm"], e["value"]) for e in getattr(panel, "_last_edits", None) or ()
+               if e.get("node") and e.get("parm") and "value" in e][:4]
+        own = [OWN_EDIT % (" (%s)" % "; ".join(did) if did else "")]
     hint, panel._decision_hint = getattr(panel, "_decision_hint", None), None
-    return [HINT % "; ".join("\u201c%s\u201d" % h for h in hint)] if isinstance(hint, list) and hint else []
+    return own + ([HINT % "; ".join("\u201c%s\u201d" % h for h in hint)] if isinstance(hint, list) and hint else [])
 
 
 def bind(panel, worker) -> None:
     """This turn's "that's saved" is true: the panel did it."""
     worker._saved_by_panel = getattr(panel, "_decision_told", False) is True
+    worker._asks_own_edit = getattr(panel, "_asks_own_edit", "")
     worker._not_to_save = getattr(panel, "_not_to_save", None)      # no was the answer: not asked again
 
 
@@ -469,6 +491,24 @@ def denied(reply: str) -> str:
     more = "\n- and %d more" % (len(rows) - 5) if len(rows) > 5 else ""
     return "\n\nNot right: SYNAPSE looked in the saved decisions, and these stand:\n%s%s" % (
         "\n".join("- \u201c%s\u201d" % spoken(d["decision"]) for d in rows[:5]), more)
+
+
+def told(reply: str):
+    """``(the decision, why)`` for a standing one that this reply gives, else None. A look for the
+    question's words can miss it while the reply has it right."""
+    said, numbers = _content(reply), set(_NUMBER.findall(reply or ""))
+    best = None
+    for d in _asked(lambda bridge: bridge.handle_decisions_standing({})).get("decisions") or ():
+        words = {w for w in _content(d["decision"]) if not w[:1].isdigit()}
+        if not words or not set(_NUMBER.findall(d["decision"])) <= numbers:
+            continue
+        share = len(words & said) / len(words)
+        if share >= 0.6 and (best is None or share > best[0]):
+            best = share, d
+    return (best[1]["decision"], best[1]["reasoning"]) if best else None
+
+
+_NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
 
 
 def about(panel, line: str):

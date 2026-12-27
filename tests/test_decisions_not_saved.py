@@ -59,7 +59,7 @@ def test_an_order_that_can_be_a_rule_is_offered_when_nothing_ran():
 
 
 def test_a_line_too_weak_to_stop_the_work_is_offered_when_nothing_was_changed():
-    line = "up axis is y. layout already converted the set"
+    line = "Key light from camera left on the whole diner sequence"
     assert not D.read(line).kind
     assert after(worker(line), "Good to know.")[1] == line
     assert after(worker(line, edits=[{"node": "/obj/geo1"}]), "Good to know.")[1] == ""

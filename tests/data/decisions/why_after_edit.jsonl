@@ -1,0 +1,140 @@
+{"set": "N", "line": "that light is so far round the back, why?", "about": "own"}
+{"set": "N", "line": "4300 seems a very specific pick, whats the reasoning", "about": "own"}
+{"set": "N", "line": "scatter instead of a pop net — what decided it", "about": "own"}
+{"set": "N", "line": "you touched the shader instead of the sim, why is that", "about": "own"}
+{"set": "N", "line": "what made you choose 0.08?", "about": "own"}
+{"set": "N", "line": "Why you put the cahce there, after solver?", "about": "own"}
+{"set": "N", "line": "why is it sitting at minus one", "about": "own"}
+{"set": "N", "line": "curious how you landed on point six", "about": "own"}
+{"set": "N", "line": "why two brnaches and not one rop with a switch?", "about": "own"}
+{"set": "N", "line": "only 2 samples, is there a reson for that", "about": "own"}
+{"set": "N", "line": "tenfold is a big jump. why not go gentler first", "about": "own"}
+{"set": "N", "line": "why mtlx here when the rest of my scene is using principled", "about": "own"}
+{"set": "N", "line": "35mm? i would have expect longer, explain me please", "about": "own"}
+{"set": "N", "line": "sixty peices, why that number", "about": "own"}
+{"set": "N", "line": "you added a whole new light for that?? why", "about": "own"}
+{"set": "N", "line": "whats with the rename at the end", "about": "own"}
+{"set": "N", "line": "you made it a box, why not a full atmosphere", "about": "own"}
+{"set": "N", "line": "why go after particle sep first, meshing is what looked blobby to me", "about": "own"}
+{"set": "N", "line": "VEX for this? wondering why you didnt just use color sop", "about": "own"}
+{"set": "N", "line": "object name rather then material for the crypto — on purpose?? why", "about": "own"}
+{"set": "N", "line": "Why clamping? I afraid it kill my highlights.", "about": "own"}
+{"set": "N", "line": "couldnt you just merge it under the car, why a constraint", "about": "own"}
+{"set": "N", "line": "handling it at the source and not with a time shift downstream, why", "about": "own"}
+{"set": "N", "line": "faking it with a light seems wierd when GI should do that. explain why", "about": "own"}
+{"set": "N", "line": "how come you edited guides and left hair gen alone", "about": "own"}
+{"set": "N", "line": "you moved my camera up there why", "about": "own"}
+{"set": "N", "line": "oidn over optix, what's the thinking ther", "about": "own"}
+{"set": "N", "line": "4 to 1, what made you setle on it", "about": "own"}
+{"set": "N", "line": "the 1.2 multipler, where that comes from and why", "about": "own"}
+{"set": "N", "line": "samples was your first move, why", "about": "own"}
+{"set": "N", "line": "roughness to raw, how come?", "about": "own"}
+{"set": "N", "line": "Hmm, why turbulance that low?", "about": "own"}
+{"set": "N", "line": "why frame 75 of all of them", "about": "own"}
+{"set": "N", "line": "selecting by normals seems odd, what was behind it", "about": "own"}
+{"set": "N", "line": "you spin the model and not the camera. why tho", "about": "own"}
+{"set": "N", "line": "both emission and a light, is that on purpose and why", "about": "own"}
+{"set": "N", "line": "a new file when i only asked for light changes, why a sublayer", "about": "own"}
+{"set": "N", "line": "peaking the colider feels hacky, why that way", "about": "own"}
+{"set": "N", "line": "For what reason is angle and not intensity changed?", "about": "own"}
+{"set": "N", "line": "whys the projection comming before the assign", "about": "own"}
+{"set": "N", "line": "the supe wanted the robot backlit in the first place, what was that about?", "about": "other"}
+{"set": "N", "line": "remind me why the client went off the blue look", "about": "other"}
+{"set": "N", "line": "different points every time I change the grid res. how come scatter do that", "about": "other"}
+{"set": "N", "line": "pyro caches get so huge on disk, whats causing it", "about": "other"}
+{"set": "N", "line": "Why my render is pink on the left side?", "about": "other"}
+{"set": "N", "line": "the team versions every cache by hand again, why", "about": "other"}
+{"set": "N", "line": "there is a node called stage manager in this file, what is it there for and why", "about": "other"}
+{"set": "N", "line": "we agreed to drop sparks from the second shot bc of what?", "about": "other"}
+{"set": "N", "line": "what's the reason comp asks for deep on this sequence", "about": "other"}
+{"set": "N", "line": "the viewport is crawling since this morning, any idea why", "about": "other"}
+{"set": "N", "line": "vellum has substeps and also constraint iterations, whats the diffrence and why both", "about": "other"}
+{"set": "N", "line": "metals look black when theres nothing around them, why is that", "about": "other"}
+{"set": "N", "line": "do you know why the lens package got locked to anamorphic", "about": "other"}
+{"set": "N", "line": "RBD stuff keeps jittering when its resting and I dont get why", "about": "other"}
+{"set": "N", "line": "the background is way brigther than the plate, wy", "about": "other"}
+{"set": "N", "line": "what is the unpack SOP even for", "about": "other"}
+{"set": "N", "line": "I not understand: god rays show only when the light is behind. can you teach me why", "about": "other"}
+{"set": "N", "line": "Why in Houdini the FLIP loses volume over time?", "about": "other"}
+{"set": "N", "line": "@ptnum starts from zero, any reason?", "about": "other"}
+{"set": "N", "line": "production cut the hero's cape, anyone tell you why?", "about": "other"}
+{"set": "N", "line": "we're still rendering this show in 24 and not 25 becuase why", "about": "other"}
+{"set": "N", "line": "my alembic comes in a hundred times too big, what gives", "about": "other"}
+{"set": "N", "line": "the director moved the blast later, do you know why?", "about": "other"}
+{"set": "N", "line": "ACEScg for color managment in this project, who decided and why", "about": "other"}
+{"set": "N", "line": "why fur renders are alwyas so slow", "about": "other"}
+{"set": "N", "line": "what are the purple nodes about, why is they purple", "about": "other"}
+{"set": "N", "line": "whats causing denoised footage to flicker between frames", "about": "other"}
+{"set": "N", "line": "can you tell me how inverse square falloff works and why it is like that", "about": "other"}
+{"set": "N", "line": "there is a thing named null_DO_NOT_TOUCH, why it is called so", "about": "other"}
+{"set": "N", "line": "why is the farm rejecting my jobs since yesterday", "about": "other"}
+{"set": "N", "line": "Why we decide UDIM for this asset and not single tile?", "about": "other"}
+{"set": "N", "line": "dunno why my flag sim explodes at frame 1 but only on the farm", "about": "other"}
+{"set": "N", "line": "ocean tile repeats so obviosly from high up, why", "about": "other"}
+{"set": "N", "line": "lookdev signed off before modelling is even done?? whats the logic", "about": "other"}
+{"set": "N", "line": "what was the point of the grey and chrome balls, never understood why", "about": "other"}
+{"set": "N", "line": "thats why I love this job lol. ok now make it flicker", "about": "other"}
+{"set": "N", "line": "a stronger layer wins over a reference, can you explain the why of it", "about": "other"}
+{"set": "N", "line": "rigging was told to leave the collar as is last week, how come", "about": "other"}
+{"set": "N", "line": "no idea why but my outliner shows the same prim twice", "about": "other"}
+{"set": "N", "line": "so thats why it was stretching, cool. now do the other side", "about": "other"}
+{"set": "P", "line": "why the fill and not the key?", "about": "own"}
+{"set": "P", "line": "whats the reason for 5", "about": "own"}
+{"set": "P", "line": "What made you put the merge there?", "about": "own"}
+{"set": "P", "line": "How come it ended up so high?", "about": "own"}
+{"set": "P", "line": "Was there a reason you touched voxels instead of substeps?", "about": "own"}
+{"set": "P", "line": "3? explain", "about": "own"}
+{"set": "P", "line": "i dont get the relax thing, what were you going for", "about": "own"}
+{"set": "P", "line": "Curious what pushed you to 50.", "about": "own"}
+{"set": "P", "line": "You stacked fx on top. walk me through your thinking.", "about": "own"}
+{"set": "P", "line": "Why there?", "about": "own"}
+{"set": "P", "line": "I expected zero honestly, why did you stop at .15", "about": "own"}
+{"set": "P", "line": "Couldnt a color node do that? why vex?", "about": "own"}
+{"set": "P", "line": "Only one level, how you decided this.", "about": "own"}
+{"set": "P", "line": "Why is it outside rather than in the frame itself?", "about": "own"}
+{"set": "P", "line": "Where did 60 come from?", "about": "own"}
+{"set": "P", "line": "And the pixel samples you left alone because?", "about": "own"}
+{"set": "P", "line": "whyd you choose 1052", "about": "own"}
+{"set": "P", "line": "the suffix, what is it for in your head", "about": "own"}
+{"set": "P", "line": "Help me understand the sublayer choice.", "about": "own"}
+{"set": "P", "line": "I asked for warmth and you went to the dome. Why that route", "about": "own"}
+{"set": "P", "line": "Is there a logic to using drag here, not scaling velocity?", "about": "own"}
+{"set": "P", "line": "Why 2.1 exactly?", "about": "own"}
+{"set": "P", "line": "you went small. any particular reason", "about": "own"}
+{"set": "P", "line": "Why closest filter please, i want to learn what you thought", "about": "own"}
+{"set": "P", "line": "That one null survived, on purpose?", "about": "own"}
+{"set": "P", "line": "What was the idea behind doing it on normals?", "about": "own"}
+{"set": "P", "line": "Why did you not just use the mesh?", "about": "own"}
+{"set": "P", "line": "Reason for doing it at the camera and not on each lamp?", "about": "own"}
+{"set": "P", "line": "Can you justify the instancer over packed copies you did there", "about": "own"}
+{"set": "P", "line": "wai did u put it at the end", "about": "own"}
+{"set": "P", "line": "why does the client want scope anyway", "about": "other"}
+{"set": "P", "line": "How come the team settled on 24 when the plates were shot at 30?", "about": "other"}
+{"set": "P", "line": "Do you know why the sup banned the sunny one?", "about": "other"}
+{"set": "P", "line": "What was the directors reason for going that wide on this scene?", "about": "other"}
+{"set": "P", "line": "Why did our pipeline people decide sequence goes last in layer names?", "about": "other"}
+{"set": "P", "line": "Why are we capped at 2k in the first place, who wanted that?", "about": "other"}
+{"set": "P", "line": "the lead picked 48 for dailies, whats behind that", "about": "other"}
+{"set": "P", "line": "Modelling sends us centimeters for what reason?", "about": "other"}
+{"set": "P", "line": "Editorial trimmed this shot down, any idea on their reason.", "about": "other"}
+{"set": "P", "line": "Team went cpu for the volume shots because of memory or something else?", "about": "other"}
+{"set": "P", "line": "v4... why did lookdev drop v3", "about": "other"}
+{"set": "P", "line": "Why client is asking the afternoon light and not evening, you know?", "about": "other"}
+{"set": "P", "line": "Comp would rather add the blur themselves. What's behind that preference?", "about": "other"}
+{"set": "P", "line": "whats the point of handles, why did production ask for ten", "about": "other"}
+{"set": "P", "line": "The sup insists on png for reviews, why.", "about": "other"}
+{"set": "P", "line": "Fast objects tunnel through colliders in vellum, what causes that?", "about": "other"}
+{"set": "P", "line": "flip loses volume over time, i never understood that. whats going on there", "about": "other"}
+{"set": "P", "line": "Why is the dome always the noisiest light with a small bright sun in it?", "about": "other"}
+{"set": "P", "line": "Packed prims ignoring my point colour in the viewport, is that expected and why?", "about": "other"}
+{"set": "P", "line": "why are vdbs so much smaller than bgeo for this", "about": "other"}
+{"set": "P", "line": "Why cant a reference override a sublayer opinion in usd?", "about": "other"}
+{"set": "P", "line": "What makes scattered points pop when the base mesh deforms?", "about": "other"}
+{"set": "P", "line": "viewport dof and rendered dof dont match, how is that happening in houdini", "about": "other"}
+{"set": "P", "line": "Does a solver need me to play from the first frame? if so why", "about": "other"}
+{"set": "P", "line": "My glass still goes black inside at low bounce counts. can you explain the cause.", "about": "other"}
+{"set": "P", "line": "The rbd pieces jitter when they rest, why is that?", "about": "other"}
+{"set": "P", "line": "Why the normal map look inverted in this renderer", "about": "other"}
+{"set": "P", "line": "True displacement eats so much RAM because of what, exactly?", "about": "other"}
+{"set": "P", "line": "is ending chains with a null a houdini thing? whats everyone get from it", "about": "other"}
+{"set": "P", "line": "Why must roughness maps be raw?", "about": "other"}

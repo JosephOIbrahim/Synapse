@@ -113,7 +113,7 @@ def _asks_for_all(low: str) -> bool:
 
 #: "A new attribute called age on each point", "what this function calls": the scene's words, and nothing decided.
 _OF_THE_SCENE = re.compile(
-    r"\b(?:an?|new|another|each|every|these|this|those|two|three)\b(?: \w+){1,3} (?:called|named) \w+|\b(?:attrib\w*|functions?|loops?|wrangles?|vex|vertices|(?:each|every|per|all) points?|points? group|point group)\b|\bcalls? (?:to|out)\b")
+    r"\b(?:an?|new|another|each|every|these|this|those|two|three)\b(?: \w+){1,3} (?:called|named) \w+|\b(?:attrib\w*|functions?|loops?|wrangles?|vex|vertices|(?:each|every|per|all) points?|points? group|point group)\b|\bcalls? (?:to|out)\b|\b(?:gets?|is|are|be) called\b")
 #: "What did i ask you to remember": the same list, by what the artist did.
 _TOLD_YOU = re.compile(
     r"^(?:(?:please|show|open|see|view|me|up|pull|bring|the|our|my|your|where|is|can|i|you) )*decisions? (?:log|list|page|history|record)(?: (?:please|pls))?\W*$|"
@@ -204,7 +204,8 @@ _OPEN = _any(
     r"\b(?:just for (?:this|now|the|a)|for now|for the (?:moment|time being|next|test)\b|temporarily|for a (?:sec|second|minute|moment|test|bit)|as a test|while (?:you|we|i)|until (?:i|we|you|then|after|tomorrow|later)|when youre done|once youre done|for this (?:test|one|render|step|change|edit|part|pass|bit|run)|for the next|this time|till (?:i|we|you)|in the meantime|right now|at the moment|currently|for today|today only|yet, just)\b",
     r"\b(?:then|and then|but then) (?:they|he|she|the client|the director) (?:changed|reversed|un)|\bchanged their minds?\b|\bagain, classic\b",
     r"\b(?:someone|somebody) (?:changed|locked|moved|deleted|set|broke|touched|at)\b|\blocked by\b|\bi (?:cant|cannot|couldnt) (?:edit|change|move|select|open|touch|unlock|find|see|get|save)\b|\b(?:wont|doesnt|didnt|isnt|arent) (?:let|work|working|update|updating|cook|cooking|load|loading|save|saving|open|respond|move|show|showing|render|rendering|connect|look)\b",
-    r"\block(?:ed|s|ing)? up\b",
+    r"\b(?:a|such a|total) mess\b|\bnever (?:correct|right|works?|settles?|match\w*|lines? up|the same|looks?)\b",
+    r"\block(?:ed|s|ing)? (?:up|off)\b|\bno matter (?:what|how\w*) (?:i|we)\b|\bback in (?:the|my|school|\d)|\bwere told\b|\bfor this (?:\w+ )?(?:render|version|take|test|preview|angle) only\b|\buntil the \w+ (?!show|end)\w+|\bso far\b(?!,)|\bonly for this (?:angle|render|test|take|preview)\b",
     r"\b(?:should be|must be|has to be|looks? like it(?:s| is)?) (?:a bug|broken|wrong|the reason|because|a mistake)\b|\bthats wrong\b|\bis that (?:why|right|intentional|normal|ok)\b",
     r"\bkeeps? \w+ing\b(?! (?:to|it) (?:at|to))|\b(?:crash|crashes|crashed|crashing|glitch\w*|flicker\w*|fail(?:s|ed|ing)?|errors?|hang(?:s|ing)?|freezes|freezing)\b(?! (?:on the|so|in|was|with|at))|\bwhen(?:ever)? i\b",
 )
@@ -255,6 +256,17 @@ _POINTS = tuple((n, _any(*parts)) for n, parts in (
         r"\b(?:signed off|signs off|sign ?off is in|signed it off|signed that off|has signed|got approved|been approved|been signed|is approved|are approved|was approved|were approved|is locked|are locked|is frozen|are frozen|approved the|approved it|approved this|approved that|gave (?:the|it|us) (?:the |a )?(?:ok|nod|green light|thumbs)|green ?lit|greenlighted|bought off|blessed)\b",
         r"\b(?:we are|were|im|i am|well be|we will be|sticking|staying)(?: \w+){0,2} (?:going with|sticking with|sticking to|staying with|staying on|staying at|committing to|locking|freezing|settling on|standardi[sz]ing on|holding (?:at|to|it)|keeping (?:it|the|all|this|that|to)|not (?:using|doing|converting|touching|changing|building|baking|going|simming|rendering|allowing|having|adding|shipping))\b",
         r"\b(?:sticking|sticks|stick) (?:with|to)\b(?! the ground)",
+        # The value or the thing first, then what it is from here: "40mm is the lens for this shot", "3 to 1 is how he is lit".
+        r"^%s-?[\d.]+(?: ?(?:to|x|by) ?[\d.]+)?(?: ?%%|[a-z]+)?(?: [a-z]+)? (?:is|are) (?:the|our|this|what|how|where|now|production)\b" % _POLITE,
+        r"^%s[\w.-]+(?: \w+){0,2} it is\b(?! (?:not|too|a|an|the)\b)" % _POLITE,
+        r"\bis what (?:we|goes|every\w*|gets|ships?|the \w+ gets)\b|\b(?:thats|that is) (?:how|where|what) (?:we|it|they|the \w+)\b|\bwhats (?:gonna|going to) be used\b|\b(?:is|are) how (?:we|this|the|all|every)\b",
+        r"\bwe (?:always )?(?:ship|deliver|name|bake|light with|keep|hold|leave) (?:[\w#./]+ ){1,6}?(?:at|in|with|like|alone|as|into)\b|\bwe (?:keep|hold) (?:it|them|that|like)\b",
+        r"\b(?:lives?|travels|carries|goes|going) (?:[\w-]+ )?(?:on|in|to|into|through|across|there|with) (?:[\w-]+ )?(?:all|every|each|this (?:show|seq\w*|character)|the show|there|now)\b|\bwhere (?:it|the \w+) lives\b",
+        r"\b(?:dont|do not|not to be|nobody) (?:touch|change|move)\w*(?: (?:it|that|them))? ?(?:again|any ?more)?[.!]*$|\bstop second[- ]guessing\b|\bdone changing\b|\bnowhere else\b|\b(?:is|its|are) not up for (?:discussion|debate)\b|\bisnt up for\b|\bfixed rule\b|\bno more changes?\b|\bsame (?:on|for|in) (?:any|every|all)\b|\bgoing with\b|\b(?:it|that|this|they|which) (?:wont|will not|is not going to|isnt going to|not gonna|does not|doesnt) change\b|\b(?:take|treat|see) (?:it|this|that) as (?:a |the )?(?:rule|given|standard)\b|\b(?:thats|this is|its) our \w+|\bfor good\b|\bcanon\b|\bpolicy[.!]*$|\b(?:permanent|frozen|sold)[.!]*$|\bacross the board\b|\bthroughout[.!,]*(?:$| )",
+        r"\b(?:director|client|art dep\w*|art director|supe?|supervisor|producer|dp) (?:picked|closed|chose|signed|bought|approved|locked|froze|was clear)\b|\bsettled with\b|\b(?:house|show|studio) (?:standard|defaults?)\b",
+        r"\b(?:is|are) the (?:[\w-]+ ){1,4}now\b|\bwill be (?:the \w+|-?[\d.]+\w*)[.!]*$|\bnothing (?:else|other)[.!]*$",
+        r"\b(?:(?:is|are|its|we are|im|i am) (?:staying|leaving|keeping|holding)|(?<!that )(?:stays|remains)) (?:[\w-]+ ){0,5}(?:at|on|as (?:it|they) (?:is|are)|where (?:it|they) (?:is|are)|-?\d)",
+        r"\b(?:is|are|its) (?:good|fine|right|perfect|great|spot on|where (?:i|we) want (?:it|them)) (?:at|on|with)?[^,;]*[,.;]? ?(?:and |so )?(?:leave|keep) (?:it|them|that) (?:there|at that|that way|as is|like that|alone)\b",
         r"\block(?:ed|ing)? (?:it|this|that|them|him|her)? ?(?:in|down)\b",
         r"(?<!that )(?<!always )\b(?:stays|remains|is to (?:stay|remain|be)|are to (?:stay|remain|be)|(?:must|will|shall|all|both|lights|caches|renders|sims|files|names|colou?rs|materials|cameras) (?:stay|remain))\b(?! (?:on|off|black|dark|red|empty|stuck|the same|like that|there|blank|grey|gray|visible|selected|in memory|up|awake|late|here|tuned)? ?(?:when|even|after|if|until|unless|although|though|no matter)\b)",
         r"\b(?:the (?:client|director|sup|supervisor|dp|producer|lead|brand|agency|studio|network|broadcaster|brand team)|producers|clients|directors|dps|sups) (?:\w+ )?(?:wants|insists|requires|demands|hates|rules|says|said|asked for|chose|picked|called|decided|approved|locked|prefers|vetoed)\b",
@@ -303,10 +315,10 @@ _MINUS = tuple((n, _any(*parts)) for n, parts in (
         r"^%s(?:i (?:have |just |already |also )?(?:did|modified|changed|tried|moved|set|made|added|turned|deleted|see|got|get|had|was|cant|cannot)|sharpness|somebody|someone)\b" % _POLITE,
         r"\b(?:reads?|looks?) like\b|\bin maya\b|\bdidnt (?:catch|hear|get|see|understand)\b|\bnot (?:thrilled|happy|feeling)\b|\bhas no effect\b|\bdoes not react\b",
         r"^%s(?:im|i am|my|ill|ive (?:been|got|never|just)|hes|shes|theyre) \b(?!.*\b(?:my call|fixing|standing|stays|locking|freezing|decided|calling|keeping|holding|sticking|made the call|settled|signed)\b)" % _POLITE,
-        r"^(?!.*\b(?:settled|agreed|decided|signed|locked|final|approved|stays)\b).*\b(?:gorgeous|love|loving|amazing|beautiful|sick|awesome|stunning|sweet|coffee|lunch|dinner|party|office|weekend|holiday|birthday)\b",
+        r"^(?!.*\b(?:settled|agreed|decided|signed|locked|final|approved|stays|from now|keep it)\b).*\b(?:gorgeous|love|loving|amazing|beautiful|sick|awesome|stunning|sweet|coffee|lunch|dinner|party|office|weekend|holiday|birthday)\b",
         r"\btook \d+ (?:hours?|minutes?|days?|mins?|hrs?|seconds?)\b|\b(?:finished|overnight|died|blew up|blown up)\b",
         r"\b(?:setup|set up|expression|script|slider|button)\b|\bconstraint\b(?! net)",
-        r"\b(?:nobody|no one|noone) ever \w+ed\b|\b(?:cant|cannot) stay (?:empty|this|that|like)\b|\bshould (?:feel|look|read)\b|^\d+ [a-z]+ ",
+        r"\b(?:nobody|no one|noone) ever \w+ed\b|\b(?:cant|cannot) stay (?:empty|this|that|like)\b|\bshould (?:feel|look|read)\b|^\d+ [a-z]+ (?!(?:\w+ ){0,2}(?:is|are|it)\b)",
     )),
     (3, (
         r"\b(?:the producer|the client|they|he|she) keeps?\b",
@@ -349,7 +361,7 @@ _NOT_KEPT = _any(r"\b(?:keep|leave|hold)\b[^.;]*\bbut\b", r"\bfor (?:now|this|th
 _REQUEST = _any(
     r"\b(?:please|pls|plz)\b(?! (?:treat|consider|nobody|no one|all|everyone|every|hold everyone|remember|note|respect|stick|keep to|dont|do not|never))",
     r"\b(?:give|get|bring|carry|set|put|make|add|cache|build|name|wire|hook|let) (?:it|me|them|this|one|another|that|us|the)\b(?! (?:final|a day))",
-    r"\b(?:i|we|this|that|it|the \w+) (?:need|needs|want|wants) (?!that\b|every|all\b|[^.;]*\b(?:no exceptions|from today|from now on|always|everywhere)\b|to (?:stay|remain|be locked|be kept)\b|versions?|no\b|it to stay|everything)",
+    r"\b(?:i|we|this|that|it|the \w+) (?:need|needs|want|wants) (?!that\b|every|all\b|[^.;]*\b(?:no exceptions|from today|from now on|always|everywhere)\b|to (?:stay|remain|be locked|be kept)\b|versions?|no\b|it to stay|everything|[^.;]*\bto (?:stay|remain) (?:at |on )?(?:-?\d|as it is|where it is|off\b))",
     r"\bneeds? (?:karma|lights?|a|an|some|to be)\b|\bwould (?:do it|fix|solve)\b|\bset (?:one|that|this) up\b|\b(?:second|another) one\b|^(?:just )?need\b",
 )
 #: SYNAPSE's own switches have their own words.
@@ -391,14 +403,79 @@ def without_work(line: str) -> str:
     return low
 
 
-def read(line: str, *, taken_back: bool = True) -> Said:
+# -- putting the last edit right -----------------------------------------------------------
+
+_ONE = r"(?:one|ones|light|lights|lamp|cam|camera|node|shot|frame|side|way|prim|material|setting|parm|slider|value|number|axis|direction|end|object|geo|mesh|file|layer|pass)"
+#: "No, the key", "I meant the roughness", "wrong one": it says that the edit missed, whenever it is said.
+_MISSED = _any(
+    r"^\W*(?:(?:ah|oh|um|uh|er|hm+|well|ok|okay|hey)\b\W*)*(?:no|nope|nah|nono|oops|whoops|woops|sorry|my bad|wait|argh|actually no)(?:\W*[,.:;!-]+|(?= (?:no|not|wait|i|we|you|the|that|thats|this|its|it|sorry|my)\b))",
+    r"\b(?:i|we) (?:actually |really |just |only )?(?:meant|said|asked (?:for|you)|was (?:talking|asking|thinking|after|on) ?(?:about|for|of)?|wanted|was referring)\b(?! (?:that )?(?:we|its|it is)\b)",
+    r"\bwrong \w+|\b(?:the )?other %s\b|\bnot (?:that|this|those|these|it|him|her|there)\b(?: %s)?(?=\W|$)" % (_ONE, _ONE),
+    r"\byou (?:\w+ )?(?:changed|moved|picked|grabbed|set|took|did|got|hit|used|touched|swapped|edited|turned|made|went|put|renamed|flipped|scaled|rotated|mixed|misread|misunderstood)\b",
+    r"\bshould(?:ve| have| of) been\b|\bwas(?:nt| not)? (?:supposed|meant) to\b|\bback ?wards?\b|\b(?:other|wrong) way (?:round|around)\b|\bmixed (?:up|them|it)\b|\bmisread\b|\bnot what i\b|\bi typed\b|\btypo\b",
+)
+#: One thing against another. Right after an edit that names the thing that was meant.
+_AGAINST = _any(
+    r", not (?:the |a |an |on |in |at |to )?[\w./-]+(?: \w+){0,2}[.!;](?: |$)",
+    r"(?:^|[\s,.;:(-])not (?:the |a |an |on |in |at |to |by |for |from |my |our )?-?[\w./]+(?: [\w./-]+){0,3}\W*$", r"^\W*not (?:the |a |on |in |at |to |by )?[\w./-]+(?: \w+){0,3}\W*[,.;:-]",
+    r"\bonly\W*$|\binstead\b|\brather\b|\b(?:is|was|are|were) the ones?\b|\bthe one (?:that|with|on|in|at|by|near|next|behind|under|called|named)\b|\bexclude\b|\bnot \w+, ",
+    r"^\W*(?:its|thats|that is|it is) (?:the|a|an|on|in|my) [\w -]+(?:\W|$)", r"\bby (?:half|a|one|two|\d[\d.]*) (?:a )?(?:stops?|frames?|units?|degrees?|percent)\b",
+)
+#: Also meant for later: "no, 65mm, and that's the lens for the whole sequence".
+_AND_KEEP = _any(
+    r"\b(?:from now on|from here on|going forward|moving forward|for good|permanent(?:ly)?|no exceptions|(?<!was )(?<!is )always|(?<!i )(?<!you )never|every ?time|stays?|staying|to stay|remains?|remember)\b",
+    r"\b(?:locked|agreed|signed off|approved|decided|settled|house rule|convention|standard|our (?:rule|policy)|(?:is|its|thats) (?:final|the (?:rule|call|limit|cap)))\b",
+    r"\b(?:every|all(?: the| our)?|each) (?:shots?|sequences?|scenes?|close ?-?ups?|wides?|finals|renders?|assets?|cameras?|files?|lights?|names?|versions?)\b",
+    r"\b(?:for|on|across|in|of|through(?:out)?) (?:the |this |our |all )?(?:rest of |whole |entire |all of )*(?:the |this )?(?:show|project|job|sequence|seq|film|production|episode|series)\b",
+    r"\blives? (?:\w+ )?now\b|\b(?:from|starting) (?:now|today|this point|here)\b|\bwhat we (?:ship|deliver|use|run|go|light)\b|\b(?:frozen|canon|standing order|sold|continuity)\b|\bis how (?:we|this|the)\b|\bfor every(?:body|one)\b|\b(?:house|show) \w+\b",
+    r"\b(?:leave|keep|hold) (?:it|that|them)(?: (?:there|that way|at that|like that|at|in|on|dry|off)\b|\W*$)",
+)
+
+
+_VERB = re.compile(r"\b(?:is|are|was|were|be|will|has|have|had|goes?|gets?|runs?|stays?|lives?|sits?|uses?|starts?|ends?|does|do|its|thats|we|they|he|she|matches|holds?|wants?|needs?|\w+s it)\b")
+_PRAISE = re.compile(r"^\W*(?:good|great|perfect|nice|sold|yes|yep|yeah|ok|okay|cool|done|lovely|right|fine)\b")
+
+
+def _names_it(low: str) -> bool:
+    """It begins with a bare name: "the sim density", "only the far ridge", "off"."""
+    head = (_parts(low) or [""])[0]
+    return bool(head) and len(head.split()) <= 7 and not _VERB.search(head) and not _PRAISE.match(head) and not _ORDER.match(head)
+
+
+def corrects(line: str, after_edit: bool = False) -> bool:
+    """It says that the last edit missed what was meant. ``after_edit``: the line before this one
+    changed the scene, so "the fill, not the key" says which one was meant."""
+    low = fold(line)
+    return bool(_MISSED.search(low) or after_edit and (_AGAINST.search(low) or _names_it(low)))
+
+
+def _only_named(line: str) -> bool:
+    low = fold(line)
+    return not _MISSED.search(low) and not _AGAINST.search(low)
+
+
+def read(line: str, *, taken_back: bool = True, after_edit: bool = False) -> Said:
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
-    a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw."""
+    a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw.
+    A correction of the last edit is work. It is a decision too only where it says that it is to stay."""
+    said = _read(line, taken_back)
+    if said.kind not in (SAVE, BOTH) or not corrects(line, after_edit):
+        return said
+    marked = by_marks(line, taken_back=taken_back)      # what the words' weights say alone isn't enough here
+    keeps = _AND_KEEP.search(fold(line)) or marked.kind and marked.sure and _only_named(line)
+    return Said(BOTH) if keeps and not said.guess else NONE
+
+
+def _read(line: str, taken_back: bool) -> Said:
     said = by_marks(line, taken_back=taken_back)
-    if said.kind not in ("", SAVE) or not said.sure or not is_statement(line):
+    if said.kind not in ("", SAVE) or not is_statement(line):
         return said
     from .decision_words import BIAS, WEIGHTS
     likely = settles(line, WEIGHTS, BIAS)
+    if likely > SURE_ABOVE and not _HOLD.match(fold(line)):
+        return Said(SAVE)
+    if said.kind and not said.sure:
+        return said
     if said.kind:
         return said if likely >= DOUBT_BELOW or _SAYS_SO.search(fold(line)) else Said(SAVE, sure=False)
     return Said(SAVE, sure=False, guess=True) if likely > ASK_ABOVE else said
@@ -407,10 +484,10 @@ def read(line: str, *, taken_back: bool = True) -> Said:
 # -- plain statements: "hero res is 4k, proxies 1k" ----------------------------------------
 
 #: Measured on lines held back from the weighing (scripts/train_decision_words.py --check).
-ASK_ABOVE, DOUBT_BELOW = 0.6, 0.3
+ASK_ABOVE, DOUBT_BELOW, SURE_ABOVE = 0.57, 0.3, 0.87
 #: Lower once the model has answered and changed nothing: an offer under its reply stops no work.
-OFFER_ABOVE, OFFER_ORDER_ABOVE = 0.5, 0.7
-_SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|always|never|signed)\b" % _POLITE)
+OFFER_ABOVE, OFFER_ORDER_ABOVE = 0.47, 0.62
+_SAYS_SO = re.compile(r"^%s(?:remember|note|noted|for the record|keep in mind|bear in mind|make a note|log|record|decision|decided|rule|new rule|house rule|policy|convention)\b|\b(?:locked|final|approved|agreed|decided|settled|stays?|staying|remains?|leaving|leave it there|always|never|signed)\b" % _POLITE)
 
 
 #: A question or an order that isn't put as one: "gain at ctrl, any idea whose business that is".
@@ -465,6 +542,9 @@ def settles(line: str, weights: dict, bias: float) -> float:
     return 1 / (1 + math.exp(-(sum(known) / len(known) ** .5 + bias))) if known else 0.0
 
 
+_VALUE_IT_IS = re.compile(r"^%s-?[\d.]+[a-z%%]* it is\W*(?:final|done|then|from now)?\W*$" % _POLITE)
+
+
 def by_marks(line: str, *, taken_back: bool = True) -> Said:
     """:func:`read` by the ways people say that a thing is settled, alone."""
     low = fold(line)
@@ -493,7 +573,7 @@ def by_marks(line: str, *, taken_back: bool = True) -> Said:
         if len(parts) > 1:
             return Said(BOTH) if _STAYS_SO.search(after) or any(_weigh(part)[0] for part in parts[1:]) else NONE
         return Said(BOTH) if _STAYS_SO.search(rest) and _FOR_GOOD.search(rest) else NONE
-    if len(_HAS_SUBJECT.findall(low)) < 2:
+    if len(_HAS_SUBJECT.findall(low)) < 2 and not _VALUE_IT_IS.match(low):
         return NONE
     settled, rule, points = _weigh(low)
     if _wants_work(low):

@@ -32,7 +32,8 @@ def lines():
     """``({set name: [(text, settles something)]}, [typed lines that settle nothing])``."""
     sets = {}
     for row in json.loads((ROOT / "tests/data/decisions/lines.json").read_text(encoding="utf-8")):
-        if row["label"] in ("SAVE", "NOT") and D.is_statement(row["text"]):
+        if row["label"] in ("SAVE", "NOT") and D.is_statement(row["text"]) and not (    # a correction is told apart by what came before it
+                row["label"] == "NOT" and row.get("after_edit") and D.corrects(row["text"], True)):
             sets.setdefault(row["set"], []).append((row["text"], row["label"] == "SAVE"))
     typed = set()
     for path in (ROOT / "tests/data/prompts").iterdir():

@@ -2022,10 +2022,10 @@ class ClaudeWorker(QThread):
             findings = reply_findings(text, self._messages, saved)
             from .decision_action import unsaved_line
             self._save_offer = unsaved_line(self, findings, saved)
-            from .saved_reasons import note as records_note
+            from .saved_reasons import beside, note as records_note
             from .unread_facts import UNREAD_NOTE, states_unread_facts
             called = request_calls(self._messages)
-            records = records_note(text, self._messages, getattr(self, "_records_empty", None) is True, bool(called))
+            records = beside(records_note(text, self._messages, getattr(self, "_records_empty", None) is True, bool(called)), text)
             from .decision_action import denied
             stands = denied(text)
             if stands:

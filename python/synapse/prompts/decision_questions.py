@@ -212,3 +212,31 @@ def denies(reply: str) -> bool:
         if not low.endswith("?") and _NONE.search(low) and not _UNSURE.search(low):
             return True
     return False
+
+
+# -- about SYNAPSE's own last change -------------------------------------------------------
+
+_OWN = re.compile(
+    r"\b(?:why|how come|what for)(?: the \w+)? ?(?:did|didnt|have|havent|had|would|are|were|do|dont|d)? ?(?:you|u|synapse)\b|\bwhat (?:made|makes) (?:you|u)\b|"
+    r"\bwhat (?:was|is|were|are) your (?:reason\w*|thinking|idea|logic|rationale)\b|\b(?:explain|justify) (?:that|this|it|yourself|your \w+|the (?:last )?(?:change|edit))\b|"
+    r"^(?:\W|ok|okay|hm+|wait|um|and|but|so|sorry|hey|huh|erm|no)*(?:why|how come|what for)(?: (?:that|this|it|so|those|these|though|not|and|on earth|the|\d[\w.]*|one|value|number|node|light|change|edit|then|much|high|low|\w+er|just|only|to|instead|of|or))*\W*$|"
+    r"^(?:\W|ok|okay|hm+|wait|um|and|but|so|sorry|hey)*(?:why|how come)\b(?!.*\b(?:is|are|does|do|did|was|were|has|have|can|cant|wont|doesnt|isnt|arent|look\w*)\b).*\b(?:not|instead|rather|over|and no)\b|"
+    r"^(?:\W|ok|okay|hm+|wait|um|and|but|so|sorry|hey)*(?:why|how come) (?:on|in(?! (?:houdini|general|solaris|karma|usd))|with|to|at|under|via|through|from|by|a|an|another|two|three|use|using|make|making|put|pick|set|add|delete|go|\d[\w.]*)\b(?!.*\b(?:is|are|does|do|did|was|were|has|have|can|cant|wont|doesnt|isnt|arent|look\w*)\b)|"
+    r"\b(?:any |whats the |what is the |whats your |what was the |the |is there a |was there a )?(?:reason\w*|logic|thinking|rationale|idea|point|thought) (?:you|u|behind|for|of|to|why you) ?(?:that|this|it|the|your|\d|picked|chose|used|put|made|moved|did|set|went|adding|using|moving|picking|changing|going|making|deleting|putting)|"
+    r"(?<!can )(?<!could )(?<!do )(?<!would )\b(?:you|u) (?!know|tell|explain|teach)\w+.*\b(?:why|how come|what for)\W*$|\b(?:did|do) (?:you|u) (?:really |actually )?(?:have|need) to\b|\bwhere did (?:you|u) (?:get|take) (?:that|this|it|the|\d)|"
+    r"\bwhat (?:was|is) (?:that|this|it) for\b|\bwhy (?:was|did) (?:that|this|it) (?:changed?|moved?|needed|necessary|done|happen\w*|set)\b")
+#: "You" together, and what was settled: the records know.
+_TOGETHER = re.compile(r"\b(?:we|us|our|clients?|directors?|supe?s?|supervisor|producer|production|comp|team|rigging|lookdev|layout|they|anyone|everyone)\b|\bwhy would you\b(?!.*\b(?:that|this|it|the)\b)|\b(?:decid|agree|settle|decision|sign(?:ed)? off)\w*")
+
+
+_WHYISH = re.compile(r"\b(?:whys?|whyd|wy|how come|reas?on\w*|logic|rationale|thinking|what made|what decided|on purpose|explain|justify|whats with|what (?:pushed|drove|led|got) (?:you|u)|(?:idea|thought|thinking) behind|because\W*$|(?:where|how) (?:did|does|do) [^?]* (?:come|came) from|how (?:did )?(?:you|u) (?:decide|pick|cho[o]?se)\w*|what (?:were|was) (?:you|u) (?:going|after|thinking|trying|aiming)|(?:understand|get|follow) (?:the|this|that) [^?]*\b(?:choice|change|thing|move|value)|where (?:that|this|it) comes from|how (?:did )?(?:you|u) (?:got|get|landed|land|came|come|arrived?))\b")
+
+
+def own_edit(line: str) -> str:
+    """For a line right after a change. ``SURE``: it asks why SYNAPSE made it, "why did you do that?".
+    ``MAYBE``: a why that names no one else. Which one it is, the model sees better than words do, so
+    it is told of both. "": neither."""
+    low = fold(line)
+    if not low or len(low) > 240 or _TOGETHER.search(low):
+        return ""
+    return SURE if _OWN.search(low) else MAYBE if _WHYISH.search(low) else ""

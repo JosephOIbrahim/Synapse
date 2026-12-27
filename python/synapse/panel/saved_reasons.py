@@ -28,6 +28,10 @@ UNREAD_NOTE = ("\n\nNot checked: SYNAPSE did not open the saved decisions for th
 EMPTY_NOTE = ("\n\nNot in your records: SYNAPSE looked in the saved decisions and nothing matches the words "
               "of this question. Do not take the reason above as one you recorded.")
 
+NO_REASON_NOTE = ("\n\nThe decision is in your records, but no reason was saved with it. Do not take the reason above "
+                  "as one you recorded.")
+SAVED_REASON_NOTE = "\n\nThe reason in your records: \u201c%s\u201d"
+
 #: Calls that read what the project remembers.
 _MEMORY_TOOLS = (RECALL, "synapse_search", "synapse_memory", "synapse_context", "synapse_project")
 
@@ -50,6 +54,7 @@ _TROUBLE = re.compile(
     r"\b(?:errors?|broken|breaks?|fail(?:s|ed|ing)?|crash\w*|wrong|bug|stuck|hang\w*|freez\w*|frozen|"
     r"black|empty|nothing|can't|cannot|won't|doesn't|isn't\s+(?:it|this|that|my)|not\s+\w+ing)\b", re.I)
 _LONGEST = 240
+_CONTEXT = re.compile(r"\A\[Context: [^\n]*\]\n")
 
 
 def question(text: str) -> Tuple[bool, bool]:
@@ -59,6 +64,26 @@ def question(text: str) -> Tuple[bool, bool]:
         return False, False
     ours = bool(_OUR_CHOICE.search(text))
     return ours or bool(_WHY.search(text) and not _TROUBLE.search(text)), ours
+
+
+def beside(records: str, reply: str) -> str:
+    """The label again, now that the reply is compared with the decisions themselves. Runs on the
+    worker. Nothing contradicts a reply that gives a decision as it stands; a reason can still be made up."""
+    if records not in (EMPTY_NOTE, UNREAD_NOTE):
+        return records
+    from synapse.panel.decision_action import told
+    known = told(reply)
+    if known is None:
+        return records
+    _, why = known
+    if not why:
+        return NO_REASON_NOTE if _GIVES_WHY.search(_plain(reply)) else ""
+    words = {w for w in re.findall(r"[a-z]{4,}", why.lower())}
+    there = set(re.findall(r"[a-z]{4,}", reply.lower()))
+    return "" if len(words & there) * 2 >= len(words) else SAVED_REASON_NOTE % why
+
+
+_GIVES_WHY = re.compile(r"\b(?:because|since|so\s+that|in\s+order\s+to|due\s+to|the\s+reason\s+(?:is|was))\b", re.I)
 
 
 def open_records(worker) -> None:
@@ -77,9 +102,15 @@ def open_records(worker) -> None:
         content = last.get("content")
         if isinstance(content, list):
             content = "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+        own = getattr(worker, "_asks_own_edit", "")     # decision_action.take: maybe why SYNAPSE did what it just did
+        if own == "sure":
+            return                                      # the chat has that, and no record does
+        if own and isinstance(content, str):
+            content = _CONTEXT.sub("", content)         # the panel's word on it, before the line
         ask, ours = question(content) if last.get("role") == "user" and isinstance(content, str) else (False, False)
         if not ask:
             return
+        ours = ours and not own                         # "nothing is recorded" would read as the answer
         call = {"type": "tool_use", "id": CALL_ID, "name": RECALL, "input": {"query": content.strip()}}
         answer = worker._execute_tool_block(call)
         found = json.loads(answer["content"]) if not answer.get("is_error") else None
