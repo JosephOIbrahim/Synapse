@@ -90,6 +90,11 @@ def heard() -> None:
         _lines += 1
 
 
+def typed() -> int:
+    """How many lines were typed so far. A request that began after a line has a higher ``turn``."""
+    return _lines
+
+
 def just_now(request) -> bool:
     """Nothing was typed since the line that began this request."""
     return request.turn == _lines

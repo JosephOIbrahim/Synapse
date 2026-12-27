@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import re
 
+from synapse.core import undo_record, undo_words
 from synapse.panel import prompt_drive
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
@@ -63,6 +64,7 @@ def spoken(line: str) -> str:
 
 def take(panel, line: str):
     """True or False: dealt with. ``GO_ON``: the model gets the line too. None: not a decision."""
+    just_saved, panel._decision_just_saved = getattr(panel, "_decision_just_saved", None), None
     if not prompt_drive.enabled() or (line or "").lstrip().startswith("/") or getattr(panel, "_pending_context", None):
         return None
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
@@ -70,6 +72,10 @@ def take(panel, line: str):
     if _answers_a_question(panel, line):
         return None
     panel._decision_hint = None
+    if just_saved:
+        done = _take_back_that(panel, line, just_saved)
+        if done is not None:
+            return done
     if not said.kind or (said.kind != D.LIST and (Q.asks(line) or Q.leans(line))):
         return about(panel, line)       # a question states nothing and takes nothing back, however it is put
     if said.kind == D.LIST:
@@ -173,6 +179,8 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     if ok:
         text = _card(decision, reason, scope, saved, work)
         panel._last_decision = saved.get("id") or (saved.get("already") or {}).get("id")
+        panel._decision_turn = undo_record.typed()
+        panel._decision_just_saved = None if work else saved.get("id")
     else:
         text = NOT_SAVED % (saved.get("error") or "the decision store gave no answer")
     panel._decision_told = work and ok
@@ -500,7 +508,7 @@ _TAKING = frozenset("""forget scrap drop cancel remove delete strike ignore with
 
 def _content(text: str) -> set:
     from synapse.memory.decision_links import _words
-    return {w for w in _words(D.fold(text)) if w not in _TAKING}
+    return _words(D.fold(text)) - _TAKING - _words(" ".join(_TAKING))      # both: _words cuts "rule" to "rul"
 
 
 def _of(d: dict) -> set:
@@ -509,6 +517,30 @@ def _of(d: dict) -> set:
     for node, name, _, _ in _settings(d["guards"]):
         said |= _content("%s %s" % (node.rsplit("/", 1)[-1].replace("_", " "), name.replace("_", " ")))
     return said
+
+
+def _take_back_that(panel, line: str, saved: str):
+    """ "Undo that" as the first line after a decision was saved means the decision. Without this it
+    would undo the build before it. None: the line says something else."""
+    order = undo_words.read(line, [])
+    if (order is None or order.everything) and _fold(line) not in ("forget that", "forget it"):
+        return None
+    found = _asked(lambda bridge: bridge.handle_decisions_standing({"only": [saved]}))
+    row = next(iter(found.get("decisions") or ()), None)
+    if row is None:
+        return None
+    rest = order.rest if order is not None else ""
+    _withdraw(panel, line, row, "\n\nThe rest of your line is in the box. Press Send for it." if rest else "")
+    if rest:
+        panel._keep_in_box = rest
+    return True
+
+
+def _changed_since(panel) -> bool:
+    """SYNAPSE changed the scene after the last decision was saved, so "the last thing" is that change."""
+    from synapse.panel import undo_request
+    known = undo_record.requests(getattr(undo_request._hou(), "undos", None))
+    return bool(known) and known[-1].turn > getattr(panel, "_decision_turn", -1)
 
 
 def take_back(panel, line: str):
@@ -527,6 +559,8 @@ def take_back(panel, line: str):
     work = D.has_work(line)
     rows, words = found.get("decisions") or [], _content(D.without_work(line) if work else line)
     if not words or words <= {"previous", "latest", "newest", "just"}:
+        if not named and _changed_since(panel):
+            return None
         last = getattr(panel, "_last_decision", None)
         fits = [d for d in rows if d["id"] == last] or (rows[:1] if re.search(r"\b(?:last|latest|newest|previous|recent)\b", line, re.I) else rows)
         if not fits or not (named or any(d["id"] == last for d in fits)):
@@ -542,19 +576,24 @@ def take_back(panel, line: str):
         _show(panel, line, "\n\n".join(["Which one? %d saved decisions fit, so none was taken back. Say it with the words that set it apart." % len(fits)]
                                        + [_row(d) for d in fits[:6]]))
         return True
-    done = _asked(lambda bridge: bridge.handle_decision_withdraw({"id": fits[0]["id"], "said": line}))
-    if done.get("recorded") is not True:
-        _show(panel, line, "The decision still stands, because taking it back was not saved: %s" % (done.get("error") or "no answer"))
-        return True
-    if getattr(panel, "_last_decision", None) == fits[0]["id"]:
-        panel._last_decision = None
-    _show(panel, line, "**Decision taken back**\n\n\u201c%s\u201d%s\n\nIt no longer guards anything. The record keeps it, marked as taken back. "
-          "If there is a new value, say it, for example \u201cthe key stays at 4\u201d." % (
-              spoken(fits[0]["decision"]), ", from %s" % fits[0]["date"] if fits[0]["date"] else ""))
-    if not work:
+    if not _withdraw(panel, line, fits[0]) or not work:
         return True
     panel._decision_taken, panel._line_shown = True, line
     return GO_ON
+
+
+def _withdraw(panel, line: str, row: dict, more: str = "") -> bool:
+    """Take this decision back and say so, with ``more`` after it. False: it still stands, and that was said."""
+    done = _asked(lambda bridge: bridge.handle_decision_withdraw({"id": row["id"], "said": line}))
+    if done.get("recorded") is not True:
+        _show(panel, line, "The decision still stands, because taking it back was not saved: %s%s" % (done.get("error") or "no answer", more))
+        return False
+    if getattr(panel, "_last_decision", None) == row["id"]:
+        panel._last_decision = None
+    _show(panel, line, "**Decision taken back**\n\n\u201c%s\u201d%s\n\nIt no longer guards anything. The record keeps it, marked as taken back. "
+          "If there is a new value, say it, for example \u201cthe key stays at 4\u201d.%s" % (
+              spoken(row["decision"]), ", from %s" % row["date"] if row["date"] else "", more))
+    return True
 
 
 def _none(panel, line: str) -> bool:

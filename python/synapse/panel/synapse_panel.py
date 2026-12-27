@@ -4589,10 +4589,11 @@ class SynapsePanel(QtWidgets.QWidget):
             if not sent:
                 decision_action.turn_ended(self, finished=False)
             return sent
+        from synapse.core import manual_history, undo_record
         if settled is not None:
+            undo_record.heard()
             return settled
         # History first: "Undo the exposure change" is about Undo, not a value.
-        from synapse.core import manual_history, undo_record
         from synapse.panel import undo_request
         taken = None if to_model else undo_request.take(self, text)
         if taken is not None:
