@@ -13,8 +13,8 @@ def _page(name):
 
 def test_events_page_names_the_updates_button():
     text = _page("events.md")
-    assert 'c.Button("Updates"' in PANEL
-    assert "Open **Updates** below the prompt" in text
+    assert 'addAction(getattr(self, "_updates_label", "Updates"), self._open_notifications)' in PANEL
+    assert "Open **Updates** in the lightning menu" in text
     assert "Open **Events**" not in text
     assert "Opening Events" not in text
     # the slash command is still real
@@ -23,9 +23,9 @@ def test_events_page_names_the_updates_button():
 
 def test_commands_page_names_the_footer_buttons():
     text = _page("commands.md")
-    for label in ("Commands", "Saved networks", "Updates"):
+    for label in ("Commands", "Networks"):
         assert 'Button("%s"' % label in PANEL
-    assert "Commands, Saved networks and Updates stay below the composer" in text
+    assert "The prompt box holds every control" in text
     assert "Commands, Recipes and Events" not in text
 
 

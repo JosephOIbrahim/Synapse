@@ -131,17 +131,15 @@ def probe():
 # and reads it; it mutates no file and no scene.
 
 #: (report name, attribute on SynapsePanel) — the chrome the ruling names: the
-#: composer key hint, the rail's author token and token meter, and the footer
+#: hidden key hint, the rail's author token and token meter, and the footer
 #: links. The face pills are collected separately (they live in a dict).
 CHROME_WIDGETS = (
-    ("khint",           "_khint"),
     ("palette_hint",    "_palette_hint"),
     ("rail_author",     "_author_lbl"),
     ("rail_meter",      "_meter_lbl"),
     ("footer_commands", "_commands_btn"),
     ("footer_render",   "_render_btn"),
     ("footer_recipes",  "_recipes_btn"),
-    ("footer_events",   "_events_btn"),
 )
 
 

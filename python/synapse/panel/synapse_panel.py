@@ -11,6 +11,7 @@ Entry point: ``createInterface()`` (Houdini Python Panel convention). The
 """
 
 import logging
+import time
 from functools import partial
 
 try:
@@ -30,6 +31,8 @@ from synapse.panel.designsystem import motion
 from synapse.panel.designsystem import fontload
 from synapse.panel.designsystem import rhythm
 from synapse.panel.gate_stamp import phantom_gate_status
+from synapse.panel.box_offers import BoxOffers
+from synapse.panel.inset_footer import FooterViewport, set_as_word, word_width
 
 # L5-2: layout manifests + compositor — the region sequence is data-driven.
 # Pure-stdlib modules, but guarded like the rest of the runtime imports so the
@@ -323,7 +326,8 @@ class _GrowingInput(QtWidgets.QTextEdit):
         QTimer.singleShot(0, self, fit)
 
     def _autosize(self):
-        content = int(self.document().size().height()) + 18
+        # The draft grows the box once it reaches the controls under it.
+        content = int(self.document().size().height()) + 18 + self.viewportMargins().bottom()
         # Preserve at least one readable line above the action band, even
         # when the taller inset footer exhausts a short dock's space.
         floor = self._readable_floor()
@@ -381,70 +385,163 @@ class _GrowingInput(QtWidgets.QTextEdit):
         if self._user_h != previous:
             self._queue_height_fit()
 
-    # -- composer actions: Send above Stop, Attach alongside Send ----------
-    def attach_send(self, btn, accessory=None, stop=None):
-        """Keep actions outside the scrolling viewport and reserve their band."""
-        self._send_widget = btn
-        self._attach_widget = accessory
-        self._stop_widget = stop
-        btn.setParent(self)
-        if accessory is not None:
-            accessory.setParent(self)
-            accessory.show()
+    # -- the box's bottom edge: attach, commands, the scene verbs, Send ------
+    def attach_send(self, btn, accessory=None, stop=None, commands=None, verbs=None, scale=1.0):
+        """Put every control on the box's own bottom edge, outside the scrolling text.
+        ``verbs`` is an ``inset_footer.FooterViewport``."""
+        self._send_widget, self._stop_widget = btn, stop
+        self._attach_widget, self._commands_widget, self._verbs = accessory, commands, verbs
+        self._bar_scale = scale
+        self._rules = [QtWidgets.QFrame(self) for _ in range(2)]       # under the text, and between the rows
+        for rule in self._rules:
+            rule.setObjectName("DsBoxRule")
+            rule.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.offers = BoxOffers(self, scale)
+        for widget in (btn, stop):              # Houdini's style makes a button without keyboard focus
+            if widget is not None and widget.focusPolicy() == Qt.FocusPolicy.NoFocus:
+                widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        for widget in (btn, accessory, commands, verbs):
+            if widget is not None:
+                widget.setParent(self)
+                widget.show()
         if stop is not None:
             stop.setParent(self)
-            stop.installEventFilter(self)
-        btn.show()
+        for widget in (stop, verbs):
+            if widget is not None:
+                widget.installEventFilter(self)
+        if verbs is not None:
+            verbs.grid.changed.connect(self._place_send)
+        self.textChanged.connect(self._weigh_send)
+        self._weigh_send()
         self._place_send()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._send_widget is not None:       # Qt sorts the order anew when a box finds its window
+            self.order_tabs()
+
+    def least_width(self):
+        """Attach and Send side by side, and one word of the verbs whole."""
+        pad = t.scaled(t.SPACE_SM, self._bar_scale)
+        left = max(3, self._text_left() - pad)
+        row = self._attach_width() + pad + max(w.sizeHint().width() for w in (self._send_widget, self._stop_widget))
+        return 2 * left + max(row, self._verbs.least_width())
+
+    def _attach_width(self):
+        attach = self._attach_widget
+        words = attach.fontMetrics().horizontalAdvance(attach.text()) + t.SPACE_SM if attach.text() else 0
+        return attach.iconSize().width() + 2 * t.scaled(t.SPACE_SM, self._bar_scale) + words
+
+    def order_tabs(self):
+        """Tab types a tab in the prompt, so the way to the controls is Shift+Tab: Send first, then
+        back along the bottom edge to the first offer."""
+        stops = [*self.offers.buttons, self._attach_widget, self._commands_widget,
+                 *(self._verbs.controls if self._verbs is not None else ()), self._send_widget,
+                 self._stop_widget, self]
+        stops = [stop for stop in stops if stop is not None]
+        for first, second in zip(stops, stops[1:]):
+            QtWidgets.QWidget.setTabOrder(first, second)
+
+    def _weigh_send(self):
+        """Coral marks the next step. With nothing typed Send isn't it."""
+        send, ready = self._send_widget, not self.document().isEmpty()
+        if send.property("ready") != ready:
+            send.setProperty("ready", ready)
+            c.repolish(send)
+        self._place_offers()
+
     def _place_send(self):
-        btn = self._send_widget
-        if btn is None:
+        send = self._send_widget
+        if send is None or getattr(self, "_placing", False):
             return
-        bs = btn.sizeHint()
-        scale = max(1.0, btn.font().pixelSize() / float(t.SIZE_UI))
-        bottom_inset = t.scaled(t.SPACE_SM, scale)
-        gap = t.scaled(t.SPACE_XS, scale)
-        accessory = self._attach_widget
-        stop = getattr(self, "_stop_widget", None)
-        width = max(bs.width(), stop.sizeHint().width() if stop is not None else 0)
-        if accessory is not None:
-            # Attach gives up its word, never Send its room: the clip icon and any count stay.
-            count = accessory.property("pending_count")
-            accessory.setText("Attach (%s)" % count if count else "Attach")
-            if accessory.sizeHint().width() > self.width() - width - gap - 2 * t.SPACE_XS:
-                accessory.setText(str(count) if count else "")
-        height = max(bs.height(), accessory.sizeHint().height() if accessory else 0)
-        stop_height = stop.sizeHint().height() if stop is not None and not stop.isHidden() else 0
-        band = height + (stop_height + gap if stop_height else 0)
-        # Qt already excludes the styled field's bottom inset. Reserve only
-        # the remaining action band plus the gap above it, not that inset twice.
-        margin = max(0, band + bottom_inset + gap - self.contentsMargins().bottom())
+        self._placing = True            # moving the verbs reports a layout change, which asks for this
+        try:
+            self._place_bar(send)
+        finally:
+            self._placing = False
+
+    def _place_bar(self, send):
+        s = partial(t.scaled, scale=self._bar_scale)
+        attach, commands, verbs, stop = (self._attach_widget, self._commands_widget,
+                                         self._verbs, self._stop_widget)
+        edge = 3                                        # the box's own border
+        pad = s(t.SPACE_SM)                             # a cell's margin around its word
+        text = self._text_left()                        # where the typed text starts
+        left, wide = max(edge, text - pad), self.width()
+        right = wide - left
+        working = stop is not None and not stop.isHidden()
+        slot = max(w.sizeHint().width() for w in (send, stop) if w is not None)
+        cells = []
+        if attach is not None:
+            count = attach.property("pending_count")
+            attach.setText(str(count) if count else "")
+            cells.append((attach, self._attach_width()))
+        if commands is not None:
+            cells.append((commands, word_width(commands, self._bar_scale)))
+        used = lambda: left + sum(w for _, w in cells) + pad + slot
+        if commands is not None and used() > right:     # "/" and the lightning menu still open them
+            cells.pop()
+            commands.hide()
+        elif commands is not None:
+            commands.show()
+        has_verbs = verbs is not None and not verbs.isHidden()
+        inline = has_verbs and used() + pad + sum(verbs.grid.widths()) <= right
+        bar = s(t.BOX_BAR if inline else t.BOX_BAR_SMALL)
+        below = 0
+        if has_verbs and not inline:
+            below = verbs.fitted_height(right - left) + s(t.SPACE_XS) + s(t.SPACE_SM)
+        band = edge + below + bar + 1
+        # Qt already excludes the styled field's bottom inset, so only the rest is reserved.
+        margin = max(0, band - self.contentsMargins().bottom())
         if self.viewportMargins().bottom() != margin:
             self.setViewportMargins(0, 0, 0, margin)
             self._autosize()
-        accessory_width = accessory.sizeHint().width() if accessory else 0
-        # Keep the preview's inset at host scale, reducing only empty side
-        # space when enlarged text meets a very narrow dock.
-        side_inset = min(t.scaled(t.SPACE_12, scale),
-                         max(t.SPACE_XS, (self.width() - width - accessory_width - gap) // 2))
-        btn.resize(width, height)
-        top = self.height() - band - bottom_inset
-        left = self.width() - width - side_inset
-        btn.move(left, top)
-        if stop_height:
-            stop.resize(width, stop_height)
-            stop.move(left, top + height + gap)
-        if accessory is not None:
-            accessory.resize(accessory.sizeHint().width(), height)
-            accessory.move(side_inset, top)
+        top = self.height() - edge - below - bar
+        x = left
+        for widget, width in cells:
+            widget.setGeometry(x, top, width, bar)
+            x += width
+        over, between = self._rules
+        over.setVisible(inline or not has_verbs)
+        over.setGeometry(edge, top - 1, wide - 2 * edge, 1)
+        if inline:                      # the mark between what fills the box and what acts on the scene
+            tall = s(t.SPACE_MD)
+            between.setGeometry(x + pad // 2, top + (bar - tall) // 2, 1, tall)
+            verbs.arrange(x + pad, top, sum(verbs.grid.widths()), bar, True)
+        elif has_verbs:
+            between.setGeometry(edge, top + bar, wide - 2 * edge, 1)
+            verbs.arrange(left, top + bar + s(t.SPACE_XS), right - left,
+                          below - s(t.SPACE_XS) - s(t.SPACE_SM), False)
+        between.setVisible(has_verbs)
+        high = s(t.FOOTER_LINE_HEIGHT)
+        for widget in (send, stop):
+            if widget is not None:
+                widget.setGeometry(right - slot, top + (bar - high) // 2, slot, high)
+        send.setVisible(not working)
+        self._place_offers()
+
+    def _text_left(self):
+        return round(self.contentsMargins().left() + self.document().documentMargin())
+
+    def _place_offers(self):
+        offers = getattr(self, "offers", None)
+        if offers is None:
+            return
+        view, left = self.viewport().geometry(), self._text_left()
+        line = self.fontMetrics().height() + round(2 * self.document().documentMargin())
+        top = view.top() + line
+        working = self._stop_widget is not None and not self._stop_widget.isHidden()
+        offers.held = working or not self.document().isEmpty()      # then Stop or Send is the coral one
+        offers.place(left, top, self.width() - 2 * left,
+                     view.bottom() + 1 - t.scaled(t.SPACE_SM, self._bar_scale))
 
     def eventFilter(self, watched, event):
-        if watched is getattr(self, "_stop_widget", None) and event.type() in (
+        if watched in (getattr(self, "_stop_widget", None), getattr(self, "_verbs", None)) and event.type() in (
                 QtCore.QEvent.Type.ShowToParent, QtCore.QEvent.Type.HideToParent,
                 QtCore.QEvent.Type.StyleChange, QtCore.QEvent.Type.FontChange):
             self._place_send()
-            self._queue_height_fit()        # Stop makes the field taller, also in a low dock
+            if watched is self._stop_widget:    # a low dock hides the verbs itself, while it fits the box
+                self._queue_height_fit()
         return super().eventFilter(watched, event)
 
     def resizeEvent(self, e):
@@ -452,17 +549,48 @@ class _GrowingInput(QtWidgets.QTextEdit):
         self._place_send()
         self._fit_placeholder()
 
+    _notice = ""                # said once in the empty box, until something is typed
+    connected = True            # a model can answer
+
+    def say(self, notice):
+        if notice != self._notice:
+            self._notice = notice
+            self._fit_placeholder()
+
+    def set_connected(self, connected):
+        if connected != self.connected:
+            self.connected = connected
+            self._fit_placeholder()
+
     def _fit_placeholder(self):
-        """Keep the empty-field instruction above the action band on small docks."""
+        """The empty box says what to do in it, in as many words as it has room for."""
         available = max(0, self.viewport().width() - 2 * self.document().documentMargin() - 2)
         metrics = QtGui.QFontMetrics(self.font())
-        candidates = ("Ask SYNAPSE · / commands", "Ask SYNAPSE · /", "Ask · /", "/")
+        candidates = ("Ask SYNAPSE, or / for commands", "Ask SYNAPSE · / commands", "Ask SYNAPSE · /", "Ask · /", "/")
+        if not self.connected:
+            candidates = ("To chat, choose a model at the top. Type / for commands.",
+                          "Choose a model above, or / for commands", "Choose a model, or type /",
+                          "Choose a model above") + candidates
         if self.chat_hidden:
             candidates = ("Chat is hidden: make the panel taller", "Chat is hidden") + candidates
+        if self._notice:
+            candidates = (self._notice,) + candidates
         self.setPlaceholderText(next((text for text in candidates
                                      if metrics.horizontalAdvance(text) <= available), "/"))
 
+    def _inside(self):
+        """The control on the box that has the keyboard, or None."""
+        focused = QtWidgets.QApplication.focusWidget()
+        return focused if focused is not None and focused is not self and self.isAncestorOf(focused) else None
+
     def keyPressEvent(self, e):
+        inside = self._inside()
+        if inside is not None:                  # a key the control left: Enter presses it, nothing is typed
+            if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and isinstance(inside, QtWidgets.QAbstractButton):
+                inside.click()
+            else:
+                e.ignore()
+            return
         # "/" on an empty prompt opens the command palette (⌘K folded into the
         # input — no separate bar button). Ctrl+K still works as the shortcut.
         if e.text() == "/" and not self.toPlainText():
@@ -476,6 +604,8 @@ class _GrowingInput(QtWidgets.QTextEdit):
     def focusNextPrevChild(self, forward):
         """Shift+Tab leaves the prompt; Tab still types a tab. Qt's editor keeps both for
         itself while it may type tabs, so the keyboard could not get out of here."""
+        if self._inside() is not None:          # a control on the box, which types nothing
+            return self.parentWidget().focusNextPrevChild(forward)
         if forward:
             return super().focusNextPrevChild(forward)
         self.setTabChangesFocus(True)
@@ -490,7 +620,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
 
 
 class _InputResizeGrip(QtWidgets.QWidget):
-    """Visible, full-width resize rail; dragging up gives the draft more room."""
+    """The box's top edge, over its whole width; dragging up gives the draft more room."""
 
     def __init__(self, target, parent=None, scale=1.0):
         super().__init__(parent)
@@ -498,9 +628,7 @@ class _InputResizeGrip(QtWidgets.QWidget):
         self._scale = scale
         self.setObjectName("DsGrip")
         c.apply_font_role(self, "body", scale)
-        # The text follows host scale; tight padding keeps this utility rail
-        # from spending the writing space it is meant to expose.
-        self.setFixedHeight(max(t.SPACE_LG, self.fontMetrics().height() + t.SPACE_XS))
+        self.setFixedHeight(max(t.SPACE_12, t.scaled(t.SPACE_SM, scale)))
         self.setCursor(Qt.CursorShape.SizeVerCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName("Resize prompt area")
@@ -511,6 +639,10 @@ class _InputResizeGrip(QtWidgets.QWidget):
         self._start_h = 0
         self._start_user_h = 0
         self._drag_moved = False
+        self._mark = QtWidgets.QFrame(target)
+        self._mark.setObjectName("DsBoxMark")
+        self._mark.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        target.installEventFilter(self)
 
     def _gy(self, event):
         try:
@@ -583,44 +715,23 @@ class _InputResizeGrip(QtWidgets.QWidget):
         self.update()
         super().focusOutEvent(event)
 
-    def paintEvent(self, _event):
-        p = QtGui.QPainter(self)
-        p.setRenderHint(QtGui.QPainter.Antialiasing)
-        p.setFont(self.font())
-        active = self._hovered or self.hasFocus() or self._drag_y is not None
-        ink = QtGui.QColor(t.WARM if active else t.TEXT_SECONDARY)
-        gap = t.scaled(t.SPACE_SM, self._scale)
-        glyph = t.scaled(t.GLYPH_SM, self._scale)
-        label = "Resize"
-        # Integer advance can round below Qt's fractional text width at host
-        # scale, otherwise elidedText truncates even this naturally sized rail.
-        label_width = self.fontMetrics().horizontalAdvance(label) + 2
-        width = min(self.width() - 2, label_width + glyph + 3 * gap)
-        height = self.height() - t.SPACE_XS
-        box = QtCore.QRectF((self.width() - width) / 2.0,
-                            (self.height() - height) / 2.0, width, height)
-        cy = box.center().y()
-        p.setPen(QtGui.QPen(QtGui.QColor(t.BORDER_STRONG), 1))
-        p.drawLine(QtCore.QPointF(0, cy), QtCore.QPointF(max(0, box.left() - gap), cy))
-        p.drawLine(QtCore.QPointF(min(self.width(), box.right() + gap), cy), QtCore.QPointF(self.width(), cy))
-        p.setPen(QtGui.QPen(QtGui.QColor(t.CONTROL_OUTLINE if active else t.BORDER_STRONG), 1))
-        p.setBrush(QtGui.QColor(t.GROUND))
-        radius = t.scaled(t.SPACE_SM, self._scale)
-        p.drawRoundedRect(box, radius, radius)
-        p.setPen(QtGui.QPen(ink, max(1.0, self._scale)))
-        # Draw the vertical arrows instead of relying on a font's glyphs.
-        cx = box.left() + gap + glyph / 2.0
-        half = glyph * 0.3
-        tip = glyph * 0.2
-        p.drawLine(QtCore.QPointF(cx, cy - half), QtCore.QPointF(cx, cy + half))
-        for direction in (-1, 1):
-            y = cy + direction * half
-            p.drawLine(QtCore.QPointF(cx - tip, y - direction * tip), QtCore.QPointF(cx, y))
-            p.drawLine(QtCore.QPointF(cx + tip, y - direction * tip), QtCore.QPointF(cx, y))
-        text_box = box.adjusted(gap + glyph + gap, 0, -gap, 0)
-        p.drawText(text_box, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                   self.fontMetrics().elidedText(label, Qt.TextElideMode.ElideRight, max(0, int(text_box.width()))))
-        p.end()
+    def eventFilter(self, watched, event):
+        if watched is self._target and event.type() == QtCore.QEvent.Type.Resize:
+            self._place_mark()
+        return super().eventFilter(watched, event)
+
+    def update(self):
+        super().update()
+        self._place_mark()
+
+    def _place_mark(self):
+        """The short bar lies on the box's own border, so nothing stands loose above it."""
+        lit = self._hovered or self.hasFocus() or self._drag_y is not None
+        wide = t.scaled(t.SPACE_48 if lit else t.SPACE_32, self._scale)
+        self._mark.setGeometry((self._target.width() - wide) // 2, 0, wide, 3)
+        if self._mark.property("lit") != lit:
+            self._mark.setProperty("lit", lit)
+            c.repolish(self._mark)
 
 
 def _attachment_icon(px=18, color=None):
@@ -762,6 +873,7 @@ class SynapsePanel(QtWidgets.QWidget):
     # dict to _apply_context on the Qt/main thread (queued, AutoConnection), so
     # no hou read and no Qt widget touch ever happens off its owning thread.
     _context_ready = Signal(dict)
+    _offers_ready = Signal(object)      # welcome_offer.Facts, from the thread that read them
     _render_check_done = Signal(object)
 
     def focusNextPrevChild(self, forward):
@@ -950,8 +1062,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._refresh_events(self._notification_controller.journal.snapshot())
         except Exception:
             logger.warning("Local Events could not be started", exc_info=True)
-            self._events_btn.setEnabled(False)
-            self._events_btn.setToolTip("Local updates could not be started in this host.")
+            self._updates_tip = "Local updates could not be started in this host."
         self._palette_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         self._palette_shortcut.activated.connect(self._open_palette)
         # platform-correct ⌘K / Ctrl+K rail hint, derived from the ACTUAL bound
@@ -965,6 +1076,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # the Qt/main thread via gather_context_off_main; _context_ready marshals
         # the result back to _apply_context here. Cadence (2s) is unchanged.
         self._context_ready.connect(self._apply_context)
+        self._offers_ready.connect(self._apply_offers)
         self._ctx_timer = QTimer(self)
         self._ctx_timer.setInterval(2000)
         self._ctx_timer.timeout.connect(self._update_context)
@@ -1338,7 +1450,7 @@ class SynapsePanel(QtWidgets.QWidget):
         overflow.setToolTip(
             "Tools and settings — commands, saved suggestions, engine, health and help")
         overflow.clicked.connect(self._show_overflow)
-        self._stop_btn = QtWidgets.QPushButton("STOP", w)
+        self._stop_btn = QtWidgets.QPushButton("Stop", w)
         # The composer reparents this manifest-owned control below Send.
         # The persistent mark continues to invoke the same cancellation handler.
         self._stop_btn.setObjectName("DsStop")
@@ -1447,7 +1559,8 @@ class SynapsePanel(QtWidgets.QWidget):
             c.apply_font_role(control, "label", self._chrome_scale)
         # Match the host's chrome scale so the bolt and its click target
         # stay readable alongside Houdini's enlarged text.
-        overflow.setFixedWidth(max(t.SPACE_32, t.scaled(t.SPACE_32, self._chrome_scale)))
+        overflow.setProperty("edge", "right")       # flush with the model name and the hairline
+        overflow.setFixedWidth(t.scaled(t.SPACE_32, self._chrome_scale))
         self._overflow_btn = overflow
         self._regate_stop()
         self._region_cache["_build_rail"] = w
@@ -1619,16 +1732,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._model_connection_detail = detail
             if lbl is not None:
                 lbl.setToolTip(detail)
-            status = getattr(self, "_connection_status", None)
-            if status is not None:
-                status.setToolTip(detail)
-                status.setAccessibleDescription(detail)
-            location = getattr(self, "_connection_location", None)
-            if location is not None:
-                location.setText(shown_location)
-                location.setToolTip(detail)
-                location.setAccessibleName("Generation location: " + shown_location)
-                location.setAccessibleDescription(detail)
+            self._model_location = shown_location
             face = getattr(self, "_token_face", None)
             if face is not None and hasattr(face, "set_connection"):
                 face.set_connection(getattr(self, "_last_task_facts", None) or shown.facts)
@@ -1645,22 +1749,15 @@ class SynapsePanel(QtWidgets.QWidget):
             else:
                 self._model_connection_detail = "Selected: %s/%s\nLocation unverified. Open Connect models to check it." % (
                     getattr(self, "_provider_id", "unknown"), self._active_model())
-            status = getattr(self, "_connection_status", None)
-            if status is not None:
-                status.setToolTip(self._model_connection_detail)
-                status.setAccessibleDescription(self._model_connection_detail)
-            location = getattr(self, "_connection_location", None)
-            if location is not None:
-                location.setText(task.facts.location if task else "Unverified")
-                location.setToolTip(self._model_connection_detail)
-                location.setAccessibleName("Generation location: " + location.text())
-                location.setAccessibleDescription(self._model_connection_detail)
+            self._model_location = task.facts.location if task else "Unverified"
+            if lbl is not None:
+                lbl.setToolTip(self._model_connection_detail)
         details_dialog = getattr(self, "_connection_details_dialog", None)
         if details_dialog is not None and details_dialog.isVisible():
             details_dialog.set_details(self._model_connection_detail)
-        welcome = getattr(getattr(self, "_chat", None), "set_model_connected", None)
-        if welcome is not None:
-            welcome(self._engine_keyed)
+        box = getattr(self, "_input", None)
+        if box is not None:
+            box.set_connected(self._engine_keyed)
         self._render_token_state()      # getattr-guarded: no-op before the rail
         self._fit_panel_chrome()
 
@@ -1696,6 +1793,8 @@ class SynapsePanel(QtWidgets.QWidget):
             self._chat.node_clicked.connect(self._on_node_clicked)
         if hasattr(self._chat, "keep_clicked"):
             self._chat.keep_clicked.connect(self._on_keep_clicked)
+        if hasattr(self._chat, "textChanged"):
+            self._chat.textChanged.connect(self._sync_offers)
         # Apply the host-matched scale BEFORE the greeting renders, so even the
         # first line is at Houdini's body size.
         try:
@@ -2319,7 +2418,7 @@ class SynapsePanel(QtWidgets.QWidget):
         goes first, the chat before any button. The footer's buttons are then in the More menu."""
         composer = self._input.parentWidget()
         grip = composer.findChild(QtWidgets.QWidget, "DsGrip")
-        for part in (getattr(self, "_composer_hints", None), self._converse_stack, grip,
+        for part in (self._converse_stack, grip,
                      getattr(self, "_inset_footer", None), self._region_cache.get("_build_context_ribbon"),
                      self._mark, self._wordmark, self._author_lbl, self._region_cache.get("_build_rail")):
             if overflow() <= 0:
@@ -2329,6 +2428,8 @@ class SynapsePanel(QtWidgets.QWidget):
             if part is not None and not part.isHidden():
                 part.hide()
                 self._no_room_for.append(part)
+                if part is getattr(self, "_inset_footer", None):
+                    self._input.cap_height(self._input._readable_floor())
                 settle()
 
     def _fit_composer(self, inp, gone):
@@ -2376,8 +2477,8 @@ class SynapsePanel(QtWidgets.QWidget):
         # A height the artist dragged is a choice, so then the footer goes first.
         chat = getattr(self, "_converse_stack", None)
         reading = t.scaled(2 * t.SPACE_48, self._chrome_scale)     # about five lines
-        def _yield(widget, floor):
-            for _ in range(3):      # one cap can reflow the rows around it
+        def _yield(widget, floor, tries=3):
+            for _ in range(tries):  # one cap can reflow the rows around it
                 bottom = composer.mapTo(self, QtCore.QPoint(0, composer.height())).y()
                 need = max(0, bottom - self.height())
                 if chat is not None:
@@ -2391,8 +2492,8 @@ class SynapsePanel(QtWidgets.QWidget):
         if inp._user_h == t.scaled(4 * t.SPACE_48, self._chrome_scale):
             _yield(inp, one_line + inp.fontMetrics().height())
         if footer is not None:
-            _yield(footer, 0)       # the footer keeps one row itself
-        _yield(inp, one_line)
+            _yield(footer, 0, 1)    # the verbs keep one row; the box around them gives the space back
+        _yield(inp, inp._readable_floor())
         slot = getattr(self, "_consent_slot", None)
         def _short():       # what Send lacks, or Approve and Reject when a card is waiting
             below = composer.mapTo(self, QtCore.QPoint(0, composer.height())).y() - self.height()
@@ -2446,6 +2547,15 @@ class SynapsePanel(QtWidgets.QWidget):
         identity = (task.spec.provider + "/" + task.spec.model if task else
                     getattr(self, "_provider_id", "claude") + "/" + (self._active_model() or ""))
         label.setAccessibleName("Generation model: " + identity)
+        where = getattr(self, "_model_location", "")
+        label.setAccessibleDescription(where)
+        # Where it runs follows the name while both fit; the tooltip always has it.
+        place = ", " + where[:1].lower() + where[1:] if where and self._active_model() else ""
+        fixed = (self._mark.sizeHint().width() + t.WORDMARK_GAP + self._wordmark.sizeHint().width()
+                 + 4 * max(0, self._rail_identity_layout.spacing()))
+        label.setText(full + place)
+        if place and fixed + label.sizeHint().width() <= available:
+            full += place
         label.setText(full)
         natural = label.sizeHint().width()
         gap = max(0, self._rail_identity_layout.spacing())
@@ -2480,11 +2590,10 @@ class SynapsePanel(QtWidgets.QWidget):
             bot.addWidget(self._overflow_btn, state_row, 5)
         self._doctor_btn.setVisible(not status_compact)
         self._compact_chrome = compact
-        if hasattr(self, "_khint"):
-            self._composer_hints.fit_width(available)
-            self._connection_row.fit_width(available)
-            # Enlarged text can need more than the token's 280: one footer column, whole.
-            least = max(t.PANEL_MIN_WIDTH, self._connection_row.least_width() + 2 * rhythm.edge_inset(0, self._chrome_scale))
+        if hasattr(self, "_inset_footer"):
+            # Enlarged text can need more than the token's 280.
+            least = max(t.PANEL_MIN_WIDTH, self._input.least_width()
+                        + 2 * rhythm.edge_inset(0, self._chrome_scale))
             if self.minimumWidth() != least:
                 self.setMinimumWidth(least)
 
@@ -3273,9 +3382,8 @@ class SynapsePanel(QtWidgets.QWidget):
         col.addWidget(_InputResizeGrip(self._input, scale=self._chrome_scale))
         # Actions sit inside one full-width field. Text reserves the complete
         # Send/Stop band; none of these controls scrolls with the draft.
-        attach = c.Button("Attach", variant="ghost")
-        attach.setObjectName("DsComposerAttach")
-        c.apply_font_role(attach, "body", self._chrome_scale)
+        attach = c.Button("", variant="ghost")
+        set_as_word(attach, self._chrome_scale)
         icon_px = t.scaled(t.GLYPH_SM, self._chrome_scale)
         attach.setIcon(_attachment_icon(icon_px))
         attach.setIconSize(QtCore.QSize(icon_px, icon_px))
@@ -3293,40 +3401,23 @@ class SynapsePanel(QtWidgets.QWidget):
         self._send_btn.clicked.connect(self._on_submit)
         from synapse.panel import bubbles as _bubbles
         _bubbles.set_bubble(self._send_btn, self._send_bubble_text)
-        self._input.attach_send(self._send_btn, attach, self._stop_btn)
         col.addWidget(self._input)
-        # The field owns the two visual anchors: send at its left edge,
-        # newline at its right. One component stacks them when space is tight.
-        self._composer_hints = c.ComposerHints(scale=self._chrome_scale)
-        self._khint = self._composer_hints.left
-        self._newline_hint = self._composer_hints.right
-        col.addWidget(self._composer_hints)
         self._commands_btn = c.Button("Commands", variant="ghost")
         # PNL-L3A: the '/' telling moved back to the placeholder (the
         # control that answers it), so the tooltip names the key only -
         # the composer still tells '/' exactly once (BC-4).
         self._commands_btn.setToolTip("Browse commands · Ctrl+K")
         self._commands_btn.clicked.connect(self._open_palette)
+        set_as_word(self._commands_btn, self._chrome_scale)
         # CRIT.md 2026-09-15 (USE · copy as design): the footer says what the
         # artist gets, in the host's vocabulary. "Recipes" is not Houdini's
         # word for a saved network, and "Events" named the subsystem while its
         # own tooltip already said updates.
-        self._recipes_btn = c.Button("Saved networks", variant="ghost")
-        self._recipes_btn.setToolTip("Save, tag and reuse local Solaris networks")
+        self._recipes_btn = c.Button("Networks", variant="ghost")
+        self._recipes_btn.setAccessibleName("Saved networks")
+        self._recipes_btn.setToolTip("Saved networks · save, tag and reuse local Solaris networks")
         self._recipes_btn.clicked.connect(self._open_saved_recipes)
-        self._events_btn = c.Button("Updates", variant="ghost")
-        self._events_btn.setToolTip("Local work and connection updates")
-        self._events_btn.clicked.connect(self._open_notifications)
-        self._connection_location = c.Button("Unverified", variant="ghost")
-        self._connection_location.clicked.connect(self._open_connection_details)
-        self._connection_status = c.Button("Connect models", variant="ghost")
-        self._connection_status.setObjectName("DsFooterLink")
-        c.apply_font_role(self._connection_status, "body", self._chrome_scale)
-        self._connection_status.clicked.connect(self._open_connections)
-        # Joe, 10/2: the footer's last row is the verbs that act on the scene
-        # with no conversation turn, one cell each. Order by a CG supervisor's
-        # use (owner's call, 2026-12-25): that row is now the footer's first
-        # (panel/inset_footer.py holds the order). Joe, 2026-12-06: Spatial
+        # The scene verbs act with no conversation turn, one word each. Joe, 2026-12-06: Spatial
         # left the row ("seems unnecessary"); /spatial and the model's own
         # trail tool still run it (_on_spatial, _run_spatial).
         #
@@ -3340,7 +3431,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # Flow lays out the selection, or SYNAPSE's own nodes, in the remembered
         # direction; its menu switches the direction (panel/flow_button.py).
         from synapse.panel.flow_button import FlowButton, FlowController
-        self._flow_btn = FlowButton()
+        self._flow_btn = FlowButton(scale=self._chrome_scale)
         self._flow_btn.setAccessibleName("Flow: lay out nodes")
         self._flow_btn.setAccessibleDescription("Press Down for the direction menu.")
         self._flow = FlowController(
@@ -3367,10 +3458,17 @@ class SynapsePanel(QtWidgets.QWidget):
             self._build_btn.setToolTip("Pick a light rig, camera, Karma settings, material or SOP "
                                        "import. SYNAPSE builds it and checks it. No model request.")
             self._build_btn.clicked.connect(self._open_recipes)
-        from synapse.panel.inset_footer import install_footer
-        install_footer(self, col)
+        # The order follows the work: start from a setup or a kept network, tidy it, read it,
+        # watch it, render it.
+        self._inset_footer = FooterViewport(
+            [button for button in (self._build_btn, self._recipes_btn, self._flow_btn, self._identify_btn,
+                                   self._sight_btn, self._render_btn) if button is not None],
+            scale=self._chrome_scale)
+        self._input.attach_send(self._send_btn, attach, self._stop_btn, self._commands_btn,
+                                self._inset_footer, self._chrome_scale)
+        self._input.offers.chosen.connect(self._send)
         self._refresh_identify_enabled()
-        for button in (attach, self._send_btn, *self._inset_footer.controls):
+        for button in (attach, self._commands_btn, self._send_btn, *self._inset_footer.controls):
             button.clicked.connect(self._dismiss_welcome)
         # CRIT.md 2026-09-15 #18 (P8 · dead weight): the "Session · Revoke"
         # ghost is deleted. It was built hidden and duplicated the overflow's
@@ -3386,6 +3484,14 @@ class SynapsePanel(QtWidgets.QWidget):
         self._location_timer.start()
         QTimer.singleShot(0, self._refresh_engine_selector)
         return w
+
+    def _sync_offers(self):
+        """The box offers its first steps while the conversation is empty."""
+        offers = getattr(getattr(self, "_input", None), "offers", None)
+        empty = self._chat.document().isEmpty()
+        if offers is not None and offers.on != empty:
+            offers.on = empty
+            self._input._place_offers()
 
     def _dismiss_welcome(self, *_args):
         dismiss = getattr(self._chat, "dismiss_invitation", None)
@@ -3567,16 +3673,18 @@ class SynapsePanel(QtWidgets.QWidget):
         menu.addAction("Copy conversation", self._copy_conversation)
         if getattr(self, "_status_compact", False):
             menu.addAction("Doctor", self._open_doctor)
+        updates = menu.addAction(getattr(self, "_updates_label", "Updates"), self._open_notifications)
+        updates.setToolTip(getattr(self, "_updates_tip", ""))
+        menu.addAction("Connect models…", self._open_connections)
+        menu.addAction("Where the model runs", self._open_connection_details)
+        menu.addSeparator()
         footer = getattr(self, "_inset_footer", None)
         if footer is not None and footer.clipped():         # the dock is too low to show them all
             for button in footer.controls:
-                act = menu.addAction(button.text(), button.click)
+                act = menu.addAction(button.text().rstrip(":"), button.click)
                 act.setEnabled(button.isEnabled())
                 act.setToolTip(button.toolTip())
             menu.addSeparator()
-        elif getattr(self, "_compact_chrome", False):
-            menu.addAction("Saved networks", self._open_saved_recipes)
-            menu.addAction("Updates", self._open_notifications)
         checked, enabled, tip = self._local_only_state()
         local_only = menu.addAction("Local only")
         local_only.setCheckable(True)
@@ -3605,6 +3713,8 @@ class SynapsePanel(QtWidgets.QWidget):
             menu.addAction("Build a Solaris setup…", self._open_recipes)
         menu.addAction("Saved lookdev suggestion…", self._open_lookdev_suggestion)
         menu.addAction("Selected network…", self._open_selection_inspector)
+        from synapse.panel.worldlabs_dialog import open_worldlabs
+        menu.addAction("World Labs import…", lambda: open_worldlabs(self))
         # BC-2: the rail's chrome reads here. Commands names the ACTUAL bound
         # key (the hidden owner's text is set from the QShortcut, never a
         # guess); Ground the corpus is checked once the store is built.
@@ -4397,17 +4507,22 @@ class SynapsePanel(QtWidgets.QWidget):
         self._input.setFocus()
 
     def _refresh_events(self, snapshot):
-        button = getattr(self, "_events_btn", None)
+        """The count of unread updates stands beside the lightning; its menu opens them."""
+        button = getattr(self, "_overflow_btn", None)
         controller = getattr(self, "_notification_controller", None)
         if button is None or controller is None:
             return
-        policy = controller.journal.get_policy()
+        quiet = controller.journal.get_policy()["quiet"]
         unread = sum(1 for entry in snapshot["entries"] if entry["unread"])
-        # The other half of the footer's name (CRIT.md 2026-09-15, USE): this
-        # refresh owns the label after boot, so it says "Updates" too.
-        button.setText("Updates · quiet" if policy["quiet"] else
-                       ("Updates (%d)" % unread if unread else "Updates"))
-        button.setToolTip("%d unread local updates. History is kept in this Houdini process." % unread)
+        self._updates_label = "Updates (quiet)" if quiet else "Updates (%d)" % unread if unread else "Updates"
+        self._updates_tip = "%d unread local updates. History is kept in this Houdini process." % unread
+        count = "" if quiet or not unread else str(min(unread, 99))
+        if button.text() != count:
+            button.setText(count)
+            button.setFixedWidth(t.scaled(t.SPACE_32, self._chrome_scale)
+                                 + button.fontMetrics().horizontalAdvance(count))
+            button.setAccessibleName("More" if not count else "More, %d unread updates" % unread)
+            self._fit_panel_chrome()
 
     def _open_notifications(self):
         controller = getattr(self, "_notification_controller", None)
@@ -4474,7 +4589,7 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel.worker_policy import SMALL_WINDOW_TOKENS, fit_roster_to_window
         roster = get_anthropic_tools_for_worker()
         short = fit_roster_to_window(roster, SMALL_WINDOW_TOKENS)
-        return ("Send your message to the model. One task runs at a time. A model with a %dk-token "
+        return ("Enter sends. Shift+Enter adds a line. One task runs at a time. A model with a %dk-token "
                 "window is offered %d tools. A model with a larger window is offered up to %d tools."
                 % (SMALL_WINDOW_TOKENS // 1024, len(short), len(roster)))
 
@@ -4491,7 +4606,7 @@ class SynapsePanel(QtWidgets.QWidget):
         text = self._input.toPlainText().strip()
         if not text:
             # Beside the box, not in the chat: pressing twice should not leave two lines there.
-            self._set_composer_hint(self._EMPTY_HINT)
+            self._input.say(self._EMPTY_HINT)
             self._input.setFocus()
             return
         self._typed_line = text         # a recipe may word the request differently for the model
@@ -4666,7 +4781,7 @@ class SynapsePanel(QtWidgets.QWidget):
         # A key Local only withheld is refused below with the Local only reason.
         if not connection.provider.resolve_key() and not getattr(connection, "key_withheld", None):
             connection.release()
-            self._chat.append_system_message("Connect a model before sending. Use Connect models below the prompt.")
+            self._chat.append_system_message("Connect a model before sending. Use Models below the prompt.")
             return False
         try:
             allowed = self._allow_connection(connection)
@@ -5275,34 +5390,13 @@ class SynapsePanel(QtWidgets.QWidget):
         if end is not None:
             end()
 
-    # -- the composer hints --------------------------------------------------
-    _REST_HINT = "Enter sends"
-    _REST_NEWLINE_HINT = "Shift+Enter newline"
+    # -- what the empty box says ----------------------------------------------
     _EMPTY_HINT = "Type a request first"
 
     def _hint_answered(self):
-        hints = getattr(self, "_composer_hints", None)
-        if hints is not None and hints.left.text() == self._EMPTY_HINT:
-            self._rest_hints()
+        self._input.say("")
 
-    def _rest_hints(self):
-        """Back to the resting instructions (the working line and the context
-        line were declined)."""
-        self._set_composer_hint(self._REST_HINT, self._REST_NEWLINE_HINT)
-
-    def _set_composer_hint(self, left, right=None):
-        hints = getattr(self, "_composer_hints", None)
-        if hints is None:
-            return
-        try:
-            hints.left.setText(left)
-            if right is not None:
-                hints.right.setText(right)
-            hints.fit_width(hints.width())
-        except (AttributeError, RuntimeError) as exc:
-            # Headless, or the hint widgets are already gone (RuntimeError is
-            # what PySide raises for a deleted C++ object).
-            logger.debug("composer hint not set: %s", exc)
+    _rest_hints = _hint_answered
 
     def _on_worker_finished(self, worker, connection):
         # Aborting intentionally omits stream_done in the existing worker.
@@ -5885,6 +5979,7 @@ class SynapsePanel(QtWidgets.QWidget):
                     "API gate stale: %s" % self._gate_stale_reason)
         except Exception:
             pass
+        self._look_for_offers(ctx)
         # STALERECEIPT: the same read carries the undo history's labels. A
         # block of its own, so a failure here never costs the ribbon above.
         try:
@@ -5892,6 +5987,32 @@ class SynapsePanel(QtWidgets.QWidget):
         except Exception as exc:  # noqa: BLE001 -- the receipt stays
             logger.debug("stale receipt check failed: %s", exc)
         self._update_health_strip(conn, proj)
+
+    def _look_for_offers(self, ctx):
+        """While the welcome shows, find out what it can offer to do with the open scene."""
+        try:
+            from synapse.panel import welcome_offer
+            scene = ctx.get("scene_file") or ""
+            seen = getattr(self, "_offers_seen", None)      # (scene, when, what was found)
+            # The first look comes before the panel is on screen, so the offers arrive with the welcome.
+            if seen is not None and (not self._chat.welcome_shown() or not welcome_offer.due(
+                    seen[0] != scene, seen[2], time.monotonic() - seen[1])):
+                return
+            self._offers_seen = (scene, time.monotonic(), seen[2] if seen else None)
+            welcome_offer.look(self._offers_ready.emit, getattr(self, "_conversation_path", None))
+        except Exception as exc:  # noqa: BLE001 -- the welcome stands without offers
+            logger.debug("no offers for the welcome: %s", exc)
+
+    def _apply_offers(self, facts):
+        from synapse.panel import prompt_drive, welcome_offer
+        from synapse.scene_recipes.surface import enabled as setups
+        scene, when, _ = getattr(self, "_offers_seen", None) or ("", 0.0, None)
+        self._offers_seen = (scene, when, facts)
+        self._input.offers.set_offers(
+            welcome_offer.choose(facts, typed=prompt_drive.enabled(), setups=setups()), welcome_offer.name(facts))
+        self._input.order_tabs()
+        self._sync_offers()
+        self._input._place_offers()
 
     def _update_health_strip(self, connection, project):
         """Refresh the persistent health strip from cheap in-process facts.

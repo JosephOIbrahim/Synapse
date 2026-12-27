@@ -498,7 +498,7 @@ def check_panel_routes():
         settle()
         assert panel.width() == 320
         assert panel._render_btn.isVisible()
-        for button in (panel._render_btn, panel._commands_btn, panel._recipes_btn, panel._events_btn):
+        for button in (panel._render_btn, panel._commands_btn, panel._recipes_btn):
             assert button.width() >= button.minimumSizeHint().width()
         assert panel.grab().save(str(OUT / "panel-render-entry-320.png"))
     finally:

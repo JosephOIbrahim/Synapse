@@ -166,7 +166,7 @@ class Wordmark(QtWidgets.QWidget):
         painter.translate(0, self.drop())
         for letter in self._letters:
             painter.fillPath(letter, QtGui.QColor(t.TEXT_PRIMARY))
-        pen = QtGui.QPen(QtGui.QColor(t.CHAT_ASSISTANT))
+        pen = QtGui.QPen(QtGui.QColor(t.TEXT_PRIMARY))
         pen.setWidthF(_RING_STROKE)
         pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)

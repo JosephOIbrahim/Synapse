@@ -174,7 +174,7 @@ the package refers to that location.
 
 ## 3. Connect a model
 
-Open the Synapse panel (it opens by itself on the first launch), then **Connect models**
+Open the Synapse panel (it opens by itself on the first launch), then **Models**
 below the prompt.
 
 1. Choose the engine and model.

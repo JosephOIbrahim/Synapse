@@ -20,8 +20,8 @@ Artist request 2026-09-22: Stop moves beneath Send and matches Send's
 styling. Soft Editorial (2026-09-23) now assigns both composer actions the
 coral WARM family, with the shared disabled fill and ink. The matching Stop
 contract is preserved; generic hero-button prominence remains unchanged.
-The September 24 composer refinement gives Send a 1px matching coral border
-and fully rounded 9px corners. Stop retains its compact earlier shape.
+Since 2026-12-26 ("one box is the whole tool") Send, Stop and the first step of an
+empty panel are one coral shape.
 """
 
 import re
@@ -103,9 +103,7 @@ def test_hero_button_reads_as_knockout():
 def test_composer_send_is_coral_while_generic_hero_keeps_its_role():
     """The approved composer action changes without recoloring other surfaces."""
     qss = stylesheet()
-    send = re.search(r'QPushButton#DsSend\s*\{[^{}]*\}', qss)
-    assert send, "no QPushButton#DsSend rest rule"
-    assert _hexes(t.WARM) & _hexes(send.group(0)), (
+    assert _button_properties("DsSend")["background"] == t.WARM, (
         "DsSend rest fill is not the approved coral action"
     )
     hero_buttons = [r for r in _rules(qss, "hero") if r.startswith("QPushButton#DsButton")]
@@ -133,25 +131,25 @@ def _dsstop_rules(qss: str) -> list[str]:
 def _button_properties(name, state=""):
     """Resolve declarations in equal-specificity rules, including overrides."""
     properties = {}
-    selector = re.escape("QPushButton#" + name + state)
-    for match in re.finditer(selector + r"\s*\{([^{}]*)\}", stylesheet()):
+    selector = "QPushButton#" + name + state
+    sheet = re.sub(r"/\*.*?\*/", "", stylesheet(), flags=re.S)
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", sheet):
+        if selector not in [part.strip() for part in match.group(1).split(",")]:
+            continue
         properties.update((key.strip(), value.strip()) for key, value in
-                          re.findall(r"([a-z-]+)\s*:\s*([^;]+);", match.group(1)))
+                          re.findall(r"([a-z-]+)\s*:\s*([^;]+);", match.group(2)))
     assert properties, "no rule for " + name + state
     return properties
 
 
 def test_stop_matches_send_knockout():
-    """Both composer actions share the approved coral knockout style."""
+    """Send and Stop are one shape in one place, and so is an empty panel's first step (2026-12-26)."""
     stop, send = _button_properties("DsStop"), _button_properties("DsSend")
     assert stop["background"] == send["background"] == t.WARM
     assert stop["color"] == send["color"] == t.TEXT_ON_ACCENT
-    assert stop["border"] == "none"
+    assert stop == send == _button_properties("DsNextStep")
     assert send["border"] == "1px solid " + t.WARM
-    assert stop["border-radius"] == "12px"
-    assert stop["border-bottom-right-radius"] == "4px"
-    assert send["border-radius"] == "%dpx" % t.scaled(9, t.FONT_SCALE_DEFAULT)
-    assert "border-bottom-right-radius" not in send
+    assert send["border-radius"] == "%dpx" % t.scaled(t.RADIUS_SM, t.FONT_SCALE_DEFAULT)
 
 
 @pytest.mark.parametrize("button,property_name,value", [
@@ -159,7 +157,7 @@ def test_stop_matches_send_knockout():
     ("DsSend", "border", "1px solid " + t.SIGNAL),
     ("DsSend", "border-radius", "12px"),
     ("DsStop", "background", t.SIGNAL),
-    ("DsStop", "border", "1px solid " + t.WARM),
+    ("DsStop", "border", "none"),
 ])
 def test_composer_action_guard_rejects_border_shape_and_fill_drift(monkeypatch, button, property_name, value):
     original = stylesheet()

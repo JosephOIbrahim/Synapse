@@ -187,11 +187,9 @@ def test_rail_one_state_sentence_never_elides():
                 assert not p._connect_btn.isEnabled()
                 row = p._connect_btn.parentWidget().layout()
                 assert row.indexOf(p._connect_btn) < row.indexOf(p._doctor_btn)
-                # Stop now belongs directly below Send in the composer.
-                assert p._stop_btn.parentWidget() is p._input
-                assert p._stop_btn.geometry().top() > p._send_btn.geometry().bottom()
-                assert p._stop_btn.geometry().right() == p._send_btn.geometry().right()
-                assert p._stop_btn.width() == p._send_btn.width()
+                # Stop stands where Send stood: one place for the next step.
+                assert p._stop_btn.parentWidget() is p._input and not p._send_btn.isVisible()
+                assert p._stop_btn.geometry() == p._send_btn.geometry()
                 assert p._stop_btn.width() >= p._stop_btn.sizeHint().width()
             assert sentence.text() == t.STATUS["working"][2]
             p._on_tool_status("houdini_render", "running", "")
@@ -276,7 +274,8 @@ def test_author_token_visible_top_right():
             rail = _rail(p)
             tok = p._author_lbl
             assert tok.isVisible() and _in_a_layout(tok), profile
-            assert tok.text() and tok.text() == p._author_display_label(), tok.text()
+            # Where it runs follows the name while both fit.
+            assert tok.text().split(", ")[0] == p._author_display_label(), tok.text()
             assert tok.accessibleName() == "Generation model: " + p._provider_id + "/" + p._active_model()
             assert tok.minimumWidth() >= tok.sizeHint().width(), (
                 profile, tok.minimumWidth(), tok.sizeHint().width())
@@ -288,7 +287,7 @@ def test_author_token_visible_top_right():
             wl = p._wordmark.mapTo(rail, QtCore.QPoint(0, 0))
             assert tl.x() + tok.width() <= rail.width() - t.GUTTER + 1, (
                 profile, tl.x(), tok.width(), rail.width())
-            assert tl.x() > rail.width() // 2, (profile, tl.x())
+            assert tl.x() + tok.width() // 2 > rail.width() // 2, (profile, tl.x())
             assert abs((tl.y() + tok.height() // 2) - (wl.y() + p._wordmark.height() // 2))                 <= p._wordmark.height(), (profile, tl.y(), wl.y())
             # The readable model name uses the prose family; IDs remain in
             # the accessible name and picker details, not a mono headline.
@@ -322,9 +321,9 @@ def _hue_buckets(widget):
 
 
 def test_chat_face_uses_stable_model_identity_with_separate_status():
-    """The 2026-09-24 color approval matches model selection to the coral ring.
+    """The model's name takes the text color in every state: coral marks the next step (2026-12-26).
 
-    This deliberately supersedes J1's model-as-status-light color contract.
+    This supersedes the coral selector of 2026-09-24 and J1's status-light colors.
     State remains observable and truthful, but may not recolor the model.
     The limited accent palette is still measured on the composed panel.
     """
@@ -336,8 +335,8 @@ def test_chat_face_uses_stable_model_identity_with_separate_status():
               re.finditer(r"QPushButton#DsAuthor(:hover)?\s*\{([^}]*)\}", sheet)}
     assert set(blocks) == {"rest", ":hover"}, list(blocks)
     for name, body in blocks.items():
-        assert t.MODEL_ACCENT.lower() in body, (name, body)
-        for hue in (t.CHAT_USER, t.CONIFEROUS):
+        assert (t.WHITE if name == ":hover" else t.TEXT_PRIMARY).lower() in body, (name, body)
+        for hue in (t.CHAT_USER, t.CONIFEROUS, t.MODEL_ACCENT):
             assert hue.lower() not in body, (name, hue)
     # Liveness can remain a widget property, but no color override may change
     # the visual identity of the selected model.
@@ -345,7 +344,7 @@ def test_chat_face_uses_stable_model_identity_with_separate_status():
             re.finditer(r'QPushButton#DsAuthor\[liveness="(\w+)"\]\s*\{([^}]*)\}', sheet)}
     for name, body in live.items():
         color = re.search(r"(?:^|;)\s*color\s*:\s*([^;]+)", body)
-        assert color is None or color.group(1).strip() == t.MODEL_ACCENT.lower(), (name, body)
+        assert color is None, (name, body)
     for profile in PROFILES:
         p = _panel(profile)
         pid0 = p._provider_id
@@ -359,7 +358,7 @@ def test_chat_face_uses_stable_model_identity_with_separate_status():
             assert len(rest) <= 3, (profile, sorted(rest))
             assert 0 in rest, (profile, "SYNAPSE coral missing", sorted(rest))
             assert p._author_lbl.property("liveness") == "off"
-            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.MODEL_ACCENT)
+            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.TEXT_PRIMARY)
             p._model_by_provider["ollama"] = "small:8b"   # Ollama starts with none chosen
             p._set_provider("ollama")        # keyless engine: keyed without a secret
             p._apply_context({"frame": 1, "selected_nodes": [], "scene_file": ""})
@@ -368,15 +367,15 @@ def test_chat_face_uses_stable_model_identity_with_separate_status():
             assert len(connected) <= 4, (profile, sorted(connected))
             assert 0 in connected, (profile, sorted(connected))
             assert p._author_lbl.property("liveness") == "live"
-            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.MODEL_ACCENT)
+            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.TEXT_PRIMARY)
             p._set_busy(True)
             _app().processEvents()
             assert p._author_lbl.property("liveness") == "working"
-            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.MODEL_ACCENT)
+            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.TEXT_PRIMARY)
             p._set_busy(False)
             _app().processEvents()
             assert p._author_lbl.property("liveness") == "live"
-            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.MODEL_ACCENT)
+            assert p._author_lbl.palette().color(QtGui.QPalette.ButtonText) == QtGui.QColor(t.TEXT_PRIMARY)
         finally:
             p._set_provider(pid0)            # the module-wide scratch file stays on its pick
             p.close()
@@ -558,9 +557,7 @@ def test_one_signal_per_fact_at_boot():
     absence, not 'no scene context'; the composer tells '/' exactly once
     (back in the placeholder since PNL-L3A - the composer is the control that
     answers '/', so it is the control that says so; G3 pins the telling, not
-    the site) and its legend sits at
-    the chrome floor; the
-    composer is a `stack` (grip / input / legend at 4/6/3); the recall card
+    the site); the composer is a `stack`; the recall card
     is a `band` through the applier, with no exemption lines left."""
     import io
     from synapse.panel.designsystem import tokens as t, rhythm
@@ -572,24 +569,20 @@ def test_one_signal_per_fact_at_boot():
         try:
             density = DENSITY[profile]
             assert p._ctx_label.text() == "", (profile, p._ctx_label.text())
-            khint = p._khint
-            assert QtGui.QFontInfo(khint.font()).pixelSize() >= t.scaled(t.SIZE_SMALL, p._chrome_scale), (
-                profile, QtGui.QFontInfo(khint.font()).pixelSize())
             # The telling has MOVED twice and was never weakened: CRIT.md
             # 2026-09-15 #16 sent it to the Commands tooltip, PNL-L3A brought
             # it back to the placeholder (a hint behind a hover is not a
             # telling) in copy that still reads whole at 340. Still exactly one
             # '/' across the composer's surfaces at boot - that is the pin.
             tellings = (p._input.placeholderText().count("/")
-                        + khint.text().count("/")
                         + p._commands_btn.toolTip().count("/"))
             assert tellings == 1, (profile, p._input.placeholderText(),
-                                   khint.text(), p._commands_btn.toolTip())
+                                   p._commands_btn.toolTip())
             composer = p._input.parentWidget()
             assert composer.property("rhythm_role") == "stack"
             assert composer.layout().spacing() == t.gap(t.SPACE_XS, density), (
                 profile, composer.layout().spacing())
-            # No hand-added spacer between the input row and the legend.
+            # No hand-added spacer around the box.
             assert all(composer.layout().itemAt(i).spacerItem() is None
                        for i in range(composer.layout().count()))
             card = p._recall_card
@@ -624,9 +617,8 @@ def test_composer_telling_reads_whole_at_340():
                 profile, text, fm.horizontalAdvance(text), avail)
             # Telling carried by the placeholder again (PNL-L3A); the
             # no-wrap predicate above is untouched and still the point.
-            assert (text.count("/") + p._khint.text().count("/")
-                    + p._commands_btn.toolTip().count("/")) == 1, (
-                text, p._khint.text(), p._commands_btn.toolTip())
+            assert text.count("/") + p._commands_btn.toolTip().count("/") == 1, (
+                text, p._commands_btn.toolTip())
         finally:
             p.close()
 

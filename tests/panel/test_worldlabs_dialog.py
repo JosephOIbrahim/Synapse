@@ -188,117 +188,41 @@ def test_operation_import_passes_the_detail_choice_to_the_client(dialog, app, tm
     assert imports and "reduced" in widget.status.text()
 
 
-@pytest.mark.parametrize("width", [330, 640, 1100])
-def test_worldlabs_is_adjacent_to_cloud_with_equal_inset_widths(app, width):
-    controls = [c.Button(title) for title in ("Commands", "Saved networks",
-                "Updates", "Cloud relay", "World Labs", "Connect models")]
-    footer = InsetFooter(controls, scale=1.0)
-    footer.resize(width, footer.heightForWidth(width))
+@pytest.mark.parametrize("inline", [False, True])
+@pytest.mark.parametrize("width,rows", [(120, 6), (170, 3), (330, 2), (640, 1), (1100, 1)])
+def test_the_verbs_stand_in_even_rows_of_whole_words(app, width, rows, inline):
+    if inline and rows > 1:
+        pytest.skip("the shared line is only used where every word fits")
+    verbs = [c.Button(title) for title in ("Build", "Networks", "Flow ▾", "Identify", "Sight off", "Render")]
+    footer = InsetFooter(verbs, scale=1.0)
+    footer.inline = inline
+    footer.resize(width, footer.height_within(width) if not inline else 44)
     footer.show()
     app.processEvents()
-    boxes = [button.geometry() for button in controls]
-    assert len({box.width() for box in boxes}) == 1
+    boxes = [button.geometry() for button in verbs]
+    lines = sorted({box.top() for box in boxes})
+    assert len(lines) == rows
+    assert {sum(box.top() == line for box in boxes) for line in lines} == {6 // rows}
+    assert {box.left() for box in boxes[::6 // rows]} == {0}             # every row starts on the first column
     assert all(footer.rect().contains(box) for box in boxes)
-    assert all(not left.intersects(right) for i, left in enumerate(boxes) for right in boxes[i+1:])
-    if footer._columns == 3:
-        assert boxes[3].top() == boxes[4].top()
-        assert boxes[3].right() < boxes[4].left()
-    assert boxes[-1].right() == max(box.right() for box in boxes)
+    assert all(not a.intersects(b) for i, a in enumerate(boxes) for b in boxes[i + 1:])
+    assert all(button.width() >= button.fontMetrics().horizontalAdvance(button.text()) for button in verbs)
     footer.close()
 
 
-@pytest.mark.parametrize("width", [330, 640, 1100])
-def test_render_tail_spans_the_grid_on_its_own_first_row(app, width):
-    titles = ("Commands", "Saved networks", "Updates", "Cloud relay", "World Labs", "Connect models")
-    controls = [c.Button(title) for title in titles]
-    render = c.Button("Render")
-    footer = InsetFooter(controls, scale=1.0, tail=render)
-    plain = InsetFooter([c.Button(title) for title in titles], scale=1.0)
-    footer.resize(width, footer.heightForWidth(width))
-    footer.show()
-    app.processEvents()
-    boxes = [button.geometry() for button in controls]
-    tail = render.geometry()
-    assert footer.controls == (render,) + tuple(controls)
-    assert footer.columns_for_width(width) == plain.columns_for_width(width)
-    assert footer.heightForWidth(width) == plain.heightForWidth(width) + footer._height + footer._gap
-    assert tail.left() == min(box.left() for box in boxes)
-    assert tail.right() == max(box.right() for box in boxes)
-    assert tail.bottom() < min(box.top() for box in boxes)
-    assert tail.height() == boxes[0].height()
-    assert footer.rect().contains(tail)
-    assert all(not tail.intersects(box) for box in boxes)
-    footer.close()
-    plain.close()
-
-
-@pytest.mark.parametrize("width", [330, 640, 1100])
-def test_tail_row_of_three_shares_the_grids_span_and_adds_one_row(app, width):
-    """Identify, Spatial, Render (10/2): one row while the three labels fit,
-    across the grid's outer edges, on the grid's columns when it shows three."""
-    titles = ("Commands", "Saved networks", "Updates", "Cloud relay", "World Labs", "Connect models")
-    controls = [c.Button(title) for title in titles]
-    tail = [c.Button(title) for title in ("Identify", "Spatial", "Render")]
-    footer = InsetFooter(controls, scale=1.0, tail=tail)
-    single = InsetFooter([c.Button(title) for title in titles], scale=1.0, tail=c.Button("Render"))
-    footer.resize(width, footer.heightForWidth(width))
-    footer.show()
-    app.processEvents()
-    boxes = [button.geometry() for button in controls]
-    cells = [button.geometry() for button in tail]
-    assert footer.controls == tuple(tail) + tuple(controls)
-    assert footer.tail_controls == tuple(tail)
-    # The tail never changes the grid's column count, and three short labels
-    # cost no more height than the one full-width Render row did.
-    assert footer.columns_for_width(width) == single.columns_for_width(width)
-    assert footer.tail_columns_for_width(width) == 3
-    assert footer.heightForWidth(width) == single.heightForWidth(width)
-    assert len({cell.top() for cell in cells}) == 1
-    assert cells[0].bottom() < min(box.top() for box in boxes)
-    assert cells[0].left() == min(box.left() for box in boxes)
-    assert cells[-1].right() == max(box.right() for box in boxes)
-    assert len({cell.width() for cell in cells}) == 1
-    assert all(cell.height() == boxes[0].height() for cell in cells)
-    assert all(footer.rect().contains(cell) for cell in cells)
-    assert all(not a.intersects(b) for i, a in enumerate(cells) for b in cells[i + 1:])
-    assert all(not cell.intersects(box) for cell in cells for box in boxes)
-    for button, cell in zip(tail, cells):
-        assert cell.width() >= button.fontMetrics().horizontalAdvance(button.text()) + 2 * footer._padding
-    if footer._columns == 3:
-        assert [cell.left() for cell in cells] == [box.left() for box in boxes[:3]]
-        assert [cell.right() for cell in cells] == [box.right() for box in boxes[:3]]
-    footer.close()
-    single.close()
-
-
-def test_tail_wraps_only_when_its_own_labels_do_not_fit_one_row(app):
-    """Enlarged text in a narrow dock: the three labels no longer fit, so the
-    tail wraps by the grid's own rule and a lone control spans the grid."""
-    titles = ("Commands", "Saved networks", "Updates", "Cloud relay", "World Labs", "Connect models")
-    controls = [c.Button(title) for title in titles]
-    tail = [c.Button(title) for title in ("Identify", "Spatial", "Render")]
-    footer = InsetFooter(controls, scale=1.0, tail=tail)
-    need = max(b.fontMetrics().horizontalAdvance(b.text()) for b in tail) + 2 * footer._padding + 2
-    two_fit = 2 * need + footer._gap            # room for two cells, not three
-    one_fits = need                             # room for one
-    for width, per_row, rows in ((two_fit, 2, 2), (one_fits, 1, 3)):
-        footer.resize(width, footer.heightForWidth(width))
-        footer.show()
-        app.processEvents()
-        assert footer.tail_columns_for_width(width) == per_row
-        assert footer._tail_rows(width) == rows
-        grid = [button.geometry() for button in controls]
-        cells = [button.geometry() for button in tail]
-        left, right = min(b.left() for b in grid), max(b.right() for b in grid)
-        by_row = {}
-        for cell in cells:
-            by_row.setdefault(cell.top(), []).append(cell)
-        assert len(by_row) == rows
-        for top, row in by_row.items():
-            assert max(c_.bottom() for c_ in row) < min(b.top() for b in grid)
-            assert min(c_.left() for c_ in row) == left and max(c_.right() for c_ in row) == right
-            assert len({c_.width() for c_ in row}) == 1
-        assert footer.rect().contains(cells[-1])
-        # Render, alone on the last row, spans the grid as it did on 9/30.
-        assert cells[-1].left() == left and cells[-1].right() == right
-    footer.close()
+def test_the_more_menu_opens_world_labs(app, monkeypatch):
+    from synapse.panel import worldlabs_dialog
+    from synapse.panel.synapse_panel import SynapsePanel
+    opened = []
+    monkeypatch.setattr(worldlabs_dialog, "open_worldlabs", opened.append)
+    panel = SynapsePanel()
+    try:
+        action = [a for a in panel._build_overflow_menu().actions() if a.text() == "World Labs import…"]
+        assert len(action) == 1
+        action[0].trigger()
+        assert opened == [panel]
+    finally:
+        for timer in panel.findChildren(QtCore.QTimer):
+            timer.stop()
+        panel.close()
+        panel.deleteLater()

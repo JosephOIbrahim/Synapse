@@ -1,9 +1,10 @@
-"""Model identity and truthful state, amended by the coral match 2026-09-24.
+"""Model identity and truthful state.
 
-The approved coral model selector now keeps the SYNAPSE ring color through
-live/working/off. The status sentence and tooltip carry actual state. The
-existing J1 tests still exercise the same state transitions and missing-key
-reasons; only the obsolete color-as-liveness contract changes.
+Since 2026-12-26 the model's name takes the text color in every state, because
+coral marks the next step and there is only one. It replaces the coral selector
+of 2026-09-24, which replaced the liveness colors below. The status sentence and
+the tooltip carry the actual state; these tests still exercise the same state
+transitions and missing-key reasons.
 
 Historical J1 rationale (Joe's word
 2026-09-05, harness/cto/runs/2026-09-05/RULING_JOE_FIVE.md J1).
@@ -57,7 +58,6 @@ QtGui = getattr(_bc, "QtGui", None)
 QtCore = getattr(_bc, "QtCore", None)
 
 _CONTEXT = {"frame": 1, "selected_nodes": [], "scene_file": ""}
-_MODEL_BUCKET = 0   # SYNAPSE ring coral: hue 10.8 degrees, within 0..15
 
 
 @pytest.fixture
@@ -99,15 +99,15 @@ def _buckets(panel, widget=None):
 
 
 def test_boot_disconnected_token_keeps_identity_and_reports_off(scratch_settings):
-    """At boot the selector retains coral and truthfully reports off.
-    The tooltip explains the missing connection; the accent is identity.
+    """At boot the selector is neutral and truthfully reports off.
+    The tooltip explains the missing connection.
     """
     p = _bc._panel("expert")
     try:
         tok = _token(p)
         assert p._mark._state == "disconnected"
         assert tok.property("liveness") == "off", tok.property("liveness")
-        assert _buckets(p, tok) == {_MODEL_BUCKET}, sorted(_buckets(p, tok))
+        assert _buckets(p, tok) == set(), sorted(_buckets(p, tok))
         assert "Not connected" in tok.toolTip(), tok.toolTip()
         assert tok.toolTip().startswith("Engine & model - click to switch")
     finally:
@@ -115,7 +115,7 @@ def test_boot_disconnected_token_keeps_identity_and_reports_off(scratch_settings
 
 
 def test_connected_keyed_engine_is_live_then_working_then_live(scratch_settings):
-    """A keyless local engine cycles live → working → live with stable color.
+    """A keyless local engine cycles live → working → live and never changes color.
     The existing state property still follows both task edges accurately.
     """
     p = _bc._panel("expert")
@@ -128,7 +128,7 @@ def test_connected_keyed_engine_is_live_then_working_then_live(scratch_settings)
         p._apply_context(dict(_CONTEXT))
         assert p._conn_state == "connected"
         assert tok.property("liveness") == "live", tok.property("liveness")
-        assert _buckets(p, tok) == {_MODEL_BUCKET}, sorted(_buckets(p, tok))
+        assert _buckets(p, tok) == set(), sorted(_buckets(p, tok))
         # The action leads; the service, model and check state follow it.
         tip = tok.toolTip()
         assert tip.split("\n")[0] == "Engine & model - click to switch", tip
@@ -136,11 +136,11 @@ def test_connected_keyed_engine_is_live_then_working_then_live(scratch_settings)
 
         p._set_busy(True)
         assert tok.property("liveness") == "working", tok.property("liveness")
-        assert _buckets(p, tok) == {_MODEL_BUCKET}, sorted(_buckets(p, tok))
+        assert _buckets(p, tok) == set(), sorted(_buckets(p, tok))
 
         p._set_busy(False)
         assert tok.property("liveness") == "live", tok.property("liveness")
-        assert _buckets(p, tok) == {_MODEL_BUCKET}, sorted(_buckets(p, tok))
+        assert _buckets(p, tok) == set(), sorted(_buckets(p, tok))
     finally:
         p._set_provider(pid0)
         p.close()
@@ -162,7 +162,7 @@ def test_connected_unkeyed_engine_is_off_with_reason(scratch_settings):
         p._set_provider("custom")
         assert p._provider_id == "custom"
         assert tok.property("liveness") == "off", tok.property("liveness")
-        assert _buckets(p, tok) == {_MODEL_BUCKET}, sorted(_buckets(p, tok))
+        assert _buckets(p, tok) == set(), sorted(_buckets(p, tok))
         assert "No key for custom" in tok.toolTip(), tok.toolTip()
     finally:
         p._set_provider(pid0)

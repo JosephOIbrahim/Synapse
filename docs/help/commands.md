@@ -1,6 +1,6 @@
 # Commands without breaking your flow
 
-Choose **Commands** below the prompt, press **Ctrl+K**, or type `/` into an
+Choose **Commands** in the prompt box, press **Ctrl+K**, or type `/` into an
 empty prompt. Search by a word you know, or use the DO and WHERE filters.
 
 Use the arrow keys and Enter to choose, or click a result. **Escape** closes
@@ -19,9 +19,11 @@ You can also type a request in plain words, such as `scene report` or `open
 updates`. SYNAPSE reads it before any model does. The help page lists more, under
 **Type it**.
 
-Commands, Saved networks and Updates stay below the composer. Their row wraps when the
-panel is narrow. The keyboard hint has its own line so it does not squeeze the
-actions. Exact model identity and location remain available in the model controls.
+The prompt box holds every control. Attach, Commands, the six for work on the
+scene (Build, Networks, Flow, Identify, Sight and Render) and Send stand on its
+bottom edge. In a narrow panel the six take rows of their own. The lightning menu
+holds Updates and Connect models, and the model's name and where it runs are at the
+top right.
 
 Use the SYNAPSE shelf button to open the panel. It brings back an existing
 SYNAPSE tab, or opens a new docked tab when a pane is available. New panels open

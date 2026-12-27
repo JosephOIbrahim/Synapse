@@ -91,13 +91,14 @@ class FlowButton(c.Button):
     menu_requested = QtCore.Signal()
     entered = QtCore.Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, scale=t.FONT_SCALE_DEFAULT):
         super().__init__(LABEL, variant="ghost", parent=parent)
+        self._scale = scale
 
     def _on_caret(self, x):
         fm = self.fontMetrics()
-        right = (self.width() + fm.horizontalAdvance(self.text())) / 2
-        return x >= right - fm.horizontalAdvance(CARET) - t.SPACE_SM
+        pad = t.scaled(t.SPACE_SM, self._scale)        # where the word starts (inset_footer.set_as_word)
+        return x >= pad + fm.horizontalAdvance(self.text()) - fm.horizontalAdvance(CARET) - t.SPACE_SM
 
     def mousePressEvent(self, event):
         if event.button() == QtCore.Qt.MouseButton.LeftButton and self._on_caret(event.position().x()):

@@ -463,9 +463,13 @@ def _readout_want(p):
     line. This is the equality half of audit_panel.py's readout rule (the
     audit adds the raw-id clauses for curated names and lets the display
     elide only where the whole label does not fit, Joe 2026-11-23 A1/A2);
-    these panels are wide enough that the names here print whole."""
+    these panels are wide enough that the names here print whole.
+    Since 2026-12-26 where the model runs follows the name while both fit."""
     from synapse.panel.providers.registry import model_label
-    return model_label(p._provider_id, p._active_model())
+    name = model_label(p._provider_id, p._active_model())
+    where = getattr(p, "_model_location", "")
+    both = "%s, %s%s" % (name, where[:1].lower(), where[1:])
+    return both if p._author_lbl.text() == both else name
 
 
 def _readout_identity(p):

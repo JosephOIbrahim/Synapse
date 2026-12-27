@@ -194,12 +194,10 @@ def test_a_forced_on_tooltip_does_not_claim_sight_is_on_without_a_python(saved, 
 
 
 def test_the_help_map_lists_the_footer_in_its_drawn_order():
-    # The panel's help page still draws the old order and has no Sight button.
     page = (ROOT / "docs" / "help" / "index.html").read_text(encoding="utf-8")
-    cells = re.search(r'<div class="cells">(.*?)</div>', page, re.S).group(1)
+    cells = re.search(r'<div class="cells">(.*?)</figure>', page, re.S).group(1)
     ids = re.findall(r'href="#c-(\w+)"', cells)
-    assert ids == ["sight", "render", "identify", "flow", "build", "saved", "updates", "commands",
-                   "models", "where", "world"]
+    assert ids == ["build", "saved", "flow", "identify", "sight", "render"]
 
 
 def test_a_lost_answer_ends_the_busy_face_from_the_worker_thread_and_is_said_once(saved, monkeypatch):
@@ -271,7 +269,7 @@ def test_the_forced_note_fits_the_state(monkeypatch, forced, state, says):
 
 def test_every_cell_of_the_help_map_has_a_row_and_no_row_names_a_position(saved):
     page = (ROOT / "docs" / "help" / "index.html").read_text(encoding="utf-8")
-    cells = re.search(r'<div class="cells">(.*?)</div>', page, re.S).group(1)
+    cells = re.search(r'<div class="cells">(.*?)</figure>', page, re.S).group(1)
     for name in re.findall(r'href="#(c-\w+)"', cells):
         assert 'id="%s"' % name in page
     assert not re.search(r"(First|Second|Third) row|Three rows|Beside Render", page)

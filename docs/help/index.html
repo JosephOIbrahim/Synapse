@@ -131,19 +131,18 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
 .map .top{display:flex;align-items:center;gap:.5rem}
 .map .top .ring{width:.625rem;height:.625rem;border-width:1.5px}
 .map .top .word{font-size:.75rem}
-.map .top a:last-child{margin-left:auto;color:var(--warm)}
+.map .top a:last-child{margin-left:auto}
 .map .rail{display:flex;align-items:center}
 .map .rail a:nth-child(2){margin-left:auto}
 .map .talk{margin:.75rem 0;padding:.75rem 0;min-height:7.5rem;
   border-top:1px solid var(--hair);border-bottom:1px solid var(--hair)}
-.map .grip{text-align:center;color:var(--quiet)}
-.map .field{margin-top:.5rem;background:var(--ground);border:1px solid var(--line);border-radius:4px}
+.map .grip{text-align:center;color:var(--quiet);margin-bottom:.5rem}
+.map .field{margin-top:.5rem;padding:.25rem .5rem .5rem;background:var(--ground);border:1px solid var(--line);border-radius:4px}
 .map .field .acts{display:flex;justify-content:space-between;margin-top:1.5rem}
-.map .field .acts a:last-child{color:var(--warm)}
-.map .cells{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:.5rem;margin-top:.75rem}
-.map .cells a{grid-column:span 5}
-.map .cells a:nth-child(-n+5){grid-column:span 3}
-.map .cells a{text-align:center;border-color:var(--line);overflow:hidden;text-overflow:ellipsis}
+.map .field .acts span{display:flex;gap:.25rem}
+.map .field .acts>a{color:var(--warm)}
+.map .cells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;margin-top:.5rem;padding-top:.5rem;border-top:1px solid var(--line)}
+.map .cells a{overflow:hidden;text-overflow:ellipsis}
 .map .cells a:hover,.map .cells a.on{border-color:var(--warm)}
 .map figcaption{margin-top:1rem;color:var(--quiet)}
 
@@ -166,8 +165,6 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   .doors{gap:1.5rem}
   .ver span:last-child{display:none}
   .map{padding:1rem}
-  .map .cells{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .map .cells a,.map .cells a:nth-child(-n+5){grid-column:auto;display:flex;align-items:center;justify-content:center;white-space:normal}
 }
 @media print{
   body{background:#fff;color:#111}
@@ -215,10 +212,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <li><div><h5 class="t">Open the pane</h5>
           <p>The first time Houdini starts after an install, the pane opens by itself. After that,
           choose <b>New Pane Tab &rarr; Synapse</b>.</p>
-          <p>It opens with a short welcome, and the prompt below it. With no model connected, the
-          welcome says to choose <b>Connect models</b>.</p></div></li>
+          <p>It opens with the logo and one box below it. You type in that box, and every control is in it.
+          It also offers up to three things SYNAPSE can do with the open scene without a model, such as
+          <b>Check this shot</b>. Press one to run it. A low or narrow box shows the first only. Drag its top edge up for the others.</p></div></li>
         <li><div><h5 class="t">Choose a model</h5>
-          <p>Click <b>Connect models</b>, below the prompt. Pick a service and a model, and add
+          <p>Click the model's name, top right, then <b>Connect models</b>. Pick a service and a model, and add
           its key if it needs one.</p>
           <p>Under <b>Task needs</b>, select <b>Build and edit networks</b>. Then click
           <b>Check connection</b>, and <b>Use this model</b>.</p>
@@ -786,7 +784,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><h4>Settings and windows</h4><p class="where">A few to start with</p></div>
     <div>
       <dl class="terms">
-        <dt><code>stop</code></dt><dd>Stops the running task, like the <b>STOP</b> button.</dd>
+        <dt><code>stop</code></dt><dd>Stops the running task, like the <b>Stop</b> button.</dd>
         <dt><code data-does="run_doctor">doctor</code></dt><dd>Opens Doctor.</dd>
         <dt><code data-does="open_updates">open updates</code></dt><dd>Opens any window by its name. This one opens Updates.</dd>
         <dt><code data-does="open_model_picker">switch the model</code></dt><dd>Opens the model list.</dd>
@@ -803,7 +801,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div>
       <p>There are six ready-made setups. SYNAPSE builds one, reads the scene back, and lists what it
       made and what it checked.</p>
-      <p>Type one, as below. Or click <b>Build</b>, at the bottom of the panel, and fill in the fields
+      <p>Type one, as below. Or click <b>Build</b>, in the prompt box, and fill in the fields
       you care about. A model can't start one by itself.</p>
       <dl class="terms">
         <dt>Light rig</dt><dd><code data-does="light_rig">light the chair</code></dd>
@@ -874,18 +872,16 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <a href="#c-menu" aria-label="Lightning menu">&#9889;&#xFE0E;</a>
       </div>
       <div class="talk"><a href="#c-talk">Conversation</a></div>
-      <div class="grip"><a href="#c-resize">Resize</a></div>
       <div class="field">
-        <a href="#c-prompt">Ask SYNAPSE &middot; / commands</a>
-        <div class="acts"><a href="#c-attach">Attach</a><a href="#c-send">Send</a></div>
-      </div>
+        <div class="grip"><a href="#c-resize">Resize</a></div>
+        <a href="#c-prompt">Ask SYNAPSE, or / for commands</a>
+        <div class="acts"><span><a href="#c-attach">Attach</a> <a href="#c-commands">Commands</a></span><a href="#c-send">Send</a></div>
       <div class="cells">
-        <a href="#c-sight">Sight</a><a href="#c-render">Render</a><a href="#c-identify">Identify</a>
-        <a href="#c-flow">Flow &#9662;</a><a href="#c-build">Build</a><a href="#c-saved">Saved networks</a>
-        <a href="#c-updates">Updates</a><a href="#c-commands">Commands</a><a href="#c-models">Connect models</a>
-        <a href="#c-where">Cloud relay</a><a href="#c-world">World Labs</a>
+        <a href="#c-build">Build</a><a href="#c-saved">Networks</a><a href="#c-flow">Flow &#9662;</a>
+        <a href="#c-identify">Identify</a><a href="#c-sight">Sight</a><a href="#c-render">Render</a>
       </div>
-      <figcaption>The panel, drawn as a map. &ldquo;Cloud relay&rdquo; is one of five words that cell can show.
+      </div>
+      <figcaption>The panel, drawn as a map. In a wide panel, everything along the bottom of the prompt box stands on one line.
       In the panel, hold any button for half a second to read what it does. Letting go then does not click it, except <b>Stop</b>, which always stops.</figcaption>
     </figure>
 
@@ -896,7 +892,9 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div><h4>Model name</h4><p class="where">Top right</p></div>
         <div>
           <p>This is the model that will answer. Click it to choose another, or to open
-          <b>Connect models</b>.</p>
+          <a href="#c-models">Connect models</a>.</p>
+          <p>Beside the name stands <a href="#c-where">where it runs</a>, or <span class="says">not checked</span>
+          before that was looked up. In a narrow panel only the name may fit.</p>
           <p>Until you choose one, it reads <span class="says">Choose a model</span>.</p>
         </div>
       </div>
@@ -918,7 +916,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           <p>It starts the local bridge on port 9999, so tools and outside MCP clients can reach
           Houdini. <b>Use this model</b> starts it too.</p>
           <p>It is safe to click at any time. It is not the model chooser. That is
-          <a href="#c-models">Connect models</a>, below the prompt.</p>
+          the <a href="#c-model">model name</a>, top right.</p>
         </div>
       </div>
 
@@ -938,13 +936,19 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <div><h4>Lightning menu</h4><p class="where">The lightning icon, top row</p></div>
         <div>
           <p>This menu holds the tools and settings you do not need every minute.</p>
-          <p>Lines divide the menu into four groups. This list follows them, in the same order.</p>
+          <p>Lines divide the menu into five groups. This list follows them, in the same order.</p>
           <dl class="terms">
             <dt>New conversation</dt><dd><p>Starts an empty conversation in the same scene. The messages of the
               one before are not sent to the model.</p>
               <p>The one before is saved first. <b>Restore last session</b>, in <a href="#c-commands">Commands</a>,
               brings it back until you start another or restart Houdini.</p></dd>
             <dt>Copy conversation</dt><dd>Copies the conversation as text.</dd>
+            <dt>Updates</dt><dd>Opens <a href="#c-updates">recent work and connection events</a>. The number beside
+              the lightning icon counts the unread ones.</dd>
+            <dt>Connect models&hellip;</dt><dd>Opens <a href="#c-models">the services and models</a>.</dd>
+            <dt>Where the model runs</dt><dd>Shows <a href="#c-where">the evidence</a> for the word beside the model name.</dd>
+          </dl>
+          <dl class="terms">
             <dt>Local only</dt><dd>Sends project content only to a model checked as running on this computer.</dd>
             <dt>Revoke session model permissions</dt><dd>Takes back a permission you gave for the session.</dd>
             <dt>Organise after each build</dt><dd><p>On until you turn it off. When a task made nodes, it arranges those nodes only, colours them by
@@ -960,6 +964,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
             <dt>Saved lookdev suggestion&hellip;</dt><dd><p>Looks up a checked lookdev setup.</p>
               <p><b>Use in prompt</b> adds editable text to your draft. It does not send it.</p></dd>
             <dt>Selected network&hellip;</dt><dd>Inspects the nodes you have selected, and can suggest actions.</dd>
+            <dt>World Labs import&hellip;</dt><dd>Imports a <a href="#c-world">Gaussian splat scene</a>.</dd>
             <dt>Commands</dt><dd>Opens the command list.</dd>
             <dt>Ground the corpus</dt><dd>Connects the Houdini documentation, so Solaris work uses real node and parameter names.</dd>
           </dl>
@@ -976,8 +981,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
             <dt>Emergency halt&hellip;</dt><dd><p>Cancels cooking TOP networks and captures a session report.</p>
               <p>Background renders are reported, not stopped.</p></dd>
           </dl>
-          <p class="note">In a narrow panel, the first group also holds <b>Doctor</b>,
-          <b>Saved networks</b> and <b>Updates</b>.</p>
+          <p class="note">In a narrow panel, the first group also holds <b>Doctor</b>. When the panel is
+          too low for the buttons in the prompt box, the menu holds them too.</p>
         </div>
       </div>
 
@@ -986,53 +991,120 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <div class="row" id="c-talk">
         <div><h4>Conversation</h4><p class="where">The middle of the panel</p></div>
         <div>
-          <p>Your requests and the replies appear here. A new panel shows a short welcome instead.</p>
+          <p>Your requests and the replies appear here. A new panel shows the SYNAPSE logo instead, and the prompt box offers the first steps.</p>
           <p>The panel lets the model set a light's Exposure when your message states the value. It holds a step, or a change with no value, and asks you for the value. The panel can still inspect a light.</p>
           <p>See <a href="#receipt">how to read the receipt</a> after a scene edit.</p>
         </div>
       </div>
 
-      <h3 class="group">Prompt</h3>
+      <h3 class="group">Prompt box</h3>
 
       <div class="row" id="c-resize">
-        <div><h4>Resize</h4><p class="where">Above the prompt</p></div>
+        <div><h4>Resize</h4><p class="where">The short bar on the box's top edge</p></div>
         <div><p>Drag it to give the prompt more room. The panel remembers where you left it.</p></div>
       </div>
 
       <div class="row" id="c-prompt">
-        <div><h4>Prompt</h4><p class="where">The dark field</p></div>
+        <div><h4>Prompt</h4><p class="where">The top of the box</p></div>
         <div>
           <p>Type here. <kbd>Enter</kbd> sends. <kbd>Shift</kbd> + <kbd>Enter</kbd> starts a new line.
-          To reach the footer buttons with the keyboard, press <kbd>Shift</kbd> + <kbd>Tab</kbd>.</p>
+          To reach the other controls in the box with the keyboard, press <kbd>Shift</kbd> + <kbd>Tab</kbd>: <b>Send</b> comes first, then the rest from right to left.</p>
           <p>Type <code>/</code> in an empty prompt to browse commands.</p>
           <p>Many buttons also have <a href="#type">a line you can type</a>.</p>
+          <p>Coral marks the next step. In a new panel that is the first thing SYNAPSE can do with your open scene.
+          Once you type, it is <b>Send</b>. While a task runs, it is <b>Stop</b>.</p>
         </div>
       </div>
 
       <div class="row" id="c-attach">
-        <div><h4>Attach</h4><p class="where">Inside the prompt, left</p></div>
-        <div><p>It adds an image or a file as context for your next request.</p></div>
+        <div><h4>Attach</h4><p class="where">The paper clip, left</p></div>
+        <div><p>It adds an image or a file as context for your next request. A number beside it counts what is attached.</p></div>
+      </div>
+
+      <div class="row" id="c-commands">
+        <div><h4>Commands</h4><p class="where">Beside the paper clip</p></div>
+        <div>
+          <p>It opens the command list. <kbd>Ctrl</kbd> + <kbd>K</kbd> and <code>/</code> in an empty prompt do the same, and
+          <kbd>Esc</kbd> closes it.</p>
+          <p>Search by a word you know, or narrow the list with <b>DO</b> and <b>WHERE</b>.</p>
+          <p>Some commands are answered by the panel itself, with no model. They open parts of
+          the panel, such as the render workspace and the saved networks.</p>
+          <p>The others send a full sentence to your model. Two examples are <b>Check the scene
+          for problems</b> and <b>Summarize the scene</b>.</p>
+        </div>
       </div>
 
       <div class="row" id="c-send">
-        <div><h4>Send</h4><p class="where">Inside the prompt, right</p></div>
+        <div><h4>Send</h4><p class="where">Right</p></div>
         <div>
-          <p>It sends the prompt. While a task runs, <b>STOP</b> takes its place.</p>
-          <p>STOP ends the panel's turn. The panel says <span class="says">Stopping&hellip;</span>
+          <p>It sends the prompt. While a task runs, <b>Stop</b> takes its place.</p>
+          <p>Stop ends the panel's turn. The panel says <span class="says">Stopping&hellip;</span>
           until the current step ends.</p>
           <p>An operation already sent to Houdini may still be finishing.</p>
         </div>
       </div>
 
-      <h3 class="group">Along the bottom</h3>
+      <h3 class="group">Work on the scene</h3>
+
+      <div class="row" id="c-build">
+        <div><h4>Build</h4><p class="where">In the prompt box</p></div>
+        <div>
+          <p>It opens the list of Solaris setups. Pick one, fill in the fields you care about, and
+          click <b>Build</b>. An empty field uses what its gray text says.</p>
+          <p>If it refuses, the form stays open with the reason and nothing is written.</p>
+          <p>It is there from the first start. If it is missing, the <a href="#t-setups">setups are switched off</a>.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-saved">
+        <div><h4>Networks</h4><p class="where">In the prompt box</p></div>
+        <div>
+          <p>It opens <b>Saved networks</b>.</p>
+          <p>It keeps useful Solaris networks on this workstation. No model is involved.</p>
+          <p>Select sibling nodes, choose <b>Save selection</b>, and name what is worth keeping.</p>
+          <p><b>Insert a copy</b> brings one back as a new subnet. File assets are not embedded,
+          and outside wires are not reconnected.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-flow">
+        <div><h4>Flow</h4><p class="where">In the prompt box &middot; no model</p></div>
+        <div>
+          <p>It lays out the nodes you have selected, top to bottom. With nothing selected, it moves
+          only nodes SYNAPSE made since Houdini started, never yours.</p>
+          <p>Click the <b>&#9662;</b> on the button to choose <b>Vertical</b> or <b>Horizontal</b>. SYNAPSE
+          remembers your choice and uses it in every network until you change it.</p>
+          <p><b>Compact, this time only</b> leaves less space between nodes. It is not remembered.</p>
+          <p>It places nodes so that fewer wires cross or run behind other nodes. Above 120 wires at
+          once it uses a simpler layout, so Houdini doesn't have to wait.</p>
+          <p>Flow also draws every wire in that network as a smooth curve. It is Houdini's own wire
+          style, the one <kbd>Shift</kbd>+<kbd>S</kbd> switches in the network editor. To keep straight
+          wires, turn off <b>Smooth wires</b> in the same menu, or type
+          <code data-does="wires_straight">straight wires</code>. SYNAPSE remembers that too.</p>
+          <p>Each use is one undo step.</p>
+        </div>
+      </div>
+
+      <div class="row" id="c-identify">
+        <div><h4>Identify</h4><p class="where">In the prompt box &middot; no model</p></div>
+        <div>
+          <p>Select one or more nodes first. A short bubble appears beside each one.</p>
+          <p>Each bubble says what the node does, which parameters you changed, and whether it
+          has an error, a warning or a bypass.</p>
+          <p>No model runs and nothing leaves your machine. The bubbles are drawn over the editor,
+          so nothing is written to your scene.</p>
+          <p>Click <b>Identify</b> again to clear them. Each click shows up to 60 bubbles.</p>
+          <p>You can also send <code>/identify</code> and <code>/identify off</code>.</p>
+        </div>
+      </div>
 
       <div class="row" id="c-sight">
-        <div><h4>Sight</h4><p class="where">Bottom of the panel</p></div>
+        <div><h4>Sight</h4><p class="where">In the prompt box</p></div>
         <div>
           <p>It looks at the viewport before and after a model request that changes the scene, when the viewport can be captured, and says what
           changed in the picture. Inserting a saved network and drawing the camera path are not looked at.</p>
-          <p>It is off until you switch it on. The button reads <span class="says">Sight off</span> or
-          <span class="says">Sight on</span>, and hovering says why.</p>
+          <p>It is off until you switch it on. The word under it reads <span class="says">off</span> or
+          <span class="says">on</span>, and hovering says why.</p>
           <p>It needs a Python with OpenCV, NumPy and OpenImageIO, named once. Click the button before
           one is named and it says how.</p>
           <p>Viewport pictures are checked on the processor. The graphics card is used for large
@@ -1045,7 +1117,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       </div>
 
       <div class="row" id="c-render">
-        <div><h4>Render</h4><p class="where">Bottom of the panel &middot; no model</p></div>
+        <div><h4>Render</h4><p class="where">In the prompt box &middot; no model</p></div>
         <div>
           <p>It opens the render workspace. The workspace prepares a saved scene, renders with
           TOPs and keeps your recent jobs.</p>
@@ -1064,47 +1136,6 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         </div>
       </div>
 
-      <div class="row" id="c-identify">
-        <div><h4>Identify</h4><p class="where">Bottom of the panel &middot; no model</p></div>
-        <div>
-          <p>Select one or more nodes first. A short bubble appears beside each one.</p>
-          <p>Each bubble says what the node does, which parameters you changed, and whether it
-          has an error, a warning or a bypass.</p>
-          <p>No model runs and nothing leaves your machine. The bubbles are drawn over the editor,
-          so nothing is written to your scene.</p>
-          <p>Click <b>Identify</b> again to clear them. Each click shows up to 60 bubbles.</p>
-          <p>You can also send <code>/identify</code> and <code>/identify off</code>.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-flow">
-        <div><h4>Flow</h4><p class="where">Bottom of the panel &middot; no model</p></div>
-        <div>
-          <p>It lays out the nodes you have selected, top to bottom. With nothing selected, it moves
-          only nodes SYNAPSE made since Houdini started, never yours.</p>
-          <p>Click the <b>&#9662;</b> on the button to choose <b>Vertical</b> or <b>Horizontal</b>. SYNAPSE
-          remembers your choice and uses it in every network until you change it.</p>
-          <p><b>Compact, this time only</b> leaves less space between nodes. It is not remembered.</p>
-          <p>It places nodes so that fewer wires cross or run behind other nodes. Above 120 wires at
-          once it uses a simpler layout, so Houdini doesn't have to wait.</p>
-          <p>Flow also draws every wire in that network as a smooth curve. It is Houdini's own wire
-          style, the one <kbd>Shift</kbd>+<kbd>S</kbd> switches in the network editor. To keep straight
-          wires, turn off <b>Smooth wires</b> in the same menu, or type
-          <code data-does="wires_straight">straight wires</code>. SYNAPSE remembers that too.</p>
-          <p>Each use is one undo step.</p>
-        </div>
-      </div>
-
-      <div class="row" id="c-build">
-        <div><h4>Build</h4><p class="where">Bottom of the panel</p></div>
-        <div>
-          <p>It opens the list of Solaris setups. Pick one, fill in the fields you care about, and
-          click <b>Build</b>. An empty field uses what its gray text says.</p>
-          <p>If it refuses, the form stays open with the reason and nothing is written.</p>
-          <p>It is there from the first start. If it is missing, the <a href="#t-setups">setups are switched off</a>.</p>
-        </div>
-      </div>
-
       <div class="row" id="c-spatial">
         <div><h4>Camera path</h4><p class="where">No button &middot; no model</p></div>
         <div>
@@ -1115,21 +1146,11 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         </div>
       </div>
 
-      <div class="row" id="c-saved">
-        <div><h4>Saved networks</h4><p class="where">Bottom of the panel</p></div>
-        <div>
-          <p>It keeps useful Solaris networks on this workstation. No model is involved.</p>
-          <p>Select sibling nodes, choose <b>Save selection</b>, and name what is worth keeping.</p>
-          <p><b>Insert a copy</b> brings one back as a new subnet. File assets are not embedded,
-          and outside wires are not reconnected.</p>
-        </div>
-      </div>
-
       <div class="row" id="c-updates">
-        <div><h4>Updates</h4><p class="where">Bottom of the panel</p></div>
+        <div><h4>Updates</h4><p class="where">In the lightning menu</p></div>
         <div>
           <p>It lists recent work and connection events for this Houdini session. A number
-          beside the name counts the unread ones.</p>
+          beside the lightning icon counts the unread ones.</p>
           <p>To follow a render output, a File Cache or a TOP node, select it and choose
           <b>Watch selected</b>. Watching does not start a cook or a render.</p>
           <p><span class="says">Finished</span> means the source reported that it completed. It
@@ -1140,21 +1161,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         </div>
       </div>
 
-      <div class="row" id="c-commands">
-        <div><h4>Commands</h4><p class="where">Bottom of the panel</p></div>
-        <div>
-          <p>It opens the command list. <kbd>Ctrl</kbd> + <kbd>K</kbd> does the same, and
-          <kbd>Esc</kbd> closes it.</p>
-          <p>Search by a word you know, or narrow the list with <b>DO</b> and <b>WHERE</b>.</p>
-          <p>Some commands are answered by the panel itself, with no model. They open parts of
-          the panel, such as the render workspace and the saved networks.</p>
-          <p>The others send a full sentence to your model. Two examples are <b>Check the scene
-          for problems</b> and <b>Summarize the scene</b>.</p>
-        </div>
-      </div>
-
       <div class="row" id="c-models">
-        <div><h4>Connect models</h4><p class="where">Bottom of the panel</p></div>
+        <div><h4>Connect models</h4><p class="where">In the lightning menu, and behind the model name</p></div>
         <div>
           <p>This is where you choose the service and the model, and tell SYNAPSE what the task
           needs from it.</p>
@@ -1166,17 +1174,17 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       </div>
 
       <div class="row" id="c-where">
-        <div><h4>Location</h4><p class="where">Bottom of the panel</p></div>
+        <div><h4>Where it runs</h4><p class="where">Beside the model name</p></div>
         <div>
-          <p>This cell shows where the current model runs: <span class="says">Local</span>,
+          <p>This word says where the current model runs: <span class="says">Local</span>,
           <span class="says">Cloud</span>, <span class="says">Cloud relay</span>,
           <span class="says">Remote</span> or <span class="says">Unverified</span>.</p>
-          <p>Click it to read the evidence behind that word.</p>
+          <p><b>Where the model runs</b>, in the lightning menu, shows the evidence behind that word.</p>
         </div>
       </div>
 
       <div class="row" id="c-world">
-        <div><h4>World Labs</h4><p class="where">Bottom of the panel</p></div>
+        <div><h4>World Labs</h4><p class="where">In the lightning menu</p></div>
         <div>
           <p>It imports a finished World Labs Atlas splat scene, or a Gaussian <code>.spz</code> or <code>.ply</code> file.</p>
           <p>An Atlas key, or a <code>worldlabs auth login</code> sign-in, lets you import from your account. It only
@@ -1216,8 +1224,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   </div>
   <div class="row">
     <div><h4>Nothing happens when I send</h4></div>
-    <div><p>Read the last line in the chat. If it asks for a model, click <b>Connect models</b>,
-    below the prompt.</p><p>If the status line says <span class="says">Not connected</span>, click
+    <div><p>Read the last line in the chat. If it asks for a model, click the
+    model's name, top right.</p><p>If the status line says <span class="says">Not connected</span>, click
     <b>Connect</b>, at the top.</p><p>Then click <b>Doctor</b> and read the lines that need attention.</p></div>
   </div>
   <div class="row">

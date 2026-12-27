@@ -469,11 +469,11 @@ def test_d3b_grouped_footer_guard_rejects_missing_or_collapsed_state(monkeypatch
     from synapse.panel.designsystem import qss, tokens as t
     sheet = qss.stylesheet()
     if mutation == "missing-rest":
-        before = "QPushButton#DsFooterLink, QLabel#DsFooterStatus"
-        after = "QPushButton#DsFooterLink:hover, QLabel#DsFooterStatus"
+        before = "QPushButton#DsFooterLink {"
+        after = "QPushButton#DsFooterLink:checked {"
     else:
-        before = "QPushButton#DsFooterLink:disabled { color: %s; }" % t.TEXT_DISABLED
-        after = "QPushButton#DsFooterLink:disabled { color: %s; }" % _rule_color(
+        before = "QPushButton#DsFooterLink:disabled { color: %s;" % t.TEXT_DISABLED
+        after = "QPushButton#DsFooterLink:disabled { color: %s;" % _rule_color(
             sheet, r"QPushButton#DsFooterLink")
     assert sheet.count(before) == 1
     monkeypatch.setattr(qss, "stylesheet", lambda: sheet.replace(before, after))
@@ -513,11 +513,9 @@ def test_d3b_the_trace_left_rule_is_a_three_step_grammar_not_two():
 # no longer exists.
 D3B_INERT_INK_SITES = {
     'QPushButton#DsButton:disabled': "a disabled button",
-    'QPushButton#DsStop:disabled': "a disabled Stop",
     'QPushButton#DsPill:disabled': "a disabled tab",
-    'QPushButton#DsSend:disabled': "a disabled Send",
-    'QPushButton#DsFooterLink:disabled': "a disabled footer link",
-    'QPushButton#DsComposerAttach:disabled': "a disabled attachment action",
+    'QPushButton#DsSend:disabled, QPushButton#DsStop:disabled': "a disabled Send or Stop",
+    'QPushButton#DsFooterLink:disabled': "a word on the prompt box that can't run now",
     'QMenu#DsSubmenu::item:disabled': "an unavailable submenu action",
     'QCheckBox:disabled': "a disabled checkbox in a scoped submenu",
     # DsAuthor was removed by the approved 2026-09-23 identity palette: it
@@ -563,7 +561,7 @@ def test_d3b_the_inert_ink_is_only_spent_on_inactive_components():
 
 
 @pytest.mark.parametrize("before,after", [
-    ("QPushButton#DsComposerAttach:disabled {{", "QPushButton#DsComposerAttach:hover {{"),
+    ("QPushButton#DsFooterLink:disabled {{", "QPushButton#DsFooterLink:hover {{"),
     ("rule('QCheckBox:disabled',", "rule('QCheckBox',"),
     ("QMenu#DsSubmenu::item:disabled {{ color: {t.TEXT_DISABLED}; }}",
      "QMenu#DsSubmenu::item:disabled {{ color: {t.TEXT_SECONDARY}; }}"),

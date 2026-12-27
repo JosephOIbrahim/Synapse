@@ -43,18 +43,6 @@ def _deliver(reference, serial, kind, result):
             pass
 
 
-def create_worldlabs_button(panel):
-    existing = getattr(panel, "_worldlabs_btn", None)
-    if existing is not None:
-        return existing
-    button = c.Button("World Labs", variant="ghost")
-    button.setAccessibleName("World Labs — import an Atlas splat scene")
-    button.setToolTip("Import a World Labs Atlas splat scene or a local .spz / .ply Gaussian splat")
-    button.clicked.connect(lambda: open_worldlabs(panel))
-    panel._worldlabs_btn = button
-    return button
-
-
 def open_worldlabs(panel):
     dialog = getattr(panel, "_worldlabs_dialog", None)
     if dialog is None:

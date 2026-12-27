@@ -230,21 +230,26 @@ def _outside_ruled_regions(text):
 # Exact local rules stay pinned; unrelated upstream rules remain unchanged.
 # User-requested neutral outlines (d5a2e9e7, 2026-09-24) give footer focus
 # the existing hover fill and shared gray outline, retaining the full-rule pin.
-# 2026-12-26: in Houdini that gray read 1.3 to 1, so the outline takes the light
-# neutral that Send's focus already uses.
+# 2026-12-26, the owner's pick "One box is the whole tool": the verbs are words on the
+# prompt box's own edge, so they have no plate at rest. These rules replace the insets.
 _APPROVED_LOCAL_RULES = (
-    'QWidget#DsInsetFooter, QScrollArea#DsInsetFooterScroll {{ background: {t.PANEL}; border: none; }}',
-    '''QPushButton#DsFooterLink, QLabel#DsFooterStatus {{
-    background: {t.GROUND}; border: 1px solid {t.BORDER};
-    border-radius: {s(t.RADIUS_CARD)}px; padding: 0 {s(t.SPACE_SM)}px;
-    min-height: 0px;
-    color: {t.TEXT_SECONDARY}; font-size: {s(t.SIZE_SMALL)}px;
-    font-weight: {t.WEIGHT_REGULAR}; text-align: center;
+    '''QWidget#DsInsetFooter, QScrollArea#DsInsetFooterScroll, QScrollArea#DsInsetFooterScroll > QWidget {{
+    background: transparent; border: none;
 }}''',
-    'QPushButton#DsFooterLink:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_PRIMARY}; }}',
-    'QPushButton#DsFooterLink:pressed {{ background: {t.FIELD_INSET}; }}',
-    'QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.TEXT_PRIMARY}; color: {t.TEXT_PRIMARY}; }}',
-    'QPushButton#DsFooterLink:disabled {{ color: {t.TEXT_DISABLED}; }}',
+    '''QPushButton#DsFooterLink {{
+    background: transparent; border: 1px solid transparent; border-radius: {s(4)}px;
+    padding: 0 {s(t.SPACE_SM) - 1}px; min-height: 0px; min-width: 0px;
+    color: {t.TEXT_PRIMARY}; font-size: {s(t.SIZE_SMALL)}px;
+    font-weight: {t.WEIGHT_REGULAR}; text-align: left;
+}}''',
+    '''QPushButton#DsFooterLink:hover {{ color: {t.WHITE}; text-decoration: underline; }}''',
+    '''QPushButton#DsFooterLink:pressed {{ background: {t.BORDER}; color: {t.WHITE}; }}''',
+    '''QPushButton#DsFooterLink:focus {{ border: 2px solid {t.TEXT_PRIMARY}; padding: 0 {s(t.SPACE_SM) - 2}px; }}''',
+    '''QPushButton#DsFooterLink:disabled {{ color: {t.TEXT_DISABLED}; text-decoration: none; }}''',
+    '''QFrame#DsBoxRule {{ background: {t.BORDER}; border: none; }}''',
+    '''QFrame#DsBoxMark {{ background: {t.TEXT_TERTIARY}; border: none; }}''',
+    '''QFrame#DsBoxMark[lit="true"] {{ background: {t.WHITE}; }}''',
+    '''QLabel#DsBoxScene {{ color: {t.TEXT_SECONDARY}; background: transparent; }}''',
 )
 
 
@@ -498,6 +503,57 @@ PANEL_UPDATES_20261222_QSS_AMENDMENTS = (
      "/* Standard pays no margin here: 8px put the hairline behind the header rows. */"),
 )
 
+# The same pick: Send, Stop and the first step of an empty panel are one coral shape, and
+# Send is a quiet word until something is typed. Stop's own rules went.
+ONE_BOX_20261226_QSS_AMENDMENTS = (
+    ('''QPushButton#DsStop {{
+    background: {t.WARM}; color: {t.TEXT_ON_ACCENT};
+    border: none; border-radius: 12px; border-bottom-right-radius: 4px;
+    padding: {t.SPACE_SM}px {t.SPACE_MD}px;
+    font-size: {s(t.SIZE_UI)}px; font-weight: {t.WEIGHT_SEMIBOLD};
+}}
+QPushButton#DsStop:hover   {{ background: {t.WARM_HOVER}; }}
+QPushButton#DsStop:pressed {{ background: {t.WARM_PRESS}; }}
+QPushButton#DsStop:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; }}
+''',
+     ""),
+    ('''QPushButton#DsSend {{
+    background: {t.WARM}; color: {t.TEXT_ON_ACCENT};
+    border: 1px solid {t.WARM}; border-radius: {t.scaled(9, scale)}px;
+    padding: {t.scaled(7, scale)}px 14px;
+}}
+QPushButton#DsSend:hover   {{ background: {t.WARM_HOVER}; }}
+QPushButton#DsSend:pressed {{ background: {t.WARM_PRESS}; }}
+QPushButton#DsSend:focus {{ border-color: {t.TEXT_PRIMARY}; }}
+QPushButton#DsSend:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; border-color: {t.DISABLED_BG}; }}
+''',
+     '''QPushButton#DsSend, QPushButton#DsStop, QPushButton#DsNextStep {{
+    background: {t.WARM}; color: {t.TEXT_ON_ACCENT};
+    border: 1px solid {t.WARM}; border-radius: {s(t.RADIUS_SM)}px;
+    padding: 0 {s(t.SPACE_12)}px; min-height: 0px; min-width: 0px; font-size: {s(t.SIZE_SMALL)}px;
+    font-weight: {t.WEIGHT_MEDIUM}; text-align: center;
+}}
+QPushButton#DsSend:hover, QPushButton#DsStop:hover, QPushButton#DsNextStep:hover {{
+    background: {t.WARM_HOVER}; border-color: {t.WARM_HOVER};
+}}
+QPushButton#DsSend:pressed, QPushButton#DsStop:pressed, QPushButton#DsNextStep:pressed {{
+    background: {t.WARM_PRESS}; border-color: {t.WARM_PRESS};
+}}
+QPushButton#DsSend:focus, QPushButton#DsStop:focus, QPushButton#DsNextStep:focus {{ border: 2px solid {t.WHITE}; }}
+QPushButton#DsSend:disabled, QPushButton#DsStop:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; border-color: {t.DISABLED_BG}; }}
+/* Nothing typed: Send isn't the next step, so it is a quiet word. */
+QPushButton#DsSend[ready="false"] {{ background: transparent; border-color: transparent; color: {t.TEXT_TERTIARY}; }}
+QPushButton#DsSend[ready="false"]:hover {{ color: {t.WHITE}; text-decoration: underline; }}
+QPushButton#DsSend[ready="false"]:pressed {{ background: {t.BORDER}; }}
+QPushButton#DsSend[ready="false"]:focus {{ border-color: {t.TEXT_PRIMARY}; }}
+'''),
+    ('QTextEdit#DsInput[softEditorial="true"] {{' + _NL,
+     'QTextEdit#DsInput[softEditorial="true"] {{' + _NL + '    padding: {s(10)}px {s(13)}px;' + _NL),
+    ('QPushButton#DsVerb:hover {{ color: {t.TEXT_ACCENT}; }}',
+     'QPushButton#DsVerb[edge="right"] {{ text-align: right; }}' + _NL +
+     'QPushButton#DsVerb:hover {{ color: {t.TEXT_ACCENT}; }}'),
+)
+
 _DECLARED_QSS_AMENDMENTS = (
     ("CRIT.md 2026-09-15", CRIT_20260915_QSS_AMENDMENTS),
     ("READABILITY.md 2026-09-15 D3b", D3B_20260915_QSS_AMENDMENTS),
@@ -505,6 +561,7 @@ _DECLARED_QSS_AMENDMENTS = (
     ("Neutral composer outline 2026-09-24", COMPOSER_20260924_QSS_AMENDMENTS),
     ("Shared neutral control outlines 2026-09-24", NEUTRAL_OUTLINE_20260924_QSS_AMENDMENTS),
     ("User-approved panel updates 2026-12-22", PANEL_UPDATES_20261222_QSS_AMENDMENTS),
+    ("One box 2026-12-26", ONE_BOX_20261226_QSS_AMENDMENTS),
 )
 
 def _amend(original, amendments=None, label="CRIT.md 2026-09-15"):
@@ -595,10 +652,9 @@ def test_qss_is_append_only_and_every_style_key_has_rules():
 # aimed at the surviving DsFooterLink local rules.
 if __name__ != "__main__":
     @pytest.mark.parametrize("before,after", [
-        ("QPushButton#DsFooterLink:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_PRIMARY}; }}",
-         "QPushButton#DsFooterLink:hover {{ background: {t.HOVER_BG}; color: {t.WARM}; }}"),
-        ("    min-height: 0px;\n    color: {t.TEXT_SECONDARY};",
-         "    min-height: {t.SPACE_SM}px;\n    color: {t.TEXT_SECONDARY};"),
+        ("QPushButton#DsFooterLink:hover {{ color: {t.WHITE};", "QPushButton#DsFooterLink:hover {{ color: {t.WARM};"),
+        ("min-height: 0px; min-width: 0px;\n    color: {t.TEXT_PRIMARY};",
+         "min-height: {t.SPACE_SM}px; min-width: 0px;\n    color: {t.TEXT_PRIMARY};"),
         ("QPushButton#DsFooterLink:disabled", "QPushButton#DsVerb:disabled"),
         ("color: {t.MUSHROOM};", "color: {t.TEXT_PRIMARY};"),
         # The approved editorial deltas remain frozen too: restoring a retired
@@ -608,17 +664,17 @@ if __name__ != "__main__":
         ('QTextEdit#DsInput[softEditorial="true"] {{', 'QTextEdit#DsInput {{'),
         ('    border-bottom-left-radius: 20px; border-bottom-right-radius: 6px;',
          '    border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;'),
-        ('QPushButton#DsSend:hover   {{ background: {t.WARM_HOVER}; }}',
-         'QPushButton#DsSend:hover   {{ background: {t.SIGNAL}; }}'),
+        ('    background: {t.WARM_HOVER}; border-color: {t.WARM_HOVER};',
+         '    background: {t.SIGNAL}; border-color: {t.WARM_HOVER};'),
         ('    border: 3px solid {t.BORDER};', '    border: 1px solid {t.BORDER};'),
         ('QTextEdit#DsInput[softEditorial="true"]:focus {{ border-color: {t.CONTROL_OUTLINE}; }}',
          'QTextEdit#DsInput[softEditorial="true"]:focus {{ border-color: {t.CHAT_ASSISTANT}; }}'),
         ('QTextEdit#DsInput:focus, QLineEdit#DsField:focus {{ border-color: {t.CONTROL_OUTLINE}; }}',
          'QTextEdit#DsInput:focus, QLineEdit#DsField:focus {{ border-color: {t.SIGNAL}; }}'),
-        ('QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.TEXT_PRIMARY}; color: {t.TEXT_PRIMARY}; }}',
-         'QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.SIGNAL}; color: {t.TEXT_PRIMARY}; }}'),
-        ('QPushButton#DsSend:focus {{ border-color: {t.TEXT_PRIMARY}; }}',
-         'QPushButton#DsSend:focus {{ border-color: {t.WARM}; }}'),
+        ('QPushButton#DsFooterLink:focus {{ border: 2px solid {t.TEXT_PRIMARY};',
+         'QPushButton#DsFooterLink:focus {{ border: 2px solid {t.SIGNAL};'),
+        ('QPushButton#DsNextStep:focus {{ border: 2px solid {t.WHITE}; }}',
+         'QPushButton#DsNextStep:focus {{ border: 2px solid {t.WARM}; }}'),
     ])
     def test_upstream_qss_guard_rejects_local_and_unrelated_style_drift(before, after):
         source = (PANEL / "designsystem/qss.py").read_text(encoding="utf-8")

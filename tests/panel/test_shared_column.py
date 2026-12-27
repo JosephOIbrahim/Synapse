@@ -53,13 +53,12 @@ def edges(widget, panel):
 
 @pytest.mark.parametrize("scale", [1.0, 1.6])
 @pytest.mark.parametrize("width", [340, 420, 640, 900, 1497, 2560])
-def test_chat_prompt_hints_and_navigation_share_both_edges(panel, width, scale):
+def test_chat_prompt_and_header_share_both_edges(panel, width, scale):
     panel._set_scale(scale)
     settle(panel, width)
-    navigation = edges(panel._inset_footer, panel)
-    for part in (panel._chat, panel._input, panel._composer_hints):
-        assert edges(part, panel) == navigation, part.objectName()
-    assert edges(panel._author_lbl, panel)[1] == navigation[1]
+    navigation = edges(panel._input, panel)
+    assert edges(panel._chat, panel) == navigation
+    assert edges(panel._author_lbl, panel)[1] == edges(panel._overflow_btn, panel)[1] == navigation[1]
     # They fill the pane: only the panel's own gutter is left on either side.
     assert navigation == (t.GUTTER, width - t.GUTTER)
 
@@ -91,7 +90,7 @@ def test_dragging_the_pane_wider_and_back_never_leaves_a_stale_width(panel):
         view = chat.viewport().width()
         assert chat.document().textWidth() == min(view, measure), width
         assert chat.horizontalScrollBar().maximum() == 0, width
-        for part in (chat, panel._input, panel._inset_footer):
+        for part in (chat, panel._input):
             assert edges(part, panel) == (t.GUTTER, width - t.GUTTER), width
 
 
@@ -121,7 +120,7 @@ def test_the_receipt_follows_the_host_text_size(app, width, monkeypatch):
         widget._receipt_stamp.setText("1 changed")
         widget._receipt_stamp.show()
         settle(widget, width)
-        body = widget._composer_hints.left.font().pixelSize()
+        body = widget._commands_btn.font().pixelSize()
         assert widget._receipt_stamp.font().pixelSize() == body
         assert widget._receipt_source.font().pixelSize() == body
         note = edges(widget._receipt_history, widget)
@@ -147,7 +146,7 @@ def test_every_part_and_the_header_line_move_with_the_edge(app, monkeypatch):
         for width in (1497, 340, 900, 1497):
             settle(widget, width)
             inset = rhythm.edge_inset(width, 2.0)
-            for part in (widget._chat, widget._input, widget._composer_hints, widget._inset_footer):
+            for part in (widget._chat, widget._input):
                 assert edges(part, widget) == (inset, width - inset), (width, part.objectName())
             assert edges(widget._author_lbl, widget)[1] == width - inset
         # The hairline under the header starts and stops at the same inset.

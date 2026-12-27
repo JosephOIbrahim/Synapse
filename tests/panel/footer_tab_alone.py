@@ -47,11 +47,9 @@ def _window():
     window = QtWidgets.QWidget()
     column = QtWidgets.QVBoxLayout(window)
     prompt = QtWidgets.QLineEdit()
-    label = QtWidgets.QLabel("Checking")
-    grid = [c.Button("Commands"), label, c.Button("World Labs")]
-    tail = [c.Button("Sight"), c.Button("Render")]
-    made = [b.focusPolicy() for b in (*tail, grid[0], grid[2])]
-    footer = FooterViewport(grid, scale=1.0, tail=tail)
+    verbs = [c.Button("Sight"), c.Button("Render")]
+    made = [b.focusPolicy() for b in verbs]
+    footer = FooterViewport(verbs, scale=1.0)
     column.addWidget(prompt)
     column.addWidget(footer)
     window.resize(600, 300)
@@ -59,14 +57,14 @@ def _window():
     window.activateWindow()
     prompt.setFocus()
     _APP.processEvents()
-    return window, footer, label, [*tail, grid[0], grid[2]], made
+    return window, footer, verbs, made
 
 
 def test_tab_walks_the_footer_in_the_order_it_is_drawn(houdini_like):
-    window, footer, label, buttons, made = _window()
+    window, footer, buttons, made = _window()
     try:
-        assert made == [NONE] * 4                       # the stand-in does what Houdini does
-        assert [b.focusPolicy() for b in buttons] == [TAB] * 4 and label.focusPolicy() == NONE
+        assert made == [NONE] * 2                       # the stand-in does what Houdini does
+        assert [b.focusPolicy() for b in buttons] == [TAB] * 2
         walked = []
         for _ in range(len(buttons)):
             QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Tab)
@@ -77,7 +75,7 @@ def test_tab_walks_the_footer_in_the_order_it_is_drawn(houdini_like):
 
 
 def test_space_after_a_click_does_not_press_the_button_again(houdini_like):
-    window, _footer, _label, buttons, _made = _window()
+    window, _footer, buttons, _made = _window()
     pressed = []
     buttons[0].clicked.connect(lambda: pressed.append(1))
     try:
@@ -89,7 +87,7 @@ def test_space_after_a_click_does_not_press_the_button_again(houdini_like):
 
 
 def test_a_style_that_gives_buttons_focus_keeps_its_own_policy():
-    window, _footer, _label, buttons, made = _window()
+    window, _footer, buttons, made = _window()
     try:
         assert NONE not in made and [b.focusPolicy() for b in buttons] == made
     finally:
@@ -134,13 +132,13 @@ def test_shift_tab_goes_from_the_prompt_to_every_footer_button(real):
     while len(walked) < 40 and _back() is not real._input:
         walked.append(_APP.focusWidget())
     reached = [w for w in walked if w in footer]
-    assert len(footer) >= 10 and len(reached) == len(set(reached)) == len(footer)
-    assert walked.index(reached[0]) <= 3 and _APP.focusWidget() is real._input
+    assert len(footer) >= 6 and len(reached) == len(set(reached)) == len(footer)
+    assert walked[0] is real._send_btn and walked.index(reached[0]) == 1 and _APP.focusWidget() is real._input
     assert all(real.isAncestorOf(w) for w in walked)    # never one of Houdini's own fields
     assert real._input.toPlainText() == "half a line"
 
 
-def test_tab_goes_through_the_footer_and_the_resize_bar_to_the_prompt(real):
+def test_shift_tab_goes_through_the_footer_and_the_resize_bar_round_to_the_prompt(real):
     grip = real.findChild(QtWidgets.QWidget, "DsGrip")
     late = c.Button("Made later")               # its place in Qt's order is after all of the window's widgets
     late.setFocusPolicy(TAB)
@@ -148,16 +146,17 @@ def test_tab_goes_through_the_footer_and_the_resize_bar_to_the_prompt(real):
     late.show()
     hidden = QtWidgets.QLineEdit(real)
     hidden.hide()
-    first = next(b for b in real._inset_footer.controls if b.isEnabled() and b.focusPolicy() != NONE)
-    first.setFocus()
-    walked = [first]
-    while len(walked) < 60 and _APP.focusWidget() is not real._input:
-        QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Tab)
+    # Tab types a tab in the prompt, so the way out of it is Shift+Tab, once round the panel.
+    real._input.setFocus()
+    walked = []
+    while len(walked) < 60 and _APP.focusWidget() is not (real._input if walked else None):
+        QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Tab, QtCore.Qt.KeyboardModifier.ShiftModifier)
         walked.append(_APP.focusWidget())
     footer = [b for b in real.findChildren(QtWidgets.QPushButton, "DsFooterLink") if b.isEnabled()]
     assert walked[-1] is real._input and set(footer) <= set(walked) and grip in walked
     assert late in walked and hidden not in walked and all(real.isAncestorOf(w) for w in walked)
-    assert [w for w in walked if w in footer] == [b for b in real._inset_footer.controls if b in footer]
+    assert [w for w in reversed(walked) if w in real._inset_footer.controls] == [
+        b for b in real._inset_footer.controls if b in footer]
 
 
 def test_hiding_the_panel_or_switching_a_button_off_does_not_hand_space_to_another_button(real):

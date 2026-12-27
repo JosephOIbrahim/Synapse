@@ -11,6 +11,7 @@ from PySide6.QtTest import QTest  # noqa: E402
 
 from synapse.core import layout_direction  # noqa: E402
 from synapse.panel import flow_button as fb  # noqa: E402
+from synapse.panel.designsystem import tokens as t  # noqa: E402
 
 _APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 OWNED = ["/stage/own1", "/stage/own2"]
@@ -185,7 +186,8 @@ def test_the_menu_opens_from_the_button_without_a_layout(rig, ask):
     button.menu_requested.disconnect(button.flow.open_menu)
     button.show()
     fm = button.fontMetrics()
-    caret = QtCore.QPoint((button.width() + fm.horizontalAdvance(button.text())) // 2 - 2, 16)
+    word = t.SPACE_SM                       # the word starts here (inset_footer.set_as_word)
+    caret = QtCore.QPoint(word + fm.horizontalAdvance(button.text()) - 2, 16)
     if ask == "caret":
         QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton, pos=caret)
     elif ask == "key":
@@ -195,7 +197,7 @@ def test_the_menu_opens_from_the_button_without_a_layout(rig, ask):
         _APP.sendEvent(button, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, caret))
     assert opened == [1] and rig.calls == []
     QTest.mouseClick(button, QtCore.Qt.MouseButton.LeftButton,
-                     pos=QtCore.QPoint(button.width() // 2 - 12, 16))
+                     pos=QtCore.QPoint(word + 4, 16))
     assert opened == [1] and len(rig.calls) == 1
 
 
@@ -235,14 +237,14 @@ def test_a_finished_turn_records_what_it_made(monkeypatch):
     assert seen == [check]
 
 
-def test_the_panel_carries_flow_between_identify_and_build(tmp_path, monkeypatch):
+def test_the_panel_carries_flow_among_the_scene_verbs(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNAPSE_SIGHT_SETTINGS", str(tmp_path / "sight.json"))
     monkeypatch.delenv("SYNAPSE_SIGHT", raising=False)
     monkeypatch.delenv("SYNAPSE_RETINA_WORKER_PYTHON", raising=False)
     from synapse.panel.synapse_panel import SynapsePanel
     panel = SynapsePanel()
     try:
-        assert [b.text() for b in panel._inset_footer.grid.tail_controls] == ["Sight off", "Render", "Identify", "Flow ▾", "Build"]
+        assert [b.text() for b in panel._inset_footer.controls] == ["Build", "Networks", "Flow ▾", "Identify", "Sight off", "Render"]
         assert panel._flow_btn.accessibleName()
     finally:
         for timer in panel.findChildren(QtCore.QTimer):

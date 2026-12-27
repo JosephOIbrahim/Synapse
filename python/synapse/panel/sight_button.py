@@ -1,7 +1,6 @@
-"""Sight: the footer button that switches the viewport look on and off.
+"""Sight: the word on the prompt box's bar that switches the viewport look on and off.
 
-The word, "on" or "off" under it, and a small glyph carry the state: a ring while
-SYNAPSE is not looking, a filled disc while it is. The button shows what ``sight.settings.status()``
+The word "on" or "off" under it carries the state. The button shows what ``sight.settings.status()``
 says, never what was last clicked, so the typed switch and this one stay in
 step. The switch itself, and the saved choice, are ``synapse.sight.settings``.
 """
@@ -58,50 +57,24 @@ def forced_note(state: str) -> str:
     return "%s=%s is set in Houdini's environment, so %s." % (settings.ON_ENV, forced, then)
 
 
-def glyph(filled: bool, px: int, color: str):
-    """A ring, or a filled disc, drawn in ``color``: no font has to hold it."""
-    image = QtGui.QPixmap(px * 2, px * 2)
-    image.setDevicePixelRatio(2)
-    image.fill(QtGui.QColor(0, 0, 0, 0))
-    painter = QtGui.QPainter(image)
-    painter.setRenderHint(QtGui.QPainter.Antialiasing)
-    stroke = max(1.0, px / 7.0)
-    painter.setPen(QtGui.QPen(QtGui.QColor(color), stroke))
-    painter.setBrush(QtGui.QColor(color) if filled else QtCore.Qt.BrushStyle.NoBrush)
-    edge = stroke / 2.0 + 0.5
-    painter.drawEllipse(QtCore.QRectF(edge, edge, px - 2 * edge, px - 2 * edge))
-    painter.end()
-    return image
-
-
 class SightButton(c.Button):
-    """The footer button. Two faces only, "Sight off" and "Sight on", so the footer's
-    grid never moves: not set up and paused both read off, and the tooltip says which.
-    It draws "Sight" with the state under it, smaller; ``text()`` keeps the one line.
-    Its glyph follows the text color through hover, focus and disabled."""
+    """The word on the prompt box's bar. Two faces only, "Sight off" and "Sight on", so the bar
+    never moves: not set up and paused both read off, and the tooltip says which.
+    It draws "Sight" on the line its neighbors share and the state under it, smaller;
+    ``text()`` keeps the one line."""
 
     entered = QtCore.Signal()
 
     def __init__(self, scale=t.FONT_SCALE_DEFAULT, parent=None):
         super().__init__(LABELS[OFF], variant="ghost", parent=parent)
         self.setCheckable(True)
-        self._looking = False
-        self._px = t.scaled(t.SPACE_SM + 2, scale)
-        self.setIconSize(QtCore.QSize(self._px, self._px))
-        self._paint_glyph()
+        self._pad = t.scaled(t.SPACE_SM, scale)
+        self._row = t.scaled(t.FOOTER_LINE_HEIGHT, scale)
 
     def set_state(self, state):
-        self._looking = state == ON
-        self.setChecked(self._looking)
+        self.setChecked(state == ON)
         self.setEnabled(state != BUSY)
         self.setText(LABELS[state])
-        self._paint_glyph()
-
-    def _paint_glyph(self):
-        lit = self.hasFocus() or self.underMouse()
-        icon = QtGui.QIcon(glyph(self._looking, self._px, t.TEXT_PRIMARY if lit else t.TEXT_SECONDARY))
-        icon.addPixmap(glyph(self._looking, self._px, t.TEXT_DISABLED), QtGui.QIcon.Mode.Disabled)
-        self.setIcon(icon)
 
     def _fonts(self):
         """The word's font (the neighbors') and the smaller one for the state."""
@@ -116,45 +89,50 @@ class SightButton(c.Button):
         word, _, state = self.text().partition(" ")
         return (word, state) if state else (word.rstrip("…"), "…")
 
-    def _column_width(self):
-        """The text column, wide enough for every state, so nothing moves on a click."""
+    def label_width(self):
+        """Wide enough for every state, so nothing moves on a click."""
         word, state = (QtGui.QFontMetrics(font) for font in self._fonts())
         return max([word.horizontalAdvance(self._lines()[0])]
                    + [state.horizontalAdvance(text) for text in STATE_WORDS])
 
-    def label_width(self):
-        """For the footer: glyph, gap and the wider of the two lines."""
-        return self._px + t.SPACE_XS + self._column_width()
+    def _below(self):
+        """From the middle of the word to the end of the state under it."""
+        word, state = (QtGui.QFontMetrics(font) for font in self._fonts())
+        return word.height() - word.height() // 2 - state.descent() // 2 + state.height()
+
+    def hang(self):
+        """How far the state reaches below a row of the bar's words."""
+        return max(0, self._below() - self._row // 2)
 
     def parts(self):
-        """Where the glyph, the word and the state are drawn: the glyph at the left,
-        centered on the two lines, the whole block centered in the cell. The state's
-        line starts a little inside the word's descent, so the two read as one label."""
+        """Where the word and the state are drawn. The word is where a neighbor's is: in the middle
+        of the bar, or of a row when this button is taller than one."""
         word, state = (QtGui.QFontMetrics(font) for font in self._fonts())
-        column = self._column_width()
-        left = (self.width() - self.label_width()) // 2
-        lead = state.descent() // 2
-        top = (self.height() - word.height() - state.height() + lead) // 2
-        x = left + self._px + t.SPACE_XS
-        return (QtCore.QRect(left, (self.height() - self._px) // 2, self._px, self._px),
-                QtCore.QRect(x, top, column, word.height()),
-                QtCore.QRect(x, top + word.height() - lead, column, state.height()))
+        line = self._row if self.height() == self._row + self.hang() else self.height()
+        top = (line - word.height()) // 2
+        wide = self.label_width()
+        return (QtCore.QRect(self._pad, top, wide, word.height()),
+                QtCore.QRect(self._pad, top + word.height() - state.descent() // 2, wide, state.height()))
 
     def paintEvent(self, _event):
-        """QPushButton cannot draw two sizes. The style still draws the cell and each
-        line, so hover, focus ring, pressed and disabled are the neighbors'."""
+        """QPushButton cannot draw two sizes. The style still draws the cell, so the focus ring
+        and the pressed plate are the neighbors'."""
         painter = QtWidgets.QStylePainter(self)
         option = QtWidgets.QStyleOptionButton()
         self.initStyleOption(option)
         option.text, option.icon = "", QtGui.QIcon()
+        option.state &= ~QtWidgets.QStyle.StateFlag.State_On        # on is a word here, not a held button
         painter.drawControl(QtWidgets.QStyle.ControlElement.CE_PushButton, option)
-        glyph_rect, *line_rects = self.parts()
-        mode = QtGui.QIcon.Mode.Normal if self.isEnabled() else QtGui.QIcon.Mode.Disabled
-        self.icon().paint(painter, glyph_rect, QtCore.Qt.AlignmentFlag.AlignCenter, mode)
-        for font, text, rect in zip(self._fonts(), self._lines(), line_rects):
+        lit = self.hasFocus() or self.underMouse() or self.isDown()
+        rest = t.TEXT_PRIMARY if self.isEnabled() else t.TEXT_DISABLED
+        inks = (t.WHITE if lit and self.isEnabled() else rest,
+                t.WHITE if self.isChecked() else t.TEXT_SECONDARY if self.isEnabled() else t.TEXT_DISABLED)
+        word, state = self._fonts()
+        word.setUnderline(self.underMouse() and self.isEnabled())
+        for font, text, rect, ink in zip((word, state), self._lines(), self.parts(), inks):
             painter.setFont(font)
-            option.text, option.rect = text, rect
-            painter.drawControl(QtWidgets.QStyle.ControlElement.CE_PushButtonLabel, option)
+            painter.setPen(QtGui.QColor(ink))
+            painter.drawText(rect, QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter, text)
 
     def event(self, event):
         result = super().event(event)
@@ -163,7 +141,7 @@ class SightButton(c.Button):
             if event.type() == QtCore.QEvent.Type.Enter or (
                     event.type() == QtCore.QEvent.Type.FocusIn and event.reason() in KEY_FOCUS):
                 self.entered.emit()         # another panel or Houdini may have changed it
-            self._paint_glyph()
+            self.update()
         return result
 
 

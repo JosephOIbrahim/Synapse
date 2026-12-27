@@ -72,17 +72,25 @@ def test_the_word_and_the_state_come_from_the_switch(rig, monkeypatch, on, pytho
     assert button.text() == label and button.isCheckable() and button.isChecked() is checked
     assert button.toolTip().startswith(sb.ABOUT) and settings.status()["says"] in button.toolTip()
     assert button.accessibleName().startswith("Sight: ") and button.accessibleDescription() == button.toolTip()
-    assert button.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus and not button.icon().isNull()
+    assert button.focusPolicy() & QtCore.Qt.FocusPolicy.TabFocus
 
 
-def test_the_glyph_is_a_ring_when_not_looking_and_a_disc_when_looking(rig):
-    def center(button):
-        image = button.icon().pixmap(button.iconSize()).toImage()
-        return image.pixelColor(image.width() // 2, image.height() // 2).alpha()
-    rig.saved(on=False)
-    assert center(rig.make()) == 0
-    rig.saved(on=True)
-    assert center(rig.make()) == 255
+def test_on_is_bright_and_off_is_quiet_and_neither_is_coral(rig):
+    def ink(on):
+        """The brightest pixel of the state's word, and whether the button has any color."""
+        rig.saved(on=on)
+        button = rig.make()
+        footer = InsetFooter([button])
+        button.setStyleSheet("background: #202020; border: none;")
+        button.resize(button.label_width() + 40, 44)
+        image, state = button.grab().toImage(), button.parts()[1]
+        pixels = [image.pixelColor(x, y) for y in range(state.center().y(), min(state.bottom(), image.height()))
+                  for x in range(state.left(), state.right())]
+        assert all(max(p.getRgb()[:3]) - min(p.getRgb()[:3]) <= 24 for p in pixels)
+        rig.buttons.remove(button)          # the footer owns it
+        footer.deleteLater()
+        return max(p.lightness() for p in pixels)
+    assert ink(True) > ink(False) + 40
 
 
 def test_a_click_turns_it_on_off_the_qt_thread_and_off_at_once(rig):
@@ -167,15 +175,14 @@ def test_switched_off_while_the_python_starts_stays_off(rig, monkeypatch):
     assert rig.said == ["Sight stays off. It was switched off during the check."]
 
 
-def test_the_row_makes_room_for_the_glyph(rig):
+def test_the_bar_makes_room_for_the_longest_state(rig):
     rig.saved()
     button = rig.make()
     rig.buttons.remove(button)          # the footer owns it from here
-    footer = InsetFooter([sb.c.Button("Commands")], tail=button)
-    word, state = button._fonts()
-    column = max(QtGui.QFontMetrics(word).horizontalAdvance("Sight"),
-                 QtGui.QFontMetrics(state).horizontalAdvance("off"))
-    assert footer._label_width(button) == column + button.iconSize().width() + 4
+    footer = InsetFooter([button])
+    word, state = (QtGui.QFontMetrics(font) for font in button._fonts())
+    column = max(word.horizontalAdvance("Sight"), *(state.horizontalAdvance(w) for w in ("off", "on", "…")))
+    assert footer.widths() == [column + 2 * t.SPACE_SM + 2]
 
 
 def test_the_panel_button_follows_the_typed_switch_and_being_shown(rig, monkeypatch):
@@ -193,37 +200,40 @@ def test_the_panel_button_follows_the_typed_switch_and_being_shown(rig, monkeypa
     assert button.text() == "Sight on" and said
 
 
-def test_five_cells_that_do_not_fit_one_row_split_evenly(rig):
-    tail = [sb.c.Button("Render") for _ in range(5)]
-    footer = InsetFooter([sb.c.Button("Commands")], tail=tail)
-    need = footer._label_width(tail[0]) + 2 * footer._padding + 2
-    four, five = (n * need + (n - 1) * footer._gap + 3 for n in (4, 5))     # 3: integer cells
-    assert footer.tail_columns_for_width(four) == 3         # 3 + 2, not 4 + 1
-    assert footer.tail_columns_for_width(five) == 5
+def test_six_words_that_do_not_fit_one_row_split_evenly(rig):
+    footer = InsetFooter([sb.c.Button("Render") for _ in range(6)])
+    need = footer.widths()[0]
+    count = lambda width: [len(places) for _y, _h, places in footer.rows(width)]       # noqa: E731
+    assert count(6 * need) == [6]
+    assert count(6 * need - 1) == [3, 3]                    # not 5 + 1
+    assert count(3 * need - 1) == [2, 2, 2]
+    assert count(2 * need - 1) == [1] * 6
 
 
-@pytest.mark.parametrize("scale", [1.0, 1.15, 1.25, 1.5, 2.0])
+@pytest.mark.parametrize("inline", [False, True])
+@pytest.mark.parametrize("scale", [1.0, 1.15, 1.25, 1.5, 2.0, 2.25])
 @pytest.mark.parametrize("on", [False, True])
-def test_the_two_lines_fit_the_cell_and_the_state_is_smaller(rig, scale, on):
+def test_the_two_lines_fit_the_cell_and_the_state_is_smaller(rig, scale, on, inline):
     rig.saved(on=on)
     button = sb.SightButton(scale=scale)
     button.sight = sb.SightController(button, rig.said.append, launch=rig.work.append, on_main=lambda fn: fn())
-    footer = InsetFooter([sb.c.Button("Commands")], scale=scale, tail=button)
-    footer.resize(600, footer.heightForWidth(600))
+    neighbor = sb.c.Button("Render")
+    footer = InsetFooter([button, neighbor], scale=scale)
+    footer.inline = inline
+    footer.resize(600, t.scaled(t.BOX_BAR, scale) if inline else footer.height_within(600))
     footer.show()
     _APP.processEvents()
     word, state = button._fonts()
     assert t.FONT_FLOOR_PX <= state.pixelSize() < QtGui.QFontInfo(word).pixelSize()
-    assert button.height() == t.scaled(t.FOOTER_HEIGHT, scale)
-    cell, (glyph, *lines) = button.rect(), button.parts()
+    cell, lines = button.rect(), button.parts()
     assert button._lines() == ("Sight", "on" if on else "off")
-    for rect in (glyph, *lines):
-        assert cell.contains(rect)
     for font, text, rect in zip((word, state), button._lines(), lines):
         metrics = QtGui.QFontMetrics(font)
+        assert cell.contains(rect)
         assert metrics.horizontalAdvance(text) <= rect.width() and metrics.height() <= rect.height()
     assert lines[1].top() > lines[0].center().y()          # the state sits under the word
-    assert glyph.right() < lines[0].left()
+    assert lines[0].left() == lines[1].left()
+    assert abs(lines[0].center().y() - neighbor.rect().center().y()) <= 1      # one line with the neighbor
     assert not button.grab().isNull()                      # paintEvent runs
     footer.close()
     footer.deleteLater()

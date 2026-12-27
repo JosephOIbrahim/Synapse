@@ -15,6 +15,7 @@ if not _HAVE_QT:
     pytestmark = pytest.mark.skip(reason="PySide unavailable")
 else:
     from PySide6 import QtCore, QtWidgets
+    from synapse.panel.inset_footer import word_width
 
 
 def _settle():
@@ -30,13 +31,14 @@ def _seen(panel, widget):
 
 def _faults(panel, busy):
     footer = panel._inset_footer
-    row = [panel._send_btn, panel._connect_btn, panel._overflow_btn, panel._attach_btn] + [panel._stop_btn] * busy
+    row = [panel._stop_btn if busy else panel._send_btn, panel._connect_btn, panel._overflow_btn, panel._attach_btn]
+    row += [panel._commands_btn] * panel._commands_btn.isVisible()
     found = []
     for widget in row + list(footer.controls):
         if widget in footer.controls:               # a short dock scrolls them
             footer.ensureWidgetVisible(widget, 0, 0)
             _settle()
-            text = footer.grid._label_width(widget)
+            text = word_width(widget, footer.grid.scale)
         else:
             text = widget.fontMetrics().horizontalAdvance(widget.text())
         name, seen = widget.accessibleName() or widget.text(), _seen(panel, widget)
@@ -69,7 +71,7 @@ def test_every_button_is_whole_at_every_width(monkeypatch, scale, busy):
         panel.deleteLater()
 
 
-def test_the_smallest_width_goes_up_only_with_enlarged_text(monkeypatch):
+def test_the_smallest_width_stays_within_reach_with_enlarged_text(monkeypatch):
     from synapse.panel.designsystem import tokens as t
     from synapse.panel.synapse_panel import SynapsePanel
     least = {}
@@ -81,24 +83,39 @@ def test_the_smallest_width_goes_up_only_with_enlarged_text(monkeypatch):
         least[scale] = panel.minimumWidth()
         panel.close()
         panel.deleteLater()
-    assert least[1.0] == t.PANEL_MIN_WIDTH < least[2.25] < 400
+    assert least[1.0] == t.PANEL_MIN_WIDTH <= least[2.25] < 400
 
 
-def test_attach_keeps_its_icon_and_count_and_gets_its_word_back(monkeypatch):
+def test_attach_is_its_icon_and_the_count_of_what_waits(monkeypatch):
     panel = _make_panel()
     try:
         panel.show()
-        box, attach = panel._input, panel._attach_btn
-        monkeypatch.setattr(box, "width", lambda: 130)
-        box._place_send()
+        attach = panel._attach_btn
+        _settle()
+        alone = attach.width()
         assert attach.text() == "" and not attach.icon().isNull() and attach.accessibleName()
         panel._pending_context = ["a.png", "b.png"]
         panel._sync_attachment_button()
-        assert attach.text() == "2"
-        monkeypatch.undo()
+        assert attach.text() == "2" and attach.width() > alone
         panel._pending_context = []
         panel._sync_attachment_button()
-        assert attach.text() == "Attach"
+        assert attach.text() == "" and attach.width() == alone
+    finally:
+        panel.close()
+        panel.deleteLater()
+
+
+def test_commands_gives_way_to_send_and_stays_in_the_menu(monkeypatch):
+    panel = _make_panel()
+    try:
+        panel.show()
+        monkeypatch.setattr(panel._input, "width", lambda: 150)
+        panel._input._place_send()
+        assert panel._commands_btn.isHidden()
+        assert any(a.text().startswith("Commands") for a in panel._build_overflow_menu().actions())
+        monkeypatch.undo()
+        panel._input._place_send()
+        assert not panel._commands_btn.isHidden()
     finally:
         panel.close()
         panel.deleteLater()

@@ -243,10 +243,9 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         self._invitation_enabled = True
         self._sync_empty_state()
 
-    def set_model_connected(self, connected):
-        """The welcome says what to do first. No effect on a conversation."""
-        if self._empty_state.set_connected(connected):
-            self._sync_empty_state()
+    def welcome_shown(self):
+        """Whether the welcome is on, so that somebody could use what it offers."""
+        return self._invitation_enabled and self._empty_state.isVisible()
 
     def dismiss_invitation(self):
         """Roll the welcome away once; typing/controls may call this repeatedly."""

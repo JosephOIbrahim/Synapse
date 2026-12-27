@@ -1,6 +1,6 @@
 # Know when work needs your attention
 
-Open **Updates** below the prompt, or choose `/events` in Commands. SYNAPSE keeps
+Open **Updates** in the lightning menu, or choose `/events` in Commands. SYNAPSE keeps
 recent work and connection updates in this Houdini session. Opening Updates does
 not send a prompt, run a job or share scene data.
 

@@ -26,7 +26,7 @@ from .wordmark import Wordmark
 
 __all__ = [
     "Button", "Pill", "Card", "Badge", "StatusDot", "MarkDot", "ProgressBar",
-    "ModelMenu", "ConversationInvitation", "EdgeRow", "ComposerHints", "label", "divider", "apply_font_role", "repolish",
+    "ModelMenu", "ConversationInvitation", "EdgeRow", "label", "divider", "apply_font_role", "repolish",
 ]
 
 
@@ -147,114 +147,34 @@ class ModelMenu(QtWidgets.QMenu):
 
 
 class ConversationInvitation(QtWidgets.QWidget):
-    """A centered welcome, separate from conversation history and actions."""
-
-    _BODY_TEXT = "Describe a network or ask about your scene."
-    _NO_MODEL_TEXT = "To start, choose Connect models below."
+    """The welcome of an empty conversation: the logo alone, in the middle of the chat.
+    What there is to do stands in the prompt box (panel/box_offers.py)."""
 
     def __init__(self, parent=None, scale=t.FONT_SCALE_DEFAULT):
         super().__init__(parent)
         self.setObjectName("DsConversationInvitation")
         self.setAccessibleName("Welcome to SYNAPSE")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        self._scale = scale
-        self.title = label("WELCOME TO", role="title", scale=scale, parent=self)
-        self.title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.wordmark = Wordmark(self)
-        self.body = label(self._BODY_TEXT, role="body", scale=scale, parent=self)
-        self.body.setAccessibleName(self._BODY_TEXT)
-        for item in (self.title, self.body):
-            item.setTextFormat(Qt.TextFormat.PlainText)
-            item.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.title.setWordWrap(True)
-        self.body.setWordWrap(False)
         self.set_scale(scale)
-
-    def set_connected(self, connected):
-        """With no model to answer, the first step is Connect models. True when the words changed."""
-        text = type(self)._BODY_TEXT if connected else self._NO_MODEL_TEXT
-        if text == self._BODY_TEXT:
-            return False
-        self._BODY_TEXT = text
-        self.body.setAccessibleName(text)
-        return True
 
     def set_scale(self, scale):
         self._scale = scale
-        apply_font_role(self.title, "title", scale)
-        apply_font_role(self.body, "body", scale)
-        # The logo carries the display voice. Keep its introduction at
-        # the panel's title size, with a quieter weight and natural spacing.
-        title_font = self.title.font()
-        try:
-            title_font.setWeight(QtGui.QFont.Weight.Medium)
-        except AttributeError:  # Qt5 host fallback
-            title_font.setWeight(QtGui.QFont.Medium)
-        title_font.setLetterSpacing(QtGui.QFont.AbsoluteSpacing, 0)
-        self.title.setFont(title_font)
-
-    def _fit_body(self, width):
-        # This supporting sentence is deliberately smaller than conversation
-        # copy. Bound the reduction so a narrow dock never produces tiny type.
-        font = self.body.font()
-        minimum = max(t.FONT_FLOOR_PX, t.scaled(9, self._scale))
-        pixels = max(minimum, t.scaled(10, self._scale))
-        available = max(0, width - 2)
-        while True:
-            font.setPixelSize(pixels)
-            metrics = QtGui.QFontMetrics(font)
-            if metrics.horizontalAdvance(self._BODY_TEXT) <= available or pixels <= minimum:
-                break
-            pixels -= 1
-        self.body.setFont(font)
-        text = metrics.elidedText(self._BODY_TEXT, Qt.TextElideMode.ElideRight, available)
-        self.body.setText(text)
-        self.body.setToolTip(self._BODY_TEXT if text != self._BODY_TEXT else "")
 
     def fit_content(self, width, height):
-        """Fit the group and return its resting rectangle, or None if too short."""
-        self.title.setText("WELCOME TO")
-        content_width = max(1, min(width, t.scaled(560, self._scale)))
-        # A centered column with a generous, proportional side margin. The
-        # text scale sets a ceiling; the actual dock sets the artwork's size.
-        art_width = max(1, min(content_width, round(width * 0.8), t.scaled(400, self._scale)))
-        body_width = max(1, content_width - 2 * t.scaled(t.SPACE_SM, self._scale))
-        self._fit_body(body_width)
-        title_gap = t.scaled(t.SPACE_12, self._scale)
-        body_gap = t.scaled(t.SPACE_LG, self._scale)
-        padding = t.scaled(t.SPACE_MD, self._scale)
-        title_h = max(self.title.fontMetrics().height(), self.title.heightForWidth(content_width))
-        body_h = self.body.fontMetrics().height()
-        art_h = self.wordmark.heightForWidth(art_width)
-        needed = 2 * padding + title_h + title_gap + art_h + body_gap + body_h
-        show_body = needed <= height
-        if not show_body:
-            padding = t.SPACE_XS
-            art_h = min(art_h, max(0, height - 2 * padding - title_h - title_gap))
-            needed = 2 * padding + title_h + title_gap + art_h
-        show_art = art_h >= t.SIZE_BODY
-        if not show_art:
-            # A very short viewport can fit readable copy but no useful art.
-            # Restore the complete greeting on the next roomy resize.
-            show_body = False
-            self.title.setText("WELCOME")
-            title_h = max(self.title.fontMetrics().height(), self.title.heightForWidth(content_width))
-            needed = 2 * padding + title_h
-        fits = width > 0 and needed <= height
+        """Fit the logo and return its resting rectangle, or None if there is no room for one."""
+        # A generous, proportional side margin. The text scale sets a ceiling; the
+        # actual dock sets the artwork's size.
+        art_width = max(1, min(round(width * 0.8), t.scaled(400, self._scale)))
+        art = self.wordmark.heightForWidth(art_width)
+        fits = width > 0 and t.SIZE_BODY <= min(art, height - 2 * t.SPACE_XS)
         self.setVisible(fits)
-        self.body.setVisible(show_body)
-        self.wordmark.setVisible(show_art)
         if not fits:
-            return
-        self.setGeometry((width - content_width) // 2, (height - needed) // 2,
-                         content_width, needed)
-        self.title.setGeometry(0, padding, content_width, title_h)
-        art_y = padding + title_h + title_gap
-        self.wordmark.setGeometry((content_width - art_width) // 2, art_y, art_width, art_h)
-        if show_body:
-            self.body.setGeometry((content_width - body_width) // 2,
-                                  art_y + art_h + body_gap, body_width, body_h)
-        return QtCore.QRect(self.geometry())
+            return None
+        art = min(art, height - 2 * t.SPACE_XS)
+        self.setGeometry((width - art_width) // 2, (height - art) // 2, art_width, art)
+        self.wordmark.setGeometry(0, 0, art_width, art)
+        return self.geometry()
 
 
 class EdgeRow(QtWidgets.QWidget):
@@ -317,28 +237,6 @@ class EdgeRow(QtWidgets.QWidget):
             self.left.setGeometry(0, (height - left.height()) // 2, left.width(), left.height())
             self.right.setGeometry(width - right.width(), (height - right.height()) // 2,
                                    right.width(), right.height())
-
-
-class ComposerHints(EdgeRow):
-    """Two instructions anchored to the field edges, stacking when needed."""
-
-    def __init__(self, parent=None, scale=t.FONT_SCALE_DEFAULT):
-        left = label("Enter sends", role="body", scale=scale)
-        right = label("Shift+Enter newline", role="body", scale=scale)
-        for item, alignment in ((left, Qt.AlignmentFlag.AlignLeft),
-                                (right, Qt.AlignmentFlag.AlignRight)):
-            item.setObjectName("DsComposerHint")
-            # Match the header status caption's tracking while keeping body type.
-            font = item.font()
-            font.setLetterSpacing(QtGui.QFont.AbsoluteSpacing, t.TYPE_ROLES["caption"][3])
-            item.setFont(font)
-            item.setTextFormat(Qt.TextFormat.PlainText)
-            item.setWordWrap(False)
-            item.setMargin(0)
-            item.setIndent(0)            # flush with the field and navigation edges
-            item.setAlignment(alignment | Qt.AlignmentFlag.AlignTop)
-        super().__init__(left, right, parent, scale)
-        self.setObjectName("DsComposerHints")
 
 
 class Pill(QtWidgets.QPushButton):

@@ -161,6 +161,22 @@ def _amend_constructors(original):
     ):
         assert original["_InputResizeGrip"].count(old) == 1, "stale resize-grip constructor amendment"
         original["_InputResizeGrip"] = original["_InputResizeGrip"].replace(old, new, 1)
+    # "One box is the whole tool" (2026-12-26): the grip has no words any more. It is the box's own
+    # top edge with a short mark on it, which watches the box to stay in its middle.
+    for old, new in (
+        ('        # The text follows host scale; tight padding keeps this utility rail\n'
+         '        # from spending the writing space it is meant to expose.\n'
+         '        self.setFixedHeight(max(t.SPACE_LG, self.fontMetrics().height() + t.SPACE_XS))',
+         '        self.setFixedHeight(max(t.SPACE_12, t.scaled(t.SPACE_SM, scale)))'),
+        ('        self._drag_moved = False',
+         '        self._drag_moved = False\n'
+         '        self._mark = QtWidgets.QFrame(target)\n'
+         '        self._mark.setObjectName("DsBoxMark")\n'
+         '        self._mark.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)\n'
+         '        target.installEventFilter(self)'),
+    ):
+        assert original["_InputResizeGrip"].count(old) == 1, "stale box-edge constructor amendment"
+        original["_InputResizeGrip"] = original["_InputResizeGrip"].replace(old, new, 1)
     return original
 CAMERA = ("synapse_panel.py", "face_token.py", "token_readout.py",
           "chat_display.py", "recall_card.py")
@@ -244,7 +260,10 @@ def _source(name, revision=None):
 
 
 def _method(source, name):
-    node = next(n for n in ast.walk(ast.parse(source))
+    # The panel's own method: the prompt box has a showEvent of its own.
+    tree = ast.parse(source)
+    panel = next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SynapsePanel"), tree)
+    node = next(n for n in ast.walk(panel)
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name)
     return "\n".join(source.splitlines()[node.lineno - 1:node.end_lineno])
 

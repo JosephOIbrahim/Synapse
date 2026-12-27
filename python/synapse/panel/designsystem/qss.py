@@ -94,32 +94,6 @@ QPushButton#DsButton[prominence="hero"]:pressed {{ background: {t.SIGNAL_PRESS};
 QPushButton#DsButton[prominence="quiet"] {{ color: {t.TEXT_TERTIARY}; }}
 QPushButton#DsButton:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; border-color: transparent; }}
 
-/* ---- STOP — the mark's second surface (L5-20, Joe's seat call) --
-   MarkDot.set_halt_handler binds the loading mark to this button: one
-   control, two surfaces. The mark's rule is "always in the one warm
-   note (WARM)", so Stop takes the same coral as a knockout -- WARM
-   fill, TEXT_ON_ACCENT ink (6.42:1 on WARM, past AA) -- instead of
-   the danger red that made the two surfaces read unrelated. Hover and
-   press ride the WARM companions; disabled matches its filled
-   siblings (the button ships disabled + hidden until work is in
-   flight). Metrics mirror #DsButton so only the paint changes. The
-   danger variant itself is untouched: other widgets may rely on it.
-   CRIT.md 2026-09-15 ranked change 5 moved the REST fill from HOT_SOFT to
-   WARM, which is what this comment already claimed ("WARM fill") -- the code
-   had drifted from its own note. Consequence, stated plainly: the :hover rule
-   below is now the same WARM as rest, so hover feedback on Stop rides only
-   :pressed (WARM_PRESS) until someone rules on WARM_HOVER. Out of scope here.
-   Not profile-conditional -- Stop looks identical in all three. */
-QPushButton#DsStop {{
-    background: {t.WARM}; color: {t.TEXT_ON_ACCENT};
-    border: none; border-radius: 12px; border-bottom-right-radius: 4px;
-    padding: {t.SPACE_SM}px {t.SPACE_MD}px;
-    font-size: {s(t.SIZE_UI)}px; font-weight: {t.WEIGHT_SEMIBOLD};
-}}
-QPushButton#DsStop:hover   {{ background: {t.WARM_HOVER}; }}
-QPushButton#DsStop:pressed {{ background: {t.WARM_PRESS}; }}
-QPushButton#DsStop:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; }}
-
 /* ---- tabs: underline on a baseline track (v9 call 1) --------- */
 /* Retires the filled-pill active state: tabs read as text on a shared 2px
    baseline; the active tab lights its rule + text (TEXT_BRIGHT per comp).
@@ -137,17 +111,17 @@ QPushButton#DsPill[active="true"] {{
     color: {t.TEXT_BRIGHT}; border-bottom: 2px solid {t.SIGNAL};
 }}
 
-/* Model identity matches the coral ring; state is conveyed by the status line. */
+/* The model is information, so it takes the text color: coral marks the next step. */
 QPushButton#DsAuthor {{
     background: transparent; border: 1px solid transparent;
     border-radius: {t.RADIUS_LG}px; border-bottom-right-radius: {t.RADIUS_SM}px;
     /* bc-wave BC-2 (Addendum 2): the token is a click target, not a glyph -
        SPACE_LG content + SPACE_XS air clears the 26px floor G3 measures. */
     min-height: {t.SPACE_LG}px; padding: {t.SPACE_XS}px {t.SPACE_XS}px;
-    color: {t.MODEL_ACCENT};
+    color: {t.TEXT_PRIMARY};
 }}
 QPushButton#DsAuthor:hover {{
-    color: {t.MODEL_ACCENT}; background: {t.RAISED};
+    color: {t.WHITE}; background: {t.RAISED};
 }}
 QPushButton#DsAuthor:focus {{ border-color: {t.CONTROL_OUTLINE}; }}
 
@@ -181,6 +155,7 @@ QPushButton#DsVerb {{
     color: {t.TEXT_SECONDARY};
     font-size: {s(t.SIZE_SMALL)}px;
 }}
+QPushButton#DsVerb[edge="right"] {{ text-align: right; }}
 QPushButton#DsVerb:hover {{ color: {t.TEXT_ACCENT}; }}
 QPushButton#DsVerb[tone="ok"]     {{ color: {t.CONIFEROUS}; }}
 /* tone="hot" carries NO hue (CRIT.md 2026-09-15 ranked change 5): a hot verb
@@ -208,19 +183,25 @@ QPushButton#DsVerb[prominence="quiet"] {{ color: {t.TEXT_TERTIARY}; }}
    -- it is the Houdini tab chrome sample, not a status colour, and no status
    yellow anywhere else is touched by this leg. */
 
-/* Quiet inset controls: geometry owns the complete outer height. */
-QWidget#DsInsetFooter, QScrollArea#DsInsetFooterScroll {{ background: {t.PANEL}; border: none; }}
-QPushButton#DsFooterLink, QLabel#DsFooterStatus {{
-    background: {t.GROUND}; border: 1px solid {t.BORDER};
-    border-radius: {s(t.RADIUS_CARD)}px; padding: 0 {s(t.SPACE_SM)}px;
-    min-height: 0px;
-    color: {t.TEXT_SECONDARY}; font-size: {s(t.SIZE_SMALL)}px;
-    font-weight: {t.WEIGHT_REGULAR}; text-align: center;
+/* The prompt box holds every control as a word. One rule for all of them: at rest the
+   word, white and underlined under the pointer, a plate while pressed, dim when it can't run. */
+QWidget#DsInsetFooter, QScrollArea#DsInsetFooterScroll, QScrollArea#DsInsetFooterScroll > QWidget {{
+    background: transparent; border: none;
 }}
-QPushButton#DsFooterLink:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_PRIMARY}; }}
-QPushButton#DsFooterLink:pressed {{ background: {t.FIELD_INSET}; }}
-QPushButton#DsFooterLink:focus {{ background: {t.HOVER_BG}; border: 2px solid {t.TEXT_PRIMARY}; color: {t.TEXT_PRIMARY}; }}
-QPushButton#DsFooterLink:disabled {{ color: {t.TEXT_DISABLED}; }}
+QPushButton#DsFooterLink {{
+    background: transparent; border: 1px solid transparent; border-radius: {s(4)}px;
+    padding: 0 {s(t.SPACE_SM) - 1}px; min-height: 0px; min-width: 0px;
+    color: {t.TEXT_PRIMARY}; font-size: {s(t.SIZE_SMALL)}px;
+    font-weight: {t.WEIGHT_REGULAR}; text-align: left;
+}}
+QPushButton#DsFooterLink:hover {{ color: {t.WHITE}; text-decoration: underline; }}
+QPushButton#DsFooterLink:pressed {{ background: {t.BORDER}; color: {t.WHITE}; }}
+QPushButton#DsFooterLink:focus {{ border: 2px solid {t.TEXT_PRIMARY}; padding: 0 {s(t.SPACE_SM) - 2}px; }}
+QPushButton#DsFooterLink:disabled {{ color: {t.TEXT_DISABLED}; text-decoration: none; }}
+QFrame#DsBoxRule {{ background: {t.BORDER}; border: none; }}
+QFrame#DsBoxMark {{ background: {t.TEXT_TERTIARY}; border: none; }}
+QFrame#DsBoxMark[lit="true"] {{ background: {t.WHITE}; }}
+QLabel#DsBoxScene {{ color: {t.TEXT_SECONDARY}; background: transparent; }}
 
 /* ---- two-axis palette chips (⌘K · DO × WHERE) ---------------- */
 /* Cells, not boxes: the chip is no longer a rounded rectangle floating in the
@@ -293,23 +274,35 @@ QTextEdit#DsInput, QLineEdit#DsField {{
 }}
 QTextEdit#DsInput:focus, QLineEdit#DsField:focus {{ border-color: {t.CONTROL_OUTLINE}; }}
 QTextEdit#DsInput[softEditorial="true"] {{
+    padding: {s(10)}px {s(13)}px;
     border: 3px solid {t.BORDER};
     border-top-left-radius: 20px; border-top-right-radius: 20px;
     border-bottom-left-radius: 20px; border-bottom-right-radius: 6px;
 }}
 QTextEdit#DsInput[softEditorial="true"]:focus {{ border-color: {t.CONTROL_OUTLINE}; }}
 
-/* ---- SEND — embedded bottom-right inside the composer (comp) --- */
-/* Coral actions share the assistant identity. */
-QPushButton#DsSend {{
+/* ---- THE NEXT STEP: the one coral control ---------------------- */
+/* On an empty box it is the first offer, with something typed it is Send, while
+   SYNAPSE works it is Stop. Only one of them is ever coral at a time. */
+QPushButton#DsSend, QPushButton#DsStop, QPushButton#DsNextStep {{
     background: {t.WARM}; color: {t.TEXT_ON_ACCENT};
-    border: 1px solid {t.WARM}; border-radius: {t.scaled(9, scale)}px;
-    padding: {t.scaled(7, scale)}px 14px;
+    border: 1px solid {t.WARM}; border-radius: {s(t.RADIUS_SM)}px;
+    padding: 0 {s(t.SPACE_12)}px; min-height: 0px; min-width: 0px; font-size: {s(t.SIZE_SMALL)}px;
+    font-weight: {t.WEIGHT_MEDIUM}; text-align: center;
 }}
-QPushButton#DsSend:hover   {{ background: {t.WARM_HOVER}; }}
-QPushButton#DsSend:pressed {{ background: {t.WARM_PRESS}; }}
-QPushButton#DsSend:focus {{ border-color: {t.TEXT_PRIMARY}; }}
-QPushButton#DsSend:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; border-color: {t.DISABLED_BG}; }}
+QPushButton#DsSend:hover, QPushButton#DsStop:hover, QPushButton#DsNextStep:hover {{
+    background: {t.WARM_HOVER}; border-color: {t.WARM_HOVER};
+}}
+QPushButton#DsSend:pressed, QPushButton#DsStop:pressed, QPushButton#DsNextStep:pressed {{
+    background: {t.WARM_PRESS}; border-color: {t.WARM_PRESS};
+}}
+QPushButton#DsSend:focus, QPushButton#DsStop:focus, QPushButton#DsNextStep:focus {{ border: 2px solid {t.WHITE}; }}
+QPushButton#DsSend:disabled, QPushButton#DsStop:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; border-color: {t.DISABLED_BG}; }}
+/* Nothing typed: Send isn't the next step, so it is a quiet word. */
+QPushButton#DsSend[ready="false"] {{ background: transparent; border-color: transparent; color: {t.TEXT_TERTIARY}; }}
+QPushButton#DsSend[ready="false"]:hover {{ color: {t.WHITE}; text-decoration: underline; }}
+QPushButton#DsSend[ready="false"]:pressed {{ background: {t.BORDER}; }}
+QPushButton#DsSend[ready="false"]:focus {{ border-color: {t.TEXT_PRIMARY}; }}
 
 /* ---- role labels (color; font set in Python from TYPE_ROLES) -- */
 QLabel[role="title"]   {{ color: {t.TEXT_BRIGHT}; }}
@@ -1245,37 +1238,10 @@ QMenu#DsModelMenu::separator {{
 }}
 QMenu#DsModelMenu::scroller {{ height: {t.scaled(t.SPACE_LG, scale)}px; }}
 QWidget#DsConversationInvitation {{ background: {t.PANEL}; }}
-QWidget#DsConversationInvitation QLabel {{ background: {t.PANEL}; }}
-QWidget#DsConversationInvitation QLabel[role="body"] {{ color: {t.TEXT_SECONDARY}; }}
-QPushButton#DsComposerAttach {{
-    background: {t.PANEL}; color: {t.TEXT_SECONDARY}; border: 1px solid {t.BORDER};
-    border-radius: {t.scaled(8, scale)}px;
-    padding: {t.scaled(6, scale)}px 10px;
-}}
-QPushButton#DsComposerAttach:hover {{ background: {t.HOVER_BG}; color: {t.TEXT_PRIMARY}; }}
-QPushButton#DsComposerAttach:pressed {{ background: {t.PRESS_BG}; }}
-QPushButton#DsComposerAttach:focus {{ border: 1px solid {t.CONTROL_OUTLINE}; }}
-QPushButton#DsComposerAttach:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; }}
 /* The turn receipt is type on the panel, under one hairline. */
 QWidget#DsTurnReceipt {{ background: {t.PANEL}; border-top: 1px solid {t.BORDER_STRONG}; }}
 QLabel#DsReceiptStamp {{ color: {t.TEXT_PRIMARY}; }}
 QLabel#DsReceiptSource {{ color: {t.TEXT_TERTIARY}; }}
-QLabel#DsComposerHint {{
-    color: {t.TEXT_SECONDARY};
-    padding: {t.scaled(t.SPACE_12 // 2, scale)}px 0;
-}}
-/* Stop shares Send's coral action family, retaining its compact height. */
-QPushButton#DsStop {{
-    background: {t.WARM}; color: {t.TEXT_ON_ACCENT};
-    border-radius: {t.RADIUS_LG}px; border-bottom-right-radius: {t.RADIUS_SM}px;
-    font-size: {t.scaled(t.SIZE_SMALL, scale)}px; font-weight: {t.WEIGHT_MEDIUM};
-    min-height: {t.scaled(t.SPACE_MD + t.SPACE_XS, scale)}px;
-    max-height: {t.scaled(t.SPACE_MD + t.SPACE_XS, scale)}px;
-    padding: 0 {t.scaled(t.SPACE_SM, scale)}px;
-}}
-QPushButton#DsStop:hover {{ background: {t.WARM_HOVER}; }}
-QPushButton#DsStop:pressed {{ background: {t.WARM_PRESS}; }}
-QPushButton#DsStop:disabled {{ background: {t.DISABLED_BG}; color: {t.TEXT_DISABLED}; }}
 QScrollArea#DsConnectionScroll, QWidget#DsConnectionViewport,
 QWidget#DsConnectionPage, QGroupBox#DsJevRouting {{
     background: {t.PANEL}; color: {t.TEXT_PRIMARY};

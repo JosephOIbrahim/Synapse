@@ -159,11 +159,12 @@ def test_a_command_row_that_is_refused_can_be_sent_again(panel, monkeypatch):
 
 
 def test_send_with_an_empty_prompt_says_what_to_do_beside_it(panel):
-    rest = panel._composer_hints.left.text()
+    rest = panel._input.placeholderText()
     before = len(panel.said)
     for _ in range(2):
         panel._send_btn.click()
-    assert panel._composer_hints.left.text() == "Type a request first"
+    assert panel._input.placeholderText() == "Type a request first"
     assert len(panel.said) == before and not panel._messages
     panel._input.setPlainText("a")
-    assert panel._composer_hints.left.text() == rest
+    panel._input.clear()
+    assert panel._input.placeholderText() == rest
