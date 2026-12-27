@@ -8,7 +8,6 @@ import json
 
 import pytest
 
-from synapse.panel import claude_worker as cw
 from synapse.panel import one_thing as ot
 
 BY_ROLE, SCENE, GRAPH, NODE = ("synapse_light_by_role", "synapse_solaris_scene_template",
@@ -109,6 +108,8 @@ def test_the_refusal_fits_what_a_small_model_is_shown(line, _kind):
 
 @pytest.mark.parametrize("line, runs", [("Add a rim light", False), (SETUPS[2], True)])
 def test_the_worker_sends_nothing_for_a_held_call(monkeypatch, line, runs):
+    pytest.importorskip("PySide6")
+    from synapse.panel import claude_worker as cw
     sent, rows = [], []
     monkeypatch.setattr(cw, "try_mcp_tool_call", lambda name, args: sent.append(name) or {
         "content": [{"type": "text", "text": '{"status": "built"}'}]})
@@ -128,6 +129,7 @@ def test_the_worker_sends_nothing_for_a_held_call(monkeypatch, line, runs):
 @pytest.fixture
 def turn(monkeypatch):
     pytest.importorskip("PySide6")
+    from synapse.panel import claude_worker as cw
     from tests.test_task_history import provider
     sent = []
     monkeypatch.setattr(cw, "try_mcp_tool_call", lambda name, args: sent.append(name) or {"status": "created", "path": "/stage/x"})
@@ -177,6 +179,7 @@ def test_a_place_in_the_words_is_seen(line, free):
 @pytest.mark.parametrize("line, free", [("put a dome light in", True), ("add a dome light after grade", False)])
 def test_the_worker_tells_the_node_tool_whether_a_place_was_asked_for(monkeypatch, line, free):
     pytest.importorskip("PySide6")
+    from synapse.panel import claude_worker as cw
     from synapse.core import request_scope
     seen = []
 
