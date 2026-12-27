@@ -34,8 +34,8 @@ _CHANGES = re.compile(
     r"\b(?:bigger|smaller|larger|taller|wider|thinner|thicker|longer|heavier|lighter|darker|brighter|dimmer|warmer|cooler|softer|harder|sharper|closer|further|farther|higher|lower|shinier|glossier|rougher|smoother|cleaner|redder|bluer|greener|"
     r"less|fewer|thin out|tone(?:d)? down|(?<!not )too (?!easy\b|please\b|to\b|thanks\b|much to ask\b)\w+|not (?:as|so) \w+|"
     r"shrink|enlarge|scale|resize|stretch|squash|bend|twist|rotate|tilt|turn (?!(?:it|this|that|(?:the |my |our )?\w+) (?:(?:in)?to|%s)\b)|flip|lean|nudge|slide|shift|raise|lower|lift|drop (?:it|them|the \w+) (?:down|to|by)|stack|align|line (?:up|them)|"
-    r"swap|replace|remove|delete|get rid|erase|hide|lose the|kill the|take (?:off|away|out)|has to go|clean up|fix the|"
-    r"split|merge|cut|crop|trim|melt\w*|break\w*|shatter\w*|explod\w*|bevel|smooth out|subdivid\w*|clump\w*|everything but|\w+ should light|fall(?:s|ing)?|(?:random|different|varied|mixed) (?:sizes?|scales?|heights?)|variations?|vary|variety|contrast|one by one|dim|brighten|darken|drips?|dripping)\b" % _COLOR)
+    r"swap|replace|remove|delete|get rid|erase|hide|(?:lose|kill) the (?!rim\b|back ?light\b)|take (?:off|away|out)|has to go|clean up|fix the|"
+    r"split|merge|cut|crop|trim|melt\w*|break\w*|shatter\w*|explod\w*|bevel|smooth out|subdivid\w*|clump\w*|everything but|\w+ should light|fall(?:s|ing)?|(?:random|different|varied|mixed) (?:sizes?|scales?|heights?)|variations?|vary|variety|contrast|one by one|dim (?:it|them|the|over|down|out|as|when)|brighten|darken|drips?|dripping)\b" % _COLOR)
 #: Only a part of the thing, or the look of another one. A material goes on all of it.
 _PART = r"(?:edges?|corners?|legs?|arms?|head|face|eyes?|hands?|feet|foot|shoulders?|chest|visor|seat|handle|neck|lid|shade|bulb|planks?|panels?|joints?|trim)"
 _PARTS = re.compile(
@@ -121,7 +121,7 @@ _SHORT_LINE = 16
 _COMMON = frozenset("""complete unshaded usd match spot film show job shots client stage solaris scene room whole entire everything plane ground today arrive dull set path world prim node null obj sop sops lop lops geo geometry model models mesh prop props review client brief lead lookdev viewport hero
     copy copies one two both plain simple basic standard classic default regular usual ordinary proper properly plain general purpose decent nice good done ready made
     create creating add keep let fix nothing nobody because before after lunch dailies than far rather start stay goes send grab push pull bring carry stuck missing meant feel feels
-    selected selection picked end asap later soon first been has hasn had have does doing did don were who if when while whoever whatever wherever using via kind sort type lot
+    selected selection subject picked end asap later soon first been has hasn had have does doing did don were who if when while whoever whatever wherever using via kind sort type lot
     fully slightly pretty very fairly quite only just not no without minus skip plus called name named base full everything look looks reads really
     behind under included include front side middle centre center above below""".split())
 _KNOWS = {
@@ -136,6 +136,8 @@ _KNOWS = {
         straight vertical standing lying placed places place sitting distribute distributed populate roughly aligned align following follow pile hundred hundreds couple top angle angles copies""".split()),
     "sop_import": frozenset("""import load source output out network live land arrive axis modelling""".split()),
 }
+#: How a light rig may be wished for. Its card names the ones it doesn't use.
+_LIGHT_WISHES = frozenset("single down out warm cool cold soft dim moody dramatic".split())
 _NOUN_SPOT = re.compile(r"\b(?:a|an|the|some|any|his|her|its|their|my|our|this|\w+'s|in|into|of|with|by|like|more|around|for|one|and)(?: \w+)? $|\b(?:that|which|to|and) $")
 
 
@@ -149,12 +151,12 @@ def _noun(said: str, action: str, world: World, asks: str) -> str:
         text.mark(start, end)
     text.take_all(r"(?<!\w)/\S+|\b\w+_\w+\b|(?<!\w)[\d.,x:%/]*\d\w*")
     here = {w for k in world.things for w in re.findall(r"[a-z]{3,}", k.path.lower())}
-    known = _COMMON | _KNOWS.get(action, frozenset()) | words.FILLER | set(words.NUMBER_WORDS) | here
+    known = _COMMON | _KNOWS.get(action, frozenset()) | words.FILLER | set(words.NUMBER_WORDS) | here | (_LIGHT_WISHES if action == "light_rig" else frozenset())
     for hit in re.finditer(r"[a-z][a-z']+", text.rest):
         word = hit.group().split("'")[0]
         if len(word) < 3 or word in known or word.rstrip("s") in known or action == "material" and re.fullmatch(_COLOR, word):
             continue
-        if asks and re.search(r"\b(?:on|onto|for|at|of|over|around|to|see|light) (?:(?:the|this|that|my|our) )?$", low[:hit.start()]):
+        if (asks or action == "light_rig") and re.search(r"\b(?:on|onto|for|at|of|over|around|to|see|give|(?<!\ba )(?<!the )light) (?:(?:the|this|that|my|our) )?$", low[:hit.start()]):
             continue                                # nothing here has that name, and the card asks which one is meant
         if _NOUN_SPOT.search(low[:hit.start()]) and not _tells(low, hit.start()):
             return word

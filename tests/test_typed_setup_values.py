@@ -20,7 +20,6 @@ SCATTER = Question("scatter_copies", {"object": "/world/rock", "surface": "/worl
     ("add a camera on the chair for shot 010", "010"),
     ("add a camera called shot-010 on the chair", "-010"),
     ("add a dark red material to the chair", "dark"),
-    ("add a red and blue material to the chair", "blue"),
     ("add a red material to the chair, roughness 2", "roughness 2"),
     ("add a warm light rig on the chair", "warm"),
     ("scatter 1.5k rocks on the ground", "1.5k"),
@@ -30,6 +29,10 @@ SCATTER = Question("scatter_copies", {"object": "/world/rock", "surface": "/worl
 def test_what_no_value_takes_is_named_on_the_card(line, word):
     got = reader.read(line, WORLD)
     assert got.route == reader.ASK and word in got.left, got
+
+
+def test_a_second_color_goes_to_the_model_with_the_whole_line():
+    assert reader.read("add a red and blue material to the chair", WORLD).route == reader.PASS
 
 
 @pytest.mark.parametrize("line", ["add a -35mm camera on the chair", "scatter -5 rocks on the ground",
