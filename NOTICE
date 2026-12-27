@@ -1,0 +1,10 @@
+SYNAPSE
+Copyright 2025-2026 Joseph Ibrahim
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+Third-party material in this repository and in Setup is not covered by that
+license. It keeps its own owners and terms. This includes the packages in
+python/synapse/_vendor, the fonts in python/synapse/panel/designsystem/fonts,
+and text and data that come from SideFX's Houdini or SideFX Labs. The list is in
+THIRD_PARTY_NOTICES.md.

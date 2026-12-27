@@ -88,7 +88,7 @@ When a change *does* touch the live path, verify it in Houdini and say so in the
 
 ## ✦ License
 
-SYNAPSE is **MIT** — see [`LICENSE`](LICENSE). Note that MIT covers **copyright, not patents**: SYNAPSE also documents **patent-pending methods** in a separate [`PATENTS`](PATENTS) notice. By contributing, you're contributing under the MIT terms; read both files if that distinction matters to you.
+SYNAPSE is under the **Apache License 2.0** — see [`LICENSE`](LICENSE). By contributing, you're contributing under those terms, including the patent license in section 3. [`PATENTS`](PATENTS) names the patent-pending methods.
 
 ---
 

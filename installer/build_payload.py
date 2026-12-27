@@ -18,7 +18,7 @@ from synapse_setup.safety import SetupError, digest, json_bytes, member_path, no
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_TREES = ("python/synapse/", "shared/", "houdini/", "rag/catalog/", "rag/corpus/",
                  "rag/skills/", "rag/documentation/", "docs/help/")
-RUNTIME_FILES = {"VERSION", "LICENSE", "TONE.md", "pyproject.toml", "host/cache_host_probe.py",
+RUNTIME_FILES = {"VERSION", "LICENSE", "NOTICE", "PATENTS", "THIRD_PARTY_NOTICES.md", "TONE.md", "pyproject.toml", "host/cache_host_probe.py",
                  "rulebook/manifest.json", "rulebook/phantoms.json", "rulebook/VERSION",
                  "retina/__init__.py", "retina/events.py", "retina/exr_header.py",
                  "retina/t0.py", "retina/t1.py", "retina/ingest.py", "retina/qc_profiles.py", "retina/qc_profiles.toml",

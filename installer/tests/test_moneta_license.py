@@ -104,7 +104,11 @@ class MonetaLicenseTests(unittest.TestCase):
     def test_notice_keeps_full_independent_mit_text_and_original_sources(self):
         self.export()
         files = self.members()
-        expected_mit = (builder.ROOT / "LICENSE").read_text(encoding="utf-8").replace("Copyright (c) 2025-2026", "Copyright (c) 2026")
+        # SYNAPSE's own LICENSE is Apache 2.0; the bundled Moneta stays under its MIT grant.
+        # The native bundle's manifest pins the same MIT text independently.
+        expected_mit = (builder.ROOT / "installer/licenses/moneta-MIT.txt").read_text(encoding="utf-8")
+        native = json.loads((builder.ROOT / "installer/native_artifact.json").read_text(encoding="utf-8"))
+        self.assertEqual(builder.digest(expected_mit.encode("utf-8")), native["manifest"]["files"]["owner-grant/moneta-MIT.txt"])
         self.assertEqual(self.policy["license_text"].strip(), expected_mit.strip())
         self.assertTrue(files["LICENSE-NOTICE.txt"].decode().strip().endswith(expected_mit.strip()))
         record = json.loads(files["moneta-bundle.json"])

@@ -336,7 +336,7 @@ CI never runs the tests that need Houdini. Read each [release's evidence](docs/r
 
 ### License
 
-[MIT](LICENSE). Patent applications are pending on the USD cognitive-state substrate, digital injection, and predictive lighting. See [PATENTS](PATENTS).
+[Apache 2.0](LICENSE). Patent applications are pending on the USD cognitive-state substrate, digital injection, and predictive lighting. Section 3 of the license is the patent license you get with this code. See [PATENTS](PATENTS) and the [notice](NOTICE).
 
 <details>
 <summary><strong>Bundled and third-party licenses</strong></summary>
@@ -345,7 +345,7 @@ CI never runs the tests that need Houdini. Read each [release's evidence](docs/r
 
 Moneta 1.3.0 is bundled under the MIT License by its copyright holder's written grant of 2026-10-19. Its pinned upstream metadata still declares "Proprietary"; the bundle includes the grant notice and full MIT text.
 
-Third-party packages retain their own licenses. The installer's `DEPENDENCIES.txt` lists the included components and license-text locations.
+Third-party parts keep their own licenses, listed in [third-party notices](THIRD_PARTY_NOTICES.md). The installer's `DEPENDENCIES.txt` lists the included components and license-text locations.
 
 The SideFX PDF, MPM masterclass transcripts and rewritten guides are excluded from this release.
 

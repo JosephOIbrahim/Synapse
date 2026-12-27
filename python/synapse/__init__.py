@@ -122,7 +122,7 @@ if _VENDOR_ABI_RISK:
 __title__ = "Synapse"
 __version__ = "5.111.0"
 __author__ = "Joseph Ibrahim"
-__license__ = "MIT"
+__license__ = "Apache-2.0"
 __product__ = "Synapse - AI-Houdini Bridge"
 
 # Core protocol
