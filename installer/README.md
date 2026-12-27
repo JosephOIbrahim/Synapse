@@ -242,7 +242,7 @@ The
 records historical test-build commands. Release-specific qualification must bind
 the actual final EXE, extracted payload and maintenance files to their hashes.
 
-Build a separate TestSetup with `--test-build` added to the build command. It has
+Build a separate TestSetup with `--test-build` added to the build command. `--label` puts a word in its file name, for test builds that share a version. It has
 a distinct Windows AppId and requires `/TESTROOT`. Engine destinations must be
 inside that root. Its running-Houdini guard is bypassed only for this isolated
 mode; production Setup still refuses maintenance while Houdini is running.
