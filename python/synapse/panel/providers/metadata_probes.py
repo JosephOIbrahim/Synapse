@@ -13,6 +13,8 @@ import ssl
 import threading
 import time
 
+from synapse.core import loopback
+
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_TIMEOUT_S = 10.0
 
@@ -59,7 +61,7 @@ def request_json(endpoint, path, headers=None, *, method="GET", body=None, timeo
         raise MetadataError("Only model metadata may be requested during setup.", "invalid_request")
     headers.setdefault("Accept", "application/json")
     cls = http.client.HTTPSConnection if p.scheme == "https" else http.client.HTTPConnection
-    conn = cls(p.netloc, timeout=timeout)
+    conn = loopback.direct(cls(p.netloc, timeout=timeout))
     deadline = time.monotonic() + timeout
     # A socket timeout starts again with every byte. This one ends the whole request, because
     # Houdini's window may be waiting for it.

@@ -37,6 +37,7 @@ import re
 import ssl
 from urllib.parse import urlsplit
 
+from synapse.core import loopback
 from . import model_facts as _facts
 from .base import StreamProvider
 from synapse.model_access import (guarded_stream, stream_spec, before_stream_send, ModelRequestFailed,
@@ -520,6 +521,7 @@ class NemotronProvider(StreamProvider):
         else:
             ctx = ssl.create_default_context()
             conn = http.client.HTTPSConnection(host, timeout=_HTTP_TIMEOUT, context=ctx)
+        loopback.direct(conn)                       # "localhost" is the address that was checked
         try:
             headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
             if api_key and api_key != "not-needed":

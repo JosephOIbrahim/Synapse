@@ -16,6 +16,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from synapse.core import loopback
 from synapse.prompts import dive_pick
 
 logger = logging.getLogger(__name__)
@@ -53,7 +54,7 @@ def ask(endpoint: str, model: str, line: str, key: str = "", wait: float = WAIT)
     if key and key != "not-needed":
         headers["Authorization"] = "Bearer " + key
     late = None
-    conn, end = http.client.HTTPConnection(at.netloc, timeout=wait), time.monotonic() + wait
+    conn, end = loopback.direct(http.client.HTTPConnection(at.netloc, timeout=wait)), time.monotonic() + wait
     try:
         conn.request("POST", path, json.dumps(_body(model, line)).encode("utf-8"), headers)
         conn.sock.settimeout(max(end - time.monotonic(), 0.05))

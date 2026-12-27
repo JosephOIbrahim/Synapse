@@ -93,6 +93,8 @@ from dataclasses import dataclass, field, fields
 from typing import Any, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 
+from synapse.core import loopback
+
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -414,6 +416,7 @@ def _request(scheme: str, host: str, path: str, *, method: str = "GET",
     else:
         conn = http.client.HTTPSConnection(
             host, timeout=timeout, context=ssl.create_default_context())
+    loopback.direct(conn)
     t0 = time.perf_counter()
     deadline = time.monotonic() + timeout
     try:

@@ -229,7 +229,9 @@ address is the one the model wrote. Local only blocks it. Nothing opens by itsel
   context length and capabilities — body: the model name only; connection checks
   and local provenance rechecks can request this before each model payload;
   `GET /api/ps`, empty body, for the context a loaded model runs with)
-  — plaintext HTTP, loopback by default.
+  — plaintext HTTP, loopback by default. The name `localhost` is never looked
+  up: it is opened as `127.0.0.1`, then `::1`, and after a good connection
+  check only at the address that was checked (`core/loopback.py`).
   **Caveat:** `OLLAMA_HOST` can redirect this lane to a remote (TLS) host,
   at which point it is egress (see "Remote endpoints").
 - The WS fallback server binds localhost by default (deploy-config

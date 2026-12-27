@@ -30,6 +30,7 @@ import os
 import ssl
 from urllib.parse import urlsplit
 
+from synapse.core import loopback
 from .nemotron_provider import NemotronProvider, _NOT_LOOKED_UP
 
 logger = logging.getLogger(__name__)
@@ -209,7 +210,7 @@ class OllamaProvider(NemotronProvider):
                     else http.client.HTTPSConnection)
         try:
             if scheme == "http":
-                conn = conn_cls(host, timeout=timeout)
+                conn = loopback.direct(conn_cls(host, timeout=timeout))
             else:
                 conn = conn_cls(host, timeout=timeout,
                                 context=ssl.create_default_context())
@@ -251,7 +252,7 @@ class OllamaProvider(NemotronProvider):
                     else http.client.HTTPSConnection)
         try:
             if scheme == "http":
-                conn = conn_cls(host, timeout=self._SHOW_TIMEOUT)
+                conn = loopback.direct(conn_cls(host, timeout=self._SHOW_TIMEOUT))
             else:
                 conn = conn_cls(host, timeout=self._SHOW_TIMEOUT,
                                 context=ssl.create_default_context())
@@ -276,7 +277,7 @@ class OllamaProvider(NemotronProvider):
                 running = None
                 try:
                     if scheme == "http":
-                        conn = conn_cls(host, timeout=self._SHOW_TIMEOUT)
+                        conn = loopback.direct(conn_cls(host, timeout=self._SHOW_TIMEOUT))
                     else:
                         conn = conn_cls(host, timeout=self._SHOW_TIMEOUT,
                                         context=ssl.create_default_context())

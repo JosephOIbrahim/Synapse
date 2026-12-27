@@ -19,6 +19,7 @@ from types import MappingProxyType
 from urllib.parse import urlsplit
 import weakref
 
+from synapse.core import loopback
 from .providers.metadata_probes import MetadataError, ollama_show, request_json
 
 logger = logging.getLogger(__name__)
@@ -622,12 +623,21 @@ def list_ollama_models(endpoint):
     p = validate_endpoint(endpoint)
     _local_only_stop(endpoint)
     path = p.path.removesuffix("/v1/chat/completions").rstrip("/") + "/api/tags"
-    payload = _get_json(endpoint, path, {}, timeout=2.0)
+    with loopback.check():      # a look round, which moves nothing
+        payload = _get_json(endpoint, path, {}, timeout=2.0)
     return _model_names(_model_rows(payload, "models", "ollama"))
 
 
 def check_connection(spec, key):
     """A bounded metadata check. Never sends prompts or claims inference works."""
+    with loopback.check() as at:
+        got = _check_connection(spec, key)
+        if got.ok:
+            at.keep()           # "localhost" means the address that was checked, for the chat too
+        return got
+
+
+def _check_connection(spec, key):
     try:
         if spec.provider not in ("claude", "gemini", "ollama", "nemotron", "custom"):
             raise MetadataError("This engine is unavailable. Choose an available model service.")
