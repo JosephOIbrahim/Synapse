@@ -1,4 +1,4 @@
-"""Only the artist acts on Houdini's shared Undo and Redo stacks in .8."""
+"""Only the artist, by hand or with a typed "undo that", acts on Houdini's shared Undo and Redo stacks."""
 
 import ast
 from pathlib import Path
@@ -25,9 +25,18 @@ def test_no_native_history_steps_in_artist_runtime():
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                     if node.func.attr in {"performUndo", "performRedo"}:
                         calls.append((path.relative_to(ROOT).as_posix(), node.func.attr))
-    # Only the separate closed headless fixture's driver. It tracks a run id,
-    # exact state and foreign epoch. No panel, handlers or recovery helpers.
-    assert calls == [("python/synapse/recipes/transaction.py", "performUndo")]
+    # The closed headless fixture's driver tracks a run id, exact state and foreign epoch.
+    # core/undo_record.py takes back the artist's last request when they type "undo that": only
+    # steps with that request's own mark, on top and unbroken (tests/test_undo_request.py).
+    # No handler, tool or recovery helper.
+    assert calls == [("python/synapse/core/undo_record.py", "performUndo"),
+                     ("python/synapse/recipes/transaction.py", "performUndo")]
+
+
+def test_only_the_typed_order_takes_a_request_back():
+    users = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "python/synapse").rglob("*.py")
+                   if "take_back(" in path.read_text(encoding="utf-8-sig") and "undo_record" in path.read_text(encoding="utf-8-sig"))
+    assert users == ["python/synapse/panel/undo_request.py"]
 
 
 @pytest.mark.parametrize("added", [

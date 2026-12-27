@@ -445,6 +445,42 @@ def _capture_history_baseline(handler) -> None:
         logger.debug("bridge undo baseline capture deferred: %s", exc)
 
 
+def _undos():
+    """Houdini's undo module as the bridge has it, or None outside Houdini."""
+    import shared.bridge as bridge_module
+    return getattr(getattr(bridge_module, "hou", None), "undos", None)
+
+
+def _note_step(step, tool_name, payload, result, responses, op_kwargs) -> None:
+    """What the call did, for the reply to "undo that". Never costs the call its result."""
+    try:
+        from synapse.core.request_scope import created_paths_from_result
+        data = getattr(responses[-1], "data", None) if responses else None
+        step.wrote = bool(result.success) and getattr(result.integrity, "delta_hash", "") != "no_change"
+        step.files = bool(result.success) and bool(op_kwargs.get("touches_disk"))
+        step.made = created_paths_from_result(tool_name, data) if isinstance(data, dict) else []
+        step.words = _step_words(tool_name, payload if isinstance(payload, dict) else {}, step.made)
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("undo step not described: %s", exc)
+
+
+def _step_words(tool_name, payload, made) -> str:
+    """One undo step in words: "the new node /obj/geo1", "roughness on /mat/red"."""
+    if made:
+        return "%s %s" % ("the new node" if len(made) == 1 else "the new nodes", ", ".join(made[:3]))
+    node = payload.get("node") or payload.get("path") or payload.get("parent") or ""
+    if tool_name == "houdini_set_parm":
+        parms = payload.get("parms")
+        named = payload.get("parm") or (", ".join(map(str, list(parms)[:3])) if isinstance(parms, dict) else "")
+        return "%s on %s" % (named or "a value", node)
+    if tool_name == "houdini_connect_nodes":
+        return "the wire from %s to %s" % (payload.get("source"), payload.get("target"))
+    if tool_name == "houdini_delete_node":
+        return "deleting %s" % node
+    words = tool_name.split("_", 1)[-1].replace("_", " ")
+    return "%s on %s" % (words, node) if isinstance(node, str) and node else words
+
+
 def execute_through_bridge(
     tool_name: str,
     handler,
@@ -572,18 +608,21 @@ def execute_through_bridge(
         from synapse.scene_recipes.library import get as _recipe
         found = _recipe(payload.get("recipe"))
         summary = found.title if found else "Solaris setup"
-    op = Operation(
-        agent_id=agent_id,
-        operation_type=op_type,
-        summary=summary,
-        fn=_dispatch,
-        args=(),
-        kwargs=op_kwargs,
-        touches_stage=touches_stage,
-        stage_path=stage_path,
-    )
-
-    result = bridge.execute(op)
+    # In a request of the panel the step also gets a mark of its own, so that "undo that" can
+    # tell it from every other edit (core/undo_record.py). The words after the label are the mark.
+    from synapse.core import undo_record
+    with undo_record.step(summary, _undos()) as step:
+        result = bridge.execute(Operation(
+            agent_id=agent_id,
+            operation_type=op_type,
+            summary=step.label,
+            fn=_dispatch,
+            args=(),
+            kwargs=op_kwargs,
+            touches_stage=touches_stage,
+            stage_path=stage_path,
+        ))
+        _note_step(step, tool_name, payload, result, handler_response, op_kwargs)
 
     # The bridge wraps the handler response in ExecutionResult.
     # Extract the original SynapseResponse if it succeeded.

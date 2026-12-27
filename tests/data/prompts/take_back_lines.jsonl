@@ -1,0 +1,830 @@
+{"before": ["add a fog volume"], "line": "remove what you just did", "want": "take"}
+{"before": ["move the camera to a top view"], "line": "take that back and frame the front of the house instead", "want": "take_rest"}
+{"before": ["add a subdivide"], "line": "I'll undo it myself, leave it", "want": "not_take"}
+{"before": ["set the fog density to 0.3"], "line": "don't undo that, it looks great", "want": "not_take"}
+{"before": ["swap the HDRI for the sunset one"], "line": "Put the old HDRI back, undo that swap.", "want": "take"}
+{"before": ["make the car red"], "line": "make it go back and forth along the road", "want": "not_take"}
+{"before": ["make the floor reflective"], "line": "actually, undo", "want": "take"}
+{"before": ["create a ground plane"], "line": "cancel that last one", "want": "take"}
+{"before": ["rotate the fan 45 degrees"], "line": "rotate it back another 45 so it goes past the start", "want": "not_take"}
+{"before": ["add a ripple deformer"], "line": "can you set up the sim so the cloth returns to its rest shape", "want": "not_take"}
+{"before": ["colour the walls yellow", "make the door red"], "line": "undo the door thing and paint it dark green", "want": "take_rest"}
+{"before": ["add a key light"], "line": "is there a way to undo stuff in this panel?", "want": "not_take"}
+{"before": ["make a sphere", "move it up 2 units"], "line": "roll that back", "want": "take"}
+{"before": ["add a box", "add a torus", "add a tube"], "line": "undo the last three things", "want": "not_take"}
+{"before": ["set the frame range to 1-240"], "line": "take that back", "want": "take"}
+{"before": ["mirror the wing to the other side"], "line": "that's broken. undo your last step", "want": "take"}
+{"before": ["make the sky purple"], "line": "put that back and darken the ground", "want": "take_rest"}
+{"before": ["make a box"], "line": "try the bevel at 0.1, and undo it afterwards", "want": "not_take"}
+{"before": ["create a null"], "line": "how many undo steps does Houdini keep?", "want": "not_take"}
+{"before": ["set samples to 1024"], "line": "my render will take forever now, roll it back", "want": "take"}
+{"before": ["add a second bounce card on the left"], "line": "sack that off, undo it", "want": "take"}
+{"before": ["add noise to the terrain"], "line": "go back to how it was before that", "want": "take"}
+{"before": ["increase the sun intensity to 5"], "line": "undo. way too bright", "want": "take"}
+{"before": ["subdivide the head twice"], "line": "ugh that killed my viewport, undo it", "want": "take"}
+{"before": ["draw a curve along the path"], "line": "reverse the curve", "want": "not_take"}
+{"before": ["change the sky colour to a deep orange"], "line": "change it back", "want": "take"}
+{"before": ["lower the camera a bit"], "line": "nope. previous state please", "want": "take"}
+{"before": ["make the walls white"], "line": "I just dragged a node by accident, can you put that back", "want": "not_take"}
+{"before": ["set the roughness on the hero shader to 0.2"], "line": "undo that and make it 0.4 instead", "want": "take_rest"}
+{"before": ["bevel the edges"], "line": "clear the undo history, it's eating memory", "want": "not_take"}
+{"before": ["add a turntable animation"], "line": "can we not have that, put it how it was before you touched it", "want": "take"}
+{"before": ["add a wind force to the flag"], "line": "Would you mind reverting what you just did?", "want": "take"}
+{"before": ["copy the lamp three times along the wall"], "line": "Sorry, I asked for the wrong thing. Please undo it.", "want": "take"}
+{"before": ["make a box"], "line": "can I undo this later?", "want": "not_take"}
+{"before": ["set the roughness to 0.5"], "line": "what did you just change? don't revert anything yet", "want": "not_take"}
+{"before": ["extrude the face"], "line": "redo the thing I just undid", "want": "not_take"}
+{"before": ["resize the logo to half"], "line": "ctrl z that for me", "want": "take"}
+{"before": ["add a floor", "make it glossy"], "line": "take back the floor itself, not the gloss", "want": "not_take"}
+{"before": ["add a red material to the car"], "line": "i dont like it. put back like before", "want": "take"}
+{"before": ["make a grid", "add noise", "colour by height"], "line": "revert everything you've done today", "want": "not_take"}
+{"before": ["move the lamp to the corner"], "line": "undo my last move in the viewport", "want": "not_take"}
+{"before": ["make a box"], "line": "undo that and give me a sphere", "want": "take_rest"}
+{"before": ["add a wind force"], "line": "add a heavier gravity so it falls back down", "want": "not_take"}
+{"before": ["smooth the cloth"], "line": "revert that change please, it lost all the wrinkles", "want": "take"}
+{"before": ["set the roughness on the hero shader to 0.2"], "line": "can you undo that?", "want": "take"}
+{"before": ["add a dome light"], "line": "undo the fluid sim you set up", "want": "not_take"}
+{"before": ["make a grid", "add a mountain node", "colour it green"], "line": "undo the green", "want": "take"}
+{"before": ["scatter trees", "add fog"], "line": "go back to before we started, all of it", "want": "not_take"}
+{"before": ["add a rim light behind the statue"], "line": "get rid of that rim light you just added", "want": "take"}
+{"before": ["scatter 500 rocks on the ground plane"], "line": "nah, too busy. revert", "want": "take"}
+{"before": ["make the key light warmer"], "line": "put it back how it was", "want": "take"}
+{"before": ["randomise the tree rotations"], "line": "undoo that pleas", "want": "take"}
+{"before": ["add a camera", "add a light"], "line": "redo that", "want": "not_take"}
+{"before": ["make a box"], "line": "undo that", "want": "take"}
+{"before": ["float the crate above the floor"], "line": "put the box back on the ground", "want": "not_take"}
+{"before": ["delete the second chair"], "line": "wait no, bring it back, undo", "want": "take"}
+{"before": ["increase the point count"], "line": "reverse normals on the dome, they're inside out", "want": "not_take"}
+{"before": ["scatter 200 pebbles on the path"], "line": "too many. roll it back and do 80", "want": "take_rest"}
+{"before": ["add noise to the terrain"], "line": "if it looks bad in the render, undo it", "want": "not_take"}
+{"before": ["add a mountain node to the grid"], "line": "undo pls, then just add some gentle noise with low height", "want": "take_rest"}
+{"before": ["make the glass tinted blue"], "line": "back to how it was, thanks", "want": "take"}
+{"before": ["make an HDA from the rock setup"], "line": "add an undo button to the HDA", "want": "not_take"}
+{"before": ["add a sphere", "make it red", "scale it by 3"], "line": "undo the sphere you made earlier, keep the rest", "want": "not_take"}
+{"before": ["add a camera looking at the table"], "line": "undo pls", "want": "take"}
+{"before": ["rename the null to CTRL"], "line": "Could you please revert that last change?", "want": "take"}
+{"before": ["turn on motion blur"], "line": "scrap that", "want": "take"}
+{"before": ["add a rim light behind the statue"], "line": "revert that, then put a soft fill light on the front instead", "want": "take_rest"}
+{"before": ["colour the roof brown"], "line": "I might want to undo this, so save a version first", "want": "not_take"}
+{"before": ["bevel the edges of the crate"], "line": "udno", "want": "take"}
+{"before": ["delete the old camera", "add a new one"], "line": "the deleted camera one, bring that back but keep the new camera", "want": "not_take"}
+{"before": ["change the asset scale", "set its colour to blue"], "line": "revert the asset to its defaults", "want": "not_take"}
+{"before": ["add a light linker"], "line": "never undo my changes without asking me first", "want": "not_take"}
+{"before": ["group the windows together", "hide the roof"], "line": "can u undo the last thing", "want": "take"}
+{"before": ["extrude the front face by 0.5"], "line": "hmm, not what i meant. reverse what you just did", "want": "take"}
+{"before": ["add a sun light"], "line": "what happens if I ask you to undo?", "want": "not_take"}
+{"before": ["add a backdrop"], "line": "revert the hip file to the last saved version", "want": "not_take"}
+{"before": ["turn off the key light", "add a rim light"], "line": "turn the key light back on", "want": "not_take"}
+{"before": ["resize the logo"], "line": "flip it back to front", "want": "not_take"}
+{"before": ["move the camera closer"], "line": "move the camera back a bit", "want": "not_take"}
+{"before": ["inflate the balloon mesh"], "line": "cntrl-z please", "want": "take"}
+{"before": ["add a box", "move it", "scale it"], "line": "undo the last two", "want": "not_take"}
+{"before": ["add a glow to the sword"], "line": "not feeling it. remove that", "want": "take"}
+{"before": ["create a cube"], "line": "undo, then make me a rounded cube", "want": "take_rest"}
+{"before": ["unlock the HDA"], "line": "revert the HDA to match its current definition", "want": "not_take"}
+{"before": ["animate the door", "animate the latch"], "line": "take back the last couple of things you did", "want": "not_take"}
+{"before": ["add a helix"], "line": "make this one permanent so it can't be undone", "want": "not_take"}
+{"before": ["solidify the cape"], "line": "undo wat u just did", "want": "take"}
+{"before": ["make a table", "make four chairs"], "line": "undo the table", "want": "not_take"}
+{"before": ["set up the sim"], "line": "turn off undo while the sim cooks, it's too heavy", "want": "not_take"}
+{"before": ["change the lens"], "line": "undo is greyed out in my menu, why?", "want": "not_take"}
+{"before": ["bevel the crate"], "line": "did that get added to the undo stack?", "want": "not_take"}
+{"before": ["add a timeshift"], "line": "make the explosion implode, like it's undoing itself", "want": "not_take"}
+{"before": ["add a displacement"], "line": "let me have a look first, I may want you to undo it", "want": "not_take"}
+{"before": ["add a gravel material to the drive"], "line": "you can undo that now", "want": "take"}
+{"before": ["squash the ball on impact"], "line": "that's not an improvement, undo it", "want": "take"}
+{"before": ["add a scratch map to the metal"], "line": "take the scratches off again, just undo that", "want": "take"}
+{"before": ["put a bend on the pipe"], "line": "discard the bend", "want": "take"}
+{"before": ["duplicate the bench twice"], "line": "too many benches, undo that duplicate", "want": "take"}
+{"before": ["add three candles to the table"], "line": "lose the candles you just put in", "want": "take"}
+{"before": ["turn off the sun", "add street lamps"], "line": "switch the sun back on", "want": "not_take"}
+{"before": ["tweak the material"], "line": "switch the material preview off again in my viewport settings, i had it on", "want": "not_take"}
+{"before": ["add fog"], "line": "get rid of the fog you just added and add light rays through the window", "want": "take_rest"}
+{"before": ["build the wall", "add windows", "paint it"], "line": "revert the whole session", "want": "not_take"}
+{"before": ["add dust motes in the sunbeam"], "line": "those motes you just added, take them away again", "want": "take"}
+{"before": ["shrink all the rocks by 30%"], "line": "nope, rocks back to how they were", "want": "take"}
+{"before": ["add noise to the rocks"], "line": "how do I undo in Houdini, is it ctrl+z?", "want": "not_take"}
+{"before": ["add a light", "add a camera", "add a floor"], "line": "go back five steps", "want": "not_take"}
+{"before": ["light the alley with neon signs"], "line": "pull that back out", "want": "take"}
+{"before": ["add a follow constraint to the drone"], "line": "could we undo that, ta", "want": "take"}
+{"before": ["switch to wireframe"], "line": "render a test frame first, then undo that change", "want": "not_take"}
+{"before": ["add a control null"], "line": "add a slider that lets me blend between old and new poses", "want": "not_take"}
+{"before": ["add a fill light"], "line": "do NOT revert that, whatever happens", "want": "not_take"}
+{"before": ["delete the spare camera"], "line": "I undid that by accident, do it again", "want": "not_take"}
+{"before": ["make the lid open"], "line": "bring back what you undid a minute ago", "want": "not_take"}
+{"before": ["extrude the letters"], "line": "unextrude, just go back a step, the one you just did", "want": "take"}
+{"before": ["make it rain in the courtyard"], "line": "stop, undo, undo that rain", "want": "take"}
+{"before": ["add a transform node"], "line": "set the translate back to zero", "want": "not_take"}
+{"before": ["brighten the eyes"], "line": "sup says no. undo please", "want": "take"}
+{"before": ["create a ramp for the ocean colour"], "line": "ignore that, undo it", "want": "take"}
+{"before": ["freeze the transforms on the rig"], "line": "rollback pls", "want": "take"}
+{"before": ["add a moon to the sky"], "line": "no moon actually, undo please", "want": "take"}
+{"before": ["write a python shelf tool"], "line": "make sure the script wraps everything in one undo block", "want": "not_take"}
+{"before": ["triangulate the mesh"], "line": "client hates it lol. undo", "want": "take"}
+{"before": ["add a sun at noon angle"], "line": "scrap that and give me golden hour", "want": "take_rest"}
+{"before": ["set roughness to 0.2", "rename the shader"], "line": "put the roughness back", "want": "not_take"}
+{"before": ["change the floor to checkerboard"], "line": "i preferred it before. switch it back", "want": "take"}
+{"before": ["distribute the chairs in a circle"], "line": "withdraw that last change", "want": "take"}
+{"before": ["make the teapot gold"], "line": "put it back and make the table gold instead", "want": "take_rest"}
+{"before": ["add a camera"], "line": "stop undoing things", "want": "not_take"}
+{"before": ["add a lamp"], "line": "revert the texture change you did on the car", "want": "not_take"}
+{"before": ["invert the mask on the paint node"], "line": "^ undo", "want": "take"}
+{"before": ["make the leaves translucent"], "line": "cheers but can you bin that last change", "want": "take"}
+{"before": ["extrude the rim"], "line": "roll the edge back like a lip", "want": "not_take"}
+{"before": ["clamp the noise values"], "line": "k undo", "want": "take"}
+{"before": ["loop the flag animation"], "line": "no no no. undo it.", "want": "take"}
+{"before": ["set the background to pure white"], "line": "my eyes. change that back", "want": "take"}
+{"before": ["lower the water level by 1"], "line": "hmm no. put the water where it was", "want": "take"}
+{"before": ["add a haze to the background"], "line": "I am not liking this. Please make like before.", "want": "take"}
+{"before": ["raise the ceiling to 4 metres"], "line": "long day... just undo that would you", "want": "take"}
+{"before": ["stack the crates in a pyramid"], "line": "put them back where they were before you stacked them", "want": "take"}
+{"before": ["merge the two roof pieces"], "line": "unmerge them, undo that", "want": "take"}
+{"before": ["remesh the statue"], "line": "the UVs are gone now!! undo", "want": "take"}
+{"before": ["set the roughness on the floor to 0.1"], "line": "hm, mirror floor. not that. try satin instead, after undoing", "want": "take_rest"}
+{"before": ["add a hair groom"], "line": "comb it back", "want": "not_take"}
+{"before": ["make a cylinder", "taper the top"], "line": "undo the taper", "want": "take"}
+{"before": ["add a sky", "add clouds", "add birds"], "line": "put the scene back to how it was when I opened it", "want": "not_take"}
+{"before": ["add a point light above the desk"], "line": "Undo.", "want": "take"}
+{"before": ["add a skylight"], "line": "mb, wrong scene. undo it", "want": "take"}
+{"before": ["make a grid", "bend it"], "line": "undo both of those", "want": "not_take"}
+{"before": ["add a lens flare to the headlights"], "line": "that's horrible, kill what you just did", "want": "take"}
+{"before": ["set the gamma to 1.8"], "line": "oops, revert", "want": "take"}
+{"before": ["add a floating animation to the lantern"], "line": "undo this, and afterwards add a gentle swing", "want": "take_rest"}
+{"before": ["make the chair legs thinner"], "line": "rever that", "want": "take"}
+{"before": ["apply a brick texture to the wall"], "line": "wrong one sorry. put it back how it was and use the stone texture", "want": "take_rest"}
+{"before": ["pin the top of the curtain"], "line": "unpin it, i.e. undo what you just did", "want": "take"}
+{"before": ["raise the camera"], "line": "once I've screenshotted this you can undo it", "want": "not_take"}
+{"before": ["make a torus"], "line": "i didn't say undo, i said make it bigger", "want": "not_take"}
+{"before": ["scatter leaves"], "line": "please don't undo anything, I'm happy", "want": "not_take"}
+{"before": ["hide the ceiling", "add a chandelier"], "line": "unhide the ceiling", "want": "not_take"}
+{"before": ["set the displacement scale to 0.05"], "line": "would you be able to undo that for me?", "want": "take"}
+{"before": ["make a torus"], "line": "nvm, undo", "want": "take"}
+{"before": ["hide all the guides"], "line": "actually can we have it how it was two seconds ago", "want": "take"}
+{"before": ["make a button on the asset"], "line": "when someone clicks reset it should roll back the sliders", "want": "not_take"}
+{"before": ["move the sofa to the left wall"], "line": "go back on that, then rotate the rug 90 degrees", "want": "take_rest"}
+{"before": ["round off the table corners"], "line": "The corners were fine as they were. Please revert.", "want": "take"}
+{"before": ["set fog to 0.5"], "line": "unless it looks washed out leave it, otherwise roll back", "want": "not_take"}
+{"before": ["add a mist layer", "make it thicker"], "line": "is the thicker mist undoable or is it baked now?", "want": "not_take"}
+{"before": ["warm up the key", "add a rim light"], "line": "change the key light back to how it was", "want": "not_take"}
+{"before": ["add a tile pattern to the bathroom wall"], "line": "yeah that's not it chief, undo", "want": "take"}
+{"before": ["group the bolts"], "line": "undo that, thank you", "want": "take"}
+{"before": ["add a kicker light"], "line": "whoops I didn't mean it, reverse that please", "want": "take"}
+{"before": ["add a bevel of 0.2 to the frame"], "line": "can you undo that and use 0.05 please", "want": "take_rest"}
+{"before": ["add a box", "make it glass"], "line": "undo the glass and give it brushed steel", "want": "take_rest"}
+{"before": ["convert the text to polygons"], "line": "i want to undo what you did just now", "want": "take"}
+{"before": ["add a slight camera shake"], "line": "undo the camera shake, it's making me queasy", "want": "take"}
+{"before": ["zoom in on the face"], "line": "pull the camera back out a touch", "want": "not_take"}
+{"before": ["clip the back half of the model"], "line": "oh no wheres the back?? undo!", "want": "take"}
+{"before": ["add a ripple"], "line": "make the water settle back to flat by frame 100", "want": "not_take"}
+{"before": ["knock the vase over"], "line": "stand the vase up again", "want": "not_take"}
+{"before": ["bend the antenna"], "line": "unbend it a little, not all the way, keep about half", "want": "not_take"}
+{"before": ["fill the shelf with books"], "line": "back to the shelf, make the books lean a bit", "want": "not_take"}
+{"before": ["set the light colour temperature to 3200K"], "line": "Change it back to what it was before, please.", "want": "take"}
+{"before": ["multiply the emission by 10"], "line": "WHOA. no. revert that now", "want": "take"}
+{"before": ["set focal length to 18"], "line": "way too wide, go back", "want": "take"}
+{"before": ["set the sun to 2"], "line": "just so I know, if I say revert, how far back does it go?", "want": "not_take"}
+{"before": ["add a particle emitter to the chimney"], "line": "Back that out please", "want": "take"}
+{"before": ["smooth the mesh"], "line": "keep it. if the client complains tomorrow we'll revert", "want": "not_take"}
+{"before": ["boost the saturation"], "line": "save a copy, then undo it in the copy", "want": "not_take"}
+{"before": ["twist the column"], "line": "undo the twist. add fluting around it", "want": "take_rest"}
+{"before": ["make the roof red"], "line": "undo the keyframe I set by hand", "want": "not_take"}
+{"before": ["animate the car driving forward"], "line": "play it in reverse", "want": "not_take"}
+{"before": ["add a rim light"], "line": "redo", "want": "not_take"}
+{"before": ["double the particle count"], "line": "too slow, revert and increase the particle size instead", "want": "take_rest"}
+{"before": ["make the walls blue"], "line": "what would undo do right now?", "want": "not_take"}
+{"before": ["scatter grass over the hill"], "line": "roll that back and scatter only on the flat bits", "want": "take_rest"}
+{"before": ["add a shadow catcher plane"], "line": "get that out of my scene, you just made it and i dont need it", "want": "take"}
+{"before": ["add rocks", "add grass", "add trees"], "line": "undo all of it", "want": "not_take"}
+{"before": ["change renderer settings to draft quality"], "line": "revert to previous settings, the ones from before you changed them", "want": "take"}
+{"before": ["change the sky"], "line": "no need to undo, just leave it", "want": "not_take"}
+{"before": ["set the pivot to the base"], "line": "that was a mistake on my part, please take it back", "want": "take"}
+{"before": ["add a wet look to the tarmac"], "line": "hate it. revert.", "want": "take"}
+{"before": ["tint the fog green"], "line": "Sorry to be a pain, could the fog be how it was a minute ago?", "want": "take"}
+{"before": ["paint the weights"], "line": "take some weight back off the elbow", "want": "not_take"}
+{"before": ["make a ramp", "add a ball"], "line": "undo everything since lunch", "want": "not_take"}
+{"before": ["recolour the flags blue"], "line": "colour them back the way they were, undo that", "want": "take"}
+{"before": ["add a spiral staircase"], "line": "reverse the spiral so it climbs clockwise", "want": "not_take"}
+{"before": ["slide the drawer open"], "line": "push the drawer back in", "want": "not_take"}
+{"before": ["make the camera orbit the tower"], "line": "please undo your last operation", "want": "take"}
+{"before": ["set the camera to 35mm"], "line": "take that back, go with 85", "want": "take_rest"}
+{"before": ["add a sphere", "add a cone", "colour the cone"], "line": "undo the sphere", "want": "not_take"}
+{"before": ["blur the background with depth of field"], "line": "disregard what you just did, revert it", "want": "take"}
+{"before": ["add a bulge to the barrel"], "line": "i just deleted a node myself, undo my delete", "want": "not_take"}
+{"before": ["add fog", "add a moon", "tint the water"], "line": "get rid of the fog from before", "want": "not_take"}
+{"before": ["add a bevel to the door frame", "add a handle"], "line": "undo please, the handle looks wrong", "want": "take"}
+{"before": ["offset the animation by 12 frames"], "line": "that broke the sync. roll it back please", "want": "take"}
+{"before": ["make the floor shiny"], "line": "put back the character rig you removed", "want": "not_take"}
+{"before": ["add ivy to the facade", "grow it denser"], "line": "undo the denser ivy", "want": "take"}
+{"before": ["lay out a path"], "line": "I painted the wrong area, can you take back my brush stroke", "want": "not_take"}
+{"before": ["posed the arm up"], "line": "return the arm to its rest pose", "want": "not_take"}
+{"before": ["colour the barn red"], "line": "udno that, paint it white", "want": "take_rest"}
+{"before": ["add a cloud"], "line": "flush the undo cache please", "want": "not_take"}
+{"before": ["bump the resolution to 4k"], "line": "can you go back one? just that last request", "want": "take"}
+{"before": ["add a light"], "line": "can your changes be undone?", "want": "not_take"}
+{"before": ["set the sim substeps to 8"], "line": "sim is crawling now. revert your change.", "want": "take"}
+{"before": ["add a tree"], "line": "undo the smoke sim you made", "want": "not_take"}
+{"before": ["add a sweep along the curve"], "line": "reverse what you did there", "want": "take"}
+{"before": ["frost the window glass"], "line": "please restore it to the way it was a moment ago", "want": "take"}
+{"before": ["paint the helmet matte black"], "line": "meh. as you were", "want": "take"}
+{"before": ["add a wind force"], "line": "revert my last parameter tweak, the one I did on the noise", "want": "not_take"}
+{"before": ["add a glow"], "line": "undo it only if the render time goes over ten minutes", "want": "not_take"}
+{"before": ["add a spotlight"], "line": "why did undo not work for me yesterday?", "want": "not_take"}
+{"before": ["draw the road curve"], "line": "swap the start and end points of the road", "want": "not_take"}
+{"before": ["fracture the vase"], "line": "Is it possible to return to the previous version, before your last action?", "want": "take"}
+{"before": ["add a red light on the left"], "line": "nah, revert it and make it cyan on the right", "want": "take_rest"}
+{"before": ["add some clutter"], "line": "show me a flipbook before you revert anything", "want": "not_take"}
+{"before": ["add a collision box"], "line": "run the sim once with it and then take it out again", "want": "not_take"}
+{"before": ["add a box"], "line": "does undo work after I save the file?", "want": "not_take"}
+{"before": ["snap the books to the shelf"], "line": "unod", "want": "take"}
+{"before": ["modify the light rig"], "line": "revert the light asset to the library version", "want": "not_take"}
+{"before": ["add a ground plane"], "line": "nah go back", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "revert", "want": "take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "actually undo that", "want": "take"}
+{"before": ["animate the ball falling"], "line": "send the ball back where it started at frame 120", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "pretend I never asked that, set the scene back", "want": "take"}
+{"before": ["fracture the right wall"], "line": "take that back and do it on the left wall instead", "want": "take_rest"}
+{"before": ["smoke sim on the chimney please"], "line": "never undo my stuff without asking", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "restore the default shelf layout", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "udno that", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "back it out", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "keep it, don't put it back", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "rewind what you just did", "want": "take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "return the scene to how it was before my last message", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "make it like before you did this", "want": "take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "can you undo that please", "want": "take"}
+{"before": ["add an area light by the door"], "line": "go back and add a spot light instead of the area light", "want": "take_rest"}
+{"before": ["bevel the table edges by 0.2"], "line": "ctrl z that and try a smaller bevel", "want": "take_rest"}
+{"before": ["smoke sim on the chimney please"], "line": "go back to how it was before", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "what happens if I press ctrl z after your change?", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "is there a way to redo after undoing?", "want": "not_take"}
+{"before": ["set the sun color to orange"], "line": "change it back please", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "I moved the camera by hand, undo my move", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "undo, that looks worse", "want": "take"}
+{"before": ["create a camera and frame the crate"], "line": "undo that, quickly!!", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "forget that last one, take it out again", "want": "take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "udo that", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "did you undo it already?", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "explain how you would revert that, don't do it yet", "want": "not_take"}
+{"before": ["move the lamp to the left side"], "line": "revert the transform parameters on box1 to defaults", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "what did that undo just do?", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "save a version, then roll back your last change", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "put back the node I just deleted", "want": "not_take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "hide the trees for now, we'll put them back later", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "I was about to say undo but actually this is great", "want": "not_take"}
+{"before": ["add a dome light", "scatter rocks on the ground"], "line": "undo the first thing you did", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "add the fog so I can see it, I'll tell you if to undo", "want": "not_take"}
+{"before": ["boolean the window into the wall", "add a key light", "warm the light"], "line": "undo the boolean from this morning, before all the lighting stuff", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "as you were. before that last thing, I mean", "want": "take"}
+{"before": ["hide the background buildings"], "line": "pls put it back", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "undo last", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "render a still first and then revert that", "want": "not_take"}
+{"before": ["stretch the bridge to twice the length"], "line": "can you put it back please", "want": "take"}
+{"before": ["make a box", "bevel it"], "line": "go back two steps", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "never mind, undo it", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "unmake that", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "negative, revert to the state before that instruction", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "reverse the curve direction", "want": "not_take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "if I say undo, does it remove the whole request or just one node?", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "how do I undo something here?", "want": "not_take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "undo it only if the lead says so, I'll let you know", "want": "not_take"}
+{"before": ["animate the sign swinging"], "line": "make it go back and forth like a pendulum", "want": "not_take"}
+{"before": ["paint the house red"], "line": "change it back, and this time only change the roof colour", "want": "take_rest"}
+{"before": ["move the lamp to the left side"], "line": "the client kept saying undo undo all day lol", "want": "not_take"}
+{"before": ["animate the ball falling"], "line": "play the animation backwards", "want": "not_take"}
+{"before": ["make the barn weathered and tilt its door"], "line": "un-do all of what I just asked for", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "screenshot this before you undo it", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "yank that change, all of it", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "can we undo that", "want": "take"}
+{"before": ["bump the render samples to 256"], "line": "roll that back and set samples to 32", "want": "take_rest"}
+{"before": ["add fog", "add a ground plane"], "line": "get rid of the fog", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "undo that and make it twice as big instead", "want": "take_rest"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "back face culling on please", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "no no no undo", "want": "take"}
+{"before": ["bump the render samples to 64"], "line": "yeah no. revert.", "want": "take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "revert, then try it with a blue material", "want": "take_rest"}
+{"before": ["make the water more blue", "and more transparent"], "line": "return the value from the wrangle as a point attribute", "want": "not_take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "go back", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "undo your last change and save the file", "want": "take_rest"}
+{"before": ["bump the render samples to 64"], "line": "whatever you did just now, reverse it", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "undo that thing you just did", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "switch back to the persp view", "want": "not_take"}
+{"before": ["make a box", "undo that"], "line": "bring back what you just undid", "want": "not_take"}
+{"before": ["bump the render samples to 64"], "line": "withdraw the last change please", "want": "take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "undo that, sorry", "want": "take"}
+{"before": ["make a sphere", "add a gold material"], "line": "take back the sphere you made before the material", "want": "not_take"}
+{"before": ["make the key light brighter"], "line": "ugh undo. now make the light softer", "want": "take_rest"}
+{"before": ["bump the render samples to 64"], "line": "undo the top button of the shirt model", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "please do NOT revert, I want to keep it", "want": "not_take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "undo what you did there", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "reverse what you just did", "want": "take"}
+{"before": ["make a sphere for the pipe"], "line": "that's wrong, undo it and create a tube not a sphere", "want": "take_rest"}
+{"before": ["make a sphere and scale it up to 3"], "line": "go back one", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "if you broke the UVs then revert", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "I might want to undo this later", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "rewind the timeline to frame 1", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "wait, don't go back yet", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "didn't like that, undo", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "no undo", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "don't undo that, it's perfect", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "thank god undo exists", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "off it goes, roll back your last action", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "I liked it better before, restore the previous version", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "delete the camera", "want": "not_take"}
+{"before": ["bump the render samples to 64"], "line": "take out the back faces", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "undo what you just did", "want": "take"}
+{"before": ["bump the render samples to 64"], "line": "scrap that last change", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "go back to frame 24", "want": "not_take"}
+{"before": ["make the light orange", "add a ground plane", "copy the chair four times"], "line": "revert the light colour change from earlier, keep the rest", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "does that look undone to you? add more rust", "want": "not_take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "revert it", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "I'd like that last edit reverted, please", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "reverse the normals on the wall", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "undo that for me real quick", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "undo that then rename the camera to shotcam", "want": "take_rest"}
+{"before": ["make a sphere and scale it up to 3"], "line": "flip the image back to front", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "kill that last change, the whole lot", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "wind it back to before that request", "want": "take"}
+{"before": ["add a box under the props"], "line": "scrap that, use a grid instead of the box", "want": "take_rest"}
+{"before": ["scatter rocks on the ground"], "line": "if the render looks noisy, undo that", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "strike that, and put the scene back", "want": "take"}
+{"before": ["move the lamp to the left side"], "line": "put it back", "want": "take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "load the previous hip file version", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "I messed up the keyframes myself, can you restore them?", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "undo it", "want": "take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "I changed my mind, undo", "want": "take"}
+{"before": ["zoom the camera in a lot"], "line": "can you undo that and just move the camera up a little", "want": "take_rest"}
+{"before": ["merge all the trees into one network"], "line": "ok undo that one", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "UNDO THAT NOW", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "please discard your last edit", "want": "take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "push the crate back to the far wall", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "note for the docs: undo should be one keypress", "want": "not_take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "back to the previous state, thanks", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "reset the light to its default values", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "go up a level, back to obj", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "add an undercut to the rock", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "reverse that one for me", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "we may have to roll that back after dailies", "want": "not_take"}
+{"before": ["scatter rocks on the ground", "create a camera"], "line": "undo the scatter, not the camera", "want": "not_take"}
+{"before": ["add a ground plane"], "line": "hit ctrl-z for me", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "can you ctrl+z", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "return it same as before please, last action was wrong", "want": "take"}
+{"before": ["rotate the statue 45 degrees on X"], "line": "no, put it back and rotate it on Y instead", "want": "take_rest"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "what would undo remove right now?", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "no need to undo anything", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "I need that last step of yours gone, restore what was there", "want": "take"}
+{"before": ["raise the noise frequency on the hill"], "line": "reverse that last one and lower the noise amplitude instead", "want": "take_rest"}
+{"before": ["give the teapot a red glossy material"], "line": "I undid it myself already", "want": "not_take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "undo please, thank you", "want": "take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "loop it so it goes back to the start pose", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "change the colour back and forth between red and blue over time", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "nope, undo", "want": "take"}
+{"before": ["make a box", "add a light", "add a camera"], "line": "undo everything you did today", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "revert the file to the last saved version on disk", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "undo, then make a torus", "want": "take_rest"}
+{"before": ["double the grass density"], "line": "change that back", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "add a return statement to that python snippet", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "flush the undo stack, the file is getting heavy", "want": "not_take"}
+{"before": ["merge all the trees into one network"], "line": "could you revert that?", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "oops, undo", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "that was a mistake on my side, roll it back", "want": "take"}
+{"before": ["add fog", "undo"], "line": "actually, redo the thing I had you undo", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "undo the last thing", "want": "take"}
+{"before": ["rotate the statue 45 degrees"], "line": "put that back the way it was", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "undo is broken in my other app, so annoying", "want": "not_take"}
+{"before": ["move the lamp to the left side"], "line": "please to cancel the last operation you made", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "revrt", "want": "take"}
+{"before": ["add a ground plane", "move the lamp"], "line": "put the whole scene back to how it was when I opened it", "want": "not_take"}
+{"before": ["bump the render samples to 64"], "line": "undo", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "put the old texture back that was there last week", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "should we undo that or keep it?", "want": "not_take"}
+{"before": ["add soot to the building"], "line": "make it look like the old version of the building before the fire", "want": "not_take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "clear the undo history", "want": "not_take"}
+{"before": ["merge all the trees into one network"], "line": "try it at double scale, then undo it", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "untie and undo the knot in the rope sim", "want": "not_take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "set it back to defaults", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "remove the second chair", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "rollback please", "want": "take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "please undo", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "ugh. undo that", "want": "take"}
+{"before": ["copy the barrel 50 times"], "line": "undo pls and do 5 copies not 50", "want": "take_rest"}
+{"before": ["merge all the trees into one network"], "line": "undo your last change", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "ctrl z that", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "revert that please", "want": "take"}
+{"before": ["make the sky darker"], "line": "put it back, then add fog", "want": "take_rest"}
+{"before": ["make the water more blue", "and more transparent"], "line": "can SYNAPSE undo more than one thing?", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "revert the last change", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "that's not what I wanted, undo it", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "undoo that", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "can you revert the change I made to the material manually?", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "turn off undo for this sim so it runs faster", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "undo that and scatter only 20 rocks this time", "want": "take_rest"}
+{"before": ["fracture the wall into 50 pieces"], "line": "hmm no, put it back how it was", "want": "take"}
+{"before": ["add a key light"], "line": "revert the rig changes", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "can u undo", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "Please undo that one.", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "add a backdrop behind the statue", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "revert that. also turn on motion blur", "want": "take_rest"}
+{"before": ["give the teapot a red glossy material"], "line": "can you take that back?", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "supervisor hates it. back out your latest change", "want": "take"}
+{"before": ["merge all the trees into one network"], "line": "revert please", "want": "take"}
+{"before": ["make the roof green", "undo that"], "line": "I want it back again, the version from before I said undo", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "pull that change back out", "want": "take"}
+{"before": ["give the door a wood material"], "line": "go back and try a metal material this time", "want": "take_rest"}
+{"before": ["bump the render samples to 64"], "line": "whatever I say next, don't roll anything back without confirming", "want": "not_take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "undo that. and could you label the nodes too", "want": "take_rest"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "cancel what you just did", "want": "take"}
+{"before": ["add a torus", "undo"], "line": "ctrl shift z", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "just undo it", "want": "take"}
+{"before": ["move the lamp to the left side"], "line": "oi, roll that one back will you", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "sorry, undo that", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "everything from that last message of mine, reverse it", "want": "take"}
+{"before": ["add a hard mask to the snow"], "line": "roll it back and do a softer falloff instead", "want": "take_rest"}
+{"before": ["add a ground plane"], "line": "undo what you've just done", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "hmm, undo that", "want": "take"}
+{"before": ["subdivide the head 6 times"], "line": "nah revert that, give me 3 subdivisions not 6", "want": "take_rest"}
+{"before": ["smoke sim on the chimney please"], "line": "just reminding myself: ask for undo only at the end", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "revert it back", "want": "take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "delete the last three rocks from the scatter", "want": "not_take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "revert to default on the mountain node", "want": "not_take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "in case it looks too dark, go back", "want": "not_take"}
+{"before": ["give the box a red material", "add two lights"], "line": "take back only the material, the lights stay", "want": "not_take"}
+{"before": ["add a ground plane"], "line": "I dragged the nodes around, put them back where they were before I dragged", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "do a test with the fog on, and revert it after I've seen", "want": "not_take"}
+{"before": ["add a ground plane"], "line": "write a sticky note saying undo the lens change before final", "want": "not_take"}
+{"before": ["add five lights around the set"], "line": "revert that and add only two lights this time", "want": "take_rest"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "can you make it become as before your last work", "want": "take"}
+{"before": ["arrange the columns in a circle"], "line": "return it to how it was and then try a spiral layout instead", "want": "take_rest"}
+{"before": ["make a sphere and scale it up to 3"], "line": "change the background back plate to the night one", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "annul the last modification please", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "my bad, I asked for the wrong thing. set it back as it was before I asked", "want": "take"}
+{"before": ["move the lamp to the left side"], "line": "set the undo limit to 200", "want": "not_take"}
+{"before": ["make the grass much taller"], "line": "undo, then make the grass shorter", "want": "take_rest"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "whoops undo that", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "last thing you do, please remove this effect and give me the old", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "noooo undo", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "bake it first, undo afterwards if I ask", "want": "not_take"}
+{"before": ["add a ground plane", "rotate the box"], "line": "revert the change before last", "want": "not_take"}
+{"before": ["scatter rocks", "add a dome light"], "line": "throw away everything from this session", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "previous state please, the last one was a no", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "ctrl-z that, then group the windows", "want": "take_rest"}
+{"before": ["move the lamp to the left side"], "line": "can you undo?", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "discard what you just changed", "want": "take"}
+{"before": ["frame the camera on the whole body"], "line": "revert. now frame the camera on the face instead", "want": "take_rest"}
+{"before": ["give the teapot a red glossy material"], "line": "why did undo not bring my material back?", "want": "not_take"}
+{"before": ["slide the sign to the right"], "line": "put it back and move it up instead of sideways", "want": "take_rest"}
+{"before": ["scatter rocks on the ground"], "line": "no good, undo", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "undo would have saved me so much time yesterday", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "undo that step", "want": "take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "maybe undo? not sure yet, let me look", "want": "not_take"}
+{"before": ["set the fog to purple"], "line": "change it back to what it was", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "go back to before", "want": "take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "restore volume on the squashed mesh", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "take your latest change out and leave things as they stood", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "I love that you can take things back now", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "backtrack the particles along their velocity for trails", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "go back inside the geo network", "want": "not_take"}
+{"before": ["add emission to the neon sign"], "line": "scrap your last change and redo it with half the intensity", "want": "take_rest"}
+{"before": ["delete the second floor of the building"], "line": "return to the scene view tab", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "un-do that whole request, every part of it", "want": "take"}
+{"before": ["merge all the trees into one network"], "line": "add 10 copies, we can always undo", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "let's step back to where we were a minute ago, before that one", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "restore the scene to before that last request", "want": "take"}
+{"before": ["add a ground plane"], "line": "unroll the carpet", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "kindly reverse the most recent modification", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "undo the last one pls", "want": "take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "where's the undo button in this panel?", "want": "not_take"}
+{"before": ["add a sphere"], "line": "undo the hair groom you did", "want": "not_take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "undo that haha", "want": "take"}
+{"before": ["add a ground plane"], "line": "roll it back", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "wipe out that last change of yours and leave the rest", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "revert that", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "can you undo that for me please?", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "undo that and after that add a null called CTRL", "want": "take_rest"}
+{"before": ["add fog", "add a light", "add a camera"], "line": "rewind four requests", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "what's the difference between revert and undo in here?", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "my old boss used to yell revert at every render", "want": "not_take"}
+{"before": ["make the floor checkered"], "line": "change it back, I don't like it", "want": "take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "can you revert that one for me", "want": "take"}
+{"before": ["merge all the trees into one network"], "line": "take that back please", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "before reverting anything, save the hip", "want": "not_take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "add a retraction animation to the landing gear", "want": "not_take"}
+{"before": ["add a ground plane"], "line": "the door should swing back after opening", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "paint the back wall black", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "wipe the undo history", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "when the sim finishes, revert that", "want": "not_take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "undo thta", "want": "take"}
+{"before": ["try a different wood material"], "line": "go back to the previous one", "want": "take"}
+{"before": ["scatter rocks on the ground"], "line": "unwind what you just did", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "undo that if it takes more than a minute to cook", "want": "not_take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "animate the drawer sliding out and back in", "want": "not_take"}
+{"before": ["scatter 100 points on the hill"], "line": "please undo that and increase the point count to 500", "want": "take_rest"}
+{"before": ["add a light", "undo that"], "line": "redo what you undid", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "do a rollback on that", "want": "take"}
+{"before": ["move the lamp to the left side"], "line": "I nearly asked you to revert but it grew on me", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "empty the undo buffer to free memory", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "I'm rejecting that change, restore the previous", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "undo that last one", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "back that out for me", "want": "take"}
+{"before": ["bump the render samples to 64"], "line": "move it back to the origin", "want": "not_take"}
+{"before": ["add a box", "add a sphere", "add a torus"], "line": "undo your last 5 changes", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "does undo work on sims too?", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "go back please", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "if the supervisor rejects it tomorrow we undo", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "please revert", "want": "take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "step the character back two paces", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "jump back to the start of the shot", "want": "not_take"}
+{"before": ["fracture the pillar into 200 pieces"], "line": "no undo that, I want the pieces bigger", "want": "take_rest"}
+{"before": ["smoke sim on the chimney please"], "line": "undo, thanks", "want": "take"}
+{"before": ["move the lamp to the left side"], "line": "scrub back a few frames", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "forget it, undo", "want": "take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "hate it. undo", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "not what I wanted. undo it", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "wait undo that", "want": "take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "revert plz", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "dial that all the way back to before you did it", "want": "take"}
+{"before": ["set fps to 60"], "line": "take that back, then set the fps to 25", "want": "take_rest"}
+{"before": ["shrink the windows"], "line": "no, put it back", "want": "take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "what was it like before your change?", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "nuke your last change and restore what was there", "want": "take"}
+{"before": ["bump the render samples to 64"], "line": "get rid of the unused nodes", "want": "not_take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "undo the parenting I just did by hand", "want": "not_take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "bring the camera back closer to the window", "want": "not_take"}
+{"before": ["add a box for the column"], "line": "undo that and use a cylinder instead", "want": "take_rest"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "take the lamp out of the scene", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "ctrl-z", "want": "take"}
+{"before": ["merge all the trees into one network"], "line": "undo that right now please", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "revert that one please", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "undoo", "want": "take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "go back, that looked better", "want": "take"}
+{"before": ["bump the render samples to 64"], "line": "undo that one", "want": "take"}
+{"before": ["add a ground plane"], "line": "undo your last one and add a turntable to the model", "want": "take_rest"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "the old way was better, bring back the state from before you touched it just now", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "crank the exposure, I'll undo it myself if it's too much", "want": "not_take"}
+{"before": ["add noise to the whole rock"], "line": "undo it and apply the noise only to the top faces", "want": "take_rest"}
+{"before": ["give the teapot a red glossy material"], "line": "could you please undo that", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "nope. revert.", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "rename that node to undo_test", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "strike that last one from the scene", "want": "take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "peel the sticker back on one corner", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "ditch that last change entirely", "want": "take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "revoke that last change", "want": "take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "I want the previous state back, the one right before this", "want": "take"}
+{"before": ["create a camera and frame the crate"], "line": "fold the flap back over", "want": "not_take"}
+{"before": ["add a box", "add a light"], "line": "revert all of your changes since we started", "want": "not_take"}
+{"before": ["copy the wing to the other side"], "line": "back that out and use a mirror instead of copying", "want": "take_rest"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "rewind that one", "want": "take"}
+{"before": ["delete the second floor of the building"], "line": "don't revert it", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "ok take it back", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "undo that for now", "want": "take"}
+{"before": ["merge all the trees into one network"], "line": "I already hit ctrl z, carry on", "want": "not_take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "overruled. roll back that latest edit", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "reverse your last action please", "want": "take"}
+{"before": ["add a camera", "make a box", "add fog"], "line": "undo the camera you added at the start", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "undo that just now", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "make the gear spin in reverse", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "how far back can you revert?", "want": "not_take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "that edit needs to come out again, all of it", "want": "take"}
+{"before": ["add a dome light", "rotate it 90 degrees", "lower the exposure by one"], "line": "do not undo, I was joking", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "pull the lights back a couple of units", "want": "not_take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "do a ctrl z on that last bit", "want": "take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "get the original model from disk again", "want": "not_take"}
+{"before": ["turn the focal length up to 85", "add depth of field"], "line": "no, undo please", "want": "take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "pls undo that", "want": "take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "oh no undo that", "want": "take"}
+{"before": ["delete the shed", "add a tree", "add a rock"], "line": "put back what you deleted two requests ago", "want": "not_take"}
+{"before": ["add a ground plane"], "line": "ump, undo that", "want": "take"}
+{"before": ["smoke sim on the chimney please"], "line": "return the render to the default resolution", "want": "not_take"}
+{"before": ["move the lamp to the left side"], "line": "quick, undo that", "want": "take"}
+{"before": ["add a ground plane"], "line": "undo-proof the scene by locking the camera", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "make a button labelled Revert on the HDA", "want": "not_take"}
+{"before": ["give the teapot a red glossy material"], "line": "add a back light", "want": "not_take"}
+{"before": ["rename the geo nodes so they make sense"], "line": "invert the mask", "want": "not_take"}
+{"before": ["make the light deep orange"], "line": "change it back and just make it slightly warmer", "want": "take_rest"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "reverse the order of the merge inputs", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "undo the thing you just did", "want": "take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "remove the ground plane", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "swap to clay shader, take a flipbook, then undo", "want": "not_take"}
+{"before": ["add a camera"], "line": "roll back your cloth setup", "want": "not_take"}
+{"before": ["bump the render samples to 64"], "line": "revert what you just did", "want": "take"}
+{"before": ["raise the ceiling"], "line": "put it back the way you found it", "want": "take"}
+{"before": ["give the teapot a red glossy material"], "line": "retract the last edit", "want": "take"}
+{"before": ["add a key light above the table", "warm it up a bit"], "line": "will undoing that also remove the camera?", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "undo last change", "want": "take"}
+{"before": ["set the frame range to 1-120", "animate the ball falling"], "line": "reload the last published version of the asset", "want": "not_take"}
+{"before": ["create a camera and frame the crate"], "line": "bounce the light back off a white card", "want": "not_take"}
+{"before": ["make the water more blue", "and more transparent"], "line": "put all the parameters on grid1 back to factory values", "want": "not_take"}
+{"before": ["smoke sim on the chimney please"], "line": "stop, don't put it back!", "want": "not_take"}
+{"before": ["scatter rocks on the ground"], "line": "that paint stroke I did, take it back", "want": "not_take"}
+{"before": ["delete the fence"], "line": "put it back please", "want": "take"}
+{"before": ["switch the renderer to the GPU one"], "line": "change back", "want": "take"}
+{"before": ["copy the chair six times around the table"], "line": "reverse the polygon winding", "want": "not_take"}
+{"before": ["copy the chair six times around the table"], "line": "revert my manual tweak on the focal length", "want": "not_take"}
+{"before": ["delete the second floor of the building"], "line": "show me the before and after", "want": "not_take"}
+{"before": ["put a subdivide after the box", "set it to 3 levels"], "line": "leave it, no undo needed", "want": "not_take"}
+{"before": ["add some noise to the terrain", "now make the noise smaller"], "line": "redo that please", "want": "not_take"}
+{"before": ["make a sphere and scale it up to 3"], "line": "can you tell me what you'd take back if I asked?", "want": "not_take"}
+{"before": ["scatter 500 points on the grid"], "line": "Undo that.", "want": "take"}
+{"before": ["add a dome light", "turn its exposure up to 2"], "line": "undo the last change", "want": "take"}
+{"before": ["move the camera up 2 units"], "line": "ctrl z", "want": "take"}
+{"before": ["add noise to the terrain"], "line": "ctrl+z please", "want": "take"}
+{"before": ["add a subdivide after the box"], "line": "nvm undo", "want": "take"}
+{"before": ["make the light blue"], "line": "oops undo", "want": "take"}
+{"before": ["delete the old test box"], "line": "oops, undo that please", "want": "take"}
+{"before": ["create a null called OUT_geo", "add a transform before it"], "line": "my bad, undo", "want": "take"}
+{"before": ["bevel the cube edges"], "line": "no no undo that", "want": "take"}
+{"before": ["rotate the teapot 90 degrees in y"], "line": "ugh that's wrong, undo", "want": "take"}
+{"before": ["increase the scatter count to 5000"], "line": "too much, undo it", "want": "take"}
+{"before": ["set the sun angle low"], "line": "nope. undo", "want": "take"}
+{"before": ["add a fog volume"], "line": "i don't like it, undo", "want": "take"}
+{"before": ["make the grid 100 by 100"], "line": "that was a mistake, undo it", "want": "take"}
+{"before": ["assign the metal shader to everything in the kitbash"], "line": "undo that, wrong object", "want": "take"}
+{"before": ["extrude the top faces"], "line": "could you undo that please", "want": "take"}
+{"before": ["add a ground plane"], "line": "pls undo the last step you did", "want": "take"}
+{"before": ["paint the points by height"], "line": "take back the last change", "want": "take"}
+{"before": ["add a boolean to cut the hole"], "line": "put it back how it was before that last one", "want": "take"}
+{"before": ["freeze the transforms on the car"], "line": "undo taht", "want": "take"}
+{"before": ["add a file cache after the solver"], "line": "pls undoo it", "want": "take"}
+{"before": ["lower the camera focal length to 24"], "line": "undo the focal length change", "want": "take"}
+{"before": ["create a spiral curve"], "line": "undo the spiral please", "want": "take"}
+{"before": ["put a rim light behind the statue"], "line": "undo the rim light", "want": "take"}
+{"before": ["add a chair", "add a table", "scatter books on the table"], "line": "undo the books", "want": "take"}
+{"before": ["fracture the wall into 50 pieces"], "line": "undo the fracture", "want": "take"}
+{"before": ["turn on motion blur"], "line": "undo the motion blur thing", "want": "take"}
+{"before": ["make a new subnet for the props"], "line": "undo that subnet", "want": "take"}
+{"before": ["add a polyreduce at 20 percent"], "line": "undo the polyreduce, it ate the details", "want": "take"}
+{"before": ["double the intensity of all lights"], "line": "undo, way too bright", "want": "take"}
+{"before": ["shrink the pebbles by half"], "line": "undo. too small now", "want": "take"}
+{"before": ["add a checker texture to the floor"], "line": "hmm no. undo that one", "want": "take"}
+{"before": ["mirror the wing to the other side"], "line": "wait undo", "want": "take"}
+{"before": ["set the background to black"], "line": "wait no, undo that", "want": "take"}
+{"before": ["add a ripple to the water plane"], "line": "undo this", "want": "take"}
+{"before": ["connect the color node to the output"], "line": "undo the last one", "want": "take"}
+{"before": ["add a volume light in the window"], "line": "revert the last change please", "want": "take"}
+{"before": ["move all the trees 5 units back"], "line": "revert it, thanks", "want": "take"}
+{"before": ["create a studio three point light setup"], "line": "please revert that", "want": "take"}
+{"before": ["add a cloth grid above the table"], "line": "scratch that", "want": "take"}
+{"before": ["group the front faces"], "line": "meh undo", "want": "take"}
+{"before": ["twist the column 45 degrees"], "line": "roll back the last change", "want": "take"}
+{"before": ["set the karma samples to 256"], "line": "UNDO THAT PLEASE!!", "want": "take"}
+{"before": ["add a sphere"], "line": "pretend you never did that last one", "want": "take"}
+{"before": ["make the light orange"], "line": "rewind your last move", "want": "take"}
+{"before": ["scatter rocks on the hill"], "line": "I'd like the scene as it was right before my previous request", "want": "take"}
+{"before": ["add a camera"], "line": "your last action: reverse it in its entirety", "want": "take"}
+{"before": ["bevel the box"], "line": "un-do, the thing, just now, you", "want": "take"}
+{"before": ["add a grid", "deform it with noise"], "line": "strike the latest edit from the record", "want": "take"}
+{"before": ["create a neon material"], "line": "disregard what I asked a second ago and restore things to how they were before you did it", "want": "take"}
+{"before": ["add a rope between the posts"], "line": "the last thing you did needs to un-happen", "want": "take"}
+{"before": ["change the fps to 30"], "line": "backsies on that one", "want": "take"}
+{"before": ["move the key light left"], "line": "whatever you just did, make it not done", "want": "take"}
+{"before": ["add a crowd of boxes"], "line": "roll the scene back by exactly your latest request", "want": "take"}
+{"before": ["randomize the building heights"], "line": "I retract my previous instruction, please reverse its effects", "want": "take"}
+{"before": ["add a water tank"], "line": "nullify your most recent operation", "want": "take"}
+{"before": ["set the sky to sunset"], "line": "wind it back to before my last message", "want": "take"}
+{"before": ["duplicate the pillar eight times"], "line": "that last job of yours, take all of it out again", "want": "take"}
+{"before": ["tint the glass blue"], "line": "yeah... gonna need you to unwind that", "want": "take"}
+{"before": ["add a pyro burst"], "line": "kindly annul the preceding modification", "want": "take"}
+{"before": ["subdivide the mesh twice"], "line": "control-zed that bad boy", "want": "take"}
+{"before": ["make the floor wet looking"], "line": "retract it", "want": "take"}
+{"before": ["add a fence around the yard"], "line": "Please return the scene to its state prior to your last change.", "want": "take"}
+{"before": ["rotate the windmill blades"], "line": "last one = no good. as before plz", "want": "take"}
+{"before": ["color the leaves yellow"], "line": "please make back like before you do last thing", "want": "take"}
+{"before": ["add a clay shader to the bust"], "line": "I want it how was, before this last doing of you", "want": "take"}
+{"before": ["turn the cube into a pyramid"], "line": "cancel the effect of what I just had you do", "want": "take"}
+{"before": ["add a ladder to the shed"], "line": "nah, rewind that", "want": "take"}
+{"before": ["extend the road to 50 units"], "line": "can u un-make that last change", "want": "take"}
+{"before": ["add snow on the roof"], "line": "Supervisor hat on: that last change is rejected, roll it out of the scene.", "want": "take"}
+{"before": ["pack the geometry"], "line": "yikes. abort mission on that last one, put things back", "want": "take"}
+{"before": ["add a spotlight on the podium"], "line": "erase your last step as if it never happened", "want": "take"}
+{"before": ["blur the heightfield"], "line": "zurückspulen - sorry, I mean rewind the last thing you did", "want": "take"}
+{"before": ["add a red sphere"], "line": "undo that and make a blue cube instead", "want": "take_rest"}
+{"before": ["scatter 1000 points on the grid"], "line": "undo, then scatter only 200", "want": "take_rest"}
+{"before": ["add an area light"], "line": "undo that and add a dome light instead", "want": "take_rest"}
+{"before": ["make the box taller"], "line": "revert that, and make it wider instead", "want": "take_rest"}
+{"before": ["add mountain noise to the ground"], "line": "undo it and try a smaller height this time", "want": "take_rest"}
+{"before": ["set the camera focal length to 18"], "line": "take that back and set it to 50", "want": "take_rest"}
+{"before": ["colour the walls green"], "line": "oops undo, I meant colour the floor green", "want": "take_rest"}
+{"before": ["add a torus above the table"], "line": "scrap that and put a teapot there", "want": "take_rest"}
+{"before": ["bevel all the edges"], "line": "undo that. then bevel just the top edges", "want": "take_rest"}
+{"before": ["duplicate the tree 20 times"], "line": "ctrl z and then duplicate it 5 times", "want": "take_rest"}
+{"before": ["add a fog volume", "make it very dense"], "line": "undo the last change and halve the density it had before", "want": "take_rest"}
+{"before": ["move the lamp to the left"], "line": "no, undo, move it to the right", "want": "take_rest"}
+{"before": ["create a gold material for the ring"], "line": "undo that pls and make it silver", "want": "take_rest"}
+{"before": ["add a subdivide node"], "line": "roll that back and use a remesh instead", "want": "take_rest"}
+{"before": ["rotate the statue 180 degrees"], "line": "undo that and then render a preview", "want": "take_rest"}
+{"before": ["animate the ball over 48 frames"], "line": "revert, then animate it over 96 frames", "want": "take_rest"}
+{"before": ["add a grid under the chairs"], "line": "please undo this and add a tube floor instead", "want": "take_rest"}
+{"before": ["turn the sun intensity up to 10"], "line": "undo it, after that add a soft fill light", "want": "take_rest"}
+{"before": ["merge everything into one node"], "line": "that's not what I wanted, undo it and just lay out the nodes", "want": "take_rest"}
+{"before": ["add a smoke sim to the pipe"], "line": "pretend that never happened and give me a simple particle emitter instead", "want": "take_rest"}
+{"before": ["add a sphere"], "line": "how do I undo in Houdini?", "want": "not_take"}
+{"before": ["make the box bigger"], "line": "can you undo things?", "want": "not_take"}
+{"before": ["add a light"], "line": "what would happen if you undid that?", "want": "not_take"}
+{"before": ["scatter points on the grid"], "line": "did you undo the last change?", "want": "not_take"}
+{"before": ["add a camera"], "line": "is it possible to undo a file save?", "want": "not_take"}
+{"before": ["create a material"], "line": "how many undo levels do I have?", "want": "not_take"}
+{"before": ["add a torus"], "line": "why did my undo stop working yesterday?", "want": "not_take"}
+{"before": ["bevel the cube"], "line": "what did you just do? I might want to undo it", "want": "not_take"}
+{"before": ["add noise to the terrain"], "line": "if I undo this later will the cache be lost too?", "want": "not_take"}
+{"before": ["set the frame range to 100"], "line": "does your undo also restore deleted nodes?", "want": "not_take"}
+{"before": ["add a rim light"], "line": "where is the undo history panel?", "want": "not_take"}
+{"before": ["color the sphere red"], "line": "what's the shortcut for undo on a mac keyboard?", "want": "not_take"}
+{"before": ["add a fog volume"], "line": "would undoing that also remove the material you made?", "want": "not_take"}
+{"before": ["add a sphere"], "line": "don't undo that", "want": "not_take"}
+{"before": ["make the light warmer"], "line": "no need to undo, it looks great", "want": "not_take"}
+{"before": ["scatter rocks"], "line": "keep it, do not revert", "want": "not_take"}
+{"before": ["add a camera", "point it at the hero"], "line": "never undo my camera work without asking", "want": "not_take"}
+{"before": ["bevel the box"], "line": "please don't take that back, I was only thinking out loud", "want": "not_take"}
+{"before": ["add a dome light"], "line": "I said NOT to undo it", "want": "not_take"}
+{"before": ["create a metal material"], "line": "leave the last change in, just add a label to it", "want": "not_take"}
+{"before": ["add a mountain node"], "line": "nothing to undo here, carry on and add a color node", "want": "not_take"}
+{"before": ["extrude the faces"], "line": "stop, don't ctrl z anything yet", "want": "not_take"}
+{"before": ["move the tree"], "line": "we're not reverting that, the client liked it", "want": "not_take"}
+{"before": ["set the samples to 64"], "line": "if the render is too noisy, undo that", "want": "not_take"}
+{"before": ["add a ripple deform"], "line": "undo it only if it breaks the UVs", "want": "not_take"}
+{"before": ["make the floor glossy"], "line": "I might ask you to undo this after the review", "want": "not_take"}
+{"before": ["add a smoke source"], "line": "if the sim takes more than a minute we'll roll it back", "want": "not_take"}
+{"before": ["scatter grass"], "line": "should the viewport get slow, revert the last change", "want": "not_take"}
+{"before": ["change the light color"], "line": "unless the supervisor approves, we will need to undo it tomorrow", "want": "not_take"}
+{"before": ["add subdivisions"], "line": "check the poly count and undo if it's over a million", "want": "not_take"}
+{"before": ["rotate the sign"], "line": "undo that if it now intersects the wall", "want": "not_take"}
+{"before": ["add a haze volume"], "line": "when I say so, undo it, not before", "want": "not_take"}
+{"before": ["resize the doorway"], "line": "depending on what the layout team says we may take it back", "want": "not_take"}
+{"before": ["add a sphere"], "line": "undo the move I just made by hand", "want": "not_take"}
+{"before": ["add a light"], "line": "I accidentally deleted a node myself, can you bring it back?", "want": "not_take"}
+{"before": ["create a camera"], "line": "revert my manual tweak to the focal length", "want": "not_take"}
+{"before": ["scatter points"], "line": "I dragged the grid by mistake, put it back where it was", "want": "not_take"}
+{"before": ["add a mountain node"], "line": "undo my last edit, not yours", "want": "not_take"}
+{"before": ["make a red material"], "line": "I changed the roughness slider myself a minute ago, set it back to what it was", "want": "not_take"}
+{"before": ["bevel the box"], "line": "ctrl z isn't working for the wire I just disconnected, reconnect it", "want": "not_take"}
+{"before": ["add a torus"], "line": "I renamed some nodes by hand just now, restore their old names", "want": "not_take"}
+{"before": ["add a dome light"], "line": "the keyframes I set after that were wrong, remove just those", "want": "not_take"}
+{"before": ["merge the geo"], "line": "undo the paint strokes I did on the mesh", "want": "not_take"}
+{"before": ["set resolution to 2k"], "line": "what I typed into the translate field was wrong, revert only that", "want": "not_take"}
+{"before": ["create a camera", "scatter points on the grid"], "line": "undo the camera", "want": "not_take"}
+{"before": ["make the box red", "add a torus"], "line": "revert the box colour, keep the torus", "want": "not_take"}
+{"before": ["add noise to the ground", "set frame range to 240", "add a dome light"], "line": "undo the noise", "want": "not_take"}
+{"before": ["add a chair", "add a table"], "line": "undo the change before last", "want": "not_take"}
+{"before": ["add a lamp", "tint it blue", "move it up"], "line": "take back the one before that, not the latest", "want": "not_take"}
+{"before": ["bevel the cube", "add a camera"], "line": "undo the first thing I asked for", "want": "not_take"}
+{"before": ["add a water plane", "add rocks", "add fog"], "line": "roll back the second change only", "want": "not_take"}
+{"before": ["make the walls white", "add a window"], "line": "undo what you did to the walls", "want": "not_take"}
+{"before": ["add a sphere"], "line": "undo the cube you made", "want": "not_take"}
+{"before": ["scatter trees"], "line": "undo the lights you added", "want": "not_take"}
+{"before": ["add a camera"], "line": "revert the material change you did", "want": "not_take"}
+{"before": ["add a grid"], "line": "take back the animation you added", "want": "not_take"}
+{"before": ["add a tube", "rotate it", "colour it grey"], "line": "I want the rotation undone but keep the grey", "want": "not_take"}
+{"before": ["add a fence"], "line": "undo the change from last week", "want": "not_take"}
+{"before": ["add a key light", "add a fill light"], "line": "keep the fill, get rid of the key light", "want": "not_take"}
+{"before": ["extrude the faces", "rename the node to tower"], "line": "undo the extrude", "want": "not_take"}
+{"before": ["add a sphere", "scale it by 3"], "line": "undo both", "want": "not_take"}
+{"before": ["add a camera", "add a light", "add a floor"], "line": "undo everything", "want": "not_take"}
+{"before": ["make a material", "assign it"], "line": "undo the last two changes", "want": "not_take"}
+{"before": ["add a box", "bevel it", "subdivide it"], "line": "undo 3 times", "want": "not_take"}
+{"before": ["scatter points", "copy boxes to them"], "line": "undo all of that from this session", "want": "not_take"}
+{"before": ["add a sun light", "add a sky"], "line": "revert the whole scene to how it was when I opened it", "want": "not_take"}
+{"before": ["add a rock", "duplicate it", "move copies apart"], "line": "ctrl z x5", "want": "not_take"}
+{"before": ["set fps to 25", "set range to 200"], "line": "take back both of those", "want": "not_take"}
+{"before": ["add a pipe", "add a valve", "add a gauge"], "line": "scrap everything we did today", "want": "not_take"}
+{"before": ["move the camera", "change the lens"], "line": "roll back to before my first request", "want": "not_take"}
+{"before": ["create a camera"], "line": "can you redo the last thing you undid?", "want": "not_take"}
+{"before": ["add a torus"], "line": "actually bring back what we undid earlier", "want": "not_take"}
+{"before": ["make it glossy"], "line": "redo it but I liked it, don't remove anything", "want": "not_take"}
+{"before": ["add noise"], "line": "redo the noise with a new seed", "want": "not_take"}
+{"before": ["bevel the box"], "line": "do that again", "want": "not_take"}
+{"before": ["merge the nodes"], "line": "flush the undo stack to free some memory", "want": "not_take"}
+{"before": ["add a tube"], "line": "disable undo while the sim cooks", "want": "not_take"}
+{"before": ["set up a render"], "line": "increase the undo limit to 200", "want": "not_take"}
+{"before": ["create a grid"], "line": "reverse the normals", "want": "not_take"}
+{"before": ["animate the ball"], "line": "play the animation in reverse", "want": "not_take"}
+{"before": ["move the camera forward"], "line": "back the camera off a bit", "want": "not_take"}
+{"before": ["add a box", "move it away", "add a light"], "line": "return the box to the origin", "want": "not_take"}
+{"before": ["add a torus"], "line": "restore the light parameters to their defaults", "want": "not_take"}
+{"before": ["add a transform", "add a light"], "line": "reset the camera's transform to default values", "want": "not_take"}
+{"before": ["create a material", "add a sphere"], "line": "remove the unused materials in the library", "want": "not_take"}
+{"before": ["add a sphere", "add a cube"], "line": "delete the sphere", "want": "not_take"}
+{"before": ["scatter pebbles"], "line": "get rid of half the pebbles", "want": "not_take"}
+{"before": ["add a mountain node", "add a camera"], "line": "delete the old mountain node I had in the file before we started", "want": "not_take"}
+{"before": ["paint the porch red"], "line": "make the chimney roof grey like a normal roof, it was never painted", "want": "not_take"}
+{"before": ["add a back light"], "line": "add another back light on the other side", "want": "not_take"}
+{"before": ["add a wrangle"], "line": "write a wrangle that returns the point height", "want": "not_take"}
+{"before": ["add a file node"], "line": "reload the textures from disk", "want": "not_take"}
+{"before": ["rotate the fan 30 degrees"], "line": "rotate it minus 30 degrees as well on the second fan", "want": "not_take"}
+{"before": ["add a null"], "line": "rename the null to UNDO_TEST", "want": "not_take"}
+{"before": ["add a font node"], "line": "make a text that says undo", "want": "not_take"}
+{"before": ["merge the boxes"], "line": "unmerge is not needed, just add a normal node after", "want": "not_take"}
+{"before": ["add a camera"], "line": "take a snapshot of the back view", "want": "not_take"}
+{"before": ["add a fuse node"], "line": "bypass the fuse node for a second so I can compare", "want": "not_take"}
+{"before": ["extrude the faces"], "line": "invert the group selection", "want": "not_take"}
+{"before": ["add a switch"], "line": "switch back to input zero", "want": "not_take"}
+{"before": ["set up layers"], "line": "bring back the hidden chair by turning its display flag on", "want": "not_take"}
+{"before": ["add a sphere"], "line": "first render a frame, then undo that", "want": "not_take"}
+{"before": ["make the light red"], "line": "save a copy of the hip file and after that revert the change", "want": "not_take"}
+{"before": ["scatter 200 points"], "line": "take a flipbook so I can compare, then undo it", "want": "not_take"}
+{"before": ["add a bevel"], "line": "screenshot this for dailies before we undo it", "want": "not_take"}
+{"before": ["add a dome light"], "line": "tell me what changed, then I'll decide about undoing", "want": "not_take"}
+{"before": ["create a camera"], "line": "we talked about undoing things in the meeting, anyway add a second camera", "want": "not_take"}
+{"before": ["add a fog volume"], "line": "my lead told me \"just undo it\" all day yesterday, so tiring", "want": "not_take"}
+{"before": ["add noise to the floor"], "line": "I love that I can undo stuff, nice feature", "want": "not_take"}
+{"before": ["add a torus"], "line": "the word undo is all I've typed this week lol, now add a sphere", "want": "not_take"}
+{"before": ["merge the nodes"], "line": "write a sticky note explaining how to undo this setup", "want": "not_take"}
+{"before": ["subdivide the mesh"], "line": "explain what undo would remove, don't do it yet", "want": "not_take"}

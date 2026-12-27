@@ -44,8 +44,13 @@ def test_an_answer_about_undo_leaves_a_waiting_question_waiting(panel):
 
 
 def test_an_order_to_undo_starts_nothing(panel):
-    assert panel._send("ok that broke it. undo") is False
-    assert panel.said == [history.TYPED_STOP] and not panel.built
+    """What it takes back is in test_undo_request.py; here nothing was done."""
+    from synapse.core import undo_record
+    undo_record.forget()
+    assert panel._send("ok that broke it. undo") is True
+    assert "changed nothing here that it could take back" in panel.said[0] and not panel.built
+    assert panel._send("undo the last two steps") is False
+    assert panel.said[-1] == history.TYPED_STOP and not panel.built
 
 
 @pytest.mark.parametrize("line, stops", [

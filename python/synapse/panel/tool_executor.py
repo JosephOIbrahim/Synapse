@@ -731,6 +731,13 @@ class ToolExecutor(QtCore.QObject):
                 from synapse.panel.bridge_adapter import (
                     execute_through_bridge, is_read_only, execute_farm_control, is_farm_control,
                 )
+                from synapse.core.undo_record import panel_call
+
+                def through_bridge():
+                    # Set where the call runs: a context doesn't cross to the main thread.
+                    with panel_call():
+                        return execute_through_bridge(request.tool_name, handler, command)
+
                 if is_farm_control(request.tool_name):
                     response = execute_farm_control(request.tool_name, handler, command)
                 elif not is_read_only(request.tool_name):
@@ -748,15 +755,13 @@ class ToolExecutor(QtCore.QObject):
                     # _on_main is already computed above for the preflight
                     # advisory; it was measured and never acted on. Act on it.
                     if _on_main:
-                        response = execute_through_bridge(
-                            request.tool_name, handler, command,
-                        )
+                        response = through_bridge()
                     else:
                         from synapse.server.main_thread import run_on_main
                         from synapse.core.timeouts import timeout_for
                         from synapse.host.memory_loop import observe_operation
                         response = observe_operation(cmd_type, payload, lambda: run_on_main(
-                            lambda: execute_through_bridge(request.tool_name, handler, command),
+                            through_bridge,
                             timeout=timeout_for(request.tool_name), label=request.tool_name,
                         ), response=True)
                 else:

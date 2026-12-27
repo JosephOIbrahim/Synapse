@@ -23,8 +23,10 @@ from __future__ import annotations
 import json
 import os
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
+from ..core import undo_record
 from ..core.created_nodes import warn_partial
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
@@ -283,6 +285,15 @@ def _read_metadata(parent):
             "deleted_notes": list(dict.fromkeys(deleted))}
 
 
+@contextmanager
+def _tidy_step(undos):
+    """One undo step for the pass. After a request of the panel it is one of that request's."""
+    with undo_record.step("SYNAPSE: Organise network", undos) as step:
+        step.words = "the box and note around the new nodes"
+        with undos.group(step.label):
+            yield
+
+
 def apply_organise(native, parent_path, node_paths, direction, studio_map, receipt) -> dict:
     """Arrange, colour, box and annotate *node_paths*, the nodes one turn made.
 
@@ -343,7 +354,7 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
                                              notes_by_name, deleted, metadata))
     changed, changed_meta = set(), False
     try:
-        with quiet_history(native) if quiet else native.undos.group("SYNAPSE: Organise network"):
+        with quiet_history(native) if quiet else _tidy_step(native.undos):
             _write(native, parent, nodes, plan, seats, boxes, owned_boxes,
                    notes_by_name, deleted, metadata, changed)
             # Nothing unrecorded goes on the network itself: it stays when the nodes go. What

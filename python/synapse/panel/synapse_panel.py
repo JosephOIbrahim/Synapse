@@ -4136,6 +4136,8 @@ class SynapsePanel(QtWidgets.QWidget):
         # The snapshot is used only to retire stale receipts.
         self._hide_turn_receipt()
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
+        from synapse.core import undo_record
+        undo_record.begin("the camera path")
         self._turn_undo_after = None
         self._turn_revert_held = False
         # One read at a time. A flag, not a disabled control: the worker thread
@@ -4300,6 +4302,9 @@ class SynapsePanel(QtWidgets.QWidget):
         self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
         self._turn_undo_after = None
         self._turn_revert_held = False
+        from synapse.core import undo_record
+        from synapse.scene_recipes.library import get as recipe
+        undo_record.begin(getattr(recipe(recipe_id), "title", None) or "the setup")
         self._recipe_running, self._recipe_prompted = True, prompted
         self._recipe_admission = admission
         self._recipe_chat = (getattr(self, "_conversation_path", None), getattr(self, "_messages", None))
@@ -4480,6 +4485,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._typed_line = None
         if sent:
             self._input.clear()
+            waiting, self._keep_in_box = getattr(self, "_keep_in_box", None), None
+            if waiting:             # "undo that and make it 0.4": the second half is the artist's to send
+                self._input.setPlainText(waiting)
 
     def _busy_message(self):
         """Why a send was refused while a task runs. The worker registry is
@@ -4572,7 +4580,10 @@ class SynapsePanel(QtWidgets.QWidget):
         if settled is not None:
             return settled
         # History first: "Undo the exposure change" is about Undo, not a value.
-        from synapse.core import manual_history
+        from synapse.core import manual_history, undo_record
+        from synapse.panel import undo_request
+        if undo_request.take(self, text):
+            return True
         if manual_history.requests_history(text):
             self._chat.append_system_message(manual_history.stop_message(text))
             return False
@@ -4664,6 +4675,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
             self._turn_undo_after = None
             self._turn_revert_held = False
+            undo_record.begin(text)
             if getattr(self, "_input", None) is not None:
                 self._input.clearFocus()
             display = text

@@ -2458,6 +2458,8 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     # (core/request_scope.py), so a headless turn is judged as a panel one is.
     from synapse.core import request_scope as _request_scope
     worker._request_scope = _request_scope.begin("headless")
+    from synapse.core import undo_record
+    undo_record.begin(prompt)
     timer.start()
     try:
         # As run() does: a small model gets the tools and prompt that fit its window.

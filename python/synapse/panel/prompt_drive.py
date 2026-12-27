@@ -1030,6 +1030,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
     """One tool call off the Qt thread, with the panel's receipt. ``words`` gives what to say
     from ``(result, error)``: a reply to keep in the history, or a refusal. ``touched`` is the
     nodes it changes, or a function that reads them from the result."""
+    from synapse.core import undo_record
     from synapse.panel import look, recipe_action, turn_revert
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
@@ -1037,6 +1038,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
         return False
     panel._hide_turn_receipt()
     panel._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
+    undo_record.begin(line)
     panel._turn_undo_after, panel._turn_revert_held = None, False
     panel._spatial_running = True                   # the one flag every panel action checks
     on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default

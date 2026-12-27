@@ -48,6 +48,7 @@ def organise_after_turn(check, hou_mod, *, enabled, apply=None,
     if not groups:
         return []
     from synapse.core.layout_direction import current_direction
+    from synapse.core.undo_record import panel_call
     from synapse.server import network_organise as org
     apply = apply or org.apply_organise
     direction = direction or current_direction()
@@ -59,7 +60,8 @@ def organise_after_turn(check, hou_mod, *, enabled, apply=None,
     results, errors = [], _errors(hou_mod)
     for network, paths in sorted(groups.items()):
         try:
-            results.append(apply(hou_mod, network, paths, direction, studio_map, receipt))
+            with panel_call():
+                results.append(apply(hou_mod, network, paths, direction, studio_map, receipt))
         except errors as exc:
             logger.warning("organiser skipped %s: %s", network, exc)
             if isinstance(exc, org.OrganiseWriteError):

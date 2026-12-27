@@ -1,4 +1,7 @@
-"""History labels are observations. They do not authorize native Undo or Redo."""
+"""History labels are observations. They do not authorize native Undo or Redo.
+
+One road does press Undo: the artist types "undo that" in the panel (panel/undo_request.py). It
+goes by marks only SYNAPSE's own steps carry, not by what a label says. No tool can take it."""
 
 import json
 import re
@@ -17,19 +20,20 @@ STOP = "SYNAPSE Revert, Undo and Redo are unavailable. Nothing was changed. " + 
 TYPED_STOP = (
     "To undo, click in Houdini's window and press Ctrl+Z. To redo, use Edit > Redo there. "
     "Look at the next step first: a later edit of yours may be next. "
-    "SYNAPSE never presses Undo or Redo itself. Nothing was changed."
+    "To take back all that SYNAPSE did for your last request, type \"undo that\". Nothing was changed."
 )
 # The answer to a question about undo. Every edit is one tool call, and shared/bridge.py puts
-# one undo group around each call; nothing groups a whole request.
+# one undo group around each call. core/undo_record.py takes back a whole request.
 ANSWER = (
-    "Houdini's own Undo takes back what SYNAPSE did in the scene. Click in Houdini's window, outside "
-    "this panel, and press Ctrl+Z. To redo, use Edit > Redo.\n\n"
-    "- **One edit is one step.** A request that made several edits takes several presses. "
+    "Yes. Type \"undo that\" and SYNAPSE takes back all it did in the scene for your last request. "
+    "Houdini's own Undo works too: click in Houdini's window, outside this panel, and press Ctrl+Z. "
+    "To redo, use Edit > Redo.\n\n"
+    "- **One edit is one step.** With Ctrl+Z, a request that made several edits takes several presses. "
     "SYNAPSE's steps have its name in them. Tidying new nodes after a build adds a step only when it "
     "draws or changes a box or a note.\n"
-    "- **The newest step goes first.** If you changed something after SYNAPSE did, yours is next.\n"
-    "- **Files stay.** Undo doesn't take back files on disk, renders or caches.\n"
-    "- **You press it.** SYNAPSE never does, because the next step may be your own."
+    "- **The newest step goes first.** If you changed something after SYNAPSE did, yours is next. "
+    "\"Undo that\" then changes nothing and names your step.\n"
+    "- **Files stay.** Undo doesn't take back files on disk, renders or caches."
 )
 PARTIAL = (
     "Changes may remain. SYNAPSE did not step through history. "
