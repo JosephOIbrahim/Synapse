@@ -579,6 +579,31 @@ def test_a_small_simulation_goes_back_as_one_step(panel, hou, ask, pile):  # noq
     assert panel.said[-1].startswith('Took back "make a sand pile": 1 step.') and "sand_pile" in panel.said[-1]
 
 
+@pytest.mark.parametrize("line, made", [("make a cloth sim", "cloth_test"), ("make a smoke test", "smoke_test")])
+def test_cloth_and_smoke_go_back_as_one_step(panel, hou, ask, pile, monkeypatch, line, made):  # noqa: F811
+    from synapse.sims import cloth, pyro
+
+    def node(home, name):
+        return home.createNode("null", name)
+    for module in (cloth, pyro):
+        for name in ("arrange_children", "place_node"):
+            monkeypatch.setattr(module, name, lambda home: None)
+        monkeypatch.setattr(module, "_frames", lambda _hou: (1, 48))
+    monkeypatch.setattr(type(hou.node("/obj")), "setUserData", lambda *_a: None, raising=False)
+    monkeypatch.setattr(cloth, "_test_scene", lambda home, rec, _hou: (node(home, "cloth"), node(home, "ball")))
+    monkeypatch.setattr(cloth, "_simulate", lambda sheet, *_a: (sheet, node(sheet.parent(), "solver"), 0.01))
+    monkeypatch.setattr(pyro, "_ring", lambda home, rec, _hou: node(home, "ring"))
+    monkeypatch.setattr(pyro, "_volumes", lambda ring, *_a: (ring, node(ring.parent(), "volumes")))
+    monkeypatch.setattr(pyro, "_solver", lambda volumes, *_a: node(volumes.parent(), "solver"))
+    monkeypatch.setattr(pyro, "_look", lambda cache, *_a: node(cache.parent(), "look"))
+    ask("make a null").make("/stage", "null")
+    panel._send(line)
+    assert hou.node("/obj/" + made), panel.said[-1]
+    panel._send("undo that")
+    assert hou.node("/obj/" + made) is None and hou.node("/stage").children(), panel.said[-1]
+    assert panel.said[-1].startswith('Took back "%s": 1 step.' % line)
+
+
 def test_a_simulation_that_failed_does_not_hand_over_the_request_before(panel, hou, ask, pile, monkeypatch):  # noqa: F811
     ask("make a null").make("/stage", "null")
 
