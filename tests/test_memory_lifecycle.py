@@ -81,6 +81,7 @@ def seat(tmp_path, monkeypatch, request):
         lifecycle._callback_hou = None
         lifecycle._loading = False
         lifecycle._saving = False
+        lifecycle._id_in_file = None
         lifecycle._unsaved_base = None
     except ModuleNotFoundError:
         pass

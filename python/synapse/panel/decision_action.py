@@ -231,12 +231,20 @@ def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> st
     if saved.get("replaces"):
         out.append("It replaces: \u201c%s\u201d" % spoken(saved["replaces"].get("summary")))
     out.append("Holds for %s." % ("the whole project" if scope == "project" else "this scene, its Save As copies and its later versions"))
+    if scope != "project" and not _in_file():
+        out.append("Save the scene once, so that a copy made outside SYNAPSE has it too.")
     out.append(_guard_words(saved, work))
     if saved.get("storage_dir"):
         out.append("Kept in `%s`, beside your scene. SYNAPSE puts none of these words in the scene file or the USD." % saved["storage_dir"])
     out += ["Note: %s" % w for w in saved.get("warnings") or ()]
     out.append("To take it back, say \u201cforget that decision\u201d.")
     return "\n\n".join(out)
+
+
+def _in_file() -> bool:
+    from synapse.host import memory_lifecycle
+    hou = prompt_drive._hou()
+    return hou is not None and memory_lifecycle.id_is_in_file(hou)
 
 
 def _guard_words(saved: dict, work: bool) -> str:

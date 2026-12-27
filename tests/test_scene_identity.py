@@ -499,3 +499,45 @@ def test_a_save_that_failed_does_not_hand_its_decision_to_the_next_scene(scene, 
     scene.seat.hip.fire("BeforeSave")
     scene.open(other) if then == "open" else scene.new()
     assert reach() == set()
+
+
+def test_a_file_reopened_without_its_id_gets_the_same_one_at_its_next_save(scene):
+    first, copy = scene.root / "v001.hip", scene.root / "copy.hip"
+    scene.save(first)
+    decide(scene, "warm key")
+    value = scene.obj.data[KEY]
+    scene.open(first)
+    assert not scene.obj.data                       # opening changes nothing
+    scene.save(first)
+    assert scene.obj.data[KEY] == value and scene.obj.undoable == 0
+    scene.copy(first, copy)
+    scene.open(copy)
+    assert reach() == {"warm key"}
+
+
+def test_another_scene_saved_over_the_file_takes_no_id(scene):
+    first = scene.root / "v001.hip"
+    scene.save(first)
+    decide(scene, "warm key")
+    scene.new()
+    scene.save(first)
+    assert not scene.obj.data
+
+
+def test_whether_the_file_knows_the_scene(scene):
+    first = scene.root / "v001.hip"
+    scene.save(first)
+    decide(scene, "warm key")
+    assert not lifecycle.id_is_in_file(scene.fake)
+    scene.save(first)
+    assert lifecycle.id_is_in_file(scene.fake)
+    scene.open(first)
+    assert lifecycle.id_is_in_file(scene.fake)
+
+
+def test_a_file_opened_before_synapse_started_is_known_by_its_id(scene):
+    scene.obj.data[KEY] = "a" * 32
+    saved(scene.root / "v001.hip")
+    scene.seat.hip.current = str(scene.root / "v001.hip")
+    lifecycle.ensure_current_memory()
+    assert lifecycle.id_is_in_file(scene.fake)

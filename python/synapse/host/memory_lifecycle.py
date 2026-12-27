@@ -30,6 +30,7 @@ _SCENE_ID = re.compile(r"[0-9a-f]{32}")
 #: "_v003" in a file or folder name, and the number Houdini gives a backup.
 _VERSION = re.compile(r"(?:^|[._\- ]+)v\d+[a-z]?(?=$|[._\- ])|_bak\d*$", re.I)
 _saving = False         # between Houdini's BeforeSave and AfterSave, when the scene can get another name
+_id_in_file = None      # the id that the open file was last loaded or saved with
 _merging = None         # (the open scene's id, its decided nodes) while another file is merged in
 _merged = []            # (scene id, {path there: path here}) of what came in, until it is asked about
 
@@ -217,7 +218,7 @@ def _require_main():
 
 def register_owner(owner):
     """Called after host initialization; repeated panel opens add no callback."""
-    global _callback, _callback_hou
+    global _callback, _callback_hou, _id_in_file
     from synapse.memory import store as module
     if getattr(owner, "_memory_binding", None) is None or not module.HOU_AVAILABLE:
         return
@@ -229,10 +230,11 @@ def register_owner(owner):
     _callback = _handle_event
     hou.hipFile.addEventCallback(_callback)
     _callback_hou = hou
+    _id_in_file = _id_or_none(hou)      # only a saved decision puts one in the scene, and none came before this
 
 
 def _handle_event(event):
-    global _loading, _unsaved_base, _saving
+    global _loading, _unsaved_base, _saving, _id_in_file
     from synapse.memory import store as module
     events = module.hou.hipFileEventType
     cause = None
@@ -246,6 +248,7 @@ def _handle_event(event):
         try:
             if event == getattr(events, "BeforeSave", None):
                 _saving = True
+                _put_back_scene_id(module.hou, module._global_synapse)
                 _new_id_for_a_new_shot(module.hou, module._global_synapse)
             else:
                 _follow_merge(module.hou, before=event == getattr(events, "BeforeMerge", None))
@@ -268,6 +271,7 @@ def _handle_event(event):
     if cause in ("load", "clear"):
         _merged.clear()
     if cause is not None:
+        _id_in_file = _id_or_none(module.hou)
         try:
             ensure_current_memory(cause=cause)
         except Exception as exc:
@@ -550,6 +554,20 @@ def _scene_id(hou):
     return value if isinstance(value, str) and _SCENE_ID.fullmatch(value) else None
 
 
+def _id_or_none(hou):
+    try:
+        return _scene_id(hou)
+    except Exception as exc:  # noqa: BLE001 -- a scene without a readable id is one without an id
+        _LOG.warning("This scene's id was not read: %s", exc)
+        return None
+
+
+def id_is_in_file(hou):
+    """Whether the file on disk carries this scene's id, so that a copy made outside SYNAPSE is known by it."""
+    scene_id = _id_or_none(hou)
+    return scene_id is not None and scene_id == _id_in_file
+
+
 def _put_scene_id(hou, value):
     """Set the id on /obj, or take it off. Adds no undo step."""
     from synapse.server.main_thread import quiet_history
@@ -744,6 +762,18 @@ def take_in(records):
         decided_nodes.mark(module.hou, [t for m in records for t in m.targets or ()])
         _refresh_bridge(owner)
     _on_main(save)
+
+
+def _put_back_scene_id(hou, owner):
+    """A decision puts the id in the open scene. Opened again without a save, the file has none, though
+    its path is listed: it gets the same id again when it is saved. Opening a file never changes it."""
+    binding = getattr(owner, "_memory_binding", None)
+    if binding is None or binding.unsaved or _scene_id(hou) is not None:
+        return
+    key = _key(binding.hip_path)
+    known = [scene_id for scene_id, hips in _read_lineage(owner)[1].items() if key in hips]
+    if len(known) == 1:
+        _put_scene_id(hou, known[0])
 
 
 def _new_id_for_a_new_shot(hou, owner):

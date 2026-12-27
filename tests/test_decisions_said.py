@@ -230,6 +230,17 @@ def test_it_is_saved_shown_and_guarded_with_no_model_and_no_build(studio):
     assert not studio.built and NO_MODEL not in studio.said
 
 
+@pytest.mark.parametrize("line, in_file, asks", [
+    ("the key stays at 5.5", False, True), ("the key stays at 5.5", True, False),
+    ("on this project the key always stays at 5.5", False, False)])
+def test_it_asks_for_a_save_only_while_the_file_does_not_know_the_scene(studio, monkeypatch, line, in_file, asks):
+    from synapse.host import memory_lifecycle
+    monkeypatch.setattr(memory_lifecycle, "id_is_in_file", lambda hou: in_file)
+    assert studio._send(line) is True
+    assert "Decision saved" in studio.said[-1]
+    assert ("Save the scene once" in studio.said[-1]) is asks
+
+
 def test_the_guard_holds_another_value_and_lets_the_same_one_through(studio):
     studio._send("the key never goes above 6 on exposure")
     def held(value, parm=EXPOSURE, node="/stage/key"):
