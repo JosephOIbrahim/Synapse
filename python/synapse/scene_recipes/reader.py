@@ -774,7 +774,8 @@ def diff(before: NetSnapshot, after: NetSnapshot) -> tuple[Change, ...]:
             changes.extend(_node_changes(path, before.nodes[old], row, moved))
         elif before.complete:
             if _parent(path) not in fresh:
-                changes.append(Change("added", path, _describe(path, row, fresh)))
+                feeds = [p for p, other in after.nodes.items() if any(source == path for _, source, _ in other.wires or ())]
+                changes.append(Change("added", path, _describe(path, row, fresh, feeds)))
             if row.display and row.category != "Object":
                 changes.append(Change("display", path, "has the display flag now"))
     if after.complete:
@@ -799,9 +800,11 @@ def _inside(path, group) -> str:
     return ", with %d node%s inside" % (count, "s"[:count != 1]) if count else ""
 
 
-def _describe(path, row, fresh) -> str:
+def _describe(path, row, fresh, feeds=()) -> str:
     text = _unversioned(row.type)
-    if row.wires:
+    if row.wires and len({source for _, source, _ in row.wires}) == 1 and len(feeds) == 1:
+        text += ", between %s and %s" % (_leaf(row.wires[0][1]), _leaf(feeds[0]))      # where it went, in the artist's words
+    elif row.wires:
         text += ", fed by " + _names(source for _, source, _ in row.wires)
     if row.parms:
         count = len(row.parms)

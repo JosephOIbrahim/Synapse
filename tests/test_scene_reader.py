@@ -388,3 +388,18 @@ def test_an_edit_to_a_lone_key_is_seen():
 
     assert reader._authored(Parm(1.0)) != reader._authored(Parm(2.0))
     assert reader._authored(Parm(2.0)).startswith("1 key: frame 1 = 2")
+
+
+def test_a_new_node_between_two_others_says_so():
+    def row(ident, *sources):
+        return reader.NodeRow("light", "Lop", ident, tuple((i, S + s, 0) for i, s in enumerate(sources)), False, {})
+    grade, render, new = S + "grade", S + "render", S + "glow"
+    before = reader.NetSnapshot({grade: row(1), render: row(2, "grade")}, True)
+
+    def said(**nodes):
+        after = reader.NetSnapshot({S + name: r for name, r in nodes.items()}, True)
+        return next(c.detail for c in reader.diff(before, after) if c.kind == "added" and c.path == new)
+    assert said(grade=row(1), glow=row(3, "grade"), render=row(2, "glow")) == "light, between grade and render"
+    assert said(grade=row(1), glow=row(3, "grade"), render=row(2, "grade")) == "light, fed by /stage/grade"
+    assert said(grade=row(1), glow=row(3, "grade", "render"), render=row(2)) == "light, fed by /stage/grade, /stage/render"
+    assert said(grade=row(1), glow=row(3), render=row(2, "glow")) == "light"

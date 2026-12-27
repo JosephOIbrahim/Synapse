@@ -260,6 +260,6 @@ def test_the_turns_receipt_says_where_things_are_in_the_end(shot, monkeypatch):
     worker = SimpleNamespace(layer_said=None, _request_scope=SimpleNamespace(created=lambda: [rim.path()]))
     assert claude_worker.ClaudeWorker._own_layer(worker) == "" and worker.layer_said == ""
     text = watch.closing()
-    assert "fed by /stage/synapse_begin" in text and "fed by /stage/SYNAPSE_LAYER" not in text
+    assert "between synapse_begin and synapse_end" in text and "fed by /stage/SYNAPSE_LAYER" not in text
     source = inspect.getsource(claude_worker.ClaudeWorker)
     assert source.index("                _own_layer()\n") < source.index("recipe_watch.closing()")
