@@ -662,6 +662,8 @@ class ParmTuple(S.Strict):
         return len(self._names)
 
     def __getitem__(self, i):
+        if isinstance(i, slice):        # measured in 22.0.508: a ParmTuple takes one whole number
+            raise TypeError("in method 'ParmTuple___getitem__', argument 2 of type 'int'")
         return Parm(self._node, self._names[i])
 
     def __iter__(self):
