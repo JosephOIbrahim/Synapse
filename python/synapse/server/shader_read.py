@@ -138,6 +138,26 @@ def outputs_of(children: Iterable[Any]) -> List[Any]:
     return out
 
 
+_DEEPEST_FOLDER = 4
+
+
+def _holds_a_material(node: Any, depth: int = 0) -> bool:
+    """True for a subnet used as a folder: a material sits in it, and it wires nothing out.
+    A new subnet's empty output node doesn't count, output connectors do: that is a shader's part."""
+    if depth >= _DEEPEST_FOLDER or _type(node) != "subnet":
+        return False
+    try:
+        inside = list(node.children())
+    except Exception as exc:  # noqa: BLE001 -- unread: nothing is known about it
+        _log.debug("shader_read: folder: %s", exc)
+        return False
+    if any(_type(n) == _CONNECTOR or _type(n) == "suboutput" and inputs(n) for n in inside):
+        return False
+    return any("surface" in _type(n) for n in inside) or any(
+        _type(n) not in _OUTPUT_TYPES for n in outputs_of(inside)) or any(
+        _holds_a_material(n, depth + 1) for n in inside)
+
+
 def _upstream(nodes: Iterable[Any]) -> Set[str]:
     seen: Set[str] = set()
     stack = list(nodes)
@@ -303,7 +323,10 @@ def checks(children: Iterable[Any], disk: Optional[Disk]) -> List[Tuple[Any, str
     ends = outputs_of(children)
     if not ends:
         return []
-    live = _upstream(ends)
+    # Beside flagged materials, a folder with more of them is no loose node, and neither is what
+    # feeds it. Inside one material, a subnet that reaches no output is.
+    flat = not any(_type(n) in ("suboutput", _CONNECTOR) for n in ends)
+    live = _upstream(ends + [n for n in children if flat and _holds_a_material(n)])
     found: List[Tuple[Any, str]] = []
 
     for end in ends:

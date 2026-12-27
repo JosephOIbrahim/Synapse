@@ -500,3 +500,40 @@ def test_an_exr_read_as_srgb_is_worth_a_look_and_never_changed_unasked(name, spa
 def test_a_healthy_material_low_in_a_printed_tree_is_said_to_be_checked(read, tmp_path):
     result = read(scene(_sound(tmp_path)), root="/stage", max_depth=5)
     assert shader_read.SOUND in result["search_note"]
+
+
+def library(*more):
+    flagged = Node("gold", "mtlxstandard_surface", "Vop", material=True)
+    return Node("lib", "materiallibrary", "Lop", children=[flagged, *more])
+
+
+def folder(name, *inside):
+    return Node(name, "subnet", "Vop", children=inside)
+
+
+def said(network):
+    return [text for _node, text in shader_read.checks(network.children(), None)]
+
+
+def test_a_folder_of_materials_is_no_loose_node():
+    metals = folder("metals", Node("suboutput1", "suboutput", "Vop"), Node("iron", "mtlxstandard_surface", "Vop"))
+    deeper = folder("set", folder("stone", Node("slate", "mtlxstandard_surface", "Vop", material=True)))
+    shared = Node("grime", "mtlximage", "Vop")
+    metals.wire("in", shared)
+    assert said(library(metals, deeper, shared)) == []
+
+
+def test_what_really_reaches_no_output_is_still_named():
+    helper = folder("helper", Node("mix", "mtlxmix", "Vop"))
+    loose = Node("spare_tex", "mtlximage", "Vop")
+    assert said(library(helper, loose)) == ["not connected to the output: helper, spare_tex"]
+    # Inside one material, a subnet with a surface in it that is wired to nothing is a loose part.
+    end = Node("surface_output", "subnetconnector", "Vop", parms={"connectorkind": "output"})
+    std = Node("std", "mtlxstandard_surface", "Vop")
+    end.wire("suboutput", std)
+    inside = folder("m", end, std, folder("old_look", Node("s", "mtlxstandard_surface", "Vop")))
+    assert said(inside) == ["not connected to the output: old_look"]
+    # A shader's part with output connectors that nobody wired isn't a folder.
+    part = folder("part", Node("o", "subnetconnector", "Vop", parms={"connectorkind": "output"}),
+                  Node("s", "mtlxstandard_surface", "Vop"))
+    assert said(library(part)) == ["not connected to the output: part"]

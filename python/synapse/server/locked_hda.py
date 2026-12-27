@@ -309,13 +309,27 @@ def _path(node) -> str:
         return "<unknown>"
 
 
+def _reads_it(owner) -> str:
+    """Where the last new node goes: the node that takes the asset's output now, or its flag."""
+    try:
+        after = [n.name() for n in owner.outputs()]
+    except Exception as exc:  # noqa: BLE001 -- the route stands without the name
+        _log.debug("locked_hda: %s", exc)
+        after = []
+    if not after:
+        return "give the last one the display flag"
+    more = " and %d more" % (len(after) - 2) if len(after) > 2 else ""
+    return "wire the last one into %s%s" % (" and ".join(after[:2]) if not more else ", ".join(after[:2]), more)
+
+
 def _downstream_route(owner) -> str:
+    """How to change what the asset gives without opening it. A node that is only added
+    changes nothing, so the wires are part of it."""
+    route = ("To change its result, add nodes after it, beside it, and wire them in: connect %s to the "
+             "first one, and %s. An unwired node changes nothing." % (_path(owner).rsplit("/", 1)[-1], _reads_it(owner)))
     if _category_name(owner) == "Lop":
-        return ("To change what it puts on the stage without unlocking it, "
-                "add a LOP after it: Edit Properties, Configure Primitive, or "
-                "Assign Material.")
-    return ("To change its result without unlocking it, add nodes after it "
-            "in %s." % _path(getattr(owner, "parent", lambda: None)() or owner))
+        route += " Edit Properties, Configure Primitive, or Assign Material can change what it puts on the stage."
+    return route
 
 
 def refusal(owner, reason: str = "") -> SynapseUserError:
@@ -328,12 +342,12 @@ def refusal(owner, reason: str = "") -> SynapseUserError:
     points = edit_entry_points(owner)
     parts = ["%s is a locked asset, so nothing can be created or wired "
              "inside it." % path]
-    if reason:
-        parts.append(reason)
     if points:
         parts.append("Build in its editable network instead: %s."
                      % ", ".join(points))
     parts.append(_downstream_route(owner))
+    if reason:          # last: a small model is sent only the start of an error
+        parts.append(reason)
     suggestion = ("Nothing was created. The artist can unlock it in Houdini "
                   "(right-click > Allow Editing of Contents) if the inside "
                   "really has to change.")

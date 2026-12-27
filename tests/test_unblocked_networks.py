@@ -856,3 +856,31 @@ def test_a_bad_menu_value_gets_tokens_and_the_node_to_use():
                     lambda t: t == "domelight")
     assert out["menu"] == ["distant=Distant", "point=Point"]
     assert "'domelight' LOP" in out["use_node"]
+
+
+def _refused(asset, outputs):
+    asset.outputs = lambda: outputs
+    with pytest.raises(SynapseUserError) as err:
+        locked_hda.plan_parent(asset, allow_redirect=False, scope=request_scope.begin("t"))
+    return str(err.value)
+
+
+def test_the_refusal_says_where_the_new_nodes_are_wired():
+    """Told only to add nodes after the asset, a model left one unwired: the picture didn't change."""
+    from synapse.core.outcomes import model_error_text
+    geo = _Node("/obj/geo1", "geo", category="Object")
+    asset = _Node("/obj/geo1/tool1", "mytool", category="Sop", locked=True, parent=geo)
+    text = _refused(asset, [_Node("/obj/geo1/out")])
+    route = "add nodes after it, beside it, and wire them in: connect tool1 to the first one, and wire the last one into out."
+    assert route in text and route in model_error_text(text, 300)
+    assert "Edit Properties" not in text
+    assert "wire the last one into a, b and 1 more" in _refused(asset, [_Node("/x/" + n) for n in "abc"])
+    assert "give the last one the display flag" in _refused(asset, [])
+
+
+def test_the_route_survives_the_short_error_a_small_model_is_sent():
+    from synapse.core.outcomes import model_error_text
+    geo = _Node("/obj/environment/buildings", "geo", category="Object")
+    asset = _Node("/obj/environment/buildings/facade_generator1", "facade", category="Sop", locked=True, parent=geo)
+    sent = model_error_text("failed: " + _refused(asset, [_Node("/obj/environment/buildings/OUT")]), 300)
+    assert len(sent) <= 300 and "connect facade_generator1 to the first one" in sent and "into OUT" in sent
