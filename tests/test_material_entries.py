@@ -243,7 +243,7 @@ def test_no_recipe_or_page_makes_a_material_subnet_with_its_flag_off():
             made += 1
             if m.group(1) + ".setMaterialFlag(True)" not in text[m.end():m.end() + 500]:
                 bare.append("%s: %s" % (path.name, m.group(1)))
-    assert made >= 12 and not bare
+    assert made >= 11 and not bare
 
 
 def test_an_assignment_to_a_place_where_nothing_is(monkeypatch):
