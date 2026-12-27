@@ -3,8 +3,8 @@
 Reading geometry never cooks (R-019), which is right for looking around and wrong when the artist
 asks for a count: the reply was "it hasn't cooked yet" and no way on. ``ready`` cooks the one node
 asked about, node by node from the top so the clock is read in between, and only when nothing above
-it can run away: a simulation, code that never ran, and a loop never start from here. Then the
-answer is the one thing the artist can do to get the number.
+it can run away: a simulation, code that never ran, a loop
+and an ONNX node set so that it crashes Houdini never start from here. Then the answer is the one thing the artist can do to get the number.
 
 No time limit can stop a node in the middle of its cook (server/deadline.py), so what may take long
 is left out before it starts, and Esc works while it runs.
@@ -74,6 +74,9 @@ def _solver_in(node: Any, budget: List[int]) -> bool:
             budget[0] -= 1
             if budget[0] < 0 or walk.simulation(child) or walk.category(child) == "Dop":
                 return True         # too much to look through counts as one
+            stop = _ends_houdini(child)
+            if stop is not None:
+                raise stop
             todo.append(child)
     return False
 
@@ -103,11 +106,36 @@ def _names_shaders(node: Any, parm: Any) -> bool:
     return True
 
 
+def _ends_houdini(node: Any) -> Optional[_Stop]:
+    """Two settings of an ONNX node that Houdini 22.0.508 doesn't survive: with an output of size 0 its cook ends the
+    process with a division by zero, with batches of 0 it never comes back. No time limit and no except clause helps."""
+    from ..dive import walk
+    if walk.type_name(node) != "onnx" or walk.bypassed(node):
+        return None
+    for parm in walk.ask(node, "parms", ()) or ():
+        name = str(walk.ask(parm, "name", ""))
+        if re.fullmatch(r"output_data\d+", name):
+            value = walk.ask(parm, "evalAsString")
+            wrong = value is None or re.search(r":\s*0+(?!\d)", value)
+            cure = "a size above 0"
+        elif name == "maxbatch":
+            value = walk.ask(parm, "eval")
+            wrong = walk.ask(node.parm("domaxbatch"), "eval") != 0 and (value is None or value < 1)
+            cure = "1 or more"
+        else:
+            continue
+        if wrong:
+            is_ = "can't be read without cooking" if value is None else "is %s" % value
+            return _Stop("%s on %s %s, and Houdini can crash or hang when an ONNX node cooks with a 0 there" % (name, node.path(), is_),
+                         "give %s on %s %s, then ask again" % (name, node.path(), cure))
+    return None
+
+
 def _can_run_away(node: Any) -> bool:
     """What :func:`_plan` would not start if it met it."""
     from ..dive import walk
     kind = walk.type_name(node)
-    if walk.simulation(node) or "solver" in kind or walk.category(node) in ("Dop", "Top"):
+    if walk.simulation(node) or "solver" in kind or walk.category(node) in ("Dop", "Top") or _ends_houdini(node):
         return True
     return bool(kind in _CODE or kind in ("file", "alembic") or walk.block_kind(node) or _reads_usd(node)) and not _held(node)
 
@@ -146,6 +174,9 @@ def _plan(asked: Any, hou: Any, kinds=("Sop",)) -> List[Any]:
             continue
         if walk.category(node) == "Lop" and _reads_usd(node) and not _fits(node, SECONDS):
             raise _Stop("%s loads a file that has not been read yet, and how long that takes isn't known" % path, _show(asked))
+        stop = _ends_houdini(node)
+        if stop is not None:
+            raise stop
         if _solver_in(node, inside):
             raise _Stop("it needs the simulation in %s, which SYNAPSE doesn't start" % path,
                         "play the timeline from the first frame to this one, then ask again")

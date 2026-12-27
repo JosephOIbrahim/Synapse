@@ -69,6 +69,49 @@ def test_a_simulation_reached_by_an_object_merge_never_starts(scene):
     assert "splash" in said["not_cooked"] and not scene.cooks
 
 
+def onnx(scene, parent, source, **settings):
+    new = dict(modelfile="C:/m/tint.onnx", output_data1="Cd:3", domaxbatch=0, maxbatch=65536)
+    return scene.node(parent, "onnx", "net", source, **{**new, **settings})
+
+
+CRASHES = [dict(output_data1="Cd:0"), dict(output_data1="P:3 Cd:0"), dict(output_data1="Cd:3", output_data2="N:00"),
+           dict(domaxbatch=1, maxbatch=0), dict(domaxbatch=1, maxbatch=-1)]
+
+
+@pytest.mark.parametrize("settings", CRASHES)
+@pytest.mark.parametrize("where", ["above", "itself", "inside", "merged"])
+def test_an_onnx_node_that_crashes_houdini_never_starts(scene, settings, where):
+    g, move = chain(scene)
+    if where == "inside":
+        end = scene.asset(g, "tint", "studio::tint", lambda a: onnx(scene, a, None, **settings), move)
+    else:
+        end = onnx(scene, g, move, **settings)
+    if where == "merged":
+        end = scene.node(scene.geo("geo2"), "object_merge", "bring", objpath1=end.path())
+    if where != "itself":
+        end = scene.node(end.parent(), "null", "OUT", end)
+    said = ask(scene, end, cook=False)
+    assert "/net" in said["not_cooked"] and "crash" in said["not_cooked"] and not scene.cooks
+    assert "a size above 0" in said["next_step"] or "1 or more" in said["next_step"]
+
+
+@pytest.mark.parametrize("settings", [dict(), dict(output_data1="Cd"), dict(output_data1=""), dict(output_data1="Cd:10"),
+                                      dict(domaxbatch=1, maxbatch=1), dict(domaxbatch=0, maxbatch=0)])
+def test_any_other_onnx_node_is_cooked_as_before(scene, settings):
+    g, move = chain(scene)
+    with scene.read_only():         # the stand-in has no cook for this node, so what would start is read
+        order = answer_cook._plan(scene.node(g, "null", "OUT", onnx(scene, g, move, **settings)), scene.hou)
+    assert [n.name() for n in order] == ["crate", "move", "net", "OUT"]
+
+
+def test_a_bypassed_onnx_node_stops_nothing(scene):
+    g, move = chain(scene)
+    net = onnx(scene, g, move, output_data1="Cd:0")
+    with scene.building():
+        net.bypass(True)
+    assert ask(scene, scene.node(g, "null", "OUT", net))["cooked_for_answer"] is True
+
+
 def test_the_branch_a_switch_does_not_take_is_not_cooked(scene):
     g, move = chain(scene)
     sim = scene.node(g, "solver", "splash", move)

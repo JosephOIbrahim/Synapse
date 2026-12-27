@@ -89,6 +89,15 @@ def test_a_simulation_above_it_never_starts(scene, tint):
     assert "simulation" in said["code_note"] and "compiles" not in said and not scene.cooks
 
 
+def test_an_onnx_node_that_crashes_houdini_above_it_never_starts(scene, tint):
+    net = scene.node("/obj/geo1", "onnx", "net", scene.hou.node("/obj/geo1/crate"), output_data1="Cd:0")
+    with scene.building():
+        tint.setInput(0, net)
+    scene.cooks.clear()
+    note = write(scene, parm="snippet", value="v@Cd = 1;")["code_note"]
+    assert "isn't known" in note and "output_data1 on /obj/geo1/net" in note and not scene.cooks
+
+
 def test_on_manual_it_says_that_nobody_checked(scene, tint):
     with scene.building():
         scene.hou.setUpdateMode(scene.hou.updateMode.Manual)
