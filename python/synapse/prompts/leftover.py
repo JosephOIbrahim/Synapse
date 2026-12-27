@@ -35,7 +35,7 @@ _CHANGES = re.compile(
     r"less|fewer|thin out|tone(?:d)? down|(?<!not )too (?!easy\b|please\b|to\b|thanks\b|much to ask\b)\w+|not (?:as|so) \w+|"
     r"shrink|enlarge|scale|resize|stretch|squash|bend|twist|rotate|tilt|turn (?!(?:it|this|that|(?:the |my |our )?\w+) (?:(?:in)?to|%s)\b)|flip|lean|nudge|slide|shift|raise|lower|lift|drop (?:it|them|the \w+) (?:down|to|by)|stack|align|line (?:up|them)|"
     r"swap|replace|remove|delete|get rid|erase|hide|(?:lose|kill) the (?!rim\b|back ?light\b)|take (?:off|away|out)|has to go|clean up|fix the|"
-    r"split|merge|cut|crop|trim|melt\w*|break\w*|shatter\w*|explod\w*|bevel|smooth out|subdivid\w*|clump\w*|everything but|\w+ should light|fall(?:s|ing)?|(?:random|different|varied|mixed) (?:sizes?|scales?|heights?)|variations?|vary|variety|contrast|one by one|dim (?:it|them|the|over|down|out|as|when)|brighten|darken|drips?|dripping)\b" % _COLOR)
+    r"split|merge|cut|crop|trim|melt\w*|break\w*|shatter\w*|explod\w*|bevel|smooth out|subdivid\w*|clump\w*|everything but|\w+ should light|fall(?:s|ing)?(?! (?:apart|flat)\b)|(?:random|different|varied|mixed) (?:sizes?|scales?|heights?)|variations?|vary|variety|contrast|one by one|dim (?:it|them|the|over|down|out|as|when)|brighten|darken|drips?|dripping)\b" % _COLOR)
 #: Only a part of the thing, or the look of another one. A material goes on all of it.
 _PART = r"(?:edges?|corners?|legs?|arms?|head|face|eyes?|hands?|feet|foot|shoulders?|chest|visor|seat|handle|neck|lid|shade|bulb|planks?|panels?|joints?|trim)"
 _PARTS = re.compile(
@@ -141,6 +141,49 @@ _LIGHT_WISHES = frozenset("single down out warm cool cold soft dim moody dramati
 _NOUN_SPOT = re.compile(r"\b(?:a|an|the|some|any|his|her|its|their|my|our|this|\w+'s|in|into|of|with|by|like|more|around|for|one|and)(?: \w+)? $|\b(?:that|which|to|and) $")
 
 
+#: The whole rig, called by its name.
+_RIG = re.compile(
+    r"\b(?:(?:three|3)[- ]?(?:points?|lights?)(?: (?:light(?:ing|s)?|rig|set-?up|kit|studio))*|(?:light(?:ing)?|studio) (?:rig|set-?up|kit)|studio light(?:ing|s)?|"
+    r"key(?: light)?(?:, |,| ?/ ?| ?\+ ?| ?& ?| and | )(?:an? |the )?fill(?: light)?(?:, |,| ?/ ?| ?\+ ?| ?& ?| and | )(?:and )?(?:an? |the )?(?:rim|back)(?: ?light)?(?: (?:rig|set-?up|combo|lights|lighting))?|"
+    r"(?:real|proper|basic|decent|some) light(?:s|ing))\b")
+#: The words that wish for it or order it, in the same sentence.
+_WISHED = re.compile(r"\b(?:needs?|wants?|deserves?|lacks?|missing|calls? for|cr(?:y|ies|ying) out for|begs? for|begging for|wish(?:ing)?|hop(?:e|ing) (?:for|to)|looking for|"
+                     r"after|'d (?:love|like|kill|be)|(?:would|should)(?! (?:have|not|never|only|rather|you)\b)|(?:might|could) (?:use|do with|help|fix|save|rescue|do (?:it|the (?:trick|job))|make|lift|sell)|(?:please|pls)(?! (?:ignore|leave|skip|forget|keep|do ?n.?t)\b)|without|until|ideally|dying for|time for|in the mood|in order(?! now)|give (?:it|me|us|this|the)|(?:let's|lets|to) (?:get|have|see))\b|\bid (?:love|like)\b|"
+                     r"(?:^|[,;:-] ?|\b(?:and|then|now|just|so|you) )(?:add|build|make|create|set up|put|place|throw|drop|get|rig|do)\b")
+#: Somebody else's wish, or none.
+_NO_WISH = re.compile(r"(?:n't|\b(?:dont|doesnt|didnt|not|never|no longer|nobody|people|others?|everyone|they|some of us))\b(?: [\w']+)? (?:needs?|wants?|deserves?|wish\w*|would|could|after|lacks?|missing)\b|\b(?:needs?|wants?) (?:no|less)\b|\b(?:eventually|some ?day|one day)\b|"
+                      r"\b(?:used to|no need|without) (?:need|want|for|wishing)\b")
+#: Joined to the rig, a word is a wish of its own: "with a gobo", "and a backdrop".
+_JOINED = re.compile(r"\b(?:with|and|plus|also|including|then|like|as)\b|[&+]")
+_ENDS = re.compile(r"[.,;:!?]|\b(?:would|so|to|on|for|in|around|here|before|because|is|are|if|when)\b")
+
+
+def _story(low: str) -> "tuple[int, int] | None":
+    """Where a line that wishes for a whole rig talks about it. The rest tells why: "the picture is mush, it needs
+    three point lighting". A noun in there is no wish, and the rig is only offered on a card."""
+    rig = _RIG.search(low)
+    if not rig:
+        return None
+    start = max((m.end() for m in re.finditer(r"[.;!?](?=\s)", low[:rig.start()])), default=0)
+    stop = re.search(r"[.;!?](?=\s|$)", low[rig.end():])
+    said = low[start:rig.end() + stop.start() if stop else len(low)]
+    if not _WISHED.search(said) or _NO_WISH.search(said):
+        return None
+    joined = re.search(r"(?:^|[.,;:!?])([^.,;:!?]*(?:\b(?:and|plus|with)\b|[&+]) (?:(?:an?|the|some|proper|basic|simple|real|decent) )*)$", low[:rig.start()])
+    begin = joined.start(1) if joined else rig.start()
+    after = low[rig.end():]
+    ends = _ENDS.search(after)
+    more = _JOINED.search(re.sub(r"^\W+(?=(?:and|plus|with|also)\b)", lambda m: " " * len(m.group()), after))
+    ends = re.compile(_ENDS.pattern).search(after, more.end()) if more and ends and not after[ends.end():more.start()].strip() else ends
+    return begin, len(low) if more and (not ends or more.start() < ends.start()) else rig.end()
+
+
+def _slip(word: str) -> bool:
+    """"Piont", "lihgting": a word of the rig with two letters swapped or one missing."""
+    from .no_change import _slip as slip
+    return any(slip(word, meant) for meant in ("point", "light", "lights", "lighting", "studio", "setup", "three"))
+
+
 def _noun(said: str, action: str, world: World, asks: str) -> str:
     """A word where a noun or a second wish stands, that nothing in this setup is or does."""
     text = words.Text(said or "")
@@ -152,9 +195,12 @@ def _noun(said: str, action: str, world: World, asks: str) -> str:
     text.take_all(r"(?<!\w)/\S+|\b\w+_\w+\b|(?<!\w)[\d.,x:%/]*\d\w*")
     here = {w for k in world.things for w in re.findall(r"[a-z]{3,}", k.path.lower())}
     known = _COMMON | _KNOWS.get(action, frozenset()) | words.FILLER | set(words.NUMBER_WORDS) | here | (_LIGHT_WISHES if action == "light_rig" else frozenset())
+    rig = _story(low) if action == "light_rig" else None
     for hit in re.finditer(r"[a-z][a-z']+", text.rest):
+        if rig and not rig[0] <= hit.start() < rig[1]:
+            continue
         word = hit.group().split("'")[0]
-        if len(word) < 3 or word in known or word.rstrip("s") in known or action == "material" and re.fullmatch(_COLOR, word):
+        if len(word) < 3 or word in known or word.rstrip("s") in known or action == "light_rig" and _slip(word) or action == "material" and re.fullmatch(_COLOR, word):
             continue
         if (asks or action == "light_rig") and re.search(r"\b(?:on|onto|for|at|of|over|around|to|see|give|(?<!\ba )(?<!the )light) (?:(?:the|this|that|my|our) )?$", low[:hit.start()]):
             continue                                # nothing here has that name, and the card asks which one is meant

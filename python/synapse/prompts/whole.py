@@ -93,7 +93,7 @@ _HOLDS = re.compile(r"\b(?:unchanged\W+(?:please|pls|plz|thanks|thank)|fyi|for t
 
 
 #: "The desk is approved, now build the rig": there is work in it.
-_MAKES = re.compile(_LEAD + r"(?:make|build|create|add|set ?up|put|give|generate|scatter|start|assign|apply|swap|do|new)\b", re.I)
+_MAKES = re.compile(_LEAD + r"(?:make|build|create|add|set ?up|put|give|generate|scatter|start|assign|apply|swap|do|new|(?:i|we) (?:want|need) (?:an?|some|three|proper|studio))\b", re.I)
 
 
 #: "What are the lights set to": a question about how things are. No new setup answers it.

@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, saved, scene_file, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, rig_wish, saved, scene_file, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1094,7 +1094,19 @@ _ALSO_TOLD = frozenset(("identify_selected", "groom_check", "cloth_check", "clot
 
 
 def read(line: str, world: World) -> Reading:
-    """What one typed line asks for, when that is all of the line."""
+    """What one typed line asks for, when that is all of the line. A rig that is only wished for is offered."""
+    got = _read_whole(line, world)
+    if got.route == ASK and got.action == "light_rig" and got.why == "it was put another way" and rig_wish.told(line):
+        return Reading(PASS, why="it tells of a rig, and asks for none")
+    if got.route == PASS and got.why != "it asks for one light":
+        plain = rig_wish.wished(line, world)
+        rig = _found(plain, world) if plain else got
+        if rig.action == "light_rig":
+            return Reading(ASK, rig.action, rig.values, rig.asks, rig.options, rig.left, "it was put another way")
+    return got
+
+
+def _read_whole(line: str, world: World) -> Reading:
     got = _found(line, world)
     if got.route == PASS or commands.match(line):
         return got

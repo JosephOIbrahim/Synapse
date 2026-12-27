@@ -33,6 +33,9 @@ _THE_MATERIAL = re.compile(_THE + r"(?:material|shader|paint|colou?r)s?\b")
 _NEW_LIGHTS = re.compile(_NEW + _MAKES)
 _THE_LIGHTS = re.compile(_THE + r"(?:lights|lighting|rig|light (?:rig|setup))\b")
 
+#: "This deserves studio lighting": the lighting is what it wants, not what it is called.
+_THIS_WANTS = re.compile(r"\b(?:this|that|these|those|my|our|the)(?: (?!light|rig|lit|set-?up)[\w'-]+)?(?: (?:really|badly|still|just|definitely))? (?:needs?|wants?|deserves?|lacks?|could (?:use|do with)|calls for)\b")
+
 _NEW_CAMERA = re.compile(_NEW + r"|\b(?:a|an|add|create|build)\b(?: [\w-]+){0,3} (?:cam|camera|shot)\b")
 _THE_CAMERA = re.compile(_THE + r"(?:cam|camera|lens|focal length)\b|^(?:the )?(?:cam|camera) (?:should|needs|has|must)\b")
 
@@ -77,7 +80,7 @@ def says(line: str, action: str, values: Mapping[str, Any], world: World) -> str
             return MATERIAL_ON_IT
         if not target and world.bound and _THE_MATERIAL.search(low):
             return A_MATERIAL
-    if action == "light_rig" and world.lights and _THE_LIGHTS.search(low) and not _NEW_LIGHTS.search(low):
+    if action == "light_rig" and world.lights and _THE_LIGHTS.search(_THIS_WANTS.sub(" ", low)) and not _NEW_LIGHTS.search(low):
         return THE_LIGHTS
     if action == "camera" and world.cameras and _THE_CAMERA.search(low) and not _NEW_CAMERA.search(low):
         return THE_CAMERA
