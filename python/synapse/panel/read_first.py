@@ -986,9 +986,9 @@ def prepare(worker):
     worker._system = with_scene_line(worker._system, worker._read_line)
 
 
-def _read_between(request, network, stopped=lambda: False):
+def _read_between(request, network, stopped=lambda: False, read=None):
     """The reading, one piece at a time, with Houdini's window free in between. None when it was stopped or another
-    scene was opened meanwhile, since what was read then belongs to neither."""
+    scene was opened meanwhile, since what was read then belongs to neither. ``read``: another reader, as ``in_pieces``."""
     from synapse.panel.named_node import _look
     from synapse.server.main_thread import quiet_history
     found, end, scene = Found(network=network), time.monotonic() + _WAIT, []
@@ -998,7 +998,7 @@ def _read_between(request, network, stopped=lambda: False):
         name = hou.hipFile.path()
         if not pieces:
             scene.append(name)
-            pieces.append(in_pieces(hou, request, found))
+            pieces.append((read or in_pieces)(hou, request, found))
         if name != scene[0]:
             return "other"
         with quiet_history(hou):

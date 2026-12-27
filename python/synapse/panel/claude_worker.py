@@ -422,6 +422,11 @@ class ClaudeWorker(QThread):
         except Exception:  # noqa: BLE001 -- the model can still look for itself
             logger.debug("the scene was not read ahead of the question", exc_info=True)
         try:
+            from synapse.panel.material_home import prepare as look_at_materials
+            look_at_materials(self)
+        except Exception:  # noqa: BLE001 -- the model can still look for itself
+            logger.debug("the stage's materials were not looked at", exc_info=True)
+        try:
             # L3 (12-09): a reported small window is sent an append-only view
             # of the conversation (panel/history_view.py). The scene lines in
             # the system prompt change between requests and the system prompt
