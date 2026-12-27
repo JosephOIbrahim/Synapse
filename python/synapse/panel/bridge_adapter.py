@@ -466,7 +466,8 @@ def _session_id(path):
     import shared.bridge as bridge_module
     try:
         return bridge_module.hou.node(path).sessionId()
-    except Exception:  # noqa: BLE001 -- gone again, or no Houdini
+    except Exception as exc:  # noqa: BLE001 -- gone again, or no Houdini
+        logger.debug("%s has no id to note: %s", path, exc)
         return None
 
 
