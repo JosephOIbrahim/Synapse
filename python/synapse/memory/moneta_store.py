@@ -180,6 +180,7 @@ def _reset_sleep_pass_stats_for_tests() -> None:
 # Seconds one Houdini waits while another saves the same project's memory. After a
 # save that was already refused it barely waits: the panel must not stall.
 _TURN, _TURN_OWED = 1.0, 0.1
+_HELD = 5.0     # seconds an open waits for a snapshot that another program holds
 
 
 @contextlib.contextmanager
@@ -662,8 +663,7 @@ class MonetaBackedStore:
         store._shared, store._seen = base, seen
         store._recovers = not require_compatible_snapshot
         with store._turn():     # what an earlier overwrite dropped comes back here
-            store._recover(damaged=not snapshot_path.exists()
-                           and any(base.glob("snapshot.json.corrupt-*")))
+            store._recover([] if snapshot_path.exists() else base.glob("snapshot.json.corrupt-*"))
             if load_issue is None and not require_compatible_snapshot:
                 store._apply_leftover_attention()
         # Retain the clean-exit checkpoint in addition to per-deposit saves.
@@ -719,9 +719,11 @@ class MonetaBackedStore:
             return
         import json
         import time as _time
+        # A file somebody holds for a moment is not a damaged one: an open that
+        # can't read it fails and leaves it where it is.
+        text = patiently(snapshot_path.read_bytes, _HELD)
         try:
-            with open(snapshot_path, "r", encoding="utf-8") as fp:
-                data = json.load(fp)
+            data = json.loads(text)
             if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
                 raise ValueError("snapshot missing a 'rows' list")
             for row in data.get("rows", []):
@@ -998,6 +1000,9 @@ class MonetaBackedStore:
             return set((self._shared / name).read_text(encoding="utf-8", errors="replace").split())
         except FileNotFoundError:
             return set()
+        except OSError as exc:
+            logger.warning("%s was not read: %s", name, exc)
+            return set()
 
     def _note_ids(self, name: str, ids) -> None:
         if self._shared is None or not ids:
@@ -1010,35 +1015,41 @@ class MonetaBackedStore:
 
     def _look(self) -> None:
         """Drop what a sleep pass removed elsewhere and take in the rows of a new
-        snapshot. In our turn, one that can't be read is moved aside before it is
-        written over; raises when that fails too. Holds ``_lock``."""
+        snapshot. Raises when it can't be read, so that nothing is written over it.
+        In our turn, a damaged one is copied first. Holds ``_lock``."""
         if self._shared is None:
             return
         removed = self._stamp(self._shared / "removed.ids")
         if removed != self._removed_seen:
-            self._gone = self._listed("removed.ids")
+            listed = self._listed("removed.ids")
+            self._gone |= listed
             for row in list(self._handle.ecs.iter_rows()):
                 if str(row.entity_id) in self._gone or _memory_id(row.payload) in self._gone:
                     index = getattr(self._handle, "vector_index", None)
                     if index is not None:
                         index.delete(row.entity_id)
                     self._handle.ecs.remove(row.entity_id)
-            self._removed_seen = removed
+            if listed:      # else it is read again next time
+                self._removed_seen = removed
         snapshot = self._shared / "snapshot.json"
         state = self._stamp(snapshot)
         if state in ((), self._seen):
             return
+        text = patiently(snapshot.read_bytes, 0.0 if self._unsaved else PATIENCE)
+        if len(text) != state[2]:
+            raise OSError(f"{snapshot} changed while it was read")
         try:
-            self._adopt(json.loads(patiently(lambda: snapshot.read_bytes()))["rows"])
+            self._adopt(json.loads(text)["rows"])
         except Exception as exc:
             if self._busy != "":        # not our turn: nothing is written over it now
                 raise
-            aside = snapshot.with_name(f"{snapshot.name}.corrupt-{time.time_ns()}")
-            patiently(lambda: snapshot.replace(aside))
-            logger.error("A snapshot that can't be read was moved to %s (%s: %s)",
-                         aside, type(exc).__name__, exc)
-            self._recover(damaged=True)
-            return
+            # Not named .corrupt-: that name makes later opens refuse decisions, and
+            # this session's own records are whole.
+            copy = snapshot.with_name(f"{snapshot.name}.damaged-{time.time_ns()}")
+            copy.write_bytes(text)
+            logger.error("A damaged snapshot was copied to %s (%s: %s)",
+                         copy, type(exc).__name__, exc)
+            self._recover([copy])
         self._seen = state
 
     def _adopt(self, rows) -> None:
@@ -1092,10 +1103,10 @@ class MonetaBackedStore:
         if bad is not None:
             raise bad
 
-    def _recover(self, *, damaged: bool) -> None:
+    def _recover(self, damaged) -> None:
         """Deposit what memory.jsonl has and the engine lost: what a refused save owed,
         decisions made since the oldest record here, and what replaces or takes back a
-        decision. After damage, everything since the oldest time the damaged file shows.
+        decision. With ``damaged`` files, everything since the oldest time they show.
         Never raises; a line that can't be read is skipped."""
         net = self._jsonl_net
         if net is None or not self._recovers:
@@ -1118,8 +1129,9 @@ class MonetaBackedStore:
                 return
             here = self._iter_memories()
             have = {m.id for m in here}
+            damaged = list(damaged)
             if damaged:
-                since = min((found for copy in self._shared.glob("snapshot.json.corrupt-*")
+                since = min((found for copy in damaged
                              for found in _CREATED.findall(copy.read_bytes().decode("utf-8", "replace"))),
                             default="")
             else:       # no rows: a folder that never had a snapshot takes nothing in
@@ -2168,9 +2180,9 @@ class MonetaBackedStore:
                     if self._shared is not None:
                         self._seen = self._stamp(self._shared / "snapshot.json")
                 except Exception as exc:
-                    if self._busy:      # a later open brings these back from memory.jsonl
-                        self._note_ids("owed.ids", self._fresh)
-                        self._fresh = []
+                    # Should no later save land, an open brings these back from memory.jsonl.
+                    self._note_ids("owed.ids", self._fresh)
+                    self._fresh = []
                     self._unsaved = (
                         "the last save did not reach the disk (%s: %s); it is kept in memory and "
                         "tried again at the next save and when Houdini closes" % (type(exc).__name__, exc))
@@ -2230,6 +2242,8 @@ class MonetaBackedStore:
                 before_payload, before_mem, survivors, count_before, count_after, result,
             )
             self._mark_removed(audit)
+            if self._shared is not None:    # the pass wrote a snapshot
+                self._seen = self._stamp(self._shared / "snapshot.json")
 
         _record_sleep_pass("completed", audit)
         if audit.pruned:

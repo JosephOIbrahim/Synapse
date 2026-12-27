@@ -52,6 +52,17 @@ def prune():
         return m.store.run_sleep_pass().pruned
     finally:
         time.time = real
+def hold(seconds):
+    """Another program has the snapshot open, so nobody can read it."""
+    from pathlib import Path
+    read, end = Path.read_bytes, time.monotonic() + seconds
+    def refused(path):
+        if path.name == "snapshot.json" and time.monotonic() < end:
+            raise PermissionError(13, "held")
+        return read(path)
+    Path.read_bytes = refused
+if len(sys.argv) > 2:
+    hold(float(sys.argv[2]))
 m = S.SynapseMemory(project_path=sys.argv[1])
 for line in sys.stdin:
     name, args = json.loads(line)
@@ -60,11 +71,11 @@ for line in sys.stdin:
 
 
 class Houdini:
-    def __init__(self, folder, backend):
+    def __init__(self, folder, backend, *held):
         env = dict(os.environ, SYNAPSE_MEMORY_BACKEND=backend,
                    PYTHONPATH=os.pathsep.join([PACKAGE] + [p for p in sys.path if p]))
         self.process = subprocess.Popen(
-            [sys.executable, "-c", HOUDINI, str(folder)], env=env, text=True,
+            [sys.executable, "-c", HOUDINI, str(folder), *held], env=env, text=True,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
     def send(self, name, *args):
@@ -99,8 +110,8 @@ def backend(request):
 def start(tmp_path, backend):
     running = []
 
-    def one():
-        running.append(Houdini(tmp_path, backend))
+    def one(*held):
+        running.append(Houdini(tmp_path, backend, *held))
         running[-1].ask("texts")        # loaded
         return running[-1]
 
@@ -316,15 +327,50 @@ def test_bad_bytes_in_removed_ids(start, tmp_path):
 
 
 @pytest.mark.usefixtures("moneta_only")
-def test_an_unreadable_snapshot_is_kept_aside_and_saving_goes_on(start, tmp_path):
+def test_a_damaged_snapshot_is_copied_and_saving_goes_on(start, tmp_path):
     _, snapshot, moneta = files(tmp_path)
     a = start()
     a.ask("note", "first")
     snapshot.write_bytes(b"half a sna")
     a.ask("note", "second")
     a.quit()
-    assert [copy.read_bytes() for copy in moneta.glob("snapshot.json.corrupt-*")] == [b"half a sna"]
-    assert reopened(start) == ["first", "second"]
+    assert [copy.read_bytes() for copy in moneta.glob("snapshot.json.damaged-*")] == [b"half a sna"]
+    b = start()
+    assert b.ask("texts") == ["first", "second"]
+    assert b.ask("decide", "Key stays 5.5") == "saved"
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_a_snapshot_somebody_holds_is_not_a_damaged_one(start, tmp_path):
+    _, _, moneta = files(tmp_path)
+    a, b = start(), start()
+    b.ask("note", "theirs")
+    a.ask("hold", 2)
+    a.ask("note", "mine")       # refused: theirs could not be read
+    b.quit()
+    a.process.kill()            # and no later save of this one lands
+    c = start("0.5")            # held while it opens, too
+    assert c.ask("texts") == ["mine", "theirs"]
+    assert c.ask("decide", "Key stays 5.5") == "saved"
+    assert [p.name for p in moneta.glob("snapshot.json.*")] == []
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_after_a_sleep_pass_its_own_snapshot_is_not_read_again(start):
+    a = start()
+    a.ask("note", "x")
+    a.ask("prune")
+    a.ask("hold", 60)
+    assert a.ask("decide", "Key stays 5.5") == "saved"
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_saving_goes_on_when_removed_ids_cannot_be_read(start, tmp_path):
+    _, _, moneta = files(tmp_path)
+    a = start()
+    a.ask("note", "first")
+    (moneta / "removed.ids").mkdir()
+    assert a.ask("decide", "Key stays 5.5") == "saved"
 
 
 @pytest.mark.usefixtures("moneta_only")
