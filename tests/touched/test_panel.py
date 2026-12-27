@@ -1,7 +1,7 @@
 """Typed in the panel, all the way to the card."""
 import pytest
 
-pytest.importorskip("PySide6")
+pytest.importorskip("PySide6.QtGui")        # another test may have left a stand-in named PySide6
 pytest.importorskip("pxr")
 from tests.panel import dive_scenes as S  # noqa: E402
 from tests.panel.test_dive_action import TO_MODEL, cards, open_scene, panel  # noqa: E402,F401

@@ -5,6 +5,7 @@ import json
 import socket
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -181,16 +182,17 @@ def test_other_hosts_are_opened_as_before(monkeypatch):
 
 
 def test_the_whole_wait_stays_within_the_limit(monkeypatch):
-    waits = []
+    waits, clock = [], [100.0]          # a clock of its own: a real wait of 0.2 s can take 0.19 or 0.4
 
     def refuse(address, timeout=None, source_address=None):
         waits.append(timeout)
-        time.sleep(0.2)
+        clock[0] += 0.2
         raise ConnectionRefusedError
     monkeypatch.setattr(socket, "create_connection", refuse)
+    monkeypatch.setattr(loopback, "time", SimpleNamespace(monotonic=lambda: clock[0]))
     with pytest.raises(ConnectionRefusedError):
         loopback._create(("localhost", 1), 0.5, None)
-    assert waits[0] == 0.5 and 0 < waits[1] <= 0.3
+    assert waits == [pytest.approx(0.5), pytest.approx(0.3)]
 
 
 def test_the_probe_reads_both_names(serve, tmp_path, monkeypatch, capsys):

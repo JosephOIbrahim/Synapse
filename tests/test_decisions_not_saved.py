@@ -3,12 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from synapse.panel import claude_worker, decision_action, prompt_drive
-from synapse.panel.claim_check import reply_findings
-from synapse.panel.save_claims import NOTHING_SAVED, NOTHING_SAVED_YET
-from synapse.prompts import decisions as D
-from test_decisions_said import standing, studio  # noqa: F401 -- fixture
-from test_prompt_panel import panel  # noqa: F401 -- fixture
+pytest.importorskip("PySide6.QtGui")        # the panel is Qt
+from synapse.panel import claude_worker, decision_action, prompt_drive  # noqa: E402
+from synapse.panel.claim_check import reply_findings  # noqa: E402
+from synapse.panel.save_claims import NOTHING_SAVED, NOTHING_SAVED_YET  # noqa: E402
+from synapse.prompts import decisions as D  # noqa: E402
+from test_decisions_said import standing, studio  # noqa: E402,F401 -- fixture
+from test_prompt_panel import panel  # noqa: E402,F401 -- fixture
 
 MISSED = "deep water on the harbour is greenish grey"       # nothing in it says that it is settled
 

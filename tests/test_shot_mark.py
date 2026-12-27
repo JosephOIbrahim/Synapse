@@ -85,7 +85,7 @@ def test_an_existing_name_is_kept_unless_told_otherwise(shot):
 
 
 def test_the_newest_mark_of_this_shot_and_never_another_shots(shot, tmp_path, monkeypatch):
-    clock = iter(range(1000, 2000))
+    clock = iter(range(1_700_000_000, 1_700_001_000))        # Windows has no local time close to 1970
     monkeypatch.setattr(mark_file.time, "time", lambda: float(next(clock)))
     shot_read.mark(shot.hou, "first")
     shot_read.mark(shot.hou, "second")

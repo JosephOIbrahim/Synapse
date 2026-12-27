@@ -1,6 +1,7 @@
 """SYNAPSE saves the scene file when the artist asks, says where, and never writes over another file or under a
 new name without a yes."""
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +13,7 @@ from synapse.prompts.world import World
 
 class HipFile:
     def __init__(self, path, new=False):
-        self.at, self.new, self.saves, self.fails = str(path), new, [], None
+        self.at, self.new, self.saves, self.fails = Path(path).as_posix(), new, [], None        # Houdini gives its paths so
 
     def path(self):
         return self.at
@@ -31,7 +32,7 @@ class HipFile:
 
 def houdini(path, new=False, licence="Commercial"):
     return SimpleNamespace(hipFile=HipFile(path, new), licenseCategory=lambda: "licenseCategoryType." + licence,
-                           getenv=lambda name: os.path.dirname(str(path)) if name == "HIP" else None)
+                           getenv=lambda name: Path(path).parent.as_posix() if name == "HIP" else None)
 
 
 @pytest.fixture
@@ -98,7 +99,7 @@ def test_the_open_file_is_saved_and_named(shot):
     hou = houdini(shot)
     says, kept = asks(hou, how="over")
     assert kept["itself"] and shot.read_text() == "old"
-    assert scene_save.do(kept, hou) == "Saved %s." % shot and hou.hipFile.saves == [str(shot)]
+    assert scene_save.do(kept, hou) == "Saved %s." % shot.as_posix() and hou.hipFile.saves == [shot.as_posix()]
 
 
 def test_an_untitled_scene_needs_a_name(tmp_path):
@@ -106,15 +107,15 @@ def test_an_untitled_scene_needs_a_name(tmp_path):
     for how in ("over", "next"):
         assert scene_save.plan({"how": how}, hou)[2] == scene_save.NEEDS_NAME
     says, kept = asks(hou, how="as", name="first")
-    assert str(tmp_path / "first.hip") in says and not kept["itself"]
+    assert (tmp_path / "first.hip").as_posix() in says and not kept["itself"]
 
 
 def test_a_new_version_follows_the_highest_and_goes_over_nothing(shot, tmp_path):
     (tmp_path / "shot_v007.hiplc").write_text("later")
     hou = houdini(shot)
     says, kept = asks(hou, how="next")
-    assert kept["target"] == str(tmp_path / "shot_v008.hip") and "shot_v003.hip stays" in says
-    assert scene_save.do(kept, hou) == "Saved %s." % (tmp_path / "shot_v008.hip") and shot.read_text() == "old"
+    assert kept["target"] == (tmp_path / "shot_v008.hip").as_posix() and "shot_v003.hip stays" in says
+    assert scene_save.do(kept, hou) == "Saved %s." % (tmp_path / "shot_v008.hip").as_posix() and shot.read_text() == "old"
 
 
 def test_a_file_that_is_there_is_named_as_one(shot, tmp_path):
@@ -133,7 +134,7 @@ def test_nothing_is_written_when_the_file_or_the_scene_changed_since_the_questio
     shot.write_text("changed by somebody")
     assert "changed on disk" in scene_save.do(over, hou)
     _says, over = asks(hou, how="over")
-    hou.hipFile.at = str(tmp_path / "another.hip")
+    hou.hipFile.at = (tmp_path / "another.hip").as_posix()
     assert scene_save.do(over, hou) == scene_save.MOVED and hou.hipFile.saves == []
 
 
@@ -147,7 +148,7 @@ def test_a_limited_licence_writes_its_own_ending_and_that_is_asked(shot, tmp_pat
 def test_a_folder_that_is_missing_and_an_error_are_told(shot, tmp_path):
     hou = houdini(shot)
     assert "There is no folder" in scene_save.plan({"how": "as", "name": "/no/such/place/a"}, hou)[2]
-    assert asks(hou, how="as", name="$HIP/b")[1]["target"] == str(tmp_path / "b.hip")
+    assert asks(hou, how="as", name="$HIP/b")[1]["target"] == (tmp_path / "b.hip").as_posix()
     hou.hipFile.fails = "Permission denied"
     said = scene_save.do(asks(hou, how="over")[1], hou)
     assert "was not saved" in said and "Permission denied" in said
@@ -168,7 +169,7 @@ def scene(panel, monkeypatch, shot):  # noqa: F811
 
 def test_save_the_scene_saves_it(scene, shot):
     assert scene.send("save the scene") is True
-    assert scene.saves == [str(shot)] and scene.said == ["Saved %s." % shot]
+    assert scene.saves == [shot.as_posix()] and scene.said == ["Saved %s." % shot.as_posix()]
 
 
 def test_a_new_version_waits_and_a_no_writes_nothing(scene, tmp_path):
@@ -179,17 +180,17 @@ def test_a_new_version_waits_and_a_no_writes_nothing(scene, tmp_path):
     assert not scene.saves and not (tmp_path / "shot_v004.hip").exists()
     scene.send("save a new version")
     scene.send("yes")
-    assert scene.saves == [str(tmp_path / "shot_v004.hip")]
+    assert scene.saves == [(tmp_path / "shot_v004.hip").as_posix()]
 
 
 def test_an_untitled_scene_asks_for_the_name_then_shows_the_path(scene, tmp_path):
-    scene.hou.hipFile.new, scene.hou.hipFile.at = True, str(tmp_path / "untitled.hip")
+    scene.hou.hipFile.new, scene.hou.hipFile.at = True, (tmp_path / "untitled.hip").as_posix()
     scene.send("save the scene")
     assert "What should the file be called?" in scene.said[-1]
     scene.send("rainy street 2")
-    assert str(tmp_path / "rainy street 2.hip") in scene.said[-1] and not scene.saves
+    assert (tmp_path / "rainy street 2.hip").as_posix() in scene.said[-1] and not scene.saves
     scene.send("yes")
-    assert scene.saves == [str(tmp_path / "rainy street 2.hip")]
+    assert scene.saves == [(tmp_path / "rainy street 2.hip").as_posix()]
 
 
 def test_another_name_can_be_given_at_the_question(scene, tmp_path):
@@ -197,7 +198,7 @@ def test_another_name_can_be_given_at_the_question(scene, tmp_path):
     scene.send("call it b_02")
     assert "b_02.hip" in scene.said[-1] and not scene.saves
     scene.send("yes")
-    assert scene.saves == [str(tmp_path / "b_02.hip")]
+    assert scene.saves == [(tmp_path / "b_02.hip").as_posix()]
 
 
 def test_an_existing_file_waits_for_its_own_yes(scene, tmp_path):
@@ -209,7 +210,7 @@ def test_an_existing_file_waits_for_its_own_yes(scene, tmp_path):
 
 
 def test_an_order_is_no_file_name(scene, tmp_path):
-    scene.hou.hipFile.new, scene.hou.hipFile.at = True, str(tmp_path / "untitled.hip")
+    scene.hou.hipFile.new, scene.hou.hipFile.at = True, (tmp_path / "untitled.hip").as_posix()
     scene.send("save the scene")
     scene.send("why is my chair so dark?")
     scene.send("yes")

@@ -264,6 +264,7 @@ def test_a_rule_the_artist_never_typed_is_not_passed_on_as_theirs():
 
 @pytest.mark.parametrize("typed, kept", [("Light the teapot by role", False), (RULE, True)])
 def test_the_worker_sends_only_the_artists_own_rule(monkeypatch, typed, kept):
+    pytest.importorskip("PySide6.QtGui")
     from synapse.panel import claude_worker as cw
     sent = {}
 

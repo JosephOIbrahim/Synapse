@@ -8,13 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from synapse.panel import decision_action, saved_reasons
-from synapse.prompts import decision_questions as Q
-from synapse.prompts import decisions as D
-from test_decisions_not_saved import after, worker
-from test_decisions_said import standing, studio  # noqa: F401 -- fixture
-from test_prompt_panel import NO_MODEL, panel  # noqa: F401 -- fixture
-from test_saved_reasons import HIT, MISS, _worker
+pytest.importorskip("PySide6.QtGui")        # the panel is Qt
+from synapse.panel import decision_action, saved_reasons  # noqa: E402
+from synapse.prompts import decision_questions as Q  # noqa: E402
+from synapse.prompts import decisions as D  # noqa: E402
+from test_decisions_not_saved import after, worker  # noqa: E402
+from test_decisions_said import standing, studio  # noqa: E402,F401 -- fixture
+from test_prompt_panel import NO_MODEL, panel  # noqa: E402,F401 -- fixture
+from test_saved_reasons import HIT, MISS, _worker  # noqa: E402
 
 DATA = Path(__file__).resolve().parent / "data/decisions"
 ROWS = [row for row in json.loads((DATA / "lines.json").read_text(encoding="utf-8")) if row["set"] in "6789"]

@@ -80,7 +80,8 @@ def test_a_second_program_can_add_to_the_same_log(home):
     assert ledger.whole(scene) and len(ledger.lines(scene)) == 3
 
 
-@pytest.mark.parametrize("text", ["nonsense", "[]", '{"v": 1}', '{"v": 1, "changes": [{"id": 4}]}', "[" * 200000, '{"v": 2, "changes": []}'])
+@pytest.mark.parametrize("text", ["nonsense", "[]", '{"v": 1}', '{"v": 1, "changes": [{"id": 4}]}', "[" * 200000, '{"v": 2, "changes": []}'],
+                         ids=("words", "a list", "no changes", "a change of the wrong kind", "too deep", "a later version"))
 def test_user_data_that_is_not_a_record(text):
     node = Node()
     node.setUserData(record.KEY, text)

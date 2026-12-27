@@ -1,7 +1,7 @@
 """Take back and strip, typed in the panel: the list, the yes, and what is left alone."""
 import pytest
 
-pytest.importorskip("PySide6")
+pytest.importorskip("PySide6.QtGui")        # another test may have left a stand-in named PySide6
 pytest.importorskip("pxr")
 from synapse.core import undo_record  # noqa: E402
 from synapse.prompts import reader, records  # noqa: E402

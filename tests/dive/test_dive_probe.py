@@ -94,9 +94,9 @@ def test_all_it_saves_goes_into_one_folder_that_is_gone_afterwards(scene, tmp_pa
     monkeypatch.setattr(probe, "CHECKS", [(["A01"], "a", look)])
     _, report = run(tmp_path)
     assert report["items"][0]["matches"] is True and report["ended"] == "finished"
-    assert seen["backups"].startswith(seen["folder"]) and seen["temp"].startswith(seen["folder"])
+    assert all(Path(seen["folder"]) in Path(seen[which]).parents for which in ("backups", "temp"))
     assert not Path(seen["folder"]).exists() and scene.hou.getenv("HOUDINI_BACKUP_DIR") == "/shows/backup"
-    assert not probe.tempfile.gettempdir().startswith(seen["folder"])
+    assert Path(seen["folder"]) not in (Path(probe.tempfile.gettempdir()), *Path(probe.tempfile.gettempdir()).parents)
 
 
 HANGS = """import ctypes, importlib.util, sys, time
@@ -114,7 +114,7 @@ probe.HARD_LIMIT, probe.LAST_RESORT = 1.0, 1.0
 def hang(hou, kit):
     print("in", probe.FOLDER[0], flush=True)
     if sys.argv[4] == "holds":          # a call into C that lets no other thread run
-        ctypes.PyDLL(None).sleep(60)
+        ctypes.PyDLL("kernel32").Sleep(60000) if sys.platform == "win32" else ctypes.PyDLL(None).sleep(60)
     probe.run_program([sys.executable, "-c", "import time; time.sleep(60)"], timeout=60)
 probe.CHECKS = [(["A01"], "a", lambda hou, kit: ("seen", True)), (["A02"], "b", hang)]
 probe.main(["--out", sys.argv[3]])
