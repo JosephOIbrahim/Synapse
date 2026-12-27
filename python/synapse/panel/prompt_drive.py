@@ -132,6 +132,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
     panel._prompt_words = (question.id, words)
     if question.action == "held_edit":
         _remember(panel, question, plan)
+    from synapse.panel import file_yes
+    file_yes.shown(panel, question)
 
 
 def hold(panel, call: dict) -> None:
@@ -443,6 +445,8 @@ def went_on(panel) -> None:
     if waiting is None:
         return
     put_away(panel)
+    from synapse.panel import file_yes
+    file_yes.over(panel)
     if waiting.action == "held_edit":
         panel._prompt_declined = (dict(waiting.values), _last_message(panel))      # the same request asks again
     say(panel, T.set_aside(waiting))
@@ -453,20 +457,44 @@ def _times_asked(panel) -> int:
 
 
 def before_a_line(panel) -> tuple:
-    """For :func:`after_a_line`: the question that waits, and how many were put on screen so far."""
-    return getattr(getattr(panel, "_prompt_talk", None), "waiting", None), _times_asked(panel)
+    """For :func:`after_a_line`: the question that waits, and how many were put on screen so far. One about a file
+    ends here when anything has happened since it was shown, so the line can't be its yes (file_yes)."""
+    from synapse.panel import file_yes
+    waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
+    if file_yes.guards(waiting) and not file_yes.still_on_screen(panel, waiting):
+        went_on(panel)
+        waiting = None
+    return waiting, _times_asked(panel)
 
 
-def after_a_line(panel, line: str, before: tuple, sent, to_model) -> None:
+def after_a_line(panel, line: str, before: tuple, sent, to_model, busy: bool = False) -> None:
     """Whatever the panel made of ``line``, a refusal too, the question from before it is over, or a later yes would
     reach it from far down the chat. It stays when it was put on screen again under the answer, and when ``line`` is
-    an answer to it that could not be used yet: a yes while a task runs, or a color it doesn't know. A no ends it."""
+    an answer to it that could not be used yet: a yes while a task runs, or a color it doesn't know. A no ends it.
+    One about a file stays only for a plain yes that came while a task was running (``busy``)."""
+    from synapse.panel import file_yes
     waiting, times = before
-    if waiting is None or talk(panel).waiting is not waiting or _times_asked(panel) != times:
+    now = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
+    if not file_yes.guards(now):
+        file_yes.over(panel)
+    if waiting is None or now is not waiting:
+        return
+    if file_yes.guards(waiting):
+        if busy and not sent and not to_model and not getattr(panel, "_pending_context", None) and _is_a_yes(line, waiting):
+            file_yes.yes_had_to_wait(panel, waiting)
+        else:
+            went_on(panel)
+        return
+    if _times_asked(panel) != times:
         return
     if not (to_model and sent) and (ordered_again(panel, line) or _is_an_answer(line, waiting)):
         return
     went_on(panel)
+
+
+def _is_a_yes(line: str, waiting: Question) -> bool:
+    from synapse.prompts import reply
+    return reply.read(line, waiting, World(read=False)).kind == reply.CONFIRM
 
 
 def _is_an_answer(line: str, waiting: Question) -> bool:
@@ -661,7 +689,9 @@ def take(panel, line: str) -> "bool | None":
         done = _run(panel, step.action, dict(step.values), line)
     finally:
         panel._prompt_asked = ""
+    from synapse.panel import file_yes
     if step.question is not None and talk(panel) is conversation and conversation.waiting is step.question \
+            and not file_yes.guards(step.question) \
             and not (step.question.action == "take_back" and step.question.asks):    # it lists nothing yet, and a name still answers it
         _show(panel, step.question)                 # a look answered; the same question still waits in this chat
     return done

@@ -65,7 +65,7 @@ def _fits(node: Any, left: float) -> bool:
 
 def _solver_in(node: Any, budget: List[int], named: List[Any], unknown: List[str]) -> bool:
     """``named`` collects the nodes outside ``node`` that an Object Merge or its like inside it brings in, and
-    ``unknown`` the paths in there that only a cook works out."""
+    ``unknown`` the paths in there that lead to no one node before a cook: worked out in it, or a pattern."""
     from ..dive import walk
     own = node.path().rstrip("/") + "/"
     if walk.simulation(node) or "solver" in walk.type_name(node):   # its inside may not have loaded yet
@@ -82,9 +82,15 @@ def _solver_in(node: Any, budget: List[int], named: List[Any], unknown: List[str
                 raise stop
             links, missing = walk.imports(child)
             named += [link.node for link in links if not link.node.path().startswith(own)]
-            unknown += [text for text in missing if "`" in text]
+            unknown += _open(missing)
             todo.append(child)
     return False
+
+
+def _open(missing: List[str]) -> List[str]:
+    """Those of the texts that can lead to a node once it cooks: worked out in it, a pattern, a group or a bundle.
+    A plain path to a node that isn't there brings nothing in."""
+    return [text for text in missing if re.search(r"[`*?\[\]{}^@%]", text)]
 
 
 def _hidden_link(node: Any, hou: Any) -> bool:
@@ -214,6 +220,7 @@ def _plan(asked: Any, hou: Any, kinds=("Sop",)) -> List[Any]:
         if _solver_in(node, inside, named, unknown):
             raise _Stop("it needs the simulation in %s, which SYNAPSE doesn't start" % path,
                         "play the timeline from the first frame to this one, then ask again")
+        unknown += _open(walk.imports(node)[1])
         stop = _one_ends_houdini(hou) if unknown else None
         if stop is not None:
             raise _Stop(stop.why, stop.step or _show(asked))

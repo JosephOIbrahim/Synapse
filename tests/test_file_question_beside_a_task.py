@@ -1,4 +1,4 @@
-"""A question about writing over a file ends when anything but an answer to it is typed or pressed.
+"""A question about writing over a file ends when anything but its answer happens in the panel.
 
 It used to wait on, out of sight, and a later "yes" wrote over the file: after a line beside a running task, after a
 refused one, and after one that went to the model with a file attached or from a button.
@@ -70,10 +70,13 @@ def test_a_refused_yes_may_be_sent_again(both, busy):                           
     assert both._send("yes") and saved(both) == ["other.hip"]
 
 
-def test_a_line_without_a_task_shows_the_question_again(both):                              # noqa: F811
+@pytest.mark.parametrize("line", ["open the render window", "open the model picker", "show me the setups"])
+def test_a_line_without_a_task_ends_it_too(both, monkeypatch, tmp_path, line):             # noqa: F811
+    for name in ("_open_render_workspace", "_open_author_menu"):
+        monkeypatch.setattr(both, name, lambda: None)
     both._send("save the scene as other")
-    both._send("open the render window")
-    assert waits(both) == "scene_save" and "Write this scene over it?" in both.said[-1]
+    assert both._send(line)
+    ended(both, tmp_path)
 
 
 # -- every way to the model ------------------------------------------------------------------
@@ -183,6 +186,180 @@ def test_the_save_it_link_ends_it(both, tmp_path):                              
     both._send("save the scene as other")
     both._on_keep_clicked("the key stays at 5")
     ended(both, tmp_path)
+
+
+# -- nothing at all may happen between the question and its yes ------------------------------
+
+@pytest.fixture
+def quiet(both, monkeypatch):       # noqa: F811
+    """What opens a window is left out, and a build ends without a word."""
+    for name in ("_open_render_workspace", "_open_author_menu", "_open_palette", "_persist_picks"):
+        monkeypatch.setattr(both, name, lambda *_a: None)
+    monkeypatch.setattr(both, "_run_recipe", lambda *_a, **_k: True)
+    return both
+
+
+def _chat_gets(panel, words):       # noqa: F811
+    """A line in the chat itself. The fixture only keeps a list."""
+    type(panel._chat).append_system_message(panel._chat, words)
+
+
+def _event(widget, kind, *given):
+    from PySide6 import QtCore, QtGui, QtWidgets
+    if kind == "press":
+        at = QtCore.QPointF(2, 2)
+        left = QtCore.Qt.MouseButton.LeftButton
+        event = QtGui.QMouseEvent(QtCore.QEvent.Type.MouseButtonPress, at, at, left, left, QtCore.Qt.KeyboardModifier.NoModifier)
+    else:
+        key, held, text = given
+        event = QtGui.QKeyEvent(QtCore.QEvent.Type.KeyPress, key, held, text)
+    QtWidgets.QApplication.sendEvent(widget, event)
+
+
+def _key(name, held="No", text=""):
+    from PySide6 import QtCore
+    return "key", getattr(QtCore.Qt.Key, "Key_" + name), getattr(QtCore.Qt.KeyboardModifier, held + "Modifier"), text
+
+
+def _there_and_back(panel):     # noqa: F811
+    panel._set_direct_view("hda")
+    panel._set_direct_view("chat")
+
+
+def _list_and_build(panel):     # noqa: F811
+    panel._open_recipes()
+    panel._recipe_picker.build_requested.emit("camera", {}, "/stage")
+    panel._set_direct_view("chat")
+
+
+HAPPENS = {
+    "a line opens the list, then Build": lambda p: (p._send("show me the setups"), _list_and_build(p)),
+    "the list opens and a setup is built": _list_and_build,
+    "a line opens the models, then a pick": lambda p: (p._send("open the model picker"), p._set_model("another-model")),
+    "another model is picked": lambda p: p._set_model("another-model"),
+    "another view, and back": _there_and_back,
+    "a result lands in the chat": lambda p: _chat_gets(p, "12 of 24 settings measured."),
+    "a reply lands in the conversation": lambda p: p._messages.append({"role": "assistant", "content": "Done."}),
+    "a file is attached": lambda p: p._pending_context.append("notes.txt"),
+    "a press on the chat": lambda p: _event(p._chat.viewport(), "press"),
+    "a press on the panel": lambda p: _event(p, "press"),
+    "a key on a button": lambda p: (p._attach_btn.setFocus(), _event(p._attach_btn, *_key("Space", text=" "))),
+    "a shortcut in the box": lambda p: _event(p._input, *_key("K", "Control", "\x0b"))}
+
+
+@pytest.mark.parametrize("what", HAPPENS)
+def test_whatever_happens_in_between_ends_it(quiet, tmp_path, what):
+    quiet._send("save the scene as other")
+    HAPPENS[what](quiet)
+    quiet._send("yes")
+    ended(quiet, tmp_path)
+
+
+def test_writing_the_yes_and_pressing_send_is_the_answer(both):                             # noqa: F811
+    both._send("save the scene as other")
+    _event(both._input.viewport(), "press")
+    for key in (_key("X", "Shift", "X"), _key("Backspace"), _key("V", "Control", "\x16"), _key("Left")):
+        _event(both._input, *key)
+    both._input.setPlainText("yes")
+    both._send_btn.click()
+    assert saved(both) == ["other.hip"]
+
+
+@pytest.fixture
+def typing(both):       # noqa: F811
+    """Keys as a keyboard sends them: to the box with the cursor in it, then around it where the box has no use for one."""
+    from PySide6 import QtTest, QtWidgets
+    both.show()
+    both.activateWindow()
+    both._input.setFocus()
+    QtWidgets.QApplication.processEvents()
+    assert QtWidgets.QApplication.focusWidget() is both._input
+    return QtTest.QTest
+
+
+@pytest.mark.parametrize("before", ["Shift", "Control", "CapsLock", "Left", "Up", "Down", "End", "Backspace", "Escape", "PageUp"])
+@pytest.mark.parametrize("sends, held", [("Return", "No"), ("Return", "Control"), ("Enter", "Keypad")])
+def test_a_yes_from_the_keyboard_is_the_answer(both, typing, before, sends, held):         # noqa: F811
+    from PySide6.QtCore import Qt
+    both._send("save the scene as other")
+    typing.keyClick(both._input, getattr(Qt.Key, "Key_" + before))
+    typing.keyClicks(both._input, "Yes")
+    typing.keyClick(both._input, getattr(Qt.Key, "Key_" + sends), getattr(Qt.KeyboardModifier, held + "Modifier"))
+    assert saved(both) == ["other.hip"]
+
+
+@pytest.mark.parametrize("line", ["no, save it as third", "call it third", "third", "yes, but call it third"])
+def test_another_name_beside_a_task_ends_the_old_question(both, busy, tmp_path, line):      # noqa: F811
+    both._send("save the scene as other")
+    busy(True)
+    both._send(line)
+    busy(False)
+    ended(both, tmp_path)
+
+
+@pytest.mark.parametrize("line", ["no, save it as third", "call it third"])
+def test_another_name_gets_a_question_of_its_own(both, tmp_path, line):                     # noqa: F811
+    both._send("save the scene as other")
+    both._send(line)
+    assert waits(both) == "scene_save" and "third.hip" in both.said[-1]
+    both._send("yes")
+    assert saved(both) == ["third.hip"] and (tmp_path / "other.hip").read_text() == "somebody's"
+
+
+def test_after_a_yes_that_had_to_wait_the_rule_goes_on(both, busy, tmp_path):               # noqa: F811
+    both._send("save the scene as other")
+    busy(True)
+    both._send("yes")
+    busy(False)
+    _chat_gets(both, "The task has ended.")
+    both._send("yes")
+    ended(both, tmp_path)
+
+
+def test_a_yes_that_waited_counts_with_the_real_chat(both, busy, monkeypatch):              # noqa: F811
+    monkeypatch.setattr(both._chat, "append_system_message", lambda words: (both.said.append(words), _chat_gets(both, words)))
+    both._send("save the scene as other")
+    busy(True)
+    assert not both._send("yes")
+    busy(False)
+    assert both._send("yes") and saved(both) == ["other.hip"]
+
+
+def test_the_question_brings_its_chat_to_the_front(both):                                   # noqa: F811
+    both._set_direct_view("hda")
+    both._send("save the scene as other")
+    assert both._converse_stack.currentIndex() == 0
+    assert both._send("yes") and saved(both) == ["other.hip"]
+
+
+@pytest.mark.parametrize("breaks", ["shown", "still_on_screen"])
+def test_a_yes_that_cannot_be_checked_does_not_count(both, monkeypatch, tmp_path, breaks):  # noqa: F811
+    from synapse.panel import file_yes
+
+    def fails(_panel):
+        raise RuntimeError("gone")
+    if breaks == "still_on_screen":
+        both._send("save the scene as other")
+    monkeypatch.setattr(file_yes, "_state", fails)
+    if breaks == "shown":
+        both._send("save the scene as other")
+    both._send("yes")
+    ended(both, tmp_path)
+
+
+def test_an_ordinary_yes_outlives_a_result(both):                                           # noqa: F811
+    both._send("turn off local only")
+    _chat_gets(both, "12 of 24 settings measured.")
+    both._send("yes")
+    assert both.local == [False]
+
+
+def test_nothing_is_watched_once_the_question_is_over(both):                                # noqa: F811
+    both._send("save the scene as other")
+    watch = both._file_yes["watch"]
+    assert watch.watched
+    both._send("yes")
+    assert not watch.watched and both._file_yes is None
 
 
 # -- with no question waiting ----------------------------------------------------------------

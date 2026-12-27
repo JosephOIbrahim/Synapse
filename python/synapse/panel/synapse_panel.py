@@ -6750,8 +6750,10 @@ def _question_ends_after(send):
     def sending(panel, text, to_model=False):
         from synapse.panel import prompt_drive
         before = prompt_drive.before_a_line(panel)
+        worker = getattr(panel, "_worker", None)
+        busy = bool(_ACTIVE_PANEL_WORKERS or getattr(panel, "_dive_asking", False) or worker is not None and worker.isRunning())
         sent = send(panel, text, to_model=to_model)
-        prompt_drive.after_a_line(panel, text, before, sent, to_model)
+        prompt_drive.after_a_line(panel, text, before, sent, to_model, busy)
         return sent
     return sending
 

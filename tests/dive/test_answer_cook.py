@@ -136,6 +136,31 @@ def test_a_path_in_an_asset_that_only_a_cook_knows_stops_beside_such_a_node(scen
             assert answer_cook._plan(asset, scene.hou)[-1] is asset
 
 
+@pytest.mark.parametrize("size, stops", [("Cd:0", True), ("Cd:3", False)])
+@pytest.mark.parametrize("path", ["/obj/geo1/ne*", "/obj/geo1/*", "/obj/geo1/n?t", "/obj/geo1/[mn]et", "@tinted"])
+@pytest.mark.parametrize("inside", [True, False])
+def test_a_pattern_stops_beside_such_a_node(scene, inside, path, size, stops):
+    g, move = chain(scene)
+    onnx(scene, g, move, output_data1=size)
+    other = scene.geo("geo2")
+    end = scene.asset(other, "bring", "studio::bring", lambda a: scene.node(a, "object_merge", "in", objpath1=path)) if inside \
+        else scene.node(other, "object_merge", "in", objpath1=path)
+    if stops:
+        said = ask(scene, end, cook=False)
+        assert "crash" in said["not_cooked"] and not scene.cooks
+    else:
+        with scene.read_only():
+            assert answer_cook._plan(end, scene.hou)[-1] is end
+
+
+def test_a_plain_path_to_nothing_stops_nothing(scene):
+    g, move = chain(scene)
+    onnx(scene, g, move, output_data1="Cd:0")
+    asset = scene.asset(scene.geo("geo2"), "bring", "studio::bring", lambda a: scene.node(a, "object_merge", "in", objpath1="/obj/gone"))
+    with scene.read_only():
+        assert answer_cook._plan(asset, scene.hou)[-1] is asset
+
+
 @pytest.mark.parametrize("name", ["output_data1", "maxbatch", "domaxbatch"])
 def test_an_onnx_setting_that_changes_with_the_frame_never_starts(scene, name):
     g, move = chain(scene)
