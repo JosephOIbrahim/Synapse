@@ -155,8 +155,62 @@ def test_a_step_inside_built_fur_is_read_without_a_skin(reads):
 
 def test_another_groom_is_read_without_a_skin(reads):
     hou, _made, _nodes = _built()
-    _selected(hou, "/obj/creature")
-    assert (reads[0]["node"], reads[0]["skin"], reads[0]["frames"]) == ("/obj/creature", None, None)
+    hou.obj.createNode("geo", "own_groom")
+    _selected(hou, "/obj/own_groom")
+    assert (reads[0]["node"], reads[0]["skin"], reads[0]["frames"]) == ("/obj/own_groom", None, None)
+
+
+@pytest.mark.parametrize("built_on", ["/obj/creature", "/obj/creature/OUT"])
+@pytest.mark.parametrize("pick", ["/obj/creature", "/obj/creature/OUT"])
+def test_with_the_mesh_selected_its_one_fur_is_read_and_named(reads, built_on, pick):
+    from test_groom_setups import FurHou
+    hou = FurHou()
+    hou.selection = [hou.node(built_on)]
+    home = setups.make("fur_on_mesh", hou)["home"]
+    said = _selected(hou, pick)
+    assert [(r["node"], r["skin"], r["frames"]) for r in reads] == [(home + "/FUR", home + "/skin_now", [1.0, 40.0])]
+    assert "You have the mesh %s selected, so I read %s, the one fur" % (pick, home) in said
+    assert "Read 20,000 of 100,000 hairs" in said and [n.path() for n in hou.selection] == [pick]
+    _selected(hou, home)
+    assert "so I read" not in _selected(hou, home)
+
+
+def test_with_two_furs_on_the_mesh_it_asks_which(reads):
+    from test_groom_setups import _make
+    hou, made, _nodes = _built()
+    hou.obj.createNode("geo", "taken")
+    second = hou.obj.createNode                          # Houdini numbers a name that is taken
+    hou.obj.createNode = lambda kind, name: second(kind, name + "1" if hou.node("/obj/" + name) else name)
+    other = _make(hou)
+    said = _selected(hou, "/obj/creature")
+    assert not reads and "built 2 furs on /obj/creature" in said and "Select the one to check" in said
+    assert made["home"] in said and other["home"] in said and made["home"] != other["home"]
+
+
+def test_fur_on_another_mesh_or_another_node_of_the_object_is_not_taken(reads):
+    hou, _made, _nodes = _built()
+    hou.obj.createNode("geo", "rock").createNode("null", "OUT").setDisplayFlag(True)
+    hou.node("/obj/creature").createNode("null", "BEFORE")
+    for pick in ("/obj/rock", "/obj/rock/OUT", "/obj/creature/BEFORE"):
+        assert "so I read" not in _selected(hou, pick) and reads[-1]["node"] == pick
+
+
+def test_fur_moved_into_a_subnet_is_found(reads):
+    hou, made, _nodes = _built()
+    home = hou.node(made["home"])
+    shelf = hou.obj.createNode("subnet", "shelf")
+    hou.obj._children.remove(home)
+    shelf._children.append(home)
+    home._parent = shelf
+    hou.registry.update({n.path(): n for n in [home] + home.children()})
+    assert "so I read /obj/shelf/creature_fur," in _selected(hou, "/obj/creature")
+
+
+def test_rewired_fur_found_from_the_mesh_is_read_without_a_skin(reads):
+    hou, made, nodes = _built()
+    nodes["follow_mesh"].setInput(2, nodes["SKIN"])
+    said = _selected(hou, "/obj/creature")
+    assert (reads[0]["node"], reads[0]["skin"]) == (made["home"], None) and "live mesh" not in said
 
 
 def test_a_rewired_skin_is_not_trusted(reads):
@@ -174,9 +228,10 @@ def test_the_check_asks_for_one_thing(reads, count, says):
 
 def test_something_with_no_hair_says_so(monkeypatch):
     hou, _made, _nodes = _built()
+    hou.obj.createNode("geo", "rock")
     monkeypatch.setattr(groom_check, "read_houdini", lambda *a, **k: {
         "facts": {}, "passed": [], "failed": [], "unsure": [], "not_checked": ["6 primitive(s) aren't open curves."]})
-    said = _selected(hou, "/obj/creature")
+    said = _selected(hou, "/obj/rock")
     assert "No hair was read" in said and "fur object" in said
 
 

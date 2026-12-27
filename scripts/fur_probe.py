@@ -90,8 +90,25 @@ def ask(hou, facts, passed):
     controls = hou.node(made["home"] + "/CONTROLS")
 
     pick(hou, obj)
-    facts["mesh_picked_by_mistake"] = selected.check_selected(hou)
-    passed["a mesh is not called a groom"] = "No hair was read." in facts["mesh_picked_by_mistake"]
+    said = facts["mesh_still_selected"] = selected.check_selected(hou)
+    passed["with the mesh selected, its one fur is read and named"] = (
+        "Groom check of %s/" % home.path() in said and "so I read %s," % home.path() in said
+        and "hairs" in said and "No hair was read." not in said)
+    passed["the mesh stays selected"] = [n.path() for n in hou.selectedNodes()] == [obj.path()]
+    pick(hou, obj.displayNode())
+    passed["the mesh node inside it finds the same fur"] = "so I read %s," % home.path() in selected.check_selected(hou)
+    pick(hou, obj)
+    second = hou.node(setups.make("fur_on_mesh", hou)["home"])
+    pick(hou, obj)
+    said = facts["two_furs"] = selected.check_selected(hou)
+    passed["with two furs it asks which"] = all(
+        words in said for words in ("built 2 furs", home.path(), second.path())) and "Groom check" not in said
+    second.destroy()
+    bare = ball(hou)
+    pick(hou, bare)
+    facts["mesh_without_fur"] = selected.check_selected(hou)
+    passed["a mesh is not called a groom"] = "No hair was read." in facts["mesh_without_fur"]
+    bare.destroy()
     pick(hou, home)
     hou.setFrame(10)
     checks = facts["checks"] = {}

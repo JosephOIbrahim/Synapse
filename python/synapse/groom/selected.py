@@ -4,7 +4,7 @@
 """
 from __future__ import annotations
 
-from typing import Any, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from . import groom_check
 
@@ -41,6 +41,40 @@ def _built_fur(hou, node) -> Optional[Tuple[Any, Any, Any]]:
     return hair, live, controls
 
 
+def _furs(hou) -> List[Tuple[Any, Any]]:
+    """Every fur object this package built, also one rewired since, each with the node its live mesh
+    is read from. Looks in /obj and in subnets of objects there."""
+    found, todo = [], [hou.node("/obj")]
+    for at in todo:
+        for node in at.children():
+            if node.type().name() == "subnet":
+                todo.append(node)
+            parts = [hou.node("%s/%s" % (node.path(), name))
+                     for name in ("skin_live", "FUR", "follow_mesh", "CONTROLS")]
+            if None in parts or parts[0].parm("objpath1") is None:
+                continue
+            mesh = parts[0].node(parts[0].parm("objpath1").eval())
+            if mesh is not None:
+                found.append((node, mesh))
+    return found
+
+
+def _furs_on(hou, node) -> List[Any]:
+    """The fur objects built on the mesh ``node`` shows. An object and the node it displays are the
+    same mesh; another node in that object isn't."""
+    same = {node.path()}
+    if node.type().category().name() == "Sop":
+        above = node.parent()
+        while above.type().category().name() == "Sop":
+            above = above.parent()
+    else:
+        above = node
+    shown = above.displayNode() if callable(getattr(above, "displayNode", None)) else None
+    if shown is not None and (node.path() in (above.path(), shown.path())):
+        same = {above.path(), shown.path()}
+    return [fur for fur, mesh in _furs(hou) if mesh.path() in same]
+
+
 def _comes_from(node, path: str) -> bool:
     """Is ``path`` this node, or anywhere above it in the same network?"""
     todo, seen = [node], set()
@@ -66,8 +100,17 @@ def check_selected(hou) -> str:
         return "There is no groom to check. Select one groom, then ask again."
     if len(picked) > 1:
         return "Several nodes are selected. Select just one groom, then ask again."
-    node, skin, frames, controls = picked[0], None, None, None
+    node, skin, frames, controls, why = picked[0], None, None, None, ""
     built = _built_fur(hou, node)
+    if not built:
+        furs = _furs_on(hou, node)
+        if len(furs) > 1:
+            return ("SYNAPSE built %d furs on %s: %s. Select the one to check, then ask again."
+                    % (len(furs), node.path(), ", ".join(fur.path() for fur in furs)))
+        if furs:
+            why = "You have the mesh %s selected, so I read %s, the one fur SYNAPSE built on it." % (
+                node.path(), furs[0].path())
+            node, built = furs[0], _built_fur(hou, furs[0])
     if built:
         node, skin, controls = built
         frames = sorted({float(controls.parm("restframe").eval()), float(hou.frame())})
@@ -82,13 +125,13 @@ def check_selected(hou) -> str:
     read, total = facts.get("curves_read", 0), facts.get("curves", 0)
     if not read:
         amount = "No hair was read."
-        if controls is None:
+        if controls is None and not why:
             amount += " To check fur SYNAPSE built, select its fur object, not the mesh it grows on."
     elif read < total:
         amount = "Read %s of %s hairs. The rest weren't checked." % (format(read, ","), format(total, ","))
     else:
         amount = "Read all %s hairs." % format(read, ",")
-    parts = [head + ".", amount]
+    parts = [head + "."] + [why] * bool(why) + [amount]
     if skin is not None and "root_distance" not in facts:
         parts.append("The hair was not compared with its live mesh.")
     if controls is not None:

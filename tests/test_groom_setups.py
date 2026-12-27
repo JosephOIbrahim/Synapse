@@ -135,6 +135,9 @@ class FurNode(FakeNode):
                     for i, value in enumerate(spec["default"])])
         return super().parmTuple(name)
 
+    def node(self, path):
+        return self.hou.node(path) if path else None
+
     def displayNode(self):
         """An object's display SOP. A SOP answers None, as it does in Houdini."""
         if self.type().category().name() == "Sop":

@@ -465,7 +465,7 @@ def words(which: str, made: Dict[str, Any]) -> str:
     lines.append("If the fur grows inward, turn on Flip Growth. To grow it from your own guides, see "
                  "\"Fur on a mesh\" in the panel's help.")
     lines.append("Unchecked: I haven't read the cooked hair on your mesh and nothing has been "
-                 'rendered. To read the hair, select %s and type "check this fur".' % made["home"])
+                 'rendered. To read the hair, type "check this fur" with the mesh or %s selected.' % made["home"])
     return "\n\n".join(lines)
 
 
