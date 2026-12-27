@@ -32,9 +32,11 @@ def test_things_an_artist_names_are_the_pieces_not_their_faces():
     from types import SimpleNamespace
     held = SimpleNamespace(lines=["/obj/a/end, the finished result shown in /obj/a: 1,304 points, 1,228 primitives (1,228 polygons), in 1,038 separate connected pieces"], missing=[])
     worker = SimpleNamespace(_asked=lambda: "how many barrels are in the yard at the end?", _counted=held)
-    assert "that of the separate pieces, 1,038" in counted.line(held, counted._pieces(worker._asked(), held))
+    told = counted.line(held, counted._pieces(worker._asked(), held))
+    assert "closest count is the separate pieces, 1,038" in told and "a ground plane or a loose part is a piece too" in told
     assert "in 1,038 separate connected pieces" in counted.note(worker, "There are 1228 barrels.")
     assert counted.note(worker, "There are 1,038 barrels, 1,304 points in all.") == ""
+    assert "a number above" not in counted.note(worker, "There are 1,037 barrels.")       # the ground is a piece: 1,037 may be right
     for asked in ("how many polys are in the yard?", "how many points do the barrels have?"):
         worker._asked = lambda asked=asked: asked
         assert counted._pieces(asked, held) == "" and counted.note(worker, "1,228 polygons, 1,304 points.") == ""
@@ -51,6 +53,7 @@ def test_a_frame_to_play_to_is_no_count():
 
 def test_a_number_that_no_count_of_the_scene_answers_is_left_alone():
     for line in ("how many stops above the approved level is the key", "how many degrees is the camera tilted", "how many decisions did we save",
-                 "how many units tall is the crate"):
+                 "how many units tall is the crate", "how many fps is this shot?", "how many rows does the grid have?",
+                 "how many planks is each crate made of?", "how many people can fit in that room?"):
         assert not counted.asks(line), line
     assert counted.asks("how many crates are there") and counted.asks("how many lights are there")

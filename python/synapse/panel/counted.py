@@ -36,9 +36,10 @@ _NOT = re.compile(
     # A setting that holds a number, a time, a node, or how a thing is done
     r"\bhow\s+(?:many|much)\s+(?:\w+\s+){0,2}?(?:samples?|frames?|seconds?|minutes?|hours?|days?|times?|nodes?|sops|lops|steps?|iterations?|"
     r"substeps?|bounces?|threads?|cores?|gpus?|licen[cs]es?|versions?|takes?|inputs?|outputs?|parms?|parameters?|settings?|pixels?|"
-    r"memory|ram|vram|space|disk|longer|time|stops?|degrees?|units?|met(?:er|re)s?|centimet(?:er|re)s?|cm|mm|percent|decisions?|rules?|undos?|files?|errors?|warnings?|exposure|intensity|light\s+is|brighter|darker|slower|faster|noise)\b"
+    r"memory|ram|vram|space|disk|longer|time|stops?|degrees?|units?|met(?:er|re)s?|centimet(?:er|re)s?|cm|mm|percent|decisions?|rules?|undos?|files?|errors?|warnings?|fps|rows?|col(?:umn)?s?|people|exposure|intensity|light\s+is|brighter|darker|slower|faster|noise)\b"
     r"|\b(?:sample|frame|node|iteration|bounce|substep|pixel|force\s+total)[\s-]*(?:counts?|totals?)\b|\bnumber\s+of\s+(?:\w+\s+)?(?:samples|frames|nodes|bounces|iterations|substeps)\b"
     r"|\bhow\s+(?:do|can|could|would|should|to)\s+(?:i|we|you|one)?\b|\b(?:why|how\s+come|which\s+node|what\s+node|what\s+(?:sets|controls|drives)|where\s+(?:do|is|does|can|are))\b"
+    r"|\bhow\s+many\b.*\b(?:(?:is|are)\s+(?:each|every|one|an?)\b.*\bmade\b|(?:can|could|would|will)\s+fit\b|per\s+\w+)"
     r"|\bcounts?\s+as\b|\b(?:in\s+general|generally|(?:easiest|best|quickest|fastest)\s+way|a\s+way\s+to)\b"
     r"|\b(?:set\s+to|setting|parm|parameter|slider|seed|default)\b", re.I)
 _NOUN = re.compile(r"\A\W*(?:point|light|key|frame|instance|scatter|group|name|copy|mesh|need|want|check|count|cache|tally|number|material|total)\b", re.I)
@@ -87,7 +88,8 @@ def prepare(worker) -> None:
 
 
 def _pieces(request, found) -> str:
-    """"38" when the line asks for a number of crates and the result shown is 38 separate pieces, else ""."""
+    """"38" when the line asks for a number of crates and the result shown is 38 separate pieces, else "". That is
+    close to the number of crates, and no more: a ground plane merged in is a piece as well."""
     text = _text(request)
     held = _PIECES.search(found.lines[0]) if found.lines else None
     return held.group(1) if held and _OF_ANYTHING.search(text) and not _PARTS.search(text) else ""
@@ -96,7 +98,8 @@ def _pieces(request, found) -> str:
 def line(found, pieces: str = "") -> str:
     if not found.lines:
         return "%s: %s" % (CANNOT, "; ".join(found.missing))
-    own = " What the artist asks for is made of points and primitives: the number of such things is that of the separate pieces, %s" % pieces if pieces else ""
+    own = (" The things the artist asks for are made of points and primitives, so neither of those is their number. The closest count is the separate pieces, %s, "
+           "where a ground plane or a loose part is a piece too: say it as pieces" % pieces if pieces else "")
     return "%s: %s%s%s" % (HEAD, ". ".join(found.lines), "." + own if own else "",
                          ". Not counted, so give no number for it: %s" % "; ".join(found.missing) if found.missing else "")
 
@@ -115,9 +118,9 @@ def note(worker, reply) -> str:
     paths = re.compile(r"/[\w/.-]+|^\s*\d+[.)]\s|\bframes?\s+\d+(?:\s*(?:-|to|through)\s*\d+)?", re.M | re.I)
     given = _numbers(paths.sub(" ", reply)) - _numbers(paths.sub(" ", _text(worker._asked())))
     pieces = _pieces(worker._asked(), found)
-    if given and pieces and not given & _numbers(pieces):
+    if pieces and given & _numbers(_PIECES.sub("", found.lines[0])) and not given & _numbers(pieces):
         # 228 crates, when that is the number of their faces
-        return "\n\nCheck: a number above isn't that of separate things. What the finished scene holds, counted by SYNAPSE: %s." % found.lines[0]
+        return "\n\nCheck: a number above is that of points or primitives, not of separate things. What the finished scene holds, counted by SYNAPSE: %s." % found.lines[0]
     if not given or given & _numbers(paths.sub(" ", " ".join(found.lines + found.missing))):
         return ""
     if not found.lines:
