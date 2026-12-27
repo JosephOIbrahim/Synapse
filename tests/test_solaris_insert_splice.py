@@ -30,9 +30,13 @@ class _Category:
         return "Lop"
 
 
+#: Inputs a LOP of this type takes; every other one here takes one.
+_PORTS = {"merge": 9999}
+
+
 class _Type:
-    def __init__(self, name, inputs=1):
-        self._name, self._inputs = name, inputs
+    def __init__(self, name, inputs=None):
+        self._name, self._inputs = name, _PORTS.get(name, 1) if inputs is None else inputs
 
     def name(self):
         return self._name
@@ -160,9 +164,63 @@ class TestSplice:
                          "displaced": "/stage/look_fade_10", "replaced": None}]
         assert all(c["displaced"] is None for c in plan["connections"] if c["to"] != "/stage/demo_dome")
 
-    def test_without_insert_the_occupied_input_is_still_refused(self):
+    def test_new_nodes_between_the_two_ends_are_an_insert_without_the_flag(self):
+        """A feeds B, and the graph says A -> new -> B: that can only be an insert."""
+        plan = _plan(_demo(), _NODES, _links(insert=None))
+        assert plan["connections"] == _plan(_demo(), _NODES, _links())["connections"]
+        assert [c["displaced"] for c in plan["connections"] if c["to"] == "/stage/demo_dome"] == ["/stage/look_fade_10"]
+
+    def test_a_node_the_occupied_wire_does_not_reach_is_no_insert(self):
+        nodes = [{"id": "ground", "existing": True, "name": "ground"}] + _NODES
+        links = [{"from": "ground", "to": "key"}, {"from": "key", "to": "rim"}, {"from": "rim", "to": "dome", "input": 0}]
         with pytest.raises(SynapseUserError, match="already connected"):
-            _plan(_demo(), _NODES, _links(insert=None))
+            _plan(_demo(), nodes, links)
+
+    @pytest.mark.parametrize("sent", [None, True])
+    def test_no_input_number_goes_into_the_wire_between_the_two_ends(self, sent):
+        """The live null has one input, held by the node above: no second input is looked for."""
+        links = [{k: v for k, v in c.items() if k != "input"} for c in _links(insert=sent)]
+        assert _plan(_demo(), _NODES, links)["connections"] == _plan(_demo(), _NODES, _links())["connections"]
+
+    def test_a_held_input_that_is_not_that_wire_is_refused_by_name(self):
+        nodes = [{"id": "ground", "existing": True, "name": "ground"}] + _NODES[-3:]
+        links = [{"from": "ground", "to": "key"}, {"from": "key", "to": "rim"}, {"from": "rim", "to": "dome"}]
+        with pytest.raises(SynapseUserError, match="demo_dome has no free input: input 0 is connected to /stage/look_fade_10"):
+            _plan(_demo(), nodes, links)
+
+    def _merged(self, *feeds):
+        parent = _Parent()
+        for name in ("a", "b", "c"):
+            parent.children[name] = _LiveNode(parent, name, "null")
+        parent.children["all"] = _LiveNode(parent, "all", "merge", [parent.children[f] for f in feeds])
+        return parent, [{"id": n, "existing": True, "name": n} for n in ("a", "b", "all")] + [{"id": "new", "type": "light"}]
+
+    def _wires(self, plan):
+        return [(c["from"], c["to"], c["input"], c["displaced"]) for c in plan["connections"] if c["to"] == "/stage/all"]
+
+    def test_into_a_merge_only_that_wire_moves_and_its_input_number_stays(self):
+        parent, nodes = self._merged("a", "b", "c")
+        plan = _plan(parent, nodes, [{"from": "b", "to": "new"}, {"from": "new", "to": "all"}])
+        assert self._wires(plan) == [("/stage/new", "/stage/all", 1, "/stage/b")]
+
+    def test_a_node_the_merge_does_not_have_yet_is_added_at_the_end(self):
+        parent, nodes = self._merged("a", "c")
+        plan = _plan(parent, nodes, [{"from": "b", "to": "new"}, {"from": "new", "to": "all"}])
+        assert self._wires(plan) == [("/stage/new", "/stage/all", 2, None)]
+
+    @pytest.mark.parametrize("turned", [False, True])
+    def test_a_wire_the_graph_asks_to_keep_is_kept(self, turned):
+        parent, nodes = self._merged("a", "b")
+        links = [{"from": "a", "to": "new"}, {"from": "new", "to": "all"}, {"from": "a", "to": "all"}]
+        plan = _plan(parent, nodes, links[::-1] if turned else links)
+        assert sorted(self._wires(plan)) == [("/stage/a", "/stage/all", 0, None), ("/stage/new", "/stage/all", 2, None)]
+
+    def test_two_wires_between_the_same_ends_are_not_chosen_between(self):
+        parent, nodes = self._merged("a", "b", "a")
+        with pytest.raises(SynapseUserError, match="feeds inputs 0 and 2 of /stage/all"):
+            _plan(parent, nodes, [{"from": "a", "to": "new"}, {"from": "new", "to": "all"}])
+        plan = _plan(parent, nodes, [{"from": "a", "to": "new"}, {"from": "new", "to": "all", "input": 2}])
+        assert self._wires(plan) == [("/stage/new", "/stage/all", 2, "/stage/a")]
 
     def test_insert_false_is_refused_like_no_flag(self):
         with pytest.raises(SynapseUserError, match="already connected"):

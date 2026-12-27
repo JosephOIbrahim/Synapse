@@ -122,6 +122,42 @@ def observed_inputs(node):
     return result
 
 
+def _fed_by(new, socket, paths, bindings, connections):
+    """Whether this graph feeds ``new`` from ``socket`` (node path, output), through new nodes only."""
+    seen, queue = set(), [new]
+    while queue:
+        nid = queue.pop()
+        if nid in seen or (bindings[nid] is not None):
+            continue
+        seen.add(nid)
+        for conn in connections:
+            if conn["to"] == nid:
+                if (paths[conn["from"]], conn.get("output", 0)) == socket:
+                    return True
+                queue.append(conn["from"])
+    return False
+
+
+def _wire_to_insert_in(conn, slots, taken, paths, bindings, connections):
+    """The input of the live target whose wire the new nodes go into, or None.
+
+    ``A -> new -> B`` without an input number, where A feeds B now: the new node belongs in
+    that wire. A graph that also asks for ``A -> B`` keeps that wire, so nothing goes into it.
+    """
+    source, target = conn["from"], conn["to"]
+    if bindings[source] is not None or conn.get("insert") is False or conn.get("replace") is True:
+        return None
+    kept = {(paths[c["from"]], c.get("output", 0)) for c in connections if c["to"] == target}
+    found = [index for index, socket in sorted(slots.items())
+             if index not in taken and socket not in kept and _fed_by(source, socket, paths, bindings, connections)]
+    if len(found) > 1:
+        raise SynapseUserError(
+            "%s feeds inputs %s of %s, so it isn't clear which wire %s goes into"
+            % (slots[found[0]][0], " and ".join(map(str, found)), paths[target], paths[source]),
+            suggestion="Give the wire into %s its input number. Nothing was changed." % paths[target])
+    return found[0] if found else None
+
+
 def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existing):
     """Return resolved bindings, paths, and an ordered, unambiguous wire plan."""
     bindings, paths, node_types = {}, {}, {}
@@ -177,15 +213,29 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
             # An existing match is reusable only if no explicit wire reserves it.
             matching = [index for index, value in slots.items()
                         if value == desired and index not in reserved.get(target, set())]
+            between = None if matching else _wire_to_insert_in(
+                conn, slots, reserved.get(target, set()) | {i for t, i in claimed if t == target},
+                paths, bindings, connections)
             if matching:
                 index = min(matching)
+            elif between is not None:
+                index = between
             else:
                 index = 0
                 while index in slots or index in reserved.get(target, set()):
                     index += 1
         else:
             index = conn.get("input", 0)
-        if index >= node_types[target].maxNumInputs() or output >= node_types[source].maxNumOutputs():
+        ports = node_types[target].maxNumInputs()
+        if protected and "input" not in conn and slots and 0 < ports <= index:
+            # Counting on to a free input ran past the last one: say what is in the way instead.
+            raise SynapseUserError(
+                "%s has no free input: %s" % (paths[target], ", ".join(
+                    "input %d is connected to %s" % (i, slots[i][0]) for i in sorted(slots)[:4])),
+                suggestion=("To put new nodes into that wire, wire the first one after the node that is "
+                            "connected there now. To give up that wire, set its input number and replace:true. "
+                            "Nothing was changed."))
+        if index >= ports or output >= node_types[source].maxNumOutputs():
             raise SynapseUserError("Connection %s[%d] -> %s[%d] exceeds the live node's port count"
                                    % (paths[source], output, paths[target], index),
                                    suggestion="Inspect the node's available ports. Nothing was changed.")
@@ -199,8 +249,12 @@ def resolve_plan(parent, node_map, sorted_ids, connections, hou, resolve_existin
         # displaces is itself in this graph -- and (checked below, once the
         # whole plan is known) upstream of the new source, so the stream is
         # re-routed through the new nodes and never cut.
-        splice = (conn.get("insert") is True and prior is not None
-                  and prior[0] != desired[0] and prior[0] in graph_paths)
+        # A new node wired between the two ends of a live wire (A -> new -> B, where A feeds
+        # that input of B now) is an insert, whether or not the wire says so.
+        splice = (prior is not None and prior[0] != desired[0] and prior[0] in graph_paths
+                  and (conn.get("insert") is True
+                       or ("insert" not in conn and conn.get("replace") is not True and bindings[source] is None
+                           and _fed_by(source, prior, paths, bindings, connections))))
         # Explicit rewire (replace:true): the occupied input takes the new
         # source even when that leaves the old upstream feeding nothing. The
         # handler names any node it orphans. Step 3b, 2026-12-09: a fan-out ->

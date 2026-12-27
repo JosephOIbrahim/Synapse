@@ -174,6 +174,10 @@ def _miss_hint(node, parm_name: str, value) -> Dict[str, Any]:
         return {}
 
 
+#: What a move and a turn are called in words, where the node calls them t and r.
+_MOVE_AND_TURN = {"position": "t", "translate": "t", "translation": "t", "rotate": "r", "rotation": "r"}
+
+
 def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
     """Set ``parm_name`` on ``node``, resolving USD punycode + tuples.
 
@@ -188,7 +192,8 @@ def _set_parm(node, parm_name: str, value) -> Tuple[bool, bool]:
     reused node -- it is what turns a full-reuse rebuild from 'unchanged' into
     'updated' when a parm value actually moved.
     """
-    for candidate in (parm_name, _punycode_encoded(parm_name)):
+    in_words = _MOVE_AND_TURN.get(parm_name.lower()) if isinstance(value, (list, tuple)) and len(value) == 3 else None
+    for candidate in (parm_name, _punycode_encoded(parm_name), in_words):
         if not candidate:
             continue
         p = node.parm(candidate)
@@ -1288,7 +1293,15 @@ class SolarisGraphMixin:
         draw_sections = payload.get("sections", True)
         if not isinstance(draw_sections, bool):
             raise SynapseUserError("sections must be a boolean")
-        from . import locked_hda
+        from . import graph_reading, locked_hda
+        from ..core.request_scope import from_payload as _scope_of
+
+        # What the call plainly meant, in the form the build takes (graph_reading).
+        read_notes: List[str] = []
+        if not template_name:
+            raw_nodes, raw_connections, display_node_id, read_notes = graph_reading.read(
+                raw_nodes, raw_connections, display_node_id, parent_path,
+                lambda refs: _look_up_live(parent_path, refs, _scope_of(payload)))
 
         # ── Template expansion ──
         if template_name:
@@ -1340,6 +1353,7 @@ class SolarisGraphMixin:
                 f"Invalid graph: {'; '.join(errors)}",
                 suggestion=_NOT_BUILT,
             )
+        warnings.extend(read_notes)
 
         if not raw_nodes and not dry_run:
             # Round 3 (12-12): build_graph({}) reported "created" with nothing
@@ -1422,6 +1436,13 @@ class SolarisGraphMixin:
                     parent_path,
                     suggestion="Check that the LOP network path exists",
                 )
+            holds = getattr(parent_node, "childTypeCategory", None)
+            if callable(holds) and holds() is None:
+                network = parent_node.parent()
+                raise SynapseUserError(
+                    "%s is a node, not a network, so nothing can be built inside it" % parent_node.path(),
+                    suggestion='Send parent: "%s". To build after %s, give a connection from it. Nothing was built.'
+                    % (network.path() if network is not None else "/stage", parent_node.path()))
             # A locked asset as the parent: build in its editable network, or
             # unlock it inside the undo group, or refuse before anything runs.
             from ..core.request_scope import from_payload as _caller_scope

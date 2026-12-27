@@ -72,7 +72,7 @@ def test_a_typeless_node_with_an_absent_path_is_told_so(build):
 
 
 def test_a_typeless_node_with_a_live_path_is_offered_existing(build):
-    text = build([{"id": "s", "path": "/stage/sphere"}])
+    text = build([{"id": "s", "path": "/stage/sphere", "parms": {"tx": 1}}])
     assert "existing: true to reference the live node at /stage/sphere" in text
     assert "There is no node" not in text
 
@@ -84,10 +84,22 @@ def test_a_live_path_in_another_network_is_not_offered(build):
     assert "/obj/box" not in text
 
 
-def test_an_unlisted_live_source_gets_the_exact_fix(build):
-    text = build([{"id": "cam", "type": "camera"}], [{"from": "sphere", "to": "cam"}])
+def test_an_unlisted_live_source_gets_the_exact_fix():
+    """build_graph reads such a wire as the live node now; a template's own check still says it."""
+    _ok, errors, _ = hsg.validate_graph([{"id": "cam", "type": "camera"}], [{"from": "sphere", "to": "cam"}],
+                                        None, {"sphere": True})
+    text = "; ".join(errors)
     assert "unknown source id: 'sphere'" in text
     assert '{"id": "sphere", "existing": true, "name": "sphere"}' in text
+
+
+def test_a_node_given_as_the_network_is_told_which_network(build):
+    build.hou.node("/stage/sphere").childTypeCategory = lambda: None
+    with pytest.raises(SynapseUserError) as err:
+        hsg.SolarisGraphMixin()._handle_solaris_build_graph(
+            {"parent": "/stage/sphere", "nodes": [{"id": "k", "type": "light"}]})
+    assert "/stage/sphere is a node, not a network" in str(err.value)
+    assert 'parent: "/stage"' in str(err.value) + str(getattr(err.value, "suggestion", ""))
 
 
 def test_an_unlisted_absent_source_gets_no_fix(build):
