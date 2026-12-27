@@ -219,12 +219,11 @@ def run_probe(tmp_path, *more):
 def test_a_sound_smoke_passes_every_step(houdini, tmp_path):
     code, steps = run_probe(tmp_path)
     states = {k: v["status"] for k, v in steps.items()}
-    # l: the planted tool script and the Quick Setup set another Fade and Cooling than ours.
+    # l: the planted Quick Setup sets another Cooling than ours.
     assert states == dict.fromkeys("abcdefghijkmnop", "ok") | {"l": "differ"}, json.dumps(
         {k: v.get("traceback") or v["seen"].get("problems") or v["seen"].get("differs") for k, v in steps.items()}, indent=1)
     assert code == 0 and "".join(steps) == "abcdefgnophijklm", "the steps that decide most come first"
-    assert steps["l"]["seen"]["differs"] == ["Quick Setup, smoke: tempcooling is 0.7 there and 0.5 here",
-                                             "tool sop_billowysmoke: dissipation is 0.05 there and 0.1 here"]
+    assert steps["l"]["seen"]["differs"] == ["Quick Setup, smoke: tempcooling is 0.7 there and 0.5 here"]
     assert steps["f"]["seen"]["half"] == {"0.1": pytest.approx(0.274, abs=2e-3), "0.02": pytest.approx(1.43, abs=0.01)}
     assert houdini.rate == 24.0 and [n.name() for n in houdini.obj.children()][:3] == ["crate", "kettle", "doorway"], "each ring is removed"
     assert not list(tmp_path.glob("pyro_probe_*")), "the temporary folder is gone"

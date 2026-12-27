@@ -68,7 +68,7 @@ def test_make_this_smoke_from_the_line_to_the_check(seat):
     assert "/obj/crate/OUT now gives off smoke in /obj/crate_smoke" in seat.said[-1]
 
     seat._send("what does fade do")
-    assert "Dissipation on /obj/crate_smoke/smoke_solver is 0.1." in seat.said[-1], "the guide reads the node the builder made"
+    assert "Dissipation on /obj/crate_smoke/smoke_solver is 0.05." in seat.said[-1], "the guide reads the node the builder made"
 
     seat._send("make the smoke rise slower")
     assert "**Rise** was 0.2 and is now 0.1." in seat.said[-1]

@@ -37,11 +37,11 @@ ENOUGH = 10                             # voxels across, below which a shape can
 #: Seconds one frame of the test ring took on the processor of a 24-core workstation, without drawing it
 #: (scripts/pyro_probe.py, 22.0.508). Sources of 0.25, 1 and 2 units took 0.035 to 0.052: each is ACROSS voxels long.
 SECONDS_PER_FRAME = 0.045
-#: The solver values set at build. Fade and cooling are Houdini's own until the previews are picked. Rise is not:
-#: at Houdini's 1.0 the ring's smoke raced to 30 units a second, left its box in 32 frames and drowned the lowest
-#: Churn (22.0.508). SideFX's own billowy smoke uses 0.1. Churn 0 is off; detail is the voxel size as voxels along
-#: the source's longest side.
-CONTROLS_AT_START = {"rise": 0.2, "fade": 0.1, "churn": 0.0, "detail": ACROSS, "cooling": 0.5}
+#: The solver values set at build. An artist picked rise, fade and churn from previews drawn side by side. At Houdini's
+#: own rise of 1.0 the ring's smoke raced to 30 units a second, left its box in 32 frames and drowned the lowest Churn
+#: (22.0.508). SideFX's own billowy smoke uses 0.1. Cooling is Houdini's own. Churn 0 is off; detail is the voxel size
+#: as voxels along the source's longest side.
+CONTROLS_AT_START = {"rise": 0.2, "fade": 0.05, "churn": 0.25, "detail": ACROSS, "cooling": 0.5}
 
 
 class SmokeRefusal(Exception):

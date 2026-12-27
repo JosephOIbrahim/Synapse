@@ -66,8 +66,8 @@ def test_one_size_goes_everywhere_and_every_source_entry_is_set(hou):
     assert value(hou, made["points"], "mode") == "0" and value(hou, made["points"], "attributes") == 2
     assert [value(hou, made["points"], f"attribute{n}") for n in (1, 2)] == ["density", "temperature"]
     solver = hou.node(made["solver"])
-    want = {"numsources": 2, "numfields": 3, "solver": "sparse", "buoyancylift": 0.2, "dissipation": 0.1, "tempcooling": 0.5,
-            "enable_turbulence": 0, "turbulence_influencefield": "density", "dissipation_doclamp": 1, "startframe": 1}
+    want = {"numsources": 2, "numfields": 3, "solver": "sparse", "buoyancylift": 0.2, "dissipation": 0.05, "tempcooling": 0.5,
+            "enable_turbulence": 1, "turbulence": 0.25, "turbulence_influencefield": "density", "dissipation_doclamp": 1, "startframe": 1}
     assert {k: value(hou, solver.path(), k) for k in want} == want
     for n, name in ((1, "density"), (2, "temperature")):
         got = {k: value(hou, solver.path(), f"source_{k}{n}") for k in ("volume", "vfield", "voperator", "rank", "vnormalize")}

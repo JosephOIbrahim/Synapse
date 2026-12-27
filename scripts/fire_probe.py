@@ -372,9 +372,9 @@ def draw(run, setup, clips):
 def smoke_previews(run):
     from synapse.sims import pyro  # noqa: PLC0415 -- the other steps don't need it
     slow = {"dissipation": 0.02}
-    clips = {f"smoke_rise_{v:g}": {"buoyancylift": v, **slow} for v in (0.1, 0.2, 0.4)}
+    clips = {f"smoke_rise_{v:g}": {"buoyancylift": v, "enable_turbulence": 0, **slow} for v in (0.1, 0.2, 0.4)}
     clips.update({f"smoke_churn_{v:g}": {"enable_turbulence": 1, "turbulence": v, **slow} for v in (0.25, 1.0)})
-    clips.update({f"smoke_fade_{v:g}": {"dissipation": v} for v in (0.05, 0.1)})
+    clips.update({f"smoke_fade_{v:g}": {"dissipation": v, "enable_turbulence": 0} for v in (0.05, 0.1)})
     return draw(run, pyro, clips)
 
 

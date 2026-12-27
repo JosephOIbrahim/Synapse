@@ -251,6 +251,7 @@ def mean(frames, what, when):
 
 
 NO_FADE = {"enable_dissipation": 0}
+PLAIN = dict(NO_FADE, enable_turbulence=0)      # the setup starts with Churn, which would blur what these steps compare
 
 
 def rows(run, runs, *what):
@@ -403,7 +404,7 @@ def source(run):
     return P.verdict(problems, differs), seen
 
 
-STILL = {"enable_buoyancy": 0}
+STILL = {"enable_buoyancy": 0, "enable_turbulence": 0}
 
 
 @step("d", 30, "the expression on Activation stops the source")
@@ -423,7 +424,7 @@ def stops(run):
 
 @step("e", 60, "more Rise, faster climb: 0.5, 1 and 2, each at least 10% faster")
 def rise(run):
-    runs = {f"rise {v:g}": trial(run, f"rise {v:g}", buoyancylift=v, **NO_FADE) for v in (0.5, 1.0, 2.0)}
+    runs = {f"rise {v:g}": trial(run, f"rise {v:g}", buoyancylift=v, **PLAIN) for v in (0.5, 1.0, 2.0)}
     seen, problems = rows(run, runs, "climb")
     speeds = [s["climb"] for s in seen.values()]
     if speeds[0] <= 0 or any(b < 1.1 * a for a, b in zip(speeds, speeds[1:])):
@@ -498,7 +499,7 @@ def churn(run):
 def dense(run):
     """The first run's source was 5.8 thick and its smoke ran into the box. This asks whether the one caused the other."""
     seen, problems, differs = run.seen, [], []
-    runs = {f"{name}, rise {rise:g}": trial(run, f"{name}, rise {rise:g}", coarse=1.0, last=30, volumes=some, buoyancylift=rise)
+    runs = {f"{name}, rise {rise:g}": trial(run, f"{name}, rise {rise:g}", coarse=1.0, last=30, volumes=some, buoyancylift=rise, enable_turbulence=0)
             for rise in (1.0, run.cloth.CONTROLS_AT_START["rise"]) for name, some in list(VOLUMES.items())[:2]}
     seen["each run"] = {name: {"hits the box at frame": next((f["frame"] for f in frames if f.get("at the limit")), None),
                                "climb at the end": frames[-1].get("climb"), "top at the end": frames[-1].get("top"),
@@ -551,7 +552,7 @@ def padding(run):
 
 @step("h", 45, "smoke stops climbing as it cools: at Cooling 0.25 it still climbs when at 1 it has slowed")
 def cooling(run):
-    runs = {f"cooling {v:g}": trial(run, f"cooling {v:g}", last=36, until=8, tempcooling=v, **NO_FADE) for v in (0.25, 1.0)}
+    runs = {f"cooling {v:g}": trial(run, f"cooling {v:g}", last=36, until=8, tempcooling=v, **PLAIN) for v in (0.25, 1.0)}
     problems = []
     slow, fast = ([f.get("climb") or 0.0 for f in frames] for frames in runs.values())
     last = max(4, early(*runs.values()).stop)
@@ -568,7 +569,7 @@ def cooling(run):
 
 @step("i", 25, "heat lifts it: with temperature at 0 the smoke barely climbs")
 def heat(run):
-    plain = dict(NO_FADE, buoyancylift=1.0)
+    plain = dict(PLAIN, buoyancylift=1.0)
     runs = {"with heat": trial(run, "with heat", **plain), "without": trial(run, "without", source_vscale2=0.0, **plain)}
     seen, problems = rows(run, runs, "climb", "top")
     if seen["with heat"]["climb"] <= 0 or seen["without"]["climb"] > 0.1 * seen["with heat"]["climb"]:
@@ -585,7 +586,7 @@ def cost(run):
 
     out = {}
     for name, coarse in (("large voxels", COARSE), ("half that", COARSE / 2), ("a quarter", COARSE / 4)):
-        frames, more = trial(run, name, last=16, coarse=coarse, then=active, **NO_FADE)
+        frames, more = trial(run, name, last=16, coarse=coarse, then=active, **PLAIN)
         out[name] = {"seconds": round(sum(f["seconds"] for f in frames), 2), "climb": mean(frames, "climb", range(6, 16)),
                      "voxels with smoke": frames[-1]["voxels"], "grid": frames[-1].get("size"), **more}
     each = list(out.values())
