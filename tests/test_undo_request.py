@@ -158,6 +158,18 @@ def test_an_edit_of_the_artist_is_never_undone(hou, ask, when):  # noqa: F811
     assert '"Change"' in text and "3 times Ctrl+Z" in text and text.endswith("Nothing was changed.")
 
 
+def test_a_cache_that_may_still_be_written_is_not_undone_and_says_how(hou, ask):  # noqa: F811
+    build(ask, "make a cloth sim")
+    with hou.undos.group(undo_record.START_CACHE):
+        hou.node("/stage").createNode("null", "writer")
+    done, text = said(hou)
+    assert done.how == undo_record.NEWER and hou.node("/stage/writer")
+    assert "stop the cache" in text and "%d times Ctrl+Z" % done.presses in text and text.endswith("Nothing was changed.")
+    undo_record.forget()
+    text = said(hou)[1]
+    assert "stop the cache" in text and "one Ctrl+Z" in text
+
+
 def test_an_edit_before_the_request_stays(hou, ask):  # noqa: F811
     hou.node("/obj").createNode("geo", "mine")
     before = hou.picture()

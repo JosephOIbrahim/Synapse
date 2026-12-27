@@ -30,6 +30,7 @@ import shutil
 import time
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from ..core import undo_record
 from ..server.node_placement import place_node
 
 logger = logging.getLogger(__name__)
@@ -323,7 +324,7 @@ class CacheJob:
         version_parm = self.node.parm("version")
         old_version: Optional[int] = None
         try:
-            with undo_group(self.hou, "SYNAPSE: start cache"):
+            with undo_group(self.hou, undo_record.START_CACHE):
                 if self.plan.version is not None and version_parm.eval() != self.plan.version:
                     if version_parm.keyframes():
                         raise CacheRefusal(f"The version on {self.node_path} is driven by an "

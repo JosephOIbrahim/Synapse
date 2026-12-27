@@ -81,12 +81,21 @@ def _newest(hou):
         return ""
 
 
+def _cache(presses):
+    """A cache is written in the background. Its network can't go meanwhile: Houdini can hang on that."""
+    return ("\"Undo that\" doesn't take a cache back, because it is written in the background. If it is still being written, "
+            "type \"stop the cache\" and wait until it has stopped. Then %s Ctrl+Z in Houdini's window. "
+            "Files it wrote stay on disk. Nothing was changed." % ("one" if presses == 1 else "%d times" % presses))
+
+
 def words(done, hou=None, before=None):
     """What to tell the artist. ``done``: an ``undo_record.Outcome``. ``before``: the request that
     the next "undo that" would take."""
     request = done.request
     if done.how == record.NOTHING:
         newest = _newest(hou)
+        if newest == record.START_CACHE:
+            return _cache(1)
         if newest.lower().startswith("synapse"):  # its own buttons: a layout, a saved network put in
             return ("The newest step in Houdini's undo list is \"%s\". SYNAPSE can't take that one back by itself. "
                     "One Ctrl+Z in Houdini's window does. Nothing was changed." % newest)
@@ -113,6 +122,8 @@ def words(done, hou=None, before=None):
         return ("Houdini stopped partway: %d of %d steps for %s are undone. The scene is between two states. "
                 "Look at the next step under Edit > Undo in Houdini, and go on from there with Ctrl+Z." % (
                     done.steps, done.presses, named))
+    if done.how == record.NEWER and done.label == record.START_CACHE:
+        return "%s is older in Houdini's undo list than the cache that SYNAPSE started. %s" % (named, _cache(done.presses))
     why = {
         record.NO_STEP: "%s left no step in Houdini's undo list, so there is nothing SYNAPSE can take back.%s" % (
             named, " Any files it wrote stay on disk." if request.files else ""),

@@ -28,6 +28,8 @@ logger = logging.getLogger(__name__)
 
 _MARK = re.compile(r" \(request ([0-9a-f]{6}), step (\d+)\)$")
 _KEPT = 50
+#: The step that starts a background cache. It has no mark, so "undo that" never takes it back.
+START_CACHE = "SYNAPSE: start cache"
 #: What Houdini calls the steps that only select something (measured on 22.0.508). Whole names with their
 #: capitals, never a pattern: every other step may be an edit.
 _SELECTING = frozenset({
