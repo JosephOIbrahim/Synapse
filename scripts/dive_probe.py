@@ -1614,7 +1614,9 @@ def big_scene(hou, rocks=0) -> int:
 def window_hold(hou, kit):
     from synapse.panel import read_first  # noqa: PLC0415
     try:
-        seen, longest = {"nodes": big_scene(hou)}, 0.0
+        begun = time.perf_counter()
+        read_first.load()                       # as in the panel, where this happens before the window is held
+        seen, longest = {"loading, not a hold": round(time.perf_counter() - begun, 3), "nodes": big_scene(hou)}, 0.0
         for line in BIG_LINES:
             found = read_first.Found(network="/obj")
             pieces, holds, more = read_first.in_pieces(hou, line, found), [], True
@@ -1623,7 +1625,7 @@ def window_hold(hou, kit):
                 more = next(pieces, found) is None
                 holds.append(time.perf_counter() - begun)
             longest = max(longest, *holds)
-            seen[line] = {"pieces": len(holds), "longest": round(max(holds), 3), "all": round(sum(holds), 3),
+            seen[line] = {"pieces": len(holds), "longest": round(max(holds), 3), "all": round(sum(holds), 3), "holds": [round(h, 3) for h in holds],
                           "not read": found.not_read, "read": read_first.line_for_model(found)[:600]}
         return seen, longest <= HOLD
     finally:

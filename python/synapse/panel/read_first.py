@@ -16,6 +16,7 @@ under the reply are switched off (``reading``, ``lines``). The refusal of change
 """
 from __future__ import annotations
 
+import importlib
 import logging
 import os
 import re
@@ -231,6 +232,23 @@ class _Clock:
     def budget(self):
         from synapse.dive.facts import Budget
         return Budget(seconds=max(0.1, min(_ANSWER, self.left)), values=_VALUES)
+
+
+#: What the reading uses. The first question of a session would otherwise load all of it while it holds the window.
+_CODE = ("synapse.server.main_thread", "synapse.panel.prompt_world", "synapse.prompts.dive", "synapse.prompts.dive_plain", "synapse.server.dive_read",
+         "synapse.server.introspection", "synapse.server.level_view", "synapse.server.deep_look", "synapse.server.shader_read", "synapse.server.lost_files",
+         "synapse.dive.material_entries", "synapse.dive.why", "synapse.dive.why_output", "synapse.dive.reach", "synapse.dive.trace_parm",
+         "synapse.dive.trace_shader", "synapse.dive.trace_sop", "synapse.dive.trace_lop", "synapse.dive.why_usd", "synapse.sims.smart_cache", "pxr.UsdShade", "pxr.UsdLux")
+
+
+def load():
+    """Load the code of the reading, on the thread that calls. A part that doesn't load is left to the reading, which
+    says what it couldn't read."""
+    for name in _CODE:
+        try:
+            importlib.import_module(name)
+        except Exception:  # noqa: BLE001 -- the piece that needs it meets the same error and says so
+            logger.debug("%s did not load ahead of a reading", name, exc_info=True)
 
 
 def _late(answer) -> bool:
@@ -1004,6 +1022,7 @@ def _read_between(request, network, stopped=lambda: False, read=None):
         with quiet_history(hou):
             return "more" if next(pieces[0], found) is None else "done"
 
+    load()                              # here, on the worker's thread, and not in the first piece
     state = "more"
     while state == "more":
         if stopped():

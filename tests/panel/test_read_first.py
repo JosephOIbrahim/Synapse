@@ -4,7 +4,11 @@ The scenes are made up for this file. Each reply is one of the shallow kinds the
 showed: one step short, the network and not the node, "not there", "nothing wrong", a change on a question.
 """
 import json
+import os
 import re
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,6 +16,7 @@ import pytest
 from synapse.panel import read_first
 from tests.panel import dive_scenes as S
 
+ROOT = Path(__file__).resolve().parents[2]
 LIFT = "/obj/crane/arm/joint/lift"
 SYSTEM = "You are SYNAPSE.\n\n## Current Scene Context\n\n- Network: %s\n- Selected: (none)\n\nLast words."
 
@@ -373,6 +378,43 @@ def test_the_reading_goes_in_pieces_and_finds_the_same(by_piece):
     whole = read_first.read(by_piece.hou, LOOKS, "/obj")
     found = read_first._read_between(LOOKS, "/obj")
     assert len(by_piece.stays) > 20 and found == whole and found.facts
+
+
+COLD = """
+import sys
+import pytest
+from stand_in import Scene, World
+s = Scene(World()).install(pytest.MonkeyPatch())
+base = s.geo("base")
+s.display(s.node(base, "xform", "lift", s.node(base, "box", "plate", sizex=3.0)))
+for name in [m for m in sys.modules if m.split(".")[0] == "synapse"]:
+    del sys.modules[name]
+from synapse.panel import read_first
+if sys.argv[1] == "loaded":
+    read_first.load()
+before = set(sys.modules)
+for line in ("why is nothing showing?", "where does lift ty come from?", "what uses the plate?", "why does lift not show?", "why is the light grey?", "where is the gravel?"):
+    for network in ("/obj", "/stage"):
+        read_first.read(s.hou, line, network)
+print("late:", " ".join(sorted(m for m in set(sys.modules) - before if m.split(".")[0] == "synapse")))
+"""
+
+
+def test_no_code_is_loaded_while_the_window_is_held():
+    """The first question of a session used to load it inside its first piece."""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ROOT / "python"), str(ROOT / "tests"), str(ROOT / "tests" / "dive"), os.environ.get("PYTHONPATH", "")])}
+
+    def late(how):
+        ran = subprocess.run([sys.executable, "-c", COLD, how], env=env, cwd=str(ROOT), capture_output=True, text=True, timeout=120)
+        assert ran.returncode == 0, ran.stderr[-2000:]
+        return ran.stdout.rpartition("late:")[2].split()
+    assert late("loaded") == [] and "synapse.server.dive_read" in late("cold")
+
+
+def test_the_code_is_loaded_before_the_first_piece(by_piece, monkeypatch):
+    monkeypatch.setattr(read_first, "load", lambda: by_piece.stays.append("load"))
+    read_first._read_between(LOOKS, "/obj")
+    assert by_piece.stays[0] == "load" and by_piece.stays.count("load") == 1
 
 
 def test_each_answer_and_each_piece_is_short(scene, monkeypatch):
