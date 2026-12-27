@@ -61,7 +61,7 @@ _SETTINGS = tuple((key, re.compile(words), names, re.compile(home) if home else 
     ("focus distance", r"\bfocus(?:ed)?(?: distance)?\b", ("focusdistance", "focus"), _CAMERAS),
     ("f-stop", r"\bf ?/ ?\d|\bf ?-?stops?\b|\bf\d(?:\.\d)?\b|\baperture\b|\bt ?-?stop\b", ("fstop",), _CAMERAS),
     ("focal length", r"\bfocal(?: ?lengths?)?\b|\d ?mm\b|\b(?:lens|lenses|millimet\w+)\b", ("focallength", "focal"), _CAMERAS),
-    ("exposure", r"\b(?:exposures?|ev|stops?|expo)\b", ("exposure", "light_exposure"), _LIGHTS),
+    ("exposure", r"(?<![ft]-)\b(?:exposures?|ev|stops?|expo)\b", ("exposure", "light_exposure"), _LIGHTS),
     ("intensity", r"\b(?:intensity|intensities|brightness|dimmer)\b", ("intensity", "light_intensity"), _LIGHTS),
     ("color temperature", r"\b(?:color temp(?:erature)?|kelvin|temperature)\b|\b\d{4,5} ?k\b", ("colortemperature", "temperature"), _LIGHTS),
     ("roughness", r"\b(?:roughness|rough)\b", ("specular_roughness", "roughness", "rough"), ""),
@@ -78,7 +78,7 @@ _SETTINGS = tuple((key, re.compile(words), names, re.compile(home) if home else 
     ("volume limit", r"\bvolume (?:limit|bounces?|depth)\b", ("volumelimit",), _RENDERS),
     ("samples", r"\b(?:primary |pixel |path ?traced |render )?samples?(?: per pixel)?\b|\bspp\b", ("samplesperpixel", "pathtracedsamples", "samples"), _RENDERS),
     ("engine", r"\b(?:xpu|cpu|gpu)\b|\brender engine\b|\bengine\b", ("engine",), _RENDERS),
-    ("resolution", r"\b\d{3,5} ?(?:x|by|\*) ?\d{3,5}\b|\bresolution\b|\b(?:1080p|uhd|4k|2k)\b|\brender res\b|\bres\b", ("resolution",), _RENDERS),
+    ("resolution", r"\b\d{3,5} ?(?:x|by|\*) ?\d{3,5}\b|\bresolution\b|\b(?:1080p|uhd|4k|2k)\b|\brender res\b|\bres\b|\b\d{3,5} ?(?:px |pixels? )?wide\b", ("resolution",), _RENDERS),
     ("substeps", r"\bsub ?-?steps?\b", ("substeps", "minsubsteps", "maxsubsteps"), r"solver"),
     ("constraint iterations", r"\bconstraint iterations\b", ("niter",), r"solver"),
     ("subdivision level", r"\b(?:subd|subdiv\w*|sub-?d)(?: levels?| iterations?)?\b|\biterations\b", ("iterations",), r"^subdivide"),
@@ -159,6 +159,7 @@ _RANGE = re.compile(r"\b(?:between|from|anywhere from|somewhere from|somewhere b
 _RANGE_OPENS = re.compile(r"\b(?:between|from|range|anywhere|somewhere|outside|within|inside|lives?|sits?|stays? (?=%s))\b" % _NUM)
 _SHARE = re.compile(r"\b(half|a third|one third|third|a quarter|quarter|double|twice|triple|same as|equal to|matches|match)(?: of| as| the| that of| exposure| intensity)* (?:the |our )?([a-z]\w*)(?: (?:light|exposure|intensity))?")
 _TWO_SIZES = re.compile(r"\b(\d{3,5}) ?(?:x|by|\*) ?(\d{3,5})\b")
+_WIDTH = re.compile(r"\b(\d{3,5}) ?(?:px |pixels? )?wide\b")
 _SIZES = {"1080p": (1920, 1080), "uhd": (3840, 2160)}
 #: Numbers that name something, and values that were left behind.
 _NOT_VALUES = re.compile(r"\b(?:seq(?:uence)?|sc(?:ene)?|sh(?:ot)?|ep(?:isode)?|take|act|reel|camera|cam|light|frame range|v|ver|version|houdini|day|week|round|take) ?#?\d+\w*|\bv\d+\b|\bsh_?\d+\w*|\b\d{1,2}(?::\d\d)? ?(?:am|pm)\b|"
@@ -363,6 +364,9 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
     if key == "resolution":
         size = _TWO_SIZES.search(low)
         pair = (int(size.group(1)), int(size.group(2))) if size else next((s for w, s in _SIZES.items() if re.search(r"\b%s\b" % w, low)), None)
+        width = _WIDTH.search(low)
+        if pair is None and width:
+            pair = (int(width.group(1)), None)      # "2048 wide" says nothing of the height
         return {"value": pair} if pair else {}
     if key == "engine":
         said = re.findall(r"(?<!not )(?<!no )(?<!never )(?<!than )\b(xpu|cpu)\b", low)
@@ -457,7 +461,18 @@ def find(nodes: Iterable[Any], decision: str, work: str = "") -> Guard:
     return guard
 
 
+#: The other value and what it is for: ", the 64 is only for previews". It limits nothing about the decided one.
+_THE_OTHER = re.compile(r"[,;] ?(?:and |but )?(?:the )?%s(?: ?[a-z]+)? (?:is|was|are|were) (?:only|just) [^.,;]*" % _NUM)
+#: A stop is the camera's when the line is about a camera, and a light's exposure otherwise.
+_LENS_STOP = re.compile(r"(?<![\w/-])stop(?= (?:is|stays?|remains?|at|locked|on|of|never|to|goes)\b)(?! (?:on|of) (?:the |our )?(?:\w+ )?(?:light|key|fill|rim|sun|dome|lamp))")
+_A_CAMERA = re.compile(r"\b(?:cam|camera|lens)s?\b|\b\w+_?cam\b")
+_A_LIGHT = re.compile(r"\b(?:light|lamp|exposure|ev|brightness|intensity)s?\b")
+
+
 def _find(scene: _Scene, low: str) -> Guard:
+    low = _THE_OTHER.sub("", low)
+    if _A_CAMERA.search(low) and not _A_LIGHT.search(low):
+        low = _LENS_STOP.sub("f-stop", low)
     low = re.split(r"\b(?:because|bc|cause|otherwise|so that|reason being)\b", low)[0]
     if _EXCEPT.search(low):
         return Guard(why="exception")
@@ -583,6 +598,8 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
             now = _value(node.parm(name))
             if amount and isinstance(amount.get("value"), tuple):
                 each = {"value": amount["value"][i]} if i < 2 else {}
+                if each and each["value"] is None:
+                    continue
             else:
                 each = amount
             if not each:

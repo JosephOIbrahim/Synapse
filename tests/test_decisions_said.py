@@ -48,6 +48,12 @@ def test_what_only_sounds_like_one_is_not(line):
     assert D.read(line).kind == ""
 
 
+def test_naming_whose_decision_it_is_does_not_hide_it():
+    for after in ("", ", the lead set that cap", ", the lead set that cap and it's settled"):
+        assert D.read("the rim exposure never goes above 4" + after) == D.Said(D.SAVE)
+    assert not D.read("set the rim to 4, the lead set that cap").kind
+
+
 def test_asking_for_them_and_taking_one_back():
     assert [D.read(s).kind for s in LISTS] == [D.LIST] * 4
     assert [D.read(s).kind for s in BACK] == [D.UNDO] * 3
@@ -138,6 +144,34 @@ def test_without_one_clear_setting_nothing_is_guarded(line, why):
     "in the closeups the lens stays at 35", "the key stays at 5.5 on shot 10", "the key color is locked", "x" * 700])
 def test_what_would_guard_the_wrong_thing_guards_nothing(line):
     assert guards(line).targets == []
+
+
+@pytest.mark.parametrize("line,node,parm,rest", [
+    ("the shot camera stop is locked at 2.8, nobody moves it", "/stage/shotcam", "fStop", {"value": 2.8}),
+    ("the hero camera stop is 4, settled", "/stage/shotcam", "fStop", {"value": 4.0}),
+    ("the camera stop on the key light stays at 5", "/stage/key", EXPOSURE, {"value": 5.0}),
+    ("the key stop stays at 5", "/stage/key", EXPOSURE, {"value": 5.0}),
+])
+def test_a_stop_is_the_cameras_only_when_the_line_is_about_a_camera(line, node, parm, rest):
+    assert guards(line).targets == [{"node": node, "parm": parm, **rest}]
+
+
+def test_a_stop_on_one_of_two_cameras_guards_no_light():
+    scene = world()
+    scene.nodes["/stage/widecam"] = Node("/stage/widecam", "camera", focalLength=24.0, fStop=5.6)
+    assert guards("the camera stop stays at 2.8", scene).targets == []
+
+
+def test_the_value_that_was_not_picked_hides_nothing():
+    """"The 64 is only for previews" is about the other value."""
+    assert guards("final renders go at 96 samples, the 64 is only for previews").targets == [
+        {"node": "/stage/karma", "parm": "samplesperpixel", "value": 96}]
+    assert guards("final renders go at 96 samples only for the wides").targets == []
+
+
+def test_a_width_alone_guards_the_width():
+    assert guards("the final goes out 2048 wide, 1920 is only the offline cut").targets == [
+        {"node": "/stage/karma", "parm": "resolutionx", "value": 2048}]
 
 
 def test_each_setting_gets_its_own_number():
@@ -387,6 +421,15 @@ def test_one_is_taken_back_and_no_longer_guards(studio):
     studio._last_decision = None                    # as after a restart
     studio._send("forget that decision")
     assert "The camera is locked" in studio.said[-1] and standing(studio) == []
+
+
+def test_a_node_called_floor_can_be_named_when_taking_one_back(studio):
+    """"Floor" can mean a limit, and here it is a node too."""
+    studio.scene.nodes["/stage/mats/floor"] = Node("/stage/mats/floor", "mtlxstandard_surface", specular_roughness=0.6)
+    studio._send("the floor roughness stays at 0.6")
+    studio._send("hero metal roughness stays at 0.3")
+    studio._send("drop the floor roughness call, it's open again")
+    assert "taken back" in studio.said[-1] and [d["decision"] for d in standing(studio)] == ["Hero metal roughness stays at 0.3"]
 
 
 @pytest.mark.parametrize("line", ["drop the key 1 stop and lock it in", "delete the key light note", "remove the sticky note on the key",

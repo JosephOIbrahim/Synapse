@@ -526,6 +526,10 @@ _CHANGES = re.compile(r"^%s%s(?:set|add|swap|change|move|raise|lower|drop|bump|t
 _LAST_ONE = re.compile(r"\bfinal (?=(?:frames?|renders?|image|picture|output|layer|node|merge|cook|pass|quality|comp|version|null|(?:frame )?range|lop|rop|stage|geo|mesh|result|look|gather|position|shot|resolution|res|samples?|cache|sim)\b)")
 
 
+#: Whose decision it is, said after it: ", the lead set that cap". Read as an order, "set" hid the decision.
+_WHOSE = re.compile(r"(?<=\w)\s*[,;(]\s*(?:and )?(?:the |our )?(?:%s) (?:set|made|gave(?: us)?) (?:that|this) %s\b\)?" % (_PEOPLE, _RULING), re.I)
+
+
 def mentions(line: str) -> bool:
     """It asks for work and names an earlier decision while it does: "bring the key back to the
     approved level". Nothing new is settled, unless the rest of the line does that."""
@@ -545,6 +549,7 @@ def read(line: str, *, taken_back: bool = True, after_edit: bool = False) -> Sai
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw.
     A correction of the last edit is work. It is a decision too only where it says that it is to stay."""
+    line = _WHOSE.sub("", line or "")
     said = _read(line, taken_back)
     if (said.kind != LIST or _CHANGES.match(fold(line))) and mentions(line):
         return NONE

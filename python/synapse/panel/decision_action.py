@@ -670,16 +670,25 @@ _TAKING = frozenset("""forget scrap drop cancel remove delete strike ignore with
     that this last one thing it is are was were not no isnt arent dont doesnt can you please now for from of to on in at and""".split())
 
 
-def _content(text: str) -> set:
+def _content(text: str, names: frozenset = frozenset()) -> set:
+    """The words that say which decision. ``names``: words of the scene's own nodes, which count
+    also where they can mean a decision, such as a "floor"."""
     from synapse.memory.decision_links import _words
-    return _words(D.fold(text)) - _TAKING - _words(" ".join(_TAKING))      # both: _words cuts "rule" to "rul"
+    return _words(D.fold(text)) - ((_TAKING | _words(" ".join(_TAKING))) - names)      # both: _words cuts "rule" to "rul"
 
 
-def _of(d: dict) -> set:
+def _node_words(rows: list) -> frozenset:
+    """The words in the names of the nodes that these decisions guard."""
+    from synapse.memory.decision_links import _words
+    return frozenset().union(*(_words(node.rsplit("/", 1)[-1].replace("_", " ").lower())
+                               for d in rows for node, _, _, _ in _settings(d["guards"])))
+
+
+def _of(d: dict, names: frozenset = frozenset()) -> set:
     """What a decision can be called by: its words, and the nodes and settings it guards."""
-    said = _content(d["decision"])
+    said = _content(d["decision"], names)
     for node, name, _, _ in _settings(d["guards"]):
-        said |= _content("%s %s" % (node.rsplit("/", 1)[-1].replace("_", " "), name.replace("_", " ")))
+        said |= _content("%s %s" % (node.rsplit("/", 1)[-1].replace("_", " "), name.replace("_", " ")), names)
     return said
 
 
@@ -731,7 +740,9 @@ def take_back(panel, line: str):
         _show(panel, line, "The saved decisions could not be read, so nothing was taken back: %s" % found["error"])
         return True
     work = D.has_work(line)
-    rows, words = found.get("decisions") or [], _content(D.without_work(line) if work else line)
+    rows = found.get("decisions") or []
+    names = _node_words(rows)
+    words = _content(D.without_work(line) if work else line, names)
     if not words or words <= {"previous", "latest", "newest", "just"}:
         if not named and _changed_since(panel):
             return None
@@ -740,7 +751,7 @@ def take_back(panel, line: str):
         if not fits or not (named or any(d["id"] == last for d in fits)):
             return _none(panel, line) if named else None
     else:
-        scored = [(len(words & _of(d)), d) for d in rows]
+        scored = [(len(words & _of(d, names)), d) for d in rows]
         best = max((n for n, _ in scored), default=0)
         # Most of what the line names has to be in the decision: "drop the fill idea" isn't about the key.
         if best == 0 or best * (3 if asks else 2) < len(words):
