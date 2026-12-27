@@ -858,6 +858,7 @@ class SynapseBridge:
         ``fields`` key -- recall does not widen the contract.
         """
         from ..memory.kind_schema import resolve_kinds
+        from ..memory.recall_close import find
         from ..prompts import decision_questions
 
         if not self._synapse:
@@ -944,6 +945,8 @@ class SynapseBridge:
                 # Under its own key: found and matches are for decisions that answer every word.
                 near, _ = decision_questions.rank(query, query.split(), [
                     (m.content, m, [(t["node"].rsplit("/", 1)[-1], t.get("parm") or "") for t in m.targets or ()]) for m in close.rows])
+                # What is said to be missing is missing from the one that is first now.
+                close = close._replace(missing=find(query, [(near[0].content, near[0])]).missing)
                 out["close_decisions"] = [
                     {"id": m.id, "content": m.content, "date": _recall_date(m),
                      **({"decided_by": m.decided_by} if m.decided_by else {})} for m in near]

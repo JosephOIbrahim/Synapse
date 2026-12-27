@@ -693,6 +693,7 @@ def test_other_questions_go_on_to_the_model(line):
     ("what brightness did we agree on for the key?", ["1 saved decision about that", "The key stays at 5.5"]),      # its guard names the setting
     ("did we agree on the key color?", ["No saved decision names all of that. The closest:", "The key stays at 5.5"]),
     ("what did we decide about the fog?", ["No saved decision names that", "The key stays at 5.5", "farm disk"]),
+    ("what did we set the key to?", ["1 saved decision about that"]),
     ("why did we decide on the key?", ["Why: the client signed it off"])])
 def test_a_new_conversation_finds_it_with_no_model(at_work, line, shown):
     at_work._send("The key stays at 5.5 because the client signed it off")
@@ -827,9 +828,93 @@ def test_the_nearest_is_first_and_a_long_list_is_cut(studio):
         studio._send("from now on the %s caches go to the farm disk" % thing)
     assert decision_action.take(studio, "where is the main light meant to sit?") is None
     (told,) = decision_action.context(studio)
-    count = len(standing(studio))
-    assert count > 12 and "the 8 saved decisions nearest to this line, of %d" % count in told
-    assert told.index("The key stays at 5.5") < told.index("farm disk") and told.count("farm disk") == 7
+    assert "all the saved decisions that stand" in told and told.count("farm disk") == 13
+    assert "synapse_recall" not in told and "say that no saved decision covers it" in told
+
+
+def test_a_list_over_the_limit_is_shortened_then_cut():
+    rows = [{"decision": "Item %02d holds %s. And a second sentence." % (i, "very " * 30), "reasoning": "said", "decided_by": "", "date": "2026-01-02"}
+            for i in range(60)]
+    told = decision_action._the_list(rows)
+    assert "Item 00 holds" in told and "Item 59" not in told and "second sentence" not in told and "why:" not in told
+    assert "of the 60 saved decisions" in told and "look with synapse_recall before you say" in told
+    assert len(told) < decision_action._LIST_CHARS + 600
+    short = decision_action._the_list(rows[:3])
+    assert "second sentence" in short and "why: said" in short and "all the saved decisions" in short
+
+
+# -- code answers only what a decision covers ------------------------------------------------
+
+@pytest.mark.parametrize("line", [
+    "how strong should the fill be in shot 20?", "how strong should the key light's shadow be?",
+    "how bright should the dome be for the night version?", "how strong should the main light on the hero be?",
+    "how bright was the key before we changed it?", "what lens did we pick for the reflection camera?",
+    "how hot should the sun behind the key be?"])
+def test_a_word_left_over_is_not_answered_in_code(studio, line):
+    for said in ("The key stays at 5.5", "The fill stays at 2", "We agreed the dome stays at 0.25",
+                 "The shot camera stays on a 35mm lens", "from now on the renders go out at 2048x858"):
+        studio._send(said)
+    assert decision_action.take(studio, line) is None
+
+
+@pytest.mark.parametrize("line", ["what renderer did we agree on?", "what did we decide about the second key light?"])
+def test_a_sure_question_with_a_word_left_over_says_so(at_work, line):
+    at_work._send("The key stays at 5.5")
+    at_work._send("from now on the renders go out at 2048x858")
+    assert at_work._send(line) is True and at_work.sent == []
+    assert "No saved decision names all of that" in at_work.said[-1] and "about that" not in at_work.said[-1]
+
+
+@pytest.mark.parametrize("line, said", [
+    ("how often did we say the smoke cache writes?", "the smoke cache writes every frame, that's settled"),
+    ("skin roughness, where did that end up?", "from now on skin roughness stays at 0.35"),
+    ("neon sign exposure, what did we lock?", "We locked the neon sign exposure at 3"),
+    ("foam base, which value did we choose?", "from now on the foam base is 0.9"),
+    ("which focal length did we lock for the pipe?", "we're staying on the 50mm for the pipe run")])
+def test_a_covered_question_in_plain_words_is_answered(at_work, line, said):
+    at_work._send(said)
+    at_work._send("yes")
+    assert at_work._send(line) is True and at_work.sent == []
+    assert "1 saved decision about that" in at_work.said[-1]
+
+
+@pytest.mark.parametrize("line", [
+    "may we have the key a little hotter?", "mind bumping the key to 7?", "is there any way to soften the key?",
+    "is it possible to lift the key?", "any chance the key goes warmer?", "key could use another stop, ok?",
+    "a touch more key?", "want to try the key lower?", "how about we push the key?", "what if we push the key to 7?",
+    "do the lights need softening? soften them", "should I push the key up? go ahead and do it",
+    "I was wondering if you could warm up the key?", "do the key at 6 and render?"])
+def test_a_polite_order_gets_no_list(studio, line):
+    studio._send("The key stays at 5.5")
+    decision_action.take(studio, line)
+    assert decision_action.context(studio) == []
+
+
+@pytest.mark.parametrize("line", [
+    "what should the HDRI be set to?", "what should we send comp?", "how do we label our bakes?",
+    "how big is a unit in our sets?", "what is MaterialX?"])
+def test_a_plain_question_gets_the_list(studio, line):
+    studio._send("The key stays at 5.5")
+    assert decision_action.take(studio, line) is None
+    (told,) = decision_action.context(studio)
+    assert "The key stays at 5.5" in told and "if it asks something else, leave them out" in told
+
+
+@pytest.mark.parametrize("line", [
+    "the sky dome sits at intensity 1.2 and does not move",
+    "the rim exposure never goes above 4, the lead set that cap and it's settled"])
+def test_these_are_saved(studio, line):
+    studio._send(line)
+    assert len(standing(studio)) == 1
+
+
+@pytest.mark.parametrize("line", [
+    "the sky dome sits at intensity 1.2 and does not move when I drag it",
+    "the progress bar sits at 0 and does not move", "does the dome sit at intensity 1.2 and not move?",
+    "the slider is at 0 and will not move", "set the rim exposure to 4, the lead set that cap"])
+def test_these_are_not_saved(studio, line):
+    studio._send(line)
+    assert standing(studio) == []
 
 
 @pytest.mark.parametrize("line", [
@@ -852,3 +937,19 @@ def test_two_that_fit_alike_are_not_picked_between():
     assert clear is None and len(near) == 2
     assert Q.rank("what glass is on the camera?", [], rows[:1])[1] == "a"
     assert Q.rank("what glass is on the witness camera?", [], rows[:1])[1] is None
+
+
+def test_the_words_said_to_be_missing_are_missing_from_the_first_row(studio, monkeypatch):
+    from synapse.session import tracker
+
+    studio._send("The key stays at 5.5")
+    studio._send("from now on the key light colour stays warm")
+    rank = Q.rank
+    for turned in (False, True):
+        monkeypatch.setattr(Q, "rank", lambda *a, turned=turned: (rank(*a)[0][::-1] if turned else rank(*a)[0], None))
+        bridge = tracker.get_bridge()
+        bridge.refresh_memory_owner()
+        out = bridge.handle_memory_recall({"query": "key colour flicker warm"})
+        first, rule = out["close_decisions"][0]["content"], out["answer_rule"].split("close_decisions")[0]
+        assert len(out["close_decisions"]) == 2 and '"flicker"' in rule
+        assert ("The key stays at 5.5" in first) is turned and ('"colour"' in rule) is turned

@@ -26,9 +26,12 @@ GO_ON = "go on"                 # the decision is dealt with; the rest of the li
 TOLD = "SYNAPSE already saved the decision in this line, so don't save it again and only do the work it asks for"
 HINT = ("saved decisions that this line may be about: %s. They say what was decided, not what the scene holds now. "
         "If the line asks what was decided, answer from them; otherwise leave them out")
-LIST = ("%s: %s. If one of them is what the question means, give that one in its own words with its date; if none is, say that "
-        "no saved decision covers it, and never that nothing was decided. They are not what the scene holds now")
-_ALL, _NEAREST = 12, 8
+LIST = ("%s: %s. If the line asks what was decided, give the one that is meant in its own words with its date, or %s, and never "
+        "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
+_NO_ONE = "say that no saved decision covers it"
+_LOOK = "if none of these is, look with synapse_recall before you " + _NO_ONE
+_LIST_CHARS = 2400              # of decisions in one list; over it they are shortened, then cut
+_FIRST = 90                     # characters of a shortened one
 OWN_EDIT = ("if this asks why you made your last change%s, answer from the request before it and what you did, not from saved "
             "decisions, and if there was no special reason, say so")
 TAKEN = "SYNAPSE already took back the saved decision that this line ends, so only do the work it asks for"
@@ -550,6 +553,25 @@ def told(reply: str):
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?")
 
 
+def _the_list(near: list) -> str:
+    """The nearest first. When they don't all fit, each is its first sentence, and then the last are left out."""
+    rows = [_told_of(d) for d in near]
+    if len("; ".join(rows)) > _LIST_CHARS:
+        rows, used = [], 0
+        for d in near:
+            first = re.split(r"(?<=[.!?])\s", spoken(d["decision"]))[0]
+            row = "\u201c%s\u201d%s" % (first if len(first) <= _FIRST else first[:_FIRST - 1].rstrip() + "\u2026",
+                                       " on %s" % d["date"] if d["date"] else "")
+            used += len(row) + 2
+            if used > _LIST_CHARS:
+                break
+            rows.append(row)
+    if len(rows) == len(near):
+        return LIST % ("these are all the saved decisions that stand, the nearest first", "; ".join(rows), _NO_ONE)
+    head = "these are %d of the %d saved decisions, those that share words with this line first, then the newest" % (len(rows), len(near))
+    return LIST % (head, "; ".join(rows), _LOOK)
+
+
 def _told_of(d: dict, dated: bool = True) -> str:
     return "\u201c%s\u201d" % (spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
                                 + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) + (
@@ -558,8 +580,9 @@ def _told_of(d: dict, dated: bool = True) -> str:
 
 def about(panel, line: str):
     """"What did we decide about the key?" Read from the saved decisions in code. A model that was
-    asked to look didn't always, and then said that there were none. None: not such a question, or
-    one whose answer may be in the scene. Then the model gets the line, with the decisions it touches."""
+    asked to look didn't always, and then said that there were none. A decision is given as the answer
+    only when it has every word of the question. None: the model gets the line, with the saved
+    decisions if it asks."""
     asked = Q.read(line)
     if asked is None:
         return None
@@ -569,20 +592,17 @@ def about(panel, line: str):
               for d in rows]
     fit = Q.match(asked.words, [(" ".join([text, *("%s %s" % g for g in guards)]), d) for text, d, guards in called])
     near, clear = Q.rank(line, asked.words, called)
-    good = fit.share == 1 or (fit.count >= 3 and fit.share >= 0.6)
-    known = (good or clear) and asked.how != Q.OPEN and not (Q.why(line) and not good)
-    if not known and (asked.how != Q.SURE or Q.why(line)):
-        if not Q.why(line) and rows:    # a why has its own look (saved_reasons.py)
+    good = fit.share == 1 and Q.covers(line, asked.words, [(text, guards) for text, d, guards in called if d in fit.rows])
+    if clear and not good and not Q.why(line):
+        fit, good = Q.Match([clear], 1.0, 1), True
+    sure = asked.how == Q.SURE and not (Q.why(line) and not good)
+    if not sure and (not good or asked.how == Q.OPEN):      # a word that no decision has: the model judges, not code
+        if rows and not Q.why(line):                        # a why has its own look (saved_reasons.py)
             if Q.takes_the_list(line, fit.share):
-                shown = near if len(near) <= _ALL else near[:_NEAREST]
-                head = ("these are all the saved decisions that stand, the nearest first" if len(shown) == len(near) else
-                        "these are the %d saved decisions nearest to this line, of %d" % (len(shown), len(near)))
-                panel._decision_hint = LIST % (head, "; ".join(_told_of(d) for d in shown))
-            elif fit.count >= 2 or fit.share >= 0.5:
+                panel._decision_hint = _the_list(near)
+            elif Q.leans(line) and (fit.count >= 2 or fit.share >= 0.5):     # work after "what we agreed"
                 panel._decision_hint = HINT % "; ".join(_told_of(d, dated=False) for d in fit.rows[:3])
         return None
-    if clear and not good and known:
-        fit, good = Q.Match([clear], 1.0, 1), True
     if found.get("error"):
         text = "The saved decisions could not be read: %s" % found["error"]
     elif not rows:

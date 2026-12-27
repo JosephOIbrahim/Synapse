@@ -263,7 +263,7 @@ _POINTS = tuple((n, _any(*parts)) for n, parts in (
         r"\bis what (?:we|goes|every\w*|gets|ships?|the \w+ gets)\b|\b(?:thats|that is) (?:how|where|what) (?:we|it|they|the \w+)\b|\bwhats (?:gonna|going to) be used\b|\b(?:is|are) how (?:we|this|the|all|every)\b",
         r"\bwe (?:always )?(?:ship|deliver|name|bake|light with|keep|hold|leave) (?:[\w#./]+ ){1,6}?(?:at|in|with|like|alone|as|into)\b|\bwe (?:keep|hold) (?:it|them|that|like)\b",
         r"\b(?:lives?|travels|carries|goes|going) (?:[\w-]+ )?(?:on|in|to|into|through|across|there|with) (?:[\w-]+ )?(?:all|every|each|this (?:show|seq\w*|character)|the show|there|now)\b|\bwhere (?:it|the \w+) lives\b",
-        r"\b(?:dont|do not|not to be|nobody) (?:touch|change|move)\w*(?: (?:it|that|them))? ?(?:again|any ?more)?[.!]*$|\bstop second[- ]guessing\b|\bdone changing\b|\bnowhere else\b|\b(?:is|its|are) not up for (?:discussion|debate)\b|\bisnt up for\b|\bfixed rule\b|\bno more changes?\b|\bsame (?:on|for|in) (?:any|every|all)\b|\bgoing with\b|\b(?:it|that|this|they|which) (?:wont|will not|is not going to|isnt going to|not gonna|does not|doesnt) change\b|\b(?:take|treat|see) (?:it|this|that) as (?:a |the )?(?:rule|given|standard)\b|\b(?:thats|this is|its) our \w+|\bfor good\b|\bcanon\b|\bpolicy[.!]*$|\b(?:permanent|frozen|sold)[.!]*$|\bacross the board\b|\bthroughout[.!,]*(?:$| )",
+        r"\b(?:dont|do not|not to be|nobody) (?:touch|change|move)\w*(?: (?:it|that|them))? ?(?:again|any ?more)?[.!]*$|\bstop second[- ]guessing\b|\bdone changing\b|\bnowhere else\b|\b(?:is|its|are) not up for (?:discussion|debate)\b|\bisnt up for\b|\bfixed rule\b|\bno more changes?\b|\bsame (?:on|for|in) (?:any|every|all)\b|\bgoing with\b|\b(?:it|that|this|they|which) (?:wont|will not|is not going to|isnt going to|not gonna|does not|doesnt) change\b|\bsits at (?:exposure|intensity|roughness|temperature|kelvin|samples) -?[\d.]+ and (?:does not|doesnt|will not|wont) move\W*$|\b(?:take|treat|see) (?:it|this|that) as (?:a |the )?(?:rule|given|standard)\b|\b(?:thats|this is|its) our \w+|\bfor good\b|\bcanon\b|\bpolicy[.!]*$|\b(?:permanent|frozen|sold)[.!]*$|\bacross the board\b|\bthroughout[.!,]*(?:$| )",
         r"\b(?:director|client|art dep\w*|art director|supe?|supervisor|producer|dp) (?:picked|closed|chose|signed|bought|approved|locked|froze|was clear)\b|\bsettled with\b|\b(?:house|show|studio) (?:standard|defaults?)\b",
         r"\b(?:is|are) the (?:[\w-]+ ){1,4}now\b|\bwill be (?:the \w+|-?[\d.]+\w*)[.!]*$|\bnothing (?:else|other)[.!]*$",
         r"\b(?:(?:is|are|its|we are|im|i am) (?:staying|leaving|keeping|holding)|(?<!that )(?:stays|remains)) (?:[\w-]+ ){0,5}(?:at|on|as (?:it|they) (?:is|are)|where (?:it|they) (?:is|are)|-?\d)",
@@ -530,6 +530,10 @@ _LAST_ONE = re.compile(r"\bfinal (?=(?:frames?|renders?|image|picture|output|lay
 _WHOSE = re.compile(r"(?<=\w)\s*[,;(]\s*(?:and )?(?:the |our )?(?:%s) (?:set|made|gave(?: us)?) (?:that|this) %s\b\)?" % (_PEOPLE, _RULING), re.I)
 
 
+def without_whose(line: str) -> str:
+    return _WHOSE.sub("", line or "")
+
+
 def mentions(line: str) -> bool:
     """It asks for work and names an earlier decision while it does: "bring the key back to the
     approved level". Nothing new is settled, unless the rest of the line does that."""
@@ -549,7 +553,7 @@ def read(line: str, *, taken_back: bool = True, after_edit: bool = False) -> Sai
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw.
     A correction of the last edit is work. It is a decision too only where it says that it is to stay."""
-    cut = _WHOSE.sub("", line or "")
+    cut = without_whose(line)
     if cut != (line or ""):
         said = read(cut, taken_back=taken_back, after_edit=after_edit)
         if said.kind in (SAVE, BOTH):
