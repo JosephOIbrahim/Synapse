@@ -128,7 +128,7 @@ _KNOWS = {
     "material": frozenset("""material materials mat mats shader shaders mtlx materialx color colors colored paint painted plastic rubber metal metallic metalness rough roughness matte glossy satin finish surface coat
         polished brushed smooth shiny rgb solid flat dark bright""".split()),
     "light_rig": frozenset("""light lights lighting lit rig setup key fill dome rim back edge three point studio product shot kit backdrop background silhouette outline shape illumination spot dark bright black pitch
-        separation photographer portrait camera render renders look dimensional presentation""".split()),
+        separation photographer portrait camera render renders look dimensional presentation network recipe""".split()),
     "camera": frozenset("""camera cam cams lens lenses shot mm focal wide long close closeup view angle frame framing framed point aim aimed aiming pointed pointing looking photographer portrait moment profile render renders second extra
         telephoto prime""".split()),
     "karma_settings": frozenset("""karma render renders rendering renderer settings config resolution res engine xpu cpu gpu card output format size square hd uhd camera cam half through""".split()),
