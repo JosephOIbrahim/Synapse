@@ -10,6 +10,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from ..core import undo_record
 from ..core.parm_code import refuse_backticks
 from ..server.node_placement import arrange_children, place_node
 from ..sims import h22_recipes as recipes
@@ -388,12 +389,13 @@ def make(which: str, hou: Any, mesh: Optional[Any] = None) -> Dict[str, Any]:
     while _category(holder) == "Sop":               # a mesh node inside a SOP subnet
         holder = holder.parent()
     name = recipes.safe_node_name(owner.name() if owner.path() != "/obj" else sop.name())
-    with hou.undos.group("SYNAPSE: " + title):
+    with undo_record.build("SYNAPSE: " + title, hou.undos) as step:
         home = hou.node("/obj").createNode("geo", name + "_fur")
         try:
             made = build(home, hou, picked, sop, _counts(geo), painted)
             arrange_children(home)
             place_node(home)
+            step.made = undo_record.ids(home)
         except Exception:
             home.destroy()
             raise

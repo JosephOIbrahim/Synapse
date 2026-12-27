@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
+from synapse.core import undo_record  # noqa: E402
 from synapse.groom import PROVEN_IN_HOUDINI, setups  # noqa: E402
 from synapse.sims import h22_recipes as R  # noqa: E402
 from test_sims_h22 import CatalogHou, FakeNode, FakeParm, FakeParmTuple  # noqa: E402
@@ -442,7 +443,7 @@ def test_comb_runs_along_the_longer_side():
 def test_one_undo_step_and_the_mesh_is_untouched():
     hou, made, nodes = _built()
     owner = hou.mesh.parent()
-    assert hou.undo_steps == ["SYNAPSE: Fur on mesh"]
+    assert [undo_record.plain(label) for label in hou.undo_steps] == ["SYNAPSE: Fur on mesh"]
     assert [n.name() for n in owner.children()] == ["OUT"]
     assert hou.mesh.inputs() == [] and not hou.mesh.outputConnections()
     assert made["home"] == "/obj/creature_fur"
