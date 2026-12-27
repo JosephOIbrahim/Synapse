@@ -581,10 +581,3 @@ float dist = sdf_plane(@P, chv("plane_origin"), chv("plane_normal"));
 @Cd = dist > 0 ? {0,1,0} : {1,0,0};   // green above, red below
 ```
 
----
-
-## See Also
-
-- **Joy of VEX: Nearpoints and Proximity** (`joy_of_vex_nearpoints.md`) — tutorial examples with nearpoints, pcfind
-- **Joy of VEX: Point Clouds** (`joy_of_vex_pcopen.md`) — tutorial examples with pcopen, pcfilter
-- **Joy of VEX: Surface Sampling** (`joy_of_vex_surface_sampling.md`) — tutorial examples with primuv, xyzdist

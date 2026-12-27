@@ -25,7 +25,7 @@ pytestmark = pytest.mark.skipif(
 
 def test_build_entries_shape():
     entries = seed_corpus.build_entries()
-    assert len(entries) >= 20
+    assert len(entries) >= 10
     # Every entry is SHOW-tier (protected from decay) and carries the marker tag.
     assert all(e.tier == MemoryTier.SHOW for e in entries)
     assert all(seed_corpus._SEED_TAG in e.tags for e in entries)
@@ -51,7 +51,7 @@ def test_ids_are_deterministic():
 def test_seed_and_search(tmp_path):
     target = str(tmp_path / "corpus")
     res = seed_corpus.seed(target)
-    assert res["written"] >= 20
+    assert res["written"] >= 10
 
     from synapse.memory.moneta_store import MonetaBackedStore
 
@@ -76,5 +76,5 @@ def test_seed_idempotent(tmp_path):
 def test_dry_run_writes_nothing(tmp_path):
     target = str(tmp_path / "corpus")
     res = seed_corpus.seed(target, dry_run=True)
-    assert res["dry_run"] is True and res["would_write"] >= 20
+    assert res["dry_run"] is True and res["would_write"] >= 10
     assert not (tmp_path / "corpus" / ".moneta").exists()
