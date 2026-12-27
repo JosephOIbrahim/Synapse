@@ -75,7 +75,7 @@ def test_a_detail_belongs_to_the_question_that_waits(asked, line, who):
     assert (NO_MODEL in asked.said[said:]) == (who == MODEL) and len(standing(asked)) == kept, asked.said[-1]
 
 
-@pytest.mark.parametrize("line", ["add a rim light", "add one more light after the grade", "drop a null at the end"])
+@pytest.mark.parametrize("line", ["add a warm rim light", "add one more light after the grade", "drop a null at the end"])
 def test_a_request_for_one_new_thing_goes_to_the_model(both, line):  # noqa: F811
     """The one-thing check (panel/one_thing.py) works on the model's calls, so it takes no line itself."""
     from synapse.panel import one_thing

@@ -23,7 +23,7 @@ WRITERS = {
     "mcp/tool_impls/solaris/import_megascans.py": (31, HANDLE, "solaris tool"),
     "mcp/tool_impls/solaris/scene_template.py": (26, HANDLE, "solaris tool"),
     "mcp/tool_impls/solaris/set_purpose.py": (7, HANDLE, "solaris tool"),
-    "scene_recipes/engine.py": (3, HANDLE, "solaris_build_graph"),
+    "scene_recipes/engine.py": (4, HANDLE, "solaris_build_graph"),
     "server/copernicus_texture.py": (4, HANDLE, "cops command"),
     "server/guards.py": (8, HANDLE, "helpers for the handlers"),
     "server/handlers.py": (6, HANDLE, "the handler"),

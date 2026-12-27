@@ -214,7 +214,7 @@ MODELS = {"Big One 5, Anthropic": ("claude", "big-5"), "Small One, Anthropic": (
 
 @pytest.mark.parametrize("line,route,model", [
     ("switch to house model", reader.ACT, "House model, Custom"), ("use big one 5", reader.ACT, "Big One 5, Anthropic"),
-    ("switch to anthropic", reader.ASK, None), ("switch to maya", reader.PASS, None), ("use a rim light", reader.PASS, None)])
+    ("switch to anthropic", reader.ASK, None), ("switch to maya", reader.PASS, None), ("use a wide lens", reader.PASS, None)])
 def test_a_model_is_picked_only_from_the_list(line, route, model):
     got = reader.read(line, World(models=MODELS))
     assert (got.route, got.values.get("model")) == (route, model)

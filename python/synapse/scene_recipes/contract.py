@@ -88,6 +88,7 @@ class SceneFacts:
     #: SOP sources a recipe asked about: path -> {"exists", "category", "has_geometry"}
     sources: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     up_axis: str | None = None              # "Y" | "Z"
+    cameras: Mapping[str, tuple[float, float, float]] = field(default_factory=dict)     # prim -> where it stands
 
 
 @dataclass(frozen=True)
@@ -136,8 +137,9 @@ class BuildPlan:
     """Everything the engine needs, and everything the receipt is judged against.
 
     ``nodes`` and ``connections`` use synapse_solaris_build_graph's own shape.
-    The display node, when there is one, is listed with ``existing: true`` and
-    is never changed. Every other node is new.
+    The display node, when there is one, is listed first with ``existing: true`` and
+    is never changed. Every other node is new, but for a light put before the render
+    settings: the nodes on both sides of it are listed too, and the later one reads it.
     """
     recipe: str
     title: str                               # "Solaris light rig"

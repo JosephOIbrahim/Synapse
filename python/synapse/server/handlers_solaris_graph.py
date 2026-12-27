@@ -20,6 +20,7 @@ except ImportError:
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..core.errors import NodeNotFoundError, HoudiniUnavailableError, SynapseUserError
 from ..core.layout_direction import current_direction
+from ..scene_recipes.appending import RENDER_ENDS as _RENDER_ENDS
 from .solaris_graph_templates import expand_template, TEMPLATES
 from .handler_helpers import (
     _compute_dag_positions, _free_origin,
@@ -328,9 +329,6 @@ def _look_up_live(parent_path, refs, scope=None) -> Dict[str, bool]:
         return {}
 
 
-#: What ends a chain for the render. A light below one of these isn't in the settings' stage.
-_RENDER_ENDS = {"karmarendersettings", "karmarenderproperties", "rendersettings", "renderproduct", "rendervar",
-                "karmastandardrendervars", "usdrender_rop", "usdrender", "karma", "usd_rop"}
 
 
 def _render_end(parent, shown):

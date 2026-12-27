@@ -11,6 +11,9 @@ from typing import Any, Callable, Mapping
 from .contract import BuildPlan, Check, InnerNode, Refusal, SceneFacts, Slot, Unlock
 
 _NOTHING = "Nothing was changed."
+#: What ends a chain for the render. A light below one of these isn't in the settings' stage.
+RENDER_ENDS = frozenset(("karmarendersettings", "karmarenderproperties", "rendersettings", "renderproduct", "rendervar",
+                         "karmastandardrendervars", "usdrender_rop", "usdrender", "karma", "usd_rop"))
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,24 @@ def cannot_append(facts: SceneFacts) -> Refusal | None:
     return None
 
 
+def picture_end(facts: SceneFacts) -> "tuple[str, str] | None":
+    """The node before the render nodes that end the chain on display, and the first of those. What comes
+    after the settings isn't in their picture. A null at the very end counts when a render node is above it."""
+    nodes, path, end, seen = {n.path: n for n in facts.nodes}, facts.display, None, set()
+    while path in nodes and path not in seen:
+        seen.add(path)
+        node, kind = nodes[path], base_type(nodes[path].type)
+        if kind not in RENDER_ENDS and (kind != "null" or end) or len(node.inputs) != 1:
+            break
+        index, above, stream = node.inputs[0]
+        if index != 0 or stream != 0 or above not in nodes:
+            break
+        if kind in RENDER_ENDS:
+            end = above, path
+        path = above
+    return end
+
+
 def _next(base: str, taken: Callable[[str], bool]) -> str:
     """``base``, or the next free number after it, counted as Houdini does: geo1, geo2."""
     stem = base.rstrip("0123456789")
@@ -104,6 +125,7 @@ class Chain:
         self.inner: list[InnerNode] = []
         self.unlocks: list[Unlock] = []
         self.tail: str | None = None
+        self._shown: str | None = None          # what stays on display, when the new nodes go before it
         self._terminal: set[str] = set()
         self._names = {leaf(n.path) for n in facts.nodes if n.path.rpartition("/")[0] == facts.parent.rstrip("/")}
         self._prims = {p.path for p in facts.prims or ()}
@@ -145,13 +167,26 @@ class Chain:
             self.tail = name
         return path
 
+    def go_before(self, above: str, below: str) -> None:
+        """The next node goes on the wire from ``above`` to ``below``; ``close`` finishes that."""
+        self._shown, self.tail = self.tail, above
+        for path in (above, below):
+            if path not in [n["id"] for n in self.nodes]:
+                self.nodes.append({"id": path, "existing": True, "path": path})
+
+    def close(self, below: str) -> None:
+        self.wires.append({"from": self.tail, "to": below})
+        self.check("wire", "%s goes on into %s" % (leaf(self.tail), leaf(below)),
+                   source=self.path(self.tail), target=below, input=0)
+
     def check(self, kind: str, says: str, **params) -> None:
         self.checks.append(Check(kind, says, params))
 
     def finish(self, recipe: str, title: str, values: Mapping[str, Any], still_open=(), chosen=()) -> BuildPlan:
-        assert self.tail is not None
-        at = self.path(self.tail)
-        self.check("display", "%s is displayed" % self.tail, path=at)
+        shown = self._shown or self.tail
+        assert shown is not None
+        at = self.path(shown)
+        self.check("display", "%s is %sdisplayed" % (leaf(shown), "still " if self._shown else ""), path=at)
         # Terminal nodes are left out: cooking a render node renders.
         self.check("no_errors", "The new nodes have no errors",
                    paths=tuple(self.path(n["id"]) for n in self.nodes
@@ -160,7 +195,7 @@ class Chain:
             self.check("kept", "Everything that was on the stage is still there",
                        at=at, prims=tuple(p.path for p in self.facts.prims))
         return BuildPlan(recipe=recipe, title=title, parent=self.facts.parent, values=dict(values),
-                         nodes=tuple(self.nodes), connections=tuple(self.wires), display=self.tail,
+                         nodes=tuple(self.nodes), connections=tuple(self.wires), display=shown,
                          checks=tuple(self.checks), inner=tuple(self.inner), unlocks=tuple(self.unlocks),
                          still_open=tuple(still_open) + self._left_behind(), chosen=tuple(chosen))
 
@@ -177,7 +212,7 @@ class Chain:
                     todo.extend(sources.get(path, ()))
             return seen
 
-        if self.facts.display is None:
+        if self.facts.display is None or self._shown:
             return ()
         chain = upstream(self.facts.display) | {self.facts.display}
         rops = [leaf(n.path) for n in self.facts.nodes if is_rop(n.type) and upstream(n.path) & chain]

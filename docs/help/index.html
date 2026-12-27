@@ -902,12 +902,14 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
   <div class="row" id="t-setups">
     <div><h4>Solaris setups</h4><p class="where">Built by SYNAPSE, not by the model</p></div>
     <div>
-      <p>There are six ready-made setups. SYNAPSE builds one, reads the scene back, and lists what it
+      <p>There are seven ready-made setups. SYNAPSE builds one, reads the scene back, and lists what it
       made and what it checked.</p>
       <p>Type one, as below. Or click <b>Build</b>, in the prompt box, and fill in the fields
       you care about. A model can't start one by itself.</p>
       <dl class="terms">
         <dt>Light rig</dt><dd><code data-does="light_rig">light the chair</code></dd>
+        <dt>One light</dt><dd><code data-does="one_light">add a rim light</code>
+          <p>Key, fill, rim, top, dome or sun. It goes in before the render settings. Ask for a color or a brightness too, and the model builds it.</p></dd>
         <dt>Camera</dt><dd><code data-does="camera">add a 35mm camera</code></dd>
         <dt>Karma render settings</dt><dd><code data-does="karma_settings">set up karma render settings</code></dd>
         <dt>Material</dt><dd><code data-does="material">make a blue material for the chair</code></dd>
@@ -917,7 +919,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       </dl>
       <p class="note">With the setups on, a line such as &ldquo;add a camera&rdquo; builds at once. A single word such as
       &ldquo;camera&rdquo; asks first. One undo step takes a setup back.</p>
-      <p>A setup only adds nodes, in <code>/stage</code>. It does not edit, rename or rewire yours.</p>
+      <p>A setup only adds nodes, in <code>/stage</code>. It does not edit or rename yours. The one
+      wire it opens is the one into the render settings, for a new light.</p>
       <p>The same switch adds a list of what changed after a chat request that changes the scene.
       The list is read from the scene, and it holds your own edits too.</p>
     </div>

@@ -30,6 +30,10 @@ FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {
     "light_rig": {"subject": ("Light this", "Everything on the stage"),
                   "rim": ("Add a rim light", ""),
                   "output": ("End on an OUTPUT null", "")},
+    "one_light": {"role": ("Which light", ""),
+                  "side": ("From the", "The usual side for that light"),
+                  "subject": ("Light this", "Everything on the stage"),
+                  "name": ("Name", "SYNAPSE picks one")},
     "camera": {"focal_length": ("Focal length, mm", "50"),
                "name": ("Name", "SYNAPSE picks one"),
                "look_at": ("Frame this", "Everything on the stage")},
@@ -50,6 +54,7 @@ FIELDS: Mapping[str, Mapping[str, tuple[str, str]]] = {
 }
 SUMMARIES: Mapping[str, str] = {
     "light_rig": "A dome, key and fill, sized to what they light.",
+    "one_light": "One new light, placed by its role and by the size of what it lights.",
     "camera": "One camera, placed so its subject fits the frame.",
     "karma_settings": "Karma render settings and a render node. Nothing is rendered.",
     "material": "One MaterialX material, assigned to a prim. No textures.",

@@ -16,7 +16,7 @@ from typing import Any, Mapping
 
 from synapse.scene_recipes.values import COLORS
 
-from . import opinion, reader, reply
+from . import one_light, opinion, reader, reply
 from .actions import ACTIONS, CONSENT, LOOK
 from .world import World
 
@@ -93,7 +93,7 @@ class Conversation:
         elif bare_answer(line) and not model_asked:
             return Step(SAY, text=NOTHING_WAITS)
         got = reader.read(line, world)
-        if got.route == reader.PASS:
+        if got.route == reader.PASS or model_asked and got.action == "one_light" and one_light.says_only_what(line):
             return Step(MODEL, dropped=self.drop())
         if got.route == reader.ACT and ACTIONS[got.action].risk == LOOK:
             return Step(RUN, got.action, dict(got.values), question=waiting)

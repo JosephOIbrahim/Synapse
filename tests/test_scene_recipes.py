@@ -22,7 +22,7 @@ def facts(**changes):
     return SceneFacts(**{**base, **changes})
 
 
-NEEDED = {"material": {"target": "/world/chair"}, "sop_import": {"source": "/obj/geo1"},
+NEEDED = {"one_light": {"role": "rim"}, "material": {"target": "/world/chair"}, "sop_import": {"source": "/obj/geo1"},
           "karma_settings": {"camera": "/cameras/a"},
           "scatter_copies": {"object": "/world/chair", "surface": "/floor"}}
 WITH_CAMERA = facts().prims + (PrimFact("/cameras/a", "Camera"), PrimFact("/floor", "Mesh"))

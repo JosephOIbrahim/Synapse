@@ -9,7 +9,7 @@ import math
 import re
 from typing import Any, Mapping
 
-from .appending import Chain, SceneRecipe, cannot_append, leaf, missing_prim, number
+from .appending import Chain, SceneRecipe, cannot_append, leaf, missing_prim, number, picture_end
 from .contract import BuildPlan, Refusal, SceneFacts, Slot
 
 LIGHTS, CAMERAS = "/lights", "/cameras"
@@ -166,6 +166,113 @@ def prepare_light_rig(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPla
     return chain.finish("light_rig", LIGHT_RIG.title, values, still_open, chosen)
 
 
+#: role: (node name, degrees round from the camera's side of the subject, degrees up, exposure)
+_ONE = {
+    "key": ("key_light", *_RECTS["key_light"]),
+    "fill": ("fill_light", *_RECTS["fill_light"]),
+    "rim": ("rim_light", *_RECTS["rim_light"]),
+    "top": ("top_light", 0.0, 85.0, 2.5),
+    "sun": ("sun", -50.0, 40.0, 0.0),
+    "dome": (_DOME, 0.0, 0.0, 0.0),
+    "light": ("light", *_RECTS["key_light"]),
+}
+ROLES = tuple(_ONE)
+_SIDED = ("key", "fill", "rim", "sun", "light")
+
+
+def _front(facts: SceneFacts, centre: Vec, up: str, still_open: list[str]) -> tuple[float, str]:
+    """Degrees round to the side the picture is taken from, and what that side is."""
+    if len(facts.cameras) != 1:
+        if facts.cameras:
+            still_open.append("The stage has %d cameras, so the light was placed by the scene's front, not by one of them."
+                              % len(facts.cameras))
+        return 0.0, "the scene's front"
+    path, place = next(iter(facts.cameras.items()))
+    side = place[0] - centre[0]
+    forward = centre[1] - place[1] if up == "Z" else place[2] - centre[2]
+    if math.hypot(side, forward) < 1e-3 * (1.0 + math.dist(place, centre)):
+        return 0.0, "the scene's front"             # it looks straight down
+    return math.degrees(math.atan2(side, forward)), leaf(path)
+
+
+def prepare_one_light(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | Refusal":
+    end = picture_end(facts)
+    refusal = cannot_append(facts)
+    if refusal and not (end and refusal.code == "scene.display_rop" and facts.prims is not None):
+        return refusal
+    subject = _subject(facts, values["subject"])
+    if isinstance(subject, Refusal):
+        return subject
+    role, side = values["role"], values["side"]
+    if side and role not in _SIDED:
+        return Refusal("one_light.no_side", "A %s light has no %s side." % (role, side), "Leave the side out.")
+    base, azimuth, elevation, exposure = _ONE[role]
+    chain, chosen, still_open = Chain(facts), [], []
+    name = values["name"]
+    if name:
+        refusal = chain.taken(name, LIGHTS)
+        if refusal:
+            return refusal
+    else:
+        name = chain.free(base, LIGHTS)
+    lights = [p.path for p in facts.prims or () if "Light" in p.type and not p.type.endswith("Filter")]
+    if role == "light" and lights:                  # one more: from the side the rig's fill takes
+        _base, azimuth, elevation, exposure = _ONE["fill"]
+    if role == "dome" and lights:
+        exposure = _DOME_EXPOSURE
+    if side:
+        azimuth = math.copysign(azimuth, -1.0 if side == "left" else 1.0)
+    elif role == "rim" and sum("rim" in leaf(path).lower() for path in lights) == 1:
+        azimuth = -azimuth
+        chosen.append("On the other side, because the stage has a rim light")
+    up = _up(facts, still_open)
+    centre, radius = subject or ((0.0, 0.0, 0.0), 1.0)
+    prim = LIGHTS + "/" + name
+    if role == "dome":
+        parms = {"primpath": prim, INTENSITY: 1.0, EXPOSURE: exposure}
+        attrs = {"inputs:intensity": 1.0, "inputs:exposure": exposure}
+        chosen.append("No picture on the dome, so it is even white light from everywhere")
+    else:
+        turned, front = _front(facts, centre, up, still_open)
+        distance = _DISTANCE * radius
+        parms = {"lighttype": "UsdLuxDistantLight" if role == "sun" else "UsdLuxRectLight", "primpath": prim,
+                 **_transform(around(centre, distance, turned + azimuth, elevation, up), centre, up),
+                 INTENSITY: 1.0, EXPOSURE: exposure}
+        attrs = {"inputs:intensity": 1.0, "inputs:exposure": exposure}
+        if role != "sun":
+            size = number(_SIZE * distance)
+            parms.update({WIDTH: size, HEIGHT: size, NORMALIZE: 0})
+            attrs.update({"inputs:width": size, "inputs:height": size})
+        where = "overhead" if role == "top" else "%s and to the %s" % (
+            "behind" if abs(azimuth) > 90 else "in front", "left" if azimuth < 0 else "right")
+        target = values["subject"] or "the whole stage"
+        chosen.append("Aimed at the center of %s, from %s%s" % (
+            target if subject else "the origin", where, "" if role == "top" else " as %s sees it" % front))
+        if role != "sun":
+            chosen.append("Area light %g wide, %g from the subject" % (size, number(distance)))
+        if subject is None:
+            still_open.append("Nothing on the stage could be measured, so the light is not fitted to a subject.")
+    if end:
+        chain.go_before(*end)
+    node = chain.add("domelight" if role == "dome" else "light", name, parms)
+    if end:
+        chain.close(end[1])
+        chosen.append("It goes between %s and %s, so the render gets it" % tuple(map(leaf, end)))
+    if role != "dome":
+        _check_transform(chain, name, parms)
+        # A dome's prim type differs between node versions, so its values below stand in for a type check.
+        chain.check("prim", "%s is on the stage" % name, at=node, prim=prim,
+                    type="DistantLight" if role == "sun" else "RectLight")
+    for attr, value in attrs.items():
+        chain.check("prim_attr", "%s %s is %g" % (name, attr[7:], value), at=node, prim=prim, attr=attr, value=value)
+    chosen.append("Exposure %g" % exposure)
+    same = [path for path in lights if role in leaf(path).lower() and role != "light"]
+    if same and role != "rim":
+        still_open.append("The stage already has %s. This light adds to it." % leaf(same[0]))
+    still_open.append("The exposure is a starting value. Judge it in a render.")
+    return chain.finish("one_light", ONE_LIGHT.title, dict(values, name=name), still_open, chosen)
+
+
 def prepare_camera(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPlan | Refusal":
     refusal = cannot_append(facts)
     if refusal:
@@ -224,6 +331,15 @@ LIGHT_RIG = SceneRecipe(
      Slot("rim", "flag", "add a rim light", default=False),
      Slot("output", "flag", "end on an OUTPUT null; default true", default=True)),
     prepare_light_rig)
+
+ONE_LIGHT = SceneRecipe(
+    "one_light", "One light",
+    "One new light, placed by its role and the size of what it lights.",
+    (Slot("role", "choice", "which light", required=True, choices=ROLES),
+     Slot("side", "choice", "as the camera sees it", choices=("left", "right")),
+     Slot("subject", "prim_path", "prim to light; default whole stage"),
+     Slot("name", "name", "node name")),
+    prepare_one_light)
 
 CAMERA = SceneRecipe(
     "camera", "Camera",

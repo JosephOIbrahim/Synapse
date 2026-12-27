@@ -172,7 +172,24 @@ def _stale(plan: BuildPlan, before: dict) -> str | None:
     existing = next((n["path"] for n in plan.nodes if n.get("existing")), None)
     if before["display"] != existing or (existing is None and before["nodes"]):
         return "The displayed node changed after SYNAPSE read the scene."
+    for above, below in _opened(plan):
+        if below not in before["nodes"] or before["nodes"][below][1].get(0) != (above, 0):
+            return "The wire into %s changed after SYNAPSE read the scene." % below
     return None
+
+
+def _opened(plan: BuildPlan) -> list[tuple[str, str]]:
+    """The wires between two nodes that were there, which the new nodes go on: ``(above, below)``."""
+    there = {n["id"]: n["path"] for n in plan.nodes if n.get("existing")}
+    feeds = {c["to"]: c["from"] for c in plan.connections}
+    found = []
+    for below in (to for to in feeds if to in there):
+        above = feeds[below]
+        while above not in there and above in feeds:
+            above = feeds[above]
+        if above in there:
+            found.append((there[above], there[below]))
+    return found
 
 
 def _read(hou, parent_path: str) -> dict:
@@ -198,6 +215,8 @@ def _clean(hou, plan: BuildPlan, before: dict) -> bool | None:
                 node.destroy()
             except Exception as exc:  # noqa: BLE001 -- the read below decides
                 logger.warning("scene recipe clean-up: %s", exc)
+        for above, below in _opened(plan):          # Houdini leaves a gap where a node was destroyed
+            hou.node(below).setInput(0, hou.node(above))
         shown = hou.node(before["display"]) if before["display"] else None
         if shown is not None and not shown.isDisplayFlagSet():
             shown.setDisplayFlag(True)

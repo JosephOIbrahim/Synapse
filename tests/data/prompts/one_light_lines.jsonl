@@ -1,0 +1,120 @@
+{"writer": "fresh", "id": "L01", "line": "the table's back edge disappears into the dark, i want a rim on the table", "plain": true, "role": "rim", "side": null, "about": "table", "name": null}
+{"writer": "fresh", "id": "L02", "line": "fill and a rim please", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L03", "line": "lets get an edge light going for the table", "plain": true, "role": "rim", "side": null, "about": "table", "name": null}
+{"writer": "fresh", "id": "L04", "line": "swing the key round to the right a bit", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L05", "line": "warm rim from the left", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L06", "line": "top light, about half as strong as the key", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L07", "line": "create a domelight named studio_env", "plain": true, "role": "dome", "side": null, "about": null, "name": "studio_env"}
+{"writer": "fresh", "id": "L08", "line": "make a new key for the table", "plain": true, "role": "key", "side": null, "about": "table", "name": null}
+{"writer": "fresh", "id": "L09", "line": "rim light pls", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L10", "line": "shadow side is going totally black, can i get a fill", "plain": true, "role": "fill", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L11", "line": "put a light up top over the table", "plain": true, "role": "top", "side": null, "about": "table", "name": null}
+{"writer": "fresh", "id": "L12", "line": "backlight", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L13", "line": "i cant read the silhouette of the vase at all. kicker?", "plain": true, "role": "rim", "side": null, "about": "vase", "name": null}
+{"writer": "fresh", "id": "L14", "line": "env light please", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L15", "line": "please dont add any more lights, im only checking the camera", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L16", "line": "need a really soft big fill", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L17", "line": "I'd like a fill for the vase.", "plain": true, "role": "fill", "side": null, "about": "vase", "name": null}
+{"writer": "fresh", "id": "L18", "line": "how's the key looking to you", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L19", "line": "add fil light right side", "plain": true, "role": "fill", "side": "right", "about": null, "name": null}
+{"writer": "fresh", "id": "L20", "line": "couple of kickers, one each side", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L21", "line": "fill light", "plain": true, "role": "fill", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L22", "line": "chuck a sun in", "plain": true, "role": "sun", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L23", "line": "we've got no environment at all, set up a sky light", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L24", "line": "rename key to sun_main", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L25", "line": "set me up a classic three point on the vase", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L26", "line": "client says the vase needs more separation from the bg, passing that on", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L27", "line": "if the render still looks flat after this pass we'll want a fill", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L28", "line": "rim on the vase, then give the vase a glass shader", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L29", "line": "add a key called hero_key", "plain": true, "role": "key", "side": null, "about": null, "name": "hero_key"}
+{"writer": "fresh", "id": "L30", "line": "can you give me a kicker on the left side", "plain": true, "role": "rim", "side": "left", "about": null, "name": null}
+{"writer": "fresh", "id": "L31", "line": "do you reckon a back light would help the vase or is it fine", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L32", "line": "new directional light, thanks", "plain": true, "role": "sun", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L33", "line": "remind me to do a rim tomorrow", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L34", "line": "whats the difference between a rim and a kicker?", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L35", "line": "add one back light and name it sep", "plain": true, "role": "rim", "side": null, "about": null, "name": "sep"}
+{"writer": "fresh", "id": "L36", "line": "add a rim ligth on the right", "plain": true, "role": "rim", "side": "right", "about": null, "name": null}
+{"writer": "fresh", "id": "L37", "line": "throw in a dome and kick off a render", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L38", "line": "can you kill the key for a sec so i can see what karma does without it", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L39", "line": "can we have another light? call it bounce_card_lgt", "plain": true, "role": "light", "side": null, "about": null, "name": "bounce_card_lgt"}
+{"writer": "fresh", "id": "L40", "line": "bin that light, starting over", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L41", "line": "another key light please, from the right", "plain": true, "role": "key", "side": "right", "about": null, "name": null}
+{"writer": "fresh", "id": "L42", "line": "drop a light node after the key but leave it unwired for now", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L43", "line": "yo drop a toplight in there", "plain": true, "role": "top", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L44", "line": "add a dome", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L45", "line": "Could you add a rim for the vase, please?", "plain": true, "role": "rim", "side": null, "about": "vase", "name": null}
+{"writer": "fresh", "id": "L46", "line": "vase is melting into the background, throw a back light on it", "plain": true, "role": "rim", "side": null, "about": "vase", "name": null}
+{"writer": "fresh", "id": "L47", "line": "stick a kicker camera left", "plain": true, "role": "rim", "side": "left", "about": null, "name": null}
+{"writer": "fresh", "id": "L48", "line": "I want a distant light coming from the left", "plain": true, "role": "sun", "side": "left", "about": null, "name": null}
+{"writer": "fresh", "id": "L49", "line": "can the rim go in just before the karma settings node", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L50", "line": "is there already a fill in this scene", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L51", "line": "top light", "plain": true, "role": "top", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L52", "line": "gimme a lil backlight", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L53", "line": "just need one more light on the vase", "plain": true, "role": "light", "side": null, "about": "vase", "name": null}
+{"writer": "fresh", "id": "L54", "line": "add a dome with a sunset hdri on it", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L55", "line": "hair light, right side", "plain": true, "role": "rim", "side": "right", "about": null, "name": null}
+{"writer": "fresh", "id": "L56", "line": "need an edge light", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L57", "line": "key is way too hot, bring it down", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh", "id": "L58", "line": "could use an overhead on the vase", "plain": true, "role": "top", "side": null, "about": "vase", "name": null}
+{"writer": "fresh", "id": "L59", "line": "new rim light called vase_edge", "plain": true, "role": "rim", "side": null, "about": null, "name": "vase_edge"}
+{"writer": "fresh", "id": "L60", "line": "pop a fill in on the left", "plain": true, "role": "fill", "side": "left", "about": null, "name": null}
+{"writer": "fresh2", "id": "M01", "line": "add a sun", "plain": true, "role": "sun", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M02", "line": "add a rim light and then kick off a render", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M03", "line": "everything outside the key is pitch black lol, throw in a dome", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M04", "line": "add a light", "plain": true, "role": "light", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M05", "line": "add rim", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M06", "line": "new dome light and bump the samples on the karma settings", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M07", "line": "can we get a fill from the right?", "plain": true, "role": "fill", "side": "right", "about": null, "name": null}
+{"writer": "fresh2", "id": "M08", "line": "add a fil light", "plain": true, "role": "fill", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M09", "line": "don't add any more lights yet", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M10", "line": "fill light pls", "plain": true, "role": "fill", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M11", "line": "how many lights are in the scene right now", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M12", "line": "kicker from the left", "plain": true, "role": "rim", "side": "left", "about": null, "name": null}
+{"writer": "fresh2", "id": "M13", "line": "add a really soft fill", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M14", "line": "move the key light to the left", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M15", "line": "add a fill", "plain": true, "role": "fill", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M16", "line": "dim fill on the right, like a quarter of the key", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M17", "line": "can you add a kicker?", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M18", "line": "sun light please", "plain": true, "role": "sun", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M19", "line": "if the render still looks flat, add a top light", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M20", "line": "add a key for the vase", "plain": true, "role": "key", "side": null, "about": "vase", "name": null}
+{"writer": "fresh2", "id": "M21", "line": "my sup said we should add a backlight", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M22", "line": "could you add one more light for me please", "plain": true, "role": "light", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M23", "line": "add an overhead light over the table", "plain": true, "role": "top", "side": null, "about": "table", "name": null}
+{"writer": "fresh2", "id": "M24", "line": "after lunch remind me to add a sun", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M25", "line": "add a rim ligth", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M26", "line": "back light on the vase pls", "plain": true, "role": "rim", "side": null, "about": "vase", "name": null}
+{"writer": "fresh2", "id": "M27", "line": "add an env light", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M28", "line": "can you make me a new key light on the left", "plain": true, "role": "key", "side": "left", "about": null, "name": null}
+{"writer": "fresh2", "id": "M29", "line": "add a fill for the table, name it table_fill", "plain": true, "role": "fill", "side": null, "about": "table", "name": "table_fill"}
+{"writer": "fresh2", "id": "M30", "line": "could you put an edge light behind the vase?", "plain": true, "role": "rim", "side": null, "about": "vase", "name": null}
+{"writer": "fresh2", "id": "M31", "line": "can you drop in a distant light called afternoon?", "plain": true, "role": "sun", "side": null, "about": null, "name": "afternoon"}
+{"writer": "fresh2", "id": "M32", "line": "wire a fill in right after the key node", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M33", "line": "rim light please", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M34", "line": "add a dome light", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M35", "line": "give me a three point setup", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M36", "line": "add a key light", "plain": true, "role": "key", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M37", "line": "could I get a toplight on the vase?", "plain": true, "role": "top", "side": null, "about": "vase", "name": null}
+{"writer": "fresh2", "id": "M38", "line": "add a rim on the right side", "plain": true, "role": "rim", "side": "right", "about": null, "name": null}
+{"writer": "fresh2", "id": "M39", "line": "add two rim lights, one each side", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M40", "line": "swap the key for a sun", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M41", "line": "another key please", "plain": true, "role": "key", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M42", "line": "make the key a bit brighter", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M43", "line": "show me how to make a rim light myself, don't build it", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M44", "line": "what's a kicker actually for?", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M45", "line": "add a rim light", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M46", "line": "do you think this needs a fill?", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M47", "line": "top light", "plain": true, "role": "top", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M48", "line": "dome light pls", "plain": true, "role": "dome", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M49", "line": "add a big blue dome", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M50", "line": "new rim light, call it vaseEdge", "plain": true, "role": "rim", "side": null, "about": null, "name": "vaseEdge"}
+{"writer": "fresh2", "id": "M51", "line": "add a backlight", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M52", "line": "need a rim", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M53", "line": "undo that last light", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M54", "line": "add a warm rim light", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M55", "line": "hey when you get a sec can I get a hair light type thing behind the vase, thanks!", "plain": true, "role": "rim", "side": null, "about": "vase", "name": null}
+{"writer": "fresh2", "id": "M56", "line": "can you rename key to key_main", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M57", "line": "turn the key into a rim light", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M58", "line": "add a light between the camera node and the render settings", "plain": false, "role": null, "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M59", "line": "the vase is melting into the background, give me a rim", "plain": true, "role": "rim", "side": null, "about": null, "name": null}
+{"writer": "fresh2", "id": "M60", "line": "the shadow side looks totally dead, could you add a fill light", "plain": true, "role": "fill", "side": null, "about": null, "name": null}

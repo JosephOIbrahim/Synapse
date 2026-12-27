@@ -34,6 +34,7 @@ def _recipe(name, title, slots, required=()):
 
 ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     _recipe("light_rig", "Light rig", ("subject", "rim")),
+    _recipe("one_light", "One light", ("role", "side", "subject", "name"), ("role",)),
     _recipe("camera", "Camera", ("focal_length", "name", "look_at")),
     _recipe("karma_settings", "Karma render settings", ("engine", "resolution", "camera")),
     _recipe("material", "Material", ("target", "name", "base_color", "roughness", "metalness"), ("target",)),

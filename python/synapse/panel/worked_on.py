@@ -11,7 +11,7 @@ from typing import Any, Mapping
 
 logger = logging.getLogger(__name__)
 #: What a setup is about, by the value that names it.
-_ABOUT = {"material": "target", "light_rig": "subject", "camera": "name", "karma_settings": "camera", "scatter_copies": "object", "sop_import": "source"}
+_ABOUT = {"material": "target", "light_rig": "subject", "one_light": "name", "camera": "name", "karma_settings": "camera", "scatter_copies": "object", "sop_import": "source"}
 
 
 def _leaf(path) -> str:

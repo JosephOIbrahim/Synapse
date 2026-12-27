@@ -218,6 +218,9 @@ def _stage_facts(hou, display, prim_paths) -> dict:
         out["prims"] = tuple(PrimFact(str(p.GetPath()), str(p.GetTypeName()))
                              for p in _walk(stage.Traverse()) if p.GetTypeName() != "HoudiniLayerInfo")
         out["bounds"] = _bounds(hou, stage.GetPseudoRoot())
+        at = {p.path: UsdGeom.Xformable(stage.GetPrimAtPath(p.path)).ComputeLocalToWorldTransform(_time(hou)).ExtractTranslation()
+              for p in out["prims"] if p.type == "Camera"}
+        out["cameras"] = {path: tuple(float(v) for v in place) for path, place in at.items()}
     except Exception:  # noqa: BLE001 -- whatever was not reached stays None
         logger.debug("stage facts", exc_info=True)
         return out

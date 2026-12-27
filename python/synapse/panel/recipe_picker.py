@@ -141,8 +141,10 @@ class RecipePicker(QtWidgets.QWidget):
         lay.addWidget(name)
         if slot.kind == "choice":
             field = QtWidgets.QComboBox()
+            if hint:
+                field.addItem(hint, "")
             for choice in slot.choices:
-                field.addItem("Karma " + choice.upper(), choice)
+                field.addItem("Karma " + choice.upper() if slot.name == "engine" else choice.capitalize(), choice)
         else:
             field = QtWidgets.QLineEdit()
             field.setPlaceholderText(hint)

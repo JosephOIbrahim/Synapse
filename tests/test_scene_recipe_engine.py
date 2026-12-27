@@ -113,7 +113,7 @@ def wrong(hou, plan):
     return [c.says for c in plan.checks if not met(c.kind, c.params)]
 
 
-CALLS = {"light_rig": {"subject": "/ball", "rim": True}, "camera": {"look_at": "/ball", "focal_length": 35},
+CALLS = {"one_light": {"role": "rim", "subject": "/ball"}, "light_rig": {"subject": "/ball", "rim": True}, "camera": {"look_at": "/ball", "focal_length": 35},
          "karma_settings": {"engine": "xpu"}, "material": {"target": "/ball", "base_color": "red"},
          "sop_import": {"source": "/obj/geo1/OUT", "prim_path": "/world/chair"},
          "scatter_copies": {"object": "/ball", "surface": "/geo1", "count": 25}}
