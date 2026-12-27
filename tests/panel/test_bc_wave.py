@@ -519,6 +519,8 @@ def test_palette_rows_never_cut_at_340(monkeypatch):
     from synapse.panel.command_palette import CommandPaletteWidget, PaletteEntry
     # The shipped rows all fit now, so one that doesn't is added.
     long = PaletteEntry("A row far too long for a panel that is only 340 pixels wide", "x", "recipe", "Long.")
+    from synapse.panel import palette_groups
+    monkeypatch.setattr(palette_groups, "FRONT", (*palette_groups.FRONT, (0, long.label, long.label, "")))
     rows = [*command_palette.build_palette_entries(), long]
     monkeypatch.setattr(command_palette, "build_palette_entries", lambda **kw: list(rows))
     for profile in PROFILES:

@@ -668,6 +668,10 @@ def rank_row(query: str, title: str = "", desc: str = "", send: str = "") -> flo
                fuzzy_match(query, send or ""))
 
 
+_SMALL_WORDS = frozenset("a an the is are was do does did i my me we it its this that to of in on for from with and or how "
+                         "what where why which when can could please".split())
+
+
 def rank_rows(query: str, rows):
     """Rank ``rows`` (dicts with title/desc/send) best-first, dropping 0.0.
 
@@ -679,13 +683,19 @@ def rank_rows(query: str, rows):
     if not query:
         return rows
     scored = []
+    words = [w for w in re.findall(r"\w+", query.lower()) if w not in _SMALL_WORDS] if " " in query else []
     for index, row in enumerate(rows):
-        score = rank_row(query, row.get("title", ""), row.get("desc", ""),
-                         row.get("send", ""))
+        score = max(rank_row(query, title, row.get("desc", ""), row.get("send", ""))
+                    for title in (row.get("title", ""), *row.get("finds", ())))
+        if words:                   # a question in plain words, spread over the name and the words that find it
+            said = " ".join((row.get("title", ""), row.get("desc", ""), *row.get("finds", ()))).lower()
+            if all(re.search(r"\b" + re.escape(word), said) for word in words):
+                score = max(score, 0.7)
         if score > 0.0:
-            scored.append((score, index, row))
-    scored.sort(key=lambda item: (-item[0], item[1]))
-    return [row for _score, _index, row in scored]
+            named = query.lower() in str(row.get("title", "")).lower()      # the name says it: first among equals
+            scored.append((-score, not named, index, row))
+    scored.sort(key=lambda item: item[:3])
+    return [item[3] for item in scored]
 
 
 # ===================================================================

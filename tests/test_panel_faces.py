@@ -688,22 +688,20 @@ def test_classify_tool_two_axes():
     assert classify_tool("tops_diagnose")[0] == "fix"
 
 
-def test_tool_palette_two_axis_filter():
-    # The ⌘K palette opens with both axes navigable; each filters the rows.
+def test_tool_palette_groups_filter():
+    # The groups replaced DO x WHERE (2026-12-27). Each shows its own rows and a second press shows all again.
+    from synapse.panel import palette_groups
     from synapse.panel.tool_palette import ToolPalette
     _make_panel()                       # ensure a QApplication exists
     pal = ToolPalette()
-    assert None in pal._verb_chips and "render" in pal._verb_chips and len(pal._verb_chips) == 6
-    assert None in pal._ctx_chips and "COP" in pal._ctx_chips and len(pal._ctx_chips) == 6
-    base = len(pal._visible())
-    pal._set_axis("verb", "render")
-    assert pal._verb == "render"
-    assert all(e["verb"] == "render" for e in pal._visible())
-    assert len(pal._visible()) <= base
-    pal._set_axis("context", "Karma")   # combine both axes
-    assert all(e["verb"] == "render" and e["context"] == "Karma" for e in pal._visible())
-    pal._set_axis("verb", "render")     # toggling the same chip clears it
-    assert pal._verb is None
+    assert [b.text() for b in pal._group_chips.values()] == ["All"] + [word for word, _head in palette_groups.GROUPS]
+    opened = pal._visible()
+    pal._set_group(palette_groups.RENDER)
+    assert pal._group_chips[palette_groups.RENDER].property("active")
+    assert pal._visible() and all(e["place"] == palette_groups.RENDER for e in pal._visible())
+    assert len(pal._visible()) > sum(e["place"] == palette_groups.RENDER for e in opened)
+    pal._set_group(palette_groups.RENDER)
+    assert pal._group is None and pal._visible() == opened
 
 
 def _run_all():

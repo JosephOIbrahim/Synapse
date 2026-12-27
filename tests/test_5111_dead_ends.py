@@ -72,7 +72,7 @@ def test_commands_search_finds_no_untested_simulation():
             for title in TITLES:
                 assert not any(title in row for row in shown), (word, title)
         for title in ("Sand pile", "Soft-body drop"):
-            assert any(title in row for row in found(title)), title
+            assert any(title.lower() in row.lower() for row in found(title)), title
     finally:
         pal.deleteLater()
 

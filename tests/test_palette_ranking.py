@@ -148,10 +148,10 @@ def test_refilter_ranks_through_the_shared_scorer():
     rows = [dict(RECIPES_ROW), dict(RENDER_ROW), dict(APEX_ROW)]
     seen = {}
     palette = SimpleNamespace(
-        _rows=rows, _verb=None, _context=None,
+        _rows=rows, _group=None,
         _populate=lambda r, grouped=True: seen.update(rows=r, grouped=grouped),
     )
-    palette._visible = lambda: ns["_visible"](palette)
+    palette._visible = lambda typed=False: rows     # which rows: tests/test_palette_groups.py
 
     ns["_refilter"](palette, "/re")
     assert seen["grouped"] is False, "a ranked list must not draw browse heads"

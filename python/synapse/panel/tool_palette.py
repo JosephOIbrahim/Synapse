@@ -21,6 +21,7 @@ except ImportError:  # pragma: no cover - Houdini ships PySide6
     from PySide2.QtCore import Qt, Signal
     from PySide2.QtGui import QColor
 
+from synapse.panel import palette_groups
 from synapse.panel.designsystem import tokens as t
 from synapse.panel.designsystem import components as c
 from synapse.panel.designsystem import qss
@@ -38,10 +39,6 @@ except Exception:  # pragma: no cover
 
 def _ctx_rank(ctx):
     return list(PALETTE_CONTEXTS).index(ctx) if ctx in PALETTE_CONTEXTS else len(PALETTE_CONTEXTS)
-
-
-def _ctx_label(ctx):
-    return ctx if ctx else "Other"
 
 
 def _classify(name, title, desc):
@@ -256,6 +253,24 @@ def _load_entries():
     return entries
 
 
+def _answers_typed_lines():
+    """Whether the panel reads typed lines itself, so a row can be one."""
+    try:
+        from synapse.panel import prompt_drive
+        return prompt_drive.enabled()
+    except Exception:
+        return False
+
+
+def _selected_kind():
+    """What is selected in Houdini, for the rows at the top. "" without Houdini. A cheap main-thread read."""
+    try:
+        import hou
+        return palette_groups.kind_of(hou.selectedNodes())
+    except Exception:
+        return ""
+
+
 def _question(text):
     """"/why sizex" typed in the prompt opens this list at its "/", so the rest arrives here. The first row is then the
     whole question. Without it Enter sent the best match of the search, which was some other request."""
@@ -298,7 +313,7 @@ class ToolPalette(QtWidgets.QWidget):
         self.setProperty("panel_popup", "tool")
         # Preferred size only: fixed minima made the popup wider than its dock.
         self.resize(t.PANEL_PREF_WIDTH, t.PANEL_MIN_HEIGHT - t.SPACE_LG)
-        self._rows = _load_entries()
+        self._load()
 
         lay = QtWidgets.QVBoxLayout(self)
 
@@ -311,19 +326,16 @@ class ToolPalette(QtWidgets.QWidget):
         self._search.installEventFilter(self)
         lay.addWidget(self._search)
 
-        # two axes — reach a tool by what you want DOne or by WHERE you are
-        self._verb = None
-        self._context = None
-        self._verb_chips = {}
-        self._ctx_chips = {}
-        lay.addLayout(self._build_chip_row("verb", "DO"))
-        lay.addLayout(self._build_chip_row("context", "WHERE"))
+        # The groups are the order of the work. They replaced DO x WHERE (2026-12-27).
+        self._group = None
+        self._group_chips = {}
+        lay.addLayout(self._build_groups())
         self._style_chips()
 
-        self._empty = c.label("No matches. Try another word or clear the filters.", role="caption", scale=self._scale)
+        self._empty = c.label("No matches. Try another word, or search all groups.", role="caption", scale=self._scale)
         self._empty.setWordWrap(True)
         lay.addWidget(self._empty)
-        self._reset = c.Button("Clear search and filters", variant="ghost")
+        self._reset = c.Button("Clear the search", variant="ghost")
         self._reset.clicked.connect(self.reset_search)
         lay.addWidget(self._reset)
 
@@ -339,39 +351,39 @@ class ToolPalette(QtWidgets.QWidget):
         lay.addWidget(self._list, 1)
 
         # One line (BC-3): the legend gives its rows back to the options.
-        # DO x WHERE and the destructive gate are told where they act (chip
-        # tags, the warn row tint + tooltip), not repeated here.
-        hint = c.label("Up/Down navigate \u00b7 Enter choose \u00b7 Esc close", role="caption", scale=self._scale)
+        # The destructive gate is told where it acts (the warn row tint and
+        # its tooltip), not repeated here.
+        hint = c.label("A group shows all its tools \u00b7 Esc closes", role="caption", scale=self._scale)
         hint.setWordWrap(True)
         lay.addWidget(hint)
 
-        self._populate(self._rows)
+        self._populate(self._visible())
         qss.prepare_sweep_b_popup(self, self._scale)
         self._search.setFocus()
 
     # ------------------------------------------------------------------
-    def _build_chip_row(self, kind, tag_text):
-        """A three-column grid of the existing chips; 'All' clears the axis."""
+    def _build_groups(self):
+        """"All" and the seven groups, two rows of four, in the order a CG supervisor works."""
         row = QtWidgets.QGridLayout()
-        tag = c.label(tag_text, role="caption")
-        tag.setObjectName("DsPaletteAxis")
-        tag.setProperty("rhythm_role", "tag")
-        row.addWidget(tag, 0, 0)
-        chips = self._verb_chips if kind == "verb" else self._ctx_chips
-        values = [None] + list(PALETTE_VERBS if kind == "verb" else PALETTE_CONTEXTS)
-        for index, v in enumerate(values):
-            text = "All" if v is None else (v.title() if kind == "verb" else v)
+        for index, group in enumerate([None, *range(len(palette_groups.GROUPS))]):
+            text, head = ("All", "The main rows of every group") if group is None else palette_groups.GROUPS[group]
             btn = QtWidgets.QPushButton(text)
             btn.setObjectName("DsChip")
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFlat(True)
-            btn.clicked.connect(lambda _=False, k=kind, val=v: self._set_axis(k, val))
-            chips[v] = btn
-            # BC-3: the tag owns column 0; six chips fill three columns
-            # beside it in two rows (was three rows), so the axis grids give
-            # one row each back to the options. Same chips, same order.
-            row.addWidget(btn, index // 3, index % 3 + 1)
+            btn.setToolTip(head)
+            btn.setAccessibleName(head if group is not None else "All groups")
+            btn.clicked.connect(lambda _=False, g=group: self._set_group(g))
+            self._group_chips[group] = btn
+            row.addWidget(btn, index // 4, index % 4)
+        for column in range(4):
+            row.setColumnStretch(column, 1)
         return row
+
+    def _load(self):
+        """The rows in their places, and what is selected. Called at each opening."""
+        self._rows = palette_groups.arrange(_load_entries(), answers=_answers_typed_lines())
+        self._selected = _selected_kind()
 
     def showEvent(self, event):
         # Re-read the opener's profile on every opening, including cached popups.
@@ -410,8 +422,8 @@ class ToolPalette(QtWidgets.QWidget):
 
     def reset_search(self):
         """A fresh opening or explicit recovery starts with all choices."""
-        self._rows = _load_entries()
-        self._verb = self._context = None
+        self._load()
+        self._group = None
         self._search.clear()
         self._style_chips()
         self._refilter("")
@@ -441,20 +453,15 @@ class ToolPalette(QtWidgets.QWidget):
         if grow > 0:
             self.resize(self.width(), self.height() + grow)
 
-    def _set_axis(self, kind, value):
-        """Set (or toggle off) the active filter on one axis, then re-filter."""
-        if kind == "verb":
-            self._verb = None if self._verb == value else value
-        else:
-            self._context = None if self._context == value else value
+    def _set_group(self, group):
+        """Show one group, or all of them again when it is pressed twice."""
+        self._group = None if self._group == group else group
         self._style_chips()
         self._refilter(self._search.text())
 
     def _style_chips(self):
-        for v, btn in self._verb_chips.items():
-            self._style_chip(btn, v == self._verb)
-        for v, btn in self._ctx_chips.items():
-            self._style_chip(btn, v == self._context)
+        for group, btn in self._group_chips.items():
+            self._style_chip(btn, group == self._group)
 
     def _style_chip(self, btn, active):
         # Styled by the canonical QPushButton#DsChip[active] QSS rule (Mile 7).
@@ -462,18 +469,16 @@ class ToolPalette(QtWidgets.QWidget):
         c.repolish(btn)
 
     # ------------------------------------------------------------------
-    def _visible(self):
-        """Rows passing the active verb + context filters (axis navigation)."""
-        rows = self._rows
-        if self._verb:
-            rows = [e for e in rows if e.get("verb") == self._verb]
-        if self._context:
-            rows = [e for e in rows if e.get("context") == self._context]
-        return rows
+    def _visible(self, typed=False):
+        """What a search looks through: every row, or the chosen group. Without one, the list as it opens."""
+        if typed:
+            return [e for e in self._rows if self._group is None or e["place"] == self._group]
+        rows = palette_groups.browse(self._rows, self._group)
+        return rows if self._group is not None else [*palette_groups.for_selection(self._rows, self._selected), *rows]
 
     def _populate(self, rows, grouped=True):
-        # PNL-L3A: group heads describe the BROWSING order (context, then verb,
-        # then title). A ranked result set is not in that order, so under a
+        # PNL-L3A: group heads describe the BROWSING order (palette_groups).
+        # A ranked result set is not in that order, so under a
         # typed query the heads would alternate row by row and say nothing.
         # They are drawn when the list is browsed, not when it is searched.
         self._list.clear()
@@ -481,10 +486,7 @@ class ToolPalette(QtWidgets.QWidget):
         self._reset.setVisible(not rows)
         last_domain = None
         for e in rows:
-            # PNL-L3B: PANEL / ASK / RECIPES / PRESETS name themselves; the
-            # TOOLS band still heads by context (SOP / LOP / COP / Karma /
-            # USD). Same SPACE_48 eyebrow cell either way (BC-3).
-            group = e.get("head") or _ctx_label(e.get("context"))
+            group = e["head"]           # one SPACE_48 eyebrow cell (BC-3)
             if grouped and group != last_domain:
                 self._list.addItem(group_head_item(group, self._scale))
                 last_domain = group
@@ -509,12 +511,12 @@ class ToolPalette(QtWidgets.QWidget):
                 break
 
     def _refilter(self, text):
-        # PNL-L3A: the DO × WHERE chips narrow first (they are the artist's
+        # PNL-L3A: a chosen group narrows first (it is the artist's
         # explicit answer), then the typed query RANKS what is left instead of
         # flat-filtering it - shared scoring, one implementation, pure python
         # (command_palette.rank_rows). Ties keep the grouped order.
         q = text.strip().lower()
-        rows = self._visible()              # apply the verb × context axes first
+        rows = self._visible(typed=bool(q))
         if q:
             try:
                 from synapse.panel.command_palette import rank_rows

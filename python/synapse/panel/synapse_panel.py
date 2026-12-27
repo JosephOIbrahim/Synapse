@@ -4072,10 +4072,11 @@ class SynapsePanel(QtWidgets.QWidget):
         A row that isn't a command or one of SYNAPSE's own setups is written
         for the model, which may not render. The reader would take "camera, render settings, lights" for a setup."""
         from synapse.sims.setups import SETUPS
+        from synapse.panel.palette_groups import LINES
         from synapse.prompts import groom
         from synapse.sims import cloth_guide, pyro_guide
         own = ({"make a %s" % row[0].lower() for row in SETUPS.values()} | {row[1] for row in groom.rows()}
-               | {cloth_guide.ROW[1], pyro_guide.ROW[1]})
+               | {cloth_guide.ROW[1], pyro_guide.ROW[1]} | set(LINES))
         ours = prompt.startswith("/") or prompt in own
         if not self._send(prompt, to_model=not ours) and not prompt.startswith("/"):
             self._put_back(prompt, to_model=not ours)       # the refusal may say to press Send again
