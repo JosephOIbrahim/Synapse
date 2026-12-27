@@ -27,6 +27,10 @@ needs no Houdini and is tested directly.
 - in the Lop category only, two renames that need no parm to be right:
   ``box`` -> ``cube`` and ``grid`` -> ``plane``.
 
+12-27: the lookup writes a node as ``lop/lightlinker``, and a model that
+copies it into a create call is understood: ``lop/`` goes in a Lop network,
+``vop/`` in a Vop one. In any other network it reads like ``lop_`` there.
+
 ``no_such_type_hint`` answers the Lop misses no rename can fix (``geo``,
 ``stagein``, rect/area light names, OBJ light names) with one fixed sentence
 that names the real type to use.
@@ -61,6 +65,14 @@ def _prefixes_for(category: str) -> List[str]:
     only the context-free ones)."""
     return [p for p, cats in _PREFIX_CATEGORIES.items()
             if cats is None or category in cats]
+
+# 'lop/lightlinker', as the lookup writes a node: the context, then one name.
+_CONTEXT_CATEGORIES = {
+    "lop": ("Lop",), "sop": ("Sop",), "obj": ("Object",), "vop": ("Vop",),
+    "cop": ("Cop", "Cop2"), "top": ("Top",), "dop": ("Dop",),
+    "out": ("Driver",), "rop": ("Driver",), "chop": ("Chop",),
+}
+_CONTEXT_SLASH = re.compile("(%s)/([^/]+)" % "|".join(_CONTEXT_CATEGORIES))
 
 # Whole-word abbreviations. Each value is checked against the live registry
 # before use, like every other candidate.
@@ -124,10 +136,19 @@ def _forms(name: str, category: str, every_prefix: bool = False) -> List[str]:
     """Every spelling to try for ``name`` in the network category
     ``category`` ('Lop', 'Sop', ...; '' when unknown), in order, starting with
     the normalized name itself. [] for names that are deliberate (namespaced,
-    paths) or empty. ``every_prefix`` strips every known prefix whatever the
+    paths other than 'lop/camera') or empty. ``every_prefix`` strips every known prefix whatever the
     category: only for the hint path, which creates nothing."""
     lop = category == "Lop"
     given = (name or "").strip().lower()
+    out: List[str] = []
+    slashed = _CONTEXT_SLASH.fullmatch(given)
+    if slashed:
+        context, bare = slashed.groups()
+        if category in _CONTEXT_CATEGORIES[context]:
+            out.append(bare)  # version and namespace as written come first
+            given = bare
+        else:
+            given = context + "_" + bare
     if not given or "/" in given:
         return []
     versioned = _VERSIONED.fullmatch(given)
@@ -137,9 +158,8 @@ def _forms(name: str, category: str, every_prefix: bool = False) -> List[str]:
         given = versioned.group(1)
     if "::" in given:
         # Namespaced ('karma::light', 'labs::x::1.0') is deliberate.
-        return []
+        return out
     given = given.replace(":", "_")  # 'lop:cam' reads like 'lop_cam'
-    out: List[str] = []
 
     def add(candidate: str) -> None:
         if candidate and candidate not in out:

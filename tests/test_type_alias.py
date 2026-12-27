@@ -60,6 +60,31 @@ def test_no_rewrite_without_a_real_target(given):
     assert A.resolve(given, _exists, category="Lop") is None
 
 
+@pytest.mark.parametrize("given, category, real", [
+    ("lop/camera", "Lop", "camera"),
+    ("LOP/Camera", "Lop", "camera"),
+    ("lop/cam", "Lop", "camera"),
+    ("vop/shader::2.0", "Vop", "shader::2.0"),
+    ("vop/shader::9.0", "Vop", "shader"),
+    ("vop/pack::shader", "Vop", "pack::shader"),
+    ("sop/sphere", "Lop", None),        # another network's node stays refused
+    ("obj/merge", "Sop", None),
+    ("lop/camera", "", None),           # network unknown: nothing is stripped
+    ("/stage/camera", "Lop", None),     # a path is not a type
+    ("lop/a/camera", "Lop", None),
+    ("lop/", "Lop", None),
+])
+def test_the_lookups_own_spelling_resolves(given, category, real):
+    names = {"camera", "sphere", "merge", "shader", "shader::2.0", "pack::shader"}
+    assert A.resolve(given, names.__contains__, category=category) == real
+
+
+def test_a_python_node_is_still_seen_behind_the_slash():
+    from synapse.panel.worker_policy import is_python_node_type
+    assert is_python_node_type("lop/pythonscript")
+    assert is_python_node_type("lop/python_script")
+
+
 def test_never_returns_the_name_itself():
     assert "camera" not in A.candidates("camera")
 
