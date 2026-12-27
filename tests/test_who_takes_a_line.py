@@ -36,7 +36,9 @@ def test_a_plain_decision_is_saved(both, line):  # noqa: F811
 @pytest.mark.parametrize("line", [
     "the dome does nothing in this shot, leave it", "what feeds the rim and why is it so soft",
     "we like the grain the way it came out", "why did you do that", "the lens on this one reads a bit long to me",
-    "the material on the chair is the one the client picked"])
+    "the material on the chair is the one the client picked", "make the chair darker", "is it brighter than the plate",
+    "how many points does the scatter make", "there is no box1, what is the mountain doing",
+    "the cache is fine, leave it alone", "don't cache the sim yet"])
 def test_what_nobody_reads_whole_goes_to_the_model(both, line):  # noqa: F811
     assert taker(both, line) == [MODEL], both.said[-1]
 
@@ -48,6 +50,6 @@ def test_undo_is_still_the_undo_order(both, line):  # noqa: F811
 
 @pytest.mark.parametrize("line", [
     "take back what you did to the key", "show me the updates", "what have we decided so far?", "add a 35mm camera on the chair",
-    "make a water sim"])
+    "make a water sim", "make the key light dimmer", "make the lights brighter", "cache the sim"])
 def test_the_panels_own_lines_stay_with_the_panel(both, line):  # noqa: F811
     assert taker(both, line) == [PANEL], both.said[-1]
