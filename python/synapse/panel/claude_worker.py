@@ -416,6 +416,11 @@ class ClaudeWorker(QThread):
         except Exception:  # noqa: BLE001 -- the prompt stays as it was
             logger.debug("the nodes the request names were not added", exc_info=True)
         try:
+            from synapse.panel.read_first import prepare
+            prepare(self)
+        except Exception:  # noqa: BLE001 -- the model can still look for itself
+            logger.debug("the scene was not read ahead of the question", exc_info=True)
+        try:
             # L3 (12-09): a reported small window is sent an append-only view
             # of the conversation (panel/history_view.py). The scene lines in
             # the system prompt change between requests and the system prompt
@@ -673,6 +678,8 @@ class ClaudeWorker(QThread):
         # and delete rules read it (core/request_scope.py).
         from synapse.core import request_scope as _request_scope
         self._request_scope = _request_scope.begin("panel")
+        from synapse.panel import read_first
+        read_first.begin(self)
         try:
             # Key resolution is the provider's concern (Anthropic → hou.secure /
             # ANTHROPIC_API_KEY; Gemini → GEMINI_API_KEY). On a missing key the
@@ -1427,6 +1434,7 @@ class ClaudeWorker(QThread):
                                   _ask("_check_claimed_entries", completed, _told),
                                   _ask("_starting_brightness", completed),
                                   _other,
+                                  _ask("_say_what_was_read", completed),
                                   _ask("_say_not_looked", completed, _told, "Check:" in (_other or "")),
                                   _ask("_say_no_render", completed),
                                   _values):
@@ -1602,6 +1610,14 @@ class ClaudeWorker(QThread):
                 and getattr(self, "_compact_inspect", False)
                 and "compact" not in tool_input):
             tool_input = dict(tool_input, compact=True)
+
+        # A question changes nothing, whatever the model makes of it (read_first).
+        from synapse.panel import read_first
+        if read_first.refuses(self, tool_name, tool_input):
+            self.tool_status.emit(tool_name, "error", "You asked a question, so nothing was changed.")
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps({"error": read_first.REFUSED, "outcome": "refused", "dispatched": "no",
+                                           "reason": read_first.REASON}, sort_keys=True)}
 
         # The request names one node and this edit is for another like it (named_node).
         from synapse.panel import named_node
@@ -1977,7 +1993,9 @@ class ClaudeWorker(QThread):
                     return line + records or None
                 kept = line     # words about saving only: the scene checks below still run
             seen = "%s\n%s" % (getattr(self, "_system", ""), getattr(self, "_scene_note", ""))
-            if not called and states_unread_facts(text, seen):
+            from .read_first import was_read
+            if not called and states_unread_facts(text, seen) and not was_read(
+                    getattr(self, "_read_first", None), getattr(self, "_read_line", ""), text):
                 ledger["unread_facts"] = True
                 return kept + UNREAD_NOTE + records
             from .truth_gate import NO_EDIT_RAN, nothing_ran
@@ -2031,6 +2049,18 @@ class ClaudeWorker(QThread):
                     or ("" if self._made() else untouched(self._asked(), calls, getattr(self, "_open_network", ""))))
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("the node the request names was not checked", exc_info=True)
+            return ""
+
+    def _say_what_was_read(self, completed):
+        """What SYNAPSE read for a question and the reply leaves out or denies
+        (panel/read_first.py), or "". Never raises."""
+        try:
+            from synapse.panel.read_first import held_note, lines, note
+            text = "\n".join(str(b.get("text") or "") for b in completed or ()
+                             if isinstance(b, dict) and b.get("type") == "text")
+            return (note(getattr(self, "_read_first", None), self._asked(), text) if lines() else "") + held_note(self)
+        except Exception:  # noqa: BLE001 -- the reply stands without the line
+            logger.debug("the reply was not compared with what was read", exc_info=True)
             return ""
 
     def _say_not_looked(self, completed, told=(), other=False):
@@ -2460,6 +2490,8 @@ def run_turn_blocking(prompt: str, timeout: int = 90, system_prompt: str = None,
     worker._request_scope = _request_scope.begin("headless")
     from synapse.core import undo_record
     undo_record.begin(prompt)
+    from synapse.panel import read_first
+    read_first.begin(worker)
     timer.start()
     try:
         # As run() does: a small model gets the tools and prompt that fit its window.

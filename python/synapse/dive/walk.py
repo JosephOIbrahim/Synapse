@@ -175,6 +175,11 @@ def held_below(node: Any) -> bool:
     return type_name(node) in ALWAYS_DIRTY and any(cooked(f.node) for f in readers(node))
 
 
+# On Assign Material, eval() of these ended the Houdini process on a big scene (22.0.368, see
+# server/handlers_node.py). No except clause catches that, so only their typed text is read.
+_ENDS_HOUDINI = re.compile(r"(?:matspecpath|bindname)\d*")
+
+
 def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
     """``thing.method(*args)``, or ``default`` when it has no such method or Houdini refuses. A setting's
     value is only asked for when working it out can't cook anything: see ``readable``. Where ``default``
@@ -183,6 +188,9 @@ def ask(thing: Any, method: str, default: Any = None, *args: Any) -> Any:
     if not callable(fn) or method.startswith("eval") and not readable(thing) or \
             method in _FROM_THE_STAGE and _composes(thing):
         return default
+    if method.startswith("eval") and _ENDS_HOUDINI.fullmatch(str(ask(thing, "name", ""))):
+        text = ask(thing, "unexpandedString")
+        return text if isinstance(text, str) and method == "evalAsString" and not set("$`") & set(text) else default
     if method == "isTimeDependent" and not args and not cooked(_node_of(thing)):
         return default                  # it cooks a node that is out of date (SideFX's page on hou.OpNode)
     if method.startswith("eval") and _runs_a_menu(thing) and _composes(thing):

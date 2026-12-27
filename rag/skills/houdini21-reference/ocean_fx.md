@@ -422,6 +422,7 @@ def build_ocean_material(mat_context: hou.Node) -> hou.Node:
     """
     # Create a MaterialX Standard Surface subnet
     mat = mat_context.createNode("subnet", "ocean_water")
+    mat.setMaterialFlag(True)  # off on a new subnet, and then no material reaches the stage
     mat_context.cook(force=True)  # cook matlib before adding shader children
 
     # Standard Surface shader node
@@ -458,6 +459,7 @@ def build_foam_material(mat_context: hou.Node) -> hou.Node:
     """
     mat_context.cook(force=True)
     mat = mat_context.createNode("subnet", "ocean_foam")
+    mat.setMaterialFlag(True)
 
     surface = mat.createNode("mtlxstandard_surface", "foam_surface")
 

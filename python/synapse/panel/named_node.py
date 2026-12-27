@@ -258,12 +258,12 @@ def _held(node, parms):
     return said[:_SHOWN]
 
 
-def _look(fn, seconds=None):
+def _look(fn, seconds=None, label="panel:named_node"):
     import hou
 
     from synapse.server.main_thread import run_on_main
     return run_on_main(lambda: fn(hou), timeout=seconds or _LOOK_SECONDS, record_stall=False, record_wait=False,
-                       label="panel:named_node")
+                       label=label)
 
 
 def in_scene(request, network=""):

@@ -22,8 +22,9 @@ from __future__ import annotations
 import logging
 import time
 from collections import deque
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 
+from synapse.dive import material_entries
 from synapse.server import deep_path, find_words, locked_hda, lost_files, shader_read
 
 _log = logging.getLogger(__name__)
@@ -89,6 +90,7 @@ class Look:
         self.quiet_inside = 0            # inner errors their locked asset does not report
         self.stopped: Optional[str] = None
         self.unread: List[str] = []
+        self.seconds = LOOK_SECONDS
         self.uncooked = 0
         self.materials = 0               # networks the shader checks could judge
         self.outside_filter = 0          # problems a context_filter hid
@@ -151,7 +153,7 @@ class Look:
             self._seen(node, False, waiting)
         self._match(node)
         told = bool(issues["warnings"] or issues["errors"])
-        lost = None if issues["errors"] else lost_files.fact(node, self._disk, self._hou)
+        lost = None if issues["errors"] else lost_files.fact(node, self._disk, self._hou) or material_entries.fact(node)
         if lost:
             issues = dict(issues, warnings=[shader_read.CHECK + lost, *issues["warnings"]])
         self.houdini += told
@@ -232,12 +234,22 @@ class Look:
         """Read all that is left: what the artist can edit, then loaded locked
         insides, then unloaded ones one at a time, until done, ``room`` nodes
         are read, or ``LOOK_SECONDS`` pass."""
-        self._read_rest(tick, room)
+        for _pause in self.in_pieces(tick, room):
+            pass
+
+    def in_pieces(self, tick: Callable[[], None], room: int, rest: Callable[[], Any] = tuple) -> Iterator[None]:
+        """``below``, handing control back whenever ``rest()`` has something to give, so that
+        Houdini's window can move in between. The time spent away does not count."""
+        yield from self._read_rest(tick, room, rest)
         self._use_near()
 
-    def _read_rest(self, tick: Callable[[], None], room: int) -> None:
-        deadline = self._clock() + LOOK_SECONDS
+    def _read_rest(self, tick: Callable[[], None], room: int, rest: Callable[[], Any]) -> Iterator[None]:
+        deadline = self._clock() + self.seconds
         while self._pending or self._locked or self._shut:
+            for _due in rest():
+                away = self._clock()
+                yield
+                deadline += self._clock() - away
             queue = self._pending or self._locked or self._shut
             if self.deeper >= room:
                 self.stopped = "node limit"

@@ -243,7 +243,7 @@ _WANTS_WORK = re.compile(r"\b(?:can|could|may|should) i (?:\w+ )?(?:delete|remov
 #: "How far does lift move things up": a distance, not what depends on it.
 _A_MEASURE = re.compile(r"\bhow far (?:does|do|did|will|would|is|are)\b.*\b(?:mov\w+|shift\w*|lift\w*|rais\w+|lower\w*|push\w*|pull\w*|slid\w+|offset\w*|travel\w*|"
                         r"rotat\w+|turn\w*|bend\w*|extrud\w+|spread\w*|stretch\w*|up|down|apart|away|off)\b|"
-                        r"\bwhat (?:does|do|is|did)\b.*\b(?:mov|shift|lift|rais|rotat|turn|scal|offset|extrud|push|bend)\w* (?:it |them |things |everything )?by(?: now| exactly)?\W*$", re.I)
+                        r"\bwhat (?:does|do|is|did)\b.*\b(?:mov|shift|lift|rais|rotat|turn|scal|offset|extrud|push|bend)\w* (?:it |them |things |everything )?by\b(?!\s*-?\d)[^,;]*$", re.I)
 
 
 def asks_a_measure(line: str) -> bool:

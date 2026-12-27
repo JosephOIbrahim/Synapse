@@ -604,9 +604,11 @@ def retry_blocked(call):
 
 
 def wrong_node(call):
-    """The panel kept this edit back: the request names another node (named_node)."""
-    from synapse.panel.named_node import refused
-    return refused(call)
+    """The panel kept this edit back: the request names another node (named_node), or only asks (read_first)."""
+    from synapse.panel import named_node, read_first
+    result = call.get("result")
+    return named_node.refused(call) or (call.get("is_error") is True and isinstance(result, dict)
+                                        and result.get("reason") == read_first.REASON and result.get("dispatched") == "no")
 
 
 def held(call):

@@ -20,7 +20,7 @@ import re
 from dataclasses import replace
 from typing import Any, List, Optional, Tuple
 
-from . import walk, why_data, why_output
+from . import material_entries, walk, why_data, why_output
 from .facts import (FOUND, NEEDS_COOK, NOT_CHECKED, NOT_FOUND, PARTLY, PROVEN, UNKNOWN, Budget, Check,
                     Why)
 from .measured import MEANS, READ
@@ -870,9 +870,20 @@ class _Question:
             if v.stopped or not v.known:
                 self._not_measured(self._too_early(v))
                 return
-            why_usd.check_material(self._top_shader(material), output, self._stages(reader), node, reasons)
+            entry = self._entry(node)
+            if entry is not None and entry.state == material_entries.LOST:
+                reasons.add(self._gone(material_entries.says(node, entry), node.path(), entry))
+            else:
+                why_usd.check_material(entry.material.rpartition("/")[2] if entry is not None else self._top_shader(material),
+                                       output, self._stages(reader), node, reasons)
             self._not_measured("The value of a shader setting is not followed onto the stage.")
             return
+        said, entry = material_entries.missing(node) if material_entries.is_assign(node) else ("", None)
+        if material_entries.is_library(node):
+            entry = next((e for e in material_entries.entries(node) if e.state == material_entries.LOST), None)
+            said = material_entries.says(node, entry) if entry is not None else ""
+        if said:
+            reasons.add(self._gone(said, node.path(), entry))
         reasons.default("material", not_checked("material", f"What {node.path()} does to materials was not followed.")
                         if "material" in walk.type_name(node) else
                         ruled_out("material", "The change is not on a material."))
@@ -891,6 +902,18 @@ class _Question:
                 reasons.default(name, ruled_out(name, "On a stage, the USD values themselves were followed."))
             else:
                 reasons.default(name, not_checked(name, "The USD values could not be followed to the output."))
+
+    @staticmethod
+    def _gone(said: str, path: str, entry: Any) -> Check:
+        fix = "" if entry is None else material_entries.helps(entry)
+        return found("material", material_entries.cap(said) + ".", path, "The stage was looked through as Houdini holds it.", fix, ground=READ)
+
+    def _entry(self, library: Any) -> Any:
+        """The library's entry that names the shader, or the one the shader sits in."""
+        if not material_entries.is_library(library):
+            return None
+        mine = self.node.path() + "/"
+        return next((e for e in material_entries.entries(library) if mine.startswith(e.shader + "/")), None)
 
     def _top_shader(self, name: str) -> str:
         """The material's name: the node directly inside the library, following wires to the last one."""

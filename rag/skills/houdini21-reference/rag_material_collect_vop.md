@@ -58,6 +58,7 @@ matlib.cook(force=True)
 
 # Create material subnet
 mat_subnet = matlib.createNode("subnet", "multi_render_mat")
+mat_subnet.setMaterialFlag(True)  # off on a new subnet, and then no material reaches the stage
 mat_subnet.cook(force=True)
 
 # --- High-quality shader (Karma CPU) ---

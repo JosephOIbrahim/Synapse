@@ -262,6 +262,12 @@ def _trace_on_stage(hou: Any, at: Any, what: str, budget: Budget) -> Reply:
         if which:
             prims = [p for p in re.split(r",\s*", which.group(1)) if p.startswith("/")]
             return Reply("trace", stage=True, choose="node", options=tuple(prims[:_MOST]))
+    if answer.state == NOT_FOUND and what.endswith("material"):
+        from synapse.dive import material_entries
+        shown = at if _is_lop(at) else _call(at, "displayNode")
+        why = material_entries.on_the_way(shown) if shown is not None else None
+        if why:
+            answer = replace(answer, notes=(why, *answer.notes))
     return _done("trace", answer, True)
 
 
@@ -330,9 +336,20 @@ _SEARCHED = 20000
 
 
 def called(hou: Any, top: Any, name: str, near: Optional[list] = None) -> tuple:
+    """``called_in_pieces`` in one go."""
+    pieces = called_in_pieces(hou, top, name, near)
+    while True:
+        try:
+            next(pieces)
+        except StopIteration as done:
+            return done.value
+
+
+def called_in_pieces(hou: Any, top: Any, name: str, near: Optional[list] = None, rest: Any = tuple, left: Any = lambda: 1.0) -> Any:
     """``(paths, what was not looked into)``: the nodes called ``name`` below ``top``, or in the whole scene for None,
     nearest the top first. It goes into locked assets, which the list a line is read against leaves out. With ``near``,
-    "wrangle" finds wrangle1 too, and the names that hold the word in another way ("no_lift") are put in that list."""
+    "wrangle" finds wrangle1 too, and the names that hold the word in another way ("no_lift") are put in that list.
+    A generator: it pauses whenever ``rest()`` says so, and stops when ``left()`` seconds are gone."""
     from synapse.server import deep_path
     want = name.strip().lower()
     if not re.fullmatch(r"[a-z_][\w.-]*", want):
@@ -341,7 +358,10 @@ def called(hou: Any, top: Any, name: str, near: Optional[list] = None) -> tuple:
     queue = deque([top] if top is not None else [n for n in (_call(hou, "node", p) for p in ("/obj", "/stage", "/mat", "/out")) if n is not None])
     while queue:
         for child in opener.children(queue.popleft()):
+            yield from rest()
             seen += 1
+            if left() <= 0:
+                return tuple(found or numbered), "the nodes after the first %d, for lack of time" % seen
             if seen > _SEARCHED:
                 return tuple(found or numbered), "the nodes after the first %d" % _SEARCHED
             if child.name().lower() == want:

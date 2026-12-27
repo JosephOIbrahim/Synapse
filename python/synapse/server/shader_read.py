@@ -17,6 +17,7 @@ import re
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from synapse.dive import material_entries
 from synapse.server.locked_hda import core_type_name
 
 _log = logging.getLogger(__name__)
@@ -338,6 +339,9 @@ def checks(children: Iterable[Any], disk: Optional[Disk]) -> List[Tuple[Any, str
                                   % (target.name(), name)))
 
     unused = [n for n in children if n.path() not in live and _type(n) not in ("subinput", _CONNECTOR)]
+    if unused:                      # an entry of the library can name a shader inside one of them
+        named = material_entries.shaders(unused[0].parent())
+        unused = [n for n in unused if not any((p + "/").startswith(n.path() + "/") for p in named)]
     if unused:
         names = ", ".join(n.name() for n in unused[:6])
         more = " and %d more" % (len(unused) - 6) if len(unused) > 6 else ""

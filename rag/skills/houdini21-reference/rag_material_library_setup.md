@@ -28,6 +28,7 @@ mat_net = matlib.node(".")  # the matlib IS the container
 
 # --- Material 1: Metal ---
 metal_subnet = matlib.createNode("subnet", "chrome_metal")
+metal_subnet.setMaterialFlag(True)  # off on a new subnet, and then no material reaches the stage
 metal_subnet.cook(force=True)
 
 # Create MaterialX Standard Surface inside subnet
@@ -47,6 +48,7 @@ surface_output.setInput(0, mtlx)
 
 # --- Material 2: Rubber ---
 rubber_subnet = matlib.createNode("subnet", "red_rubber")
+rubber_subnet.setMaterialFlag(True)
 rubber_subnet.cook(force=True)
 
 mtlx2 = rubber_subnet.createNode("mtlxstandard_surface", "mtlxsurface")

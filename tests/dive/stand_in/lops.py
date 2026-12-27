@@ -271,10 +271,26 @@ def _author_shader(c, author, vop, place, done):
 
 def _materiallibrary(c, author):
     """Each surface, and each subnet with a surface in it, becomes a material. How Houdini names the
-    shaders of nested subnets isn't measured, so a test can pick: "a/b" or "a_b"."""
+    shaders of nested subnets isn't measured, so a test can pick: "a/b" or "a_b".
+
+    An entry can name a shader inside a subnet. The first one then puts nothing on the stage and nothing
+    is raised (22.0.508, 13 of 13); later ones come through. With the shader's material flag set the first one
+    came through too (T24, two runs)."""
     _, Sdf, _, _, _, _, UsdShade = _pxr()[:7]
     prefix = c.parm("matpathprefix").rstrip("/")
     joint = c.scene.__dict__.get("shader_joint", "/")
+    number = 0
+    while c.node.parm(f"matnode{number + 1}") is not None:
+        number += 1
+        held = c.parm(f"matnode{number}")
+        vop = c.node.node(held) if "/" in held and c.parm(f"enable{number}") else None
+        if vop is None or number == 1 and not vop.isMaterialFlagSet():
+            continue
+        path = c.parm(f"matpath{number}") or vop._name
+        path = path if path.startswith("/") else prefix + "/" + path
+        material = UsdShade.Material(author.define(path, "Material"))
+        shader = _author_shader(c, author, vop, lambda v, path=path: path + "/" + v._name, {})
+        material.CreateSurfaceOutput("mtlx").ConnectToSource(shader.CreateOutput("surface", Sdf.ValueTypeNames.Token))
     for top in c.node._children:
         surface = top
         if top._type == "subnet":

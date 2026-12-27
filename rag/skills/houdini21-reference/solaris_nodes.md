@@ -162,6 +162,7 @@ matlib.cook(force=True)
 mat_subnet = matlib.node("chrome")   # subnet named after material
 if mat_subnet is None:
     mat_subnet = matlib.createNode("subnet", "chrome")
+    mat_subnet.setMaterialFlag(True)  # off on a new subnet, and then no material reaches the stage
 
 # Create the MaterialX standard surface shader
 shader = mat_subnet.createNode("mtlxstandard_surface", "surface_shader")

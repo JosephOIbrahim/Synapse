@@ -18,6 +18,7 @@ def new_file(monkeypatch):
     """The probe runs in a scene that has no file."""
     from stand_in.scene import _HipFile
     monkeypatch.setattr(_HipFile, "isNewFile", lambda self: True)
+    monkeypatch.setattr(probe, "ROCKS", 2)          # the stand-in takes minutes for the 56 of the real run
 
 
 def run(tmp_path, *extra):
@@ -221,3 +222,9 @@ def test_the_stage_line_names_the_call_that_cooked_and_who_asked(scene, tmp_path
     assert "keyframes() of resolutiony" in str(item["seen"]["cook an uncooked stage"])
     by = item["seen"]["why, about a box"]["by"][0]
     assert by["call"] == "keyframes" and by["of"].endswith("/resolutiony") and "walk.py" in str(by["asked by"])
+
+
+def test_the_big_scene_is_made_in_an_empty_scene_only(scene, monkeypatch):
+    assert probe.big_scene(scene.hou) == len(scene.obj.allSubChildren()) == 178
+    with pytest.raises(RuntimeError, match="not new and empty"):
+        probe.big_scene(scene.hou)

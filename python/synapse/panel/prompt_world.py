@@ -25,11 +25,21 @@ _FAULT_WORDS = re.compile(r"\b(?:fix|repair|correct|sort|heal|mend|resolve|patch
 
 
 def _nodes(hou):
+    """``nodes_in_pieces`` in one go."""
+    pieces = nodes_in_pieces(hou)
+    while True:
+        try:
+            next(pieces)
+        except StopIteration as done:
+            return done.value
+
+
+def nodes_in_pieces(hou, rest=tuple):
     """``(nodes, whole, unlisted)``: every node an artist can edit, nearest the top first.
 
     Inside a locked asset only its editable networks are listed, and an asset Houdini has not
     loaded is not opened. ``unlisted`` says some insides are left out for either reason.
-    ``whole`` False says the list itself was cut."""
+    ``whole`` False says the list itself was cut. A generator: it pauses whenever ``rest()`` says so."""
     roots = [n for n in map(hou.node, _ROOTS) if n is not None]
     found, queue, whole, unlisted = [], deque(roots), True, False
     while queue:
@@ -37,7 +47,14 @@ def _nodes(hou):
         if deep_path.is_closed(network):                 # an editable network can be unloaded too
             unlisted = True
             continue
-        for child in network.children():
+        try:
+            inside = network.children()
+        except Exception:  # noqa: BLE001 -- deleted while the window was free
+            logger.debug("a network is gone", exc_info=True)
+            whole = False
+            continue
+        for child in inside:
+            yield from rest()
             if len(found) >= MAX_NODES:
                 return found, False, unlisted
             found.append(child)

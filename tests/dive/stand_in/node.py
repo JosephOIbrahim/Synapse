@@ -711,6 +711,9 @@ class Flags:
     def isRenderFlagSet(self):
         return self._render
 
+    def spareParms(self):
+        return tuple(p for p in self.parms() if p.isSpare())
+
     def isBypassed(self):
         return self._bypass
 
@@ -728,6 +731,14 @@ class Flags:
 
     def bypass(self, on):
         self._flag("_bypass", on)
+
+    def isMaterialFlagSet(self):
+        """On a new surface shader. A guess: off on one made inside a subnet of a library."""
+        held = self.__dict__.get("_material")
+        return held if held is not None else self._type.startswith("mtlxstandard_surface") and self._parent._type != "subnet"
+
+    def setMaterialFlag(self, on):
+        self._flag("_material", bool(on))
 
     def _flag(self, attr, on, exclusive=False):
         self._scene._mutating(f"flag {self.path()}")

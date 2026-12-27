@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from synapse.server import deep_look, deep_path, locked_hda, shader_read
 
@@ -58,12 +58,31 @@ def _start(hou: Any, path: str) -> Any:
     return node
 
 
-def _read(hou: Any, root: Any, find: Any, node_issues: Callable[[Any], Issue]
-          ) -> Tuple[deep_look.Look, Dict[str, Issue], List[str]]:
+def _read(hou: Any, root: Any, find: Any, node_issues: Callable[[Any], Issue],
+          seconds: float = deep_look.LOOK_SECONDS) -> Tuple[deep_look.Look, Dict[str, Issue], List[str]]:
     """Read ``root`` and all below it: the look, the problems by path (worst
     first) and the path of every node read."""
-    from synapse.server.introspection import SCENE_VISIT_CAP
     from synapse.server.long_operation import long_operation
+
+    ticks = [0]
+    with long_operation("SYNAPSE: reading %s" % root.path()) as op:
+        def tick() -> None:
+            ticks[0] += 1
+            if ticks[0] % 200 == 0:
+                op.step(None, "%d nodes" % ticks[0])
+
+        pieces = in_pieces(hou, root, find, node_issues, seconds, tick=tick)
+        while True:
+            try:
+                next(pieces)
+            except StopIteration as done:
+                return done.value
+
+
+def in_pieces(hou: Any, root: Any, find: Any, node_issues: Callable[[Any], Issue], seconds: float,
+              rest: Callable[[], Any] = tuple, tick: Callable[[], None] = lambda: None) -> Iterator[None]:
+    """What ``_read`` returns, as a generator that pauses whenever ``rest()`` says so."""
+    from synapse.server.introspection import SCENE_VISIT_CAP
 
     found: Dict[str, Issue] = {}
     seen: List[str] = []
@@ -75,17 +94,11 @@ def _read(hou: Any, root: Any, find: Any, node_issues: Callable[[Any], Issue]
 
     look = deep_look.Look(root, node_issues, report, find, hou=hou,
                           seen=lambda node, _locked, _waiting: seen.append(node.path()))
-    ticks = [0]
-    with long_operation("SYNAPSE: reading %s" % root.path()) as op:
-        def tick() -> None:
-            ticks[0] += 1
-            if ticks[0] % 200 == 0:
-                op.step(None, "%d nodes" % ticks[0])
-
-        look.read(root)
-        for child, _depth in look.children(root):
-            look.later(child, None)
-        look.below(tick, SCENE_VISIT_CAP)
+    look.seconds = seconds
+    look.read(root)
+    for child, _depth in look.children(root):
+        look.later(child, None)
+    yield from look.in_pieces(tick, SCENE_VISIT_CAP, rest)
     ranked = deep_look.rank_issues(found.values())
     return look, {issue["path"]: issue for issue in ranked}, seen
 

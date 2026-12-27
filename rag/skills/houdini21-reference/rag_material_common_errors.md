@@ -146,6 +146,7 @@ def diagnose_matlib_cook(matlib_path):
         print("  matlib = hou.node('" + matlib_path + "')")
         print("  matlib.cook(force=True)  # CRITICAL")
         print("  subnet = matlib.createNode('subnet', 'my_material')")
+        print("  subnet.setMaterialFlag(True)  # off on a new subnet, and then no material reaches the stage")
     else:
         print(f"Material Library has {len(children)} children — cook OK")
         for child in children:

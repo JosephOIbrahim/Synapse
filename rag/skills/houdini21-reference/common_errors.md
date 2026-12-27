@@ -24,6 +24,7 @@ if matlib:
         print("createNode returned None -- matlib may need re-cooking")
     else:
         print(f"Created: {subnet.path()}")
+        subnet.setMaterialFlag(True)  # off on a new subnet, and then no material reaches the stage
 ```
 
 ```python

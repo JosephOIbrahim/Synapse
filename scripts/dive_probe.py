@@ -1552,6 +1552,85 @@ def shader_places(hou, kit):
         if len(paths) > 1 else None
 
 
+@check("T44-first-entry", "a Material Library's first entry puts nothing on the stage when its shader sits in a subnet with its "
+       "Material flag off, the library shows no error, a second entry and a set flag do put it there, and SYNAPSE says the same")
+@careful
+def first_entry(hou, kit):
+    from synapse.dive import material_entries  # noqa: PLC0415
+    seen, good = {}, True
+    for name, order, flag in (("first, new shader", ("holder/look",), None), ("first, flag off", ("holder/look",), False),
+                              ("first, flag on", ("holder/look",), True), ("second, flag off", ("top", "holder/look"), False)):
+        library = kit.lop("materiallibrary")
+        library.createNode("mtlxstandard_surface", "top")
+        look = library.createNode("subnet", "holder").createNode("mtlxstandard_surface", "look")
+        if flag is not None:
+            look.setMaterialFlag(flag)
+        kit.set(library, "materials", len(order))
+        for number, source in enumerate(order, 1):
+            kit.set(library, "matnode%d" % number, source)
+        below = kit.lop("null", library)
+        paths = [str(p.GetPath()) for p in cooked(below).stage().TraverseAll()]
+        there = "/materials/look" in paths
+        says = [e.state for e in material_entries.entries(library) if e.shader == look.path()]
+        seen[name] = {"on the stage": there, "SYNAPSE says": says, "Material flag": look.isMaterialFlagSet(),
+                      "errors": list(library.errors()), "warnings": list(library.warnings())}
+        good = good and says == ["there" if there else "lost"] and not library.errors()
+        if flag is not None:
+            good = good and there == (flag or len(order) == 2)
+    return seen, good
+
+
+ROCKS = 56                  # networks in the big scene, about 90 nodes each
+HOLD = 0.6                  # seconds; the longest that the reading before an answer should hold Houdini's window
+BIG_LINES = ("why is nothing showing?", "is anything wrong in here?", "where does tx on move12 in part_2 of rock_1 come from?",
+             "what uses move1 in part_3 of rock_1?", "why does part_1 in rock_0 do nothing?", "where is the gravel?")
+
+
+def big_scene(hou, rocks=0) -> int:
+    """Fill a new, empty scene with about 90 nodes a rock, several levels deep, and give the number of nodes. For
+    timing in a window too: ``import dive_probe; dive_probe.big_scene(hou)`` in the Python Shell."""
+    if not hou.hipFile.isNewFile() or hou.node("/obj").children():
+        raise RuntimeError("This scene is not new and empty. Nothing was made.")
+    count = 0
+    for rock in range(rocks or ROCKS):
+        geo = hou.node("/obj").createNode("geo", "rock_%d" % rock)
+        for part in range(4):
+            network = geo.createNode("subnet", "part_%d" % part)
+            last = network.createNode("box", "slab")
+            for step in range(20):
+                node = network.createNode("xform", "move%d" % step)
+                node.setInput(0, last)
+                last = node
+            last.parm("tx").setExpression("ch('../move1/ty')")
+            network.node("move12").parm("tx").setExpression("ch('../move1/ty') * 2")
+            last.setDisplayFlag(True)
+            count += 22
+        network.setDisplayFlag(True)
+        count += 1
+    return count
+
+
+@check("T45-window-hold", "the reading before an answer holds Houdini for %g seconds at most at a time, in a scene of about 5,000 nodes" % HOLD)
+def window_hold(hou, kit):
+    from synapse.panel import read_first  # noqa: PLC0415
+    try:
+        seen, longest = {"nodes": big_scene(hou)}, 0.0
+        for line in BIG_LINES:
+            found = read_first.Found(network="/obj")
+            pieces, holds, more = read_first.in_pieces(hou, line, found), [], True
+            while more:
+                begun = time.perf_counter()
+                more = next(pieces, found) is None
+                holds.append(time.perf_counter() - begun)
+            longest = max(longest, *holds)
+            seen[line] = {"pieces": len(holds), "longest": round(max(holds), 3), "all": round(sum(holds), 3),
+                          "not read": found.not_read, "read": read_first.line_for_model(found)[:600]}
+        return seen, longest <= HOLD
+    finally:
+        for node in hou.node("/obj").children():
+            node.destroy()
+
+
 @check("T25-connector-settings", "a Subnet Connector says its kind and its name in connectorkind and parmname; "
        "an MtlX Constant holds a color in value_color3")
 @careful
