@@ -721,7 +721,7 @@ class MonetaBackedStore:
         import time as _time
         # A file somebody holds for a moment is not a damaged one: an open that
         # can't read it fails and leaves it where it is.
-        text = patiently(snapshot_path.read_bytes, _HELD)
+        text = cls._read_whole(snapshot_path, _HELD)
         try:
             data = json.loads(text)
             if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
@@ -729,6 +729,8 @@ class MonetaBackedStore:
             for row in data.get("rows", []):
                 if not all(k in row for k in cls._SNAPSHOT_REQUIRED_KEYS):
                     raise ValueError("snapshot row missing required keys")
+        except MemoryError:
+            raise
         except Exception as exc:
             bad = snapshot_path.with_name(f"{snapshot_path.name}.corrupt-{int(_time.time())}")
             try:
@@ -988,6 +990,14 @@ class MonetaBackedStore:
                            self._shared, type(exc).__name__, exc)
 
     @staticmethod
+    def _read_whole(path, patience: float) -> bytes:
+        """The file's bytes. Raises when it is held for longer, or read short."""
+        text = patiently(path.read_bytes, patience)
+        if len(text) != os.stat(path).st_size:
+            raise OSError(f"{path} changed while it was read")
+        return text
+
+    @staticmethod
     def _stamp(path) -> tuple:
         try:
             seen = os.stat(path)
@@ -1035,18 +1045,20 @@ class MonetaBackedStore:
         state = self._stamp(snapshot)
         if state in ((), self._seen):
             return
-        text = patiently(snapshot.read_bytes, 0.0 if self._unsaved else PATIENCE)
-        if len(text) != state[2]:
-            raise OSError(f"{snapshot} changed while it was read")
+        text = self._read_whole(snapshot, 0.0 if self._unsaved else PATIENCE)
         try:
             self._adopt(json.loads(text)["rows"])
         except Exception as exc:
-            if self._busy != "":        # not our turn: nothing is written over it now
+            if self._busy != "" or isinstance(exc, MemoryError):    # nothing is written over it now
                 raise
             # Not named .corrupt-: that name makes later opens refuse decisions, and
             # this session's own records are whole.
             copy = snapshot.with_name(f"{snapshot.name}.damaged-{time.time_ns()}")
-            copy.write_bytes(text)
+            try:
+                copy.write_bytes(text)
+            except OSError:     # a full disk: no half copies
+                copy.unlink(missing_ok=True)
+                raise
             logger.error("A damaged snapshot was copied to %s (%s: %s)",
                          copy, type(exc).__name__, exc)
             self._recover([copy])
