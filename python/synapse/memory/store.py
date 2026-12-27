@@ -2599,6 +2599,12 @@ class SynapseMemory:
         return conflicts(self._decisions_in_reach(), edits)
 
     @_on_memory_main
+    def decisions_kept(self, edits: List[Dict[str, Any]]) -> List[str]:
+        """The standing decisions whose values ``edits`` give, when every one of them does. Reads only."""
+        from .decision_links import kept_by
+        return kept_by(self._decisions_in_reach(), edits)
+
+    @_on_memory_main
     def standing_decisions(self) -> List[Memory]:
         """What was decided for this scene and its project and still holds, newest first."""
         from .decision_links import standing

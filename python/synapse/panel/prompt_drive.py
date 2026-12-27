@@ -291,10 +291,9 @@ def _held_again(panel, line: str) -> "Question | None":
 
     def low(text):
         return words.norm(text).lower().strip(" .!?")
-    if low(line) == low(old["line"]):
-        if not own or own not in low(line):             # "make this brighter" may mean another node by now
-            return None
-    else:
+    if low(line) == low(old["line"]) and _POINTS.search(low(line)) and (not own or own not in low(line)):
+        return None                                     # "make this brighter" may mean another node by now
+    if low(line) != low(old["line"]) and not _same_order(line, old):
         about = _about_the_refusal(_last_reply(panel), old)
         if not about and _last_message(panel) is not last:
             panel._prompt_declined = None               # the talk has moved on
@@ -305,6 +304,51 @@ def _held_again(panel, line: str) -> "Question | None":
         panel._prompt_declined = None
         return None
     return Question("held_edit", {**old, "found": found}, line=old["line"])
+
+
+_FILLER = frozenset("""a an the my our please pls just now again so and then still yes yeah ok okay well hey i said it to at be of light value setting""".split())
+#: What these mean may have changed since: "make this brighter".
+_POINTS = re.compile(r"\b(?:this|that|these|those|it|them|here|selected|selection|current)\b")
+
+
+def _same_order(line: str, held: dict) -> bool:
+    """The order that a held change came from, typed again: the same words, or fewer, with the same numbers."""
+    from synapse.panel import decision_hold
+    from synapse.prompts import words
+    new, old = (words.norm(t).lower().strip(" .!") for t in (line, str(held.get("line") or "")))
+    if not new or not old or new.endswith("?") and not old.endswith("?"):
+        return False
+    own = decision_hold.node_of(held.get("input") or {}).rstrip("/").rsplit("/", 1)[-1].lower()
+    if _POINTS.search(old) and (not own or own not in new) or not _is_that_change(new, held):
+        return False
+    if new == old:
+        return True
+    split = re.compile(r"-?\d+(?:\.\d+)?|-?\.\d+|[^\W\d]+(?:'[^\W\d]+)?")
+    number = re.compile(r"-?\.?\d")
+    first, then = ([w for w in split.findall(t) if w not in _FILLER] for t in (old, new))
+    figures = [sorted(float(w) for w in part if number.match(w)) for part in (first, then)]
+    known = {w for c in held.get("found") or () for w in re.findall(r"[a-z]+", re.sub(r"^xn__inputs|_[a-z0-9]{3}$", "", str(c.get("parm") or "").lower()))}
+    known |= set(first) | {own}
+    return bool(figures[0]) and figures[0] == figures[1] and len(then) > 1 and all(w in known or number.match(w) for w in then)
+
+
+def _is_that_change(line: str, held: dict) -> bool:
+    """The held change does what the line says. "Set the key to 7" is no yes to a change of the fill, or to 2."""
+    from synapse.memory.decision_links import same_value
+    from synapse.panel import decision_hold, exposure_hold
+    given = held.get("input") or {}
+    if not exposure_hold.names_this(line, decision_hold.node_of(given), " ".join(str(c.get("decision") or "") for c in held.get("found") or ())):
+        return False
+    to = re.search(r"\bto (-?\d+(?:\.\d+)?|-?\.\d+)(?![\w.]*\d)", line)
+    values = [e.get("value") for e in decision_hold.edits(held.get("tool") or "", given) if re.search("exposure|intensity", str(e.get("parm")))]
+    return not to or not values or any(same_value(v, to.group(1)) for v in values)
+
+
+def ordered_again(panel, line: str) -> bool:
+    """A held change is on screen and its order is typed again. That is a yes: the artist has read what it
+    goes against. The model isn't asked, because it tends to refuse this one by itself."""
+    waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
+    return enabled() and waiting is not None and waiting.action == "held_edit" and panel._prompt_hip == _hip() and _same_order(line, waiting.values)
 
 
 def _heard(panel, line: str) -> None:
@@ -525,7 +569,7 @@ def take(panel, line: str) -> "bool | None":
     world = _world(panel, line)
     if waiting is None and _no_setup_for(panel, line, world):
         return None
-    step = conversation.take(line, world, model_asked=_model_asked(panel))
+    step = conversation.confirm(waiting.id) if ordered_again(panel, line) else conversation.take(line, world, model_asked=_model_asked(panel))
     if step.dropped is not None and step.dropped.action == "held_edit":
         _settle(panel, step.dropped)
         panel._prompt_declined = (dict(step.dropped.values), _last_message(panel))

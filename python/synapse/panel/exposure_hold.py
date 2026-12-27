@@ -531,13 +531,32 @@ def _for_a_new_light(text):
                          + r"|\b(?:everything|else|others|rest|both|all of|them|overall|scene|shot|render|picture|image)\b", rest)
 
 
+_NOT_JUST_BACK = re.compile(r"\d|n't\b|\b(?:not|never|no|dont|except|instead|than|unless|if|but|half|double|twice|higher|lower|hotter|more|less|from|past|away|beyond|off (?:the|our|that))\b")
+
+
+def goes_back(line):
+    """"Bring the key back to the approved level": the value was said when it was decided. It has to be there
+    in the saved decision (decision_hold.brings_back); an amount or a comparison beside it is another value."""
+    from synapse.prompts.decisions import mentions
+    text = plain_text(line)
+    return bool(mentions(line or "") and not _NOT_JUST_BACK.search(text) and not _AMOUNT.search(text) and not _COMPARATIVE.search(text)
+                and not _question(text) and not _left_alone(text) and not _only_tells(text))
+
+
+def names_this(line, node, decision):
+    """Every light that the line names is this node, by its own name or in the decision's words."""
+    named = {w for hit in re.findall(r"\b%s" % _NAMED, plain_text(line)) for w in re.findall(r"[a-z]+", hit)} - {"light", "lights", "lighting"}
+    ours = plain_text(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(node or "").rstrip("/").rsplit("/", 1)[-1])) + " " + plain_text(decision)
+    return named <= set(re.findall(r"[a-z]+", ours))
+
+
 def refuse_request(panel, request):
     """Hold an order. A line that neither asks nor orders goes on: ``bind`` keeps the model off the
     exposure there, so taking it wrong costs a sentence and never a light."""
     text = _text(request)
     if _left_alone(text) or not _orders_a_change(text) or _only_tells(text) or _for_a_new_light(text):
         return False
-    if not _related(panel, text) or _question(text) or _stated_value(text) or _left_to_synapse(text):
+    if not _related(panel, text) or _question(text) or _stated_value(text) or _left_to_synapse(text) or goes_back(request):
         return False
     panel._exposure_deferred = True
     return True

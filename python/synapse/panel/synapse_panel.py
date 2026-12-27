@@ -5110,7 +5110,8 @@ class SynapsePanel(QtWidgets.QWidget):
         # as long as the panel itself will answer it. A line for the model is stopped as ever.
         asks_why = not to_model and dive_action.answers(self, text)
         from synapse.panel import exposure_offer
-        if not to_model and exposure_offer.answers(self, text):     # "half a stop", while a value is on offer
+        # "Half a stop", while a value is on offer. The order of a held change typed again is a yes to it.
+        if not to_model and (exposure_offer.answers(self, text) or prompt_drive.ordered_again(self, text)):
             return prompt_drive.take(self, text)
         from synapse.panel import worked_on
         its_look = not asks_why and worked_on.its_look(self, text)      # the model gets it, and no light is opened for it

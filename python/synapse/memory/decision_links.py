@@ -325,6 +325,28 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
     return out
 
 
+def kept_by(decisions: Iterable[Memory], edits: Any) -> List[str]:
+    """The decisions that ``edits`` set back to their value, in their own words. Every edit has to give the very
+    value that the newest decision about that parameter holds, or there are none. A limit holds no value."""
+    decisions = list(decisions)
+    linked = [m for m in standing(decisions) if m.targets]
+    out: List[str] = []
+    for edit in edits if isinstance(edits, (list, tuple)) else ():
+        node = edit.get("node") if isinstance(edit, dict) and edit.get("op") == "set_parm" else None
+        if not isinstance(node, str) or not node or not edit.get("parm"):
+            return []
+        known = {n.rstrip("/") for n in edit.get("names") or () if isinstance(n, str)} | {node.rstrip("/")}
+        about = next(((m, t, asked) for m in linked for t in m.targets if t["node"] in known and t.get("parm")
+                      for asked in (_asked_value(t["parm"], edit),) if asked is not None), None)
+        if about is None:
+            return []
+        m, t, (part, value) = about
+        if part is not None or "value" not in t or "low" in t or "high" in t or not same_value(t["value"], value):
+            return []
+        out.append(_decision_text(m))
+    return out
+
+
 def _row(m: Memory, t: Dict[str, Any], edit: Dict[str, Any], op: Any, node: str) -> Dict[str, Any]:
     return {
         "id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning,

@@ -129,15 +129,37 @@ def _landing(wanted: list[dict]) -> list[dict]:
         return []
 
 
-def _check(wanted: list[dict], line: str = "") -> list[dict]:
+def _read(payload) -> dict:
+    """The bridge's check of ``payload()``, made and answered on the main thread."""
     from synapse.server.main_thread import run_on_main
     from synapse.session.tracker import get_bridge
 
     def look():
-        bridge = get_bridge()
-        check = getattr(bridge, "handle_decision_check", None)
-        return check({"edits": wanted + _landing(wanted), **({"line": line} if line else {})}) if callable(check) else {}
-    return (run_on_main(look, label="memory:decision_check") or {}).get("conflicts") or []
+        check = getattr(get_bridge(), "handle_decision_check", None)
+        return check(payload()) if callable(check) else {}
+    return run_on_main(look, label="memory:decision_check") or {}
+
+
+def _check(wanted: list[dict], line: str = "") -> list[dict]:
+    return _read(lambda: {"edits": wanted + _landing(wanted), **({"line": line} if line else {})}).get("conflicts") or []
+
+
+def brings_back(tool: str, given, line: str) -> bool:
+    """The artist asked to go back to what was decided, and this call sets exactly the decided values, on the
+    light that the line names. The number was said once, when it was decided."""
+    from synapse.panel import exposure_hold
+    if tool != "houdini_set_parm" or not exposure_hold.goes_back(line):
+        return False
+    wanted = edits(tool, given)
+    if not wanted or any(e.get("write_source") for e in wanted):     # that one lands on another node
+        return False
+    try:
+        kept = _read(lambda: {"edits": wanted, "back": True}).get("kept") or []
+    except Exception:  # noqa: BLE001 -- without an answer the value counts as not stated
+        logger.warning("saved decisions were not read before %s", tool, exc_info=True)
+        return False
+    return len(kept) == len(wanted) and all(
+        exposure_hold.names_this(line, node_of(given), said) for said in kept)
 
 
 def note_keys(found: list[dict]) -> set:
