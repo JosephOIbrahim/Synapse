@@ -26,3 +26,24 @@ def test_a_reply_with_the_counted_number_gets_no_line():
     worker._asked = lambda: "how many points?"
     worker._counted = SimpleNamespace(lines=[], missing=["/obj/a/b: it needs a simulation"])
     assert "is not read from it" in counted.note(worker, "About 400 points.")
+
+
+def test_things_an_artist_names_are_the_pieces_not_their_faces():
+    from types import SimpleNamespace
+    held = SimpleNamespace(lines=["/obj/a/end, the finished result shown in /obj/a: 1,304 points, 1,228 primitives (1,228 polygons), in 1,038 separate connected pieces"], missing=[])
+    worker = SimpleNamespace(_asked=lambda: "how many barrels are in the yard at the end?", _counted=held)
+    assert "that of the separate pieces, 1,038" in counted.line(held, counted._pieces(worker._asked(), held))
+    assert "in 1,038 separate connected pieces" in counted.note(worker, "There are 1228 barrels.")
+    assert counted.note(worker, "There are 1,038 barrels, 1,304 points in all.") == ""
+    for asked in ("how many polys are in the yard?", "how many points do the barrels have?"):
+        worker._asked = lambda asked=asked: asked
+        assert counted._pieces(asked, held) == "" and counted.note(worker, "1,228 polygons, 1,304 points.") == ""
+    one = SimpleNamespace(lines=["/obj/a/end: 90 points, 80 primitives, in 1 separate connected piece"], missing=[])
+    assert counted._pieces("how many barrels are left?", one) == ""
+
+
+def test_a_frame_to_play_to_is_no_count():
+    from types import SimpleNamespace
+    worker = SimpleNamespace(_asked=lambda: "how many points?", _counted=SimpleNamespace(lines=[], missing=["/obj/a/b: it needs a simulation"]))
+    assert counted.note(worker, "It can't be read yet. Play from the first frame to frame 24, or frames 1 to 24, then ask again.") == ""
+    assert "is not read from it" in counted.note(worker, "About 400 points at frame 24.")

@@ -82,10 +82,25 @@ def _hidden_link(node: Any, hou: Any) -> bool:
     """Whether a setting that somebody changed looks up a node by a path that only its cook knows. A node also comes
     with expressions of its own, as a Camera LOP does for its Look At (22.0.508); left as they came they lead nowhere new."""
     from ..dive import walk
-    own = [str(walk.ask(p, "name", "")) for p in walk.ask(node, "parms", ()) or () if walk.untouched(p)]
+    own = [str(walk.ask(p, "name", "")) for p in walk.ask(node, "parms", ()) or () if walk.untouched(p) or _names_shaders(node, p)]
     blind: list = []
     walk.links(node, hou, blind=blind, skip=own)
     return bool(blind)
+
+
+def _names_shaders(node: Any, parm: Any) -> bool:
+    """Whether it names nodes by a plain pattern, as a new Material Library does ("*"), in a network that holds
+    only shader nodes. Whichever of them it means, none can run away."""
+    from ..dive import walk
+    text = walk.ask(parm, "unexpandedString")
+    if not isinstance(text, str) or not re.fullmatch(r"[\w*?\[\]\-^ ./]*[*?\[][\w*?\[\]\-^ ./]*", text):
+        return False
+    for each in text.split():
+        where = re.match(r"\^?((?:[^*?\[]*/)?)", each).group(1)
+        net = walk.ask(node, "node", None, where if where == "/" else where.rstrip("/")) if where else node
+        if net is None or walk.ask(walk.ask(net, "childTypeCategory"), "name") != "Vop":
+            return False
+    return True
 
 
 def _can_run_away(node: Any) -> bool:

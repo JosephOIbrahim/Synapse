@@ -29,6 +29,9 @@ _THINGS = (r"(?:points?|pts?|poly(?:gon)?s?|prim(?:itive)?s?|faces?|quads?|tri(?
 _THING = re.compile(r"\b" + _THINGS + r"\b", re.I)
 #: "Points on the rock after the blast?", with no word for the amount.
 _BARE = re.compile(r"\A\W*(?:the\s+|final\s+|finished\s+|current\s+|total\s+|remaining\s+)*" + _THINGS + r"\s+(?:on|in|at|of|after|left|remaining|now|total|for)\b", re.I)
+#: Words for what a mesh is made of, or for something counted by name. Any other thing, a crate or a post, is a piece.
+_PARTS = re.compile(r"\b" + _THINGS.replace("copy|copies|instances?|", "").replace("mesh(?:es)?|geo(?:metry)?|objects?|", "") + r"\b", re.I)
+_PIECES = re.compile(r"(\d[\d,]*) separate connected pieces\b")
 _NOT = re.compile(
     # A setting that holds a number, a time, a node, or how a thing is done
     r"\bhow\s+(?:many|much)\s+(?:\w+\s+){0,2}?(?:samples?|frames?|seconds?|minutes?|hours?|days?|times?|nodes?|sops|lops|steps?|iterations?|"
@@ -80,13 +83,21 @@ def prepare(worker) -> None:
     if found is None or not found.lines and not found.missing:
         return
     worker._counted = found
-    worker._system = with_scene_line(worker._system, line(found))
+    worker._system = with_scene_line(worker._system, line(found, _pieces(request, found)))
 
 
-def line(found) -> str:
+def _pieces(request, found) -> str:
+    """"38" when the line asks for a number of crates and the result shown is 38 separate pieces, else ""."""
+    text = _text(request)
+    held = _PIECES.search(found.lines[0]) if found.lines else None
+    return held.group(1) if held and _OF_ANYTHING.search(text) and not _PARTS.search(text) else ""
+
+
+def line(found, pieces: str = "") -> str:
     if not found.lines:
         return "%s: %s" % (CANNOT, "; ".join(found.missing))
-    return "%s: %s%s" % (HEAD, ". ".join(found.lines),
+    own = " What the artist asks for is made of points and primitives: the number of such things is that of the separate pieces, %s" % pieces if pieces else ""
+    return "%s: %s%s%s" % (HEAD, ". ".join(found.lines), "." + own if own else "",
                          ". Not counted, so give no number for it: %s" % "; ".join(found.missing) if found.missing else "")
 
 
@@ -100,8 +111,13 @@ def note(worker, reply) -> str:
     if found is None or not _OF_ANYTHING.search(_text(worker._asked())) and not (
             _AMOUNT.search(_text(worker._asked())) and _THING.search(_text(worker._asked()))):
         return ""                       # a wide net caught it: the reply may be about another number
-    paths = re.compile(r"/[\w/.-]+|^\s*\d+[.)]\s", re.M)
+    # A path, a list's number and "play to frame 24" count nothing
+    paths = re.compile(r"/[\w/.-]+|^\s*\d+[.)]\s|\bframes?\s+\d+(?:\s*(?:-|to|through)\s*\d+)?", re.M | re.I)
     given = _numbers(paths.sub(" ", reply)) - _numbers(paths.sub(" ", _text(worker._asked())))
+    pieces = _pieces(worker._asked(), found)
+    if given and pieces and not given & _numbers(pieces):
+        # 228 crates, when that is the number of their faces
+        return "\n\nCheck: a number above isn't that of separate things. What the finished scene holds, counted by SYNAPSE: %s." % found.lines[0]
     if not given or given & _numbers(paths.sub(" ", " ".join(found.lines + found.missing))):
         return ""
     if not found.lines:

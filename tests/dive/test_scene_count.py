@@ -3,6 +3,7 @@ import pytest
 
 from synapse.panel import counted
 from synapse.server import scene_count
+from synapse.sims import smart_cache
 from test_answer_cook import no_window  # noqa: F401 -- fixture
 
 
@@ -160,3 +161,18 @@ def test_these_ask_for_a_count(line):
     "best way to get a point count in general?", "set the leaf count to 40", "does 7 count as too bright with these lights?"])
 def test_these_do_not(line):
     assert not counted.asks(line)
+
+
+@pytest.mark.parametrize("names, counts", [("*", True), ("rock* wood*", True), ("/stage/looks/*", True), ("../*", False), ("/obj/*", False), ("mat_`$F`*", False)])
+def test_a_material_library_that_takes_all_its_shaders_does_not_stop_the_count(stage, monkeypatch, names, counts):
+    plain = smart_cache._string_type        # the stand-in doesn't tell that this one is a node reference; Houdini does (22.0.508)
+    monkeypatch.setattr(smart_cache, "_string_type", lambda parm, hou: "NodeReference" if parm.name() == "matnode1" else plain(parm, hou))
+    simulation_elsewhere(stage)
+    with stage.building():
+        lib = stage.hou.node("/stage").createNode("materiallibrary", "looks")
+        lib.setInput(0, stage.hou.node("/stage/less"))
+        stage.hou.node("/stage/OUT").setInput(0, lib)
+        lib.parm("materials").set(1)
+        lib.parm("matnode1").set(names)
+    said = ask(stage, "how many lights", "/stage")
+    assert ("2 lights" in said.lines[0] if counts else "only known once it runs" in said.missing[0]), said
