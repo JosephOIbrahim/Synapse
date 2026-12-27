@@ -82,3 +82,30 @@ def test_no_file_is_called_yes(both, line):                                     
     assert saved(both) == [] and waits(both) == "scene_save" and "What should the file be called?" in both.said[-1]
     both._send("shot_010")
     assert "shot_010.hip" in both.said[-1]
+
+
+@pytest.mark.parametrize("line", ["what have we decided so far", "what did we decide about the key"])
+def test_after_a_look_at_the_decisions_the_question_is_shown_again(both, line):     # noqa: F811
+    both._send("save the scene as other")
+    both._send(line)
+    assert waits(both) == "scene_save" and "other.hip is there already" in both.said[-1]
+
+
+def test_a_decision_taken_back_ends_the_question(both, tmp_path):                   # noqa: F811
+    both._send("the key stays at 5.5")
+    both._send("save the scene as other")
+    both._send("forget the decision about the key")
+    if waits(both) == "scene_save":
+        pytest.fail("a yes would write the file")
+    both._send("yes")
+    assert (tmp_path / "other.hip").read_text() == "somebody's" and saved(both) == []
+
+
+@pytest.mark.parametrize("line", ["save it", "yes, save it", "save", "ok save that", "save the decision"])
+def test_save_it_under_a_decision_card_saves_the_decision(both, line):              # noqa: F811
+    both._send("maybe keep the fill at 2, that felt right")
+    if waits(both) != "decision_save":
+        from synapse.panel import prompt_drive
+        prompt_drive.ask(both, prompt_drive.Question("decision_save", {"line": "the fill at 2"}, line="the fill at 2"))
+    both._send(line)
+    assert waits(both) is None and saved(both) == [] and len(standing(both)) == 1

@@ -316,6 +316,7 @@ _PLAIN = (r"(?:yes|yeah|yep|yup|yea|ye|ya|aye|y|sure(?: thing)?|ok|okay|okey|oki
 _BESIDE = (r"(?:please|pls|plz|thanks|thank you|thx|ty|cheers|right now|now|then|i'm sure|i am sure|mate|man|buddy|synapse|for me|"
            r"good|great|fine|perfect|cool|nice|excellent|alright|all right)")
 _PLAIN_YES = re.compile(r"\W*(?:(?:oh|well|just|%s)\W+)*%s(?:\W+(?:(?:and(?!\W+then\b)|just)\W+)?(?:%s|%s))*\W*" % (_BESIDE, _PLAIN, _PLAIN, _BESIDE))
+_SAVE_IT = re.compile(r"\W*(?:(?:yes|yeah|yep|sure|ok|okay|please|just|go ahead and)\W+)*save(?: (?:it|that|this|that one|the decision|that decision|this decision|it as a decision))?(?:\W+(?:please|thanks|then|now))*\W*")
 #: To "What should the file be called?"
 _NO_NAME_YET = re.compile(r"\W*(?:(?:hm+|um+|uh+|well|i|honestly)\W+)*(?:no idea|dunno|don't know|do not know|not sure|unsure|idk|no clue)(?: yet)?\W*")
 #: No thanks, in words that are all yes words.
@@ -370,6 +371,8 @@ def _read(line: str, waiting, world: World) -> Reply:
         return Reply(CONFIRM)
     if re.search(r"\b(?:brighter|darker|brighten|darken)\b", low):
         return Reply(OTHER, why="about how it looks")   # "make the chair darker" picks nothing
+    if waiting.action == "decision_save" and _SAVE_IT.fullmatch(low):
+        return Reply(CONFIRM)                           # "Save this as a decision?" "Save it": not the scene file
     plain = bool(_PLAIN_YES.fullmatch(low))
     if "?" in low or not plain and (_OPENS_A_QUESTION.match(low) or _ASKS.search(low) and (consent or not _all_yes(low))):
         return Reply(OTHER, why="a question")

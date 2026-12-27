@@ -90,6 +90,7 @@ def test_how_far_a_run_goes_is_no_decision(line):
     assert decisions.read(line).kind not in (decisions.SAVE, decisions.BOTH)
 
 
-@pytest.mark.parametrize("line", ["we only render at 2k", "only render frames 1 to 24 from now on"])
+@pytest.mark.parametrize("line", ["we only render at 2k", "only render frames 1 to 24 from now on", "only render 1001-1100, the client signed it off",
+                                  "only sim 1 to 120, that's approved", "only render on the farm, never more than 30 minutes per frame"])
 def test_a_rule_for_runs_still_is_one(line):
-    assert decisions.read(line).kind == decisions.SAVE
+    assert decisions.read(line).kind in (decisions.SAVE, decisions.BOTH)

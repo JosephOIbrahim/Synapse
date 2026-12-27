@@ -447,6 +447,12 @@ def went_on(panel) -> None:
     say(panel, T.set_aside(waiting))
 
 
+def ask_again(panel, question: Question) -> None:
+    """The question that waits, on screen once more."""
+    if panel._prompt_hip == _hip():             # of another scene, it is dropped with the next line
+        _show(panel, question)
+
+
 #: A held change waits on in the chat that these put away or bring back.
 _CHATS = frozenset(("/new", "/new-conversation", "/clear", "/restore-session", "/restore_session"))
 

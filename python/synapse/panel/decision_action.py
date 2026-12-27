@@ -90,12 +90,15 @@ def take(panel, line: str):
         if done is not None:
             return done
     if not said.kind or (said.kind != D.LIST and (Q.asks(line) or Q.leans(line))):
-        return about(panel, line)       # a question states nothing and takes nothing back, however it is put
+        return _looked(panel, about(panel, line))       # a question states nothing and takes nothing back, however it is put
     if said.kind == D.LIST:
-        return listed(panel, line)
+        return _looked(panel, listed(panel, line))
     if said.kind == D.UNDO:
+        waited = prompt_drive.talk(panel).waiting
         done = take_back(panel, line)
         if done is not None:
+            if waited is not None and prompt_drive.talk(panel).waiting is waited:
+                prompt_drive.went_on(panel)             # what it was about may just have been taken back
             return done
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
@@ -111,6 +114,14 @@ def take(panel, line: str):
     prompt_drive.went_on(panel)         # a yes after it must not make the change it was typed against
     done = save(panel, line, heard=False, work=goes_on)
     return GO_ON if goes_on else done
+
+
+def _looked(panel, done):
+    """A look at the decisions leaves a question waiting, so it is shown again under the answer: a yes is for what is on screen."""
+    waiting = prompt_drive.talk(panel).waiting
+    if done and waiting is not None:
+        prompt_drive.ask_again(panel, waiting)
+    return done
 
 
 def _just_edited(panel) -> bool:
