@@ -104,15 +104,63 @@ def _not_shown(shown: str) -> Dict[str, Any]:
     return {"display": "not_set", "display_node": shown}
 
 
-def not_in_view(node) -> Dict[str, Any]:
-    """For a new SOP while another node is on display: where the view is."""
+def hides(node) -> Optional[str]:
+    """Why ``node`` should not take the display: what is shown now would be gone, because it doesn't
+    reach ``node``. None when nothing is lost, or when that can't be read. A SOP that needs no input
+    makes something of its own, as from Houdini's Tab menu, so it may."""
     try:
         network, current = _display_node(node)
-        if (current is None or current.path() == node.path()
-                or network.childTypeCategory().name() != "Sop"):
+        if current is None or current.path() == node.path() or _is_upstream(current, node):
+            return None
+        shown, new = current.path(), node.path()
+        if _is_upstream(node, current):
+            return ("%s already feeds %s, which is on display, so its work shows there. The display stays on %s."
+                    % (new, shown, shown))
+        if network.childTypeCategory().name() == "Sop" and node.type().minNumInputs() < 1:
+            return None
+        source = next((n.path() for n in node.inputs() or () if n is not None), None)
+        if source is None:
+            how = ("wire it into the chain with houdini_connect_nodes: where the artist asked for it, or from %s to %s"
+                   % (shown, new))
+        else:
+            how = ("wire %s with houdini_connect_nodes into the node that %s feeds, or feed it from %s"
+                   % (new, source, shown))
+        return ("Nothing was changed. %s is beside the chain that ends in %s, so showing it would hide all of that. "
+                "It isn't done yet: %s. The display then follows." % (new, shown, how))
+    except Exception as exc:  # noqa: BLE001 -- a view that can't be read is no reason to refuse
+        _log.debug("display not compared: %s", exc)
+        return None
+
+
+def no_longer_shown(node) -> Dict[str, Any]:
+    """Call before ``node`` takes the display: what goes out of view with it."""
+    try:
+        _network, current = _display_node(node)
+        if current is None or current.path() == node.path() or _is_upstream(current, node):
             return {}
+        return {"display_was": current.path(),
+                "display_note": "%s is no longer shown: say so. To show both, wire both into a merge." % current.path()}
+    except Exception as exc:  # noqa: BLE001 -- the flag is what was asked for
+        _log.debug("display not compared: %s", exc)
+        return {}
+
+
+def not_in_view(node) -> Dict[str, Any]:
+    """For a new SOP or LOP while another node is on display: where the view is."""
+    try:
+        network, current = _display_node(node)
+        if current is None or current.path() == node.path():
+            return {}
+        if network.childTypeCategory().name() == "Lop":
+            return dict(_not_shown(current.path()), display_note=(
+                "Not wired in, so it changes nothing in the scene yet. With houdini_connect_nodes, wire it "
+                "where it was asked for, or from display_node to it."))
+        if node.type().minNumInputs() < 1:
+            return dict(_not_shown(current.path()), display_note=(
+                "Not in view yet. To show it with display_node, wire both into a merge. To show it alone, "
+                "set flags {\"display\": true} on it."))
         return dict(_not_shown(current.path()), display_note=(
-            "Not in view yet. Wire it after display_node, or set flags {\"display\": true} on it."))
+            "Not in view yet. Wire it where it was asked for, or from display_node to it."))
     except Exception as exc:  # noqa: BLE001 -- the node was made; the view is extra
         _log.debug("display not read: %s", exc)
         return {}

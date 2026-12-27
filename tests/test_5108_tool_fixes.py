@@ -39,6 +39,9 @@ class Kind:
     def maxNumOutputs(self):
         return self._outputs
 
+    def minNumInputs(self):
+        return 0 if self._name.startswith(("box", "new", "sphere")) else 1
+
 
 class Net:
     def __init__(self, kind="Sop"):
@@ -171,7 +174,8 @@ def test_a_new_loose_node_says_it_is_not_in_view():
     assert wiring.not_in_view(box) == {}
     stage = Net("Lop")
     stage.shown = Node(stage, "look")
-    assert wiring.not_in_view(Node(stage, "new")) == {}
+    note = wiring.not_in_view(Node(stage, "new"))
+    assert note["display_node"] == stage.shown.path() and "Not wired in" in note["display_note"]
 
 
 # ── 2. the stage, in a small window ──────────────────────────────────

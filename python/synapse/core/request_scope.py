@@ -92,6 +92,9 @@ class RequestScope:
         #: False once the panel has read the request and found no word about taking a link off
         #: (panel/link_words.py). set_parm's "replace" then clears keys, never an expression.
         self.links_may_go = True
+        #: False once the panel has read the request and found no word about showing something else
+        #: (panel/view_words.py). A new node beside the chain then can't take the display.
+        self.view_may_move = True
         self._created: List[str] = []
         self._lock = threading.Lock()
 

@@ -1728,8 +1728,9 @@ class ClaudeWorker(QThread):
         # for logs and retry keys, never holds it.
         from synapse.core.request_scope import dispatch_input
         if tool_name == "houdini_set_parm" and getattr(self, "_request_scope", None) is not None:
-            from synapse.panel import link_words
+            from synapse.panel import link_words, view_words
             self._request_scope.links_may_go = link_words.may_go(self._asked(), self._replied_before())
+            self._request_scope.view_may_move = view_words.may_move(self._asked())
         dispatch_args = dispatch_input(tool_name, tool_input,
                                        getattr(self, "_request_scope", None))
 

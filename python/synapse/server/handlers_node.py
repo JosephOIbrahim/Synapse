@@ -439,6 +439,12 @@ class NodeHandlerMixin:
                 raise ValueError(
                     "%s has no writable %s flag. Nothing was written."
                     % (node_path, " or ".join(missing)))
+            scope, gone = request_scope.from_payload(payload), {}
+            if flags.get("display") is True and scope is not None and scope.covers(node.path()):
+                hidden = None if scope.view_may_move else wiring.hides(node)
+                if hidden:
+                    raise SynapseUserError(hidden)
+                gone = wiring.no_longer_shown(node)
             with hou.undos.group("synapse_set_flags"):
                 for name in sorted(flags):
                     try:
@@ -452,7 +458,7 @@ class NodeHandlerMixin:
                             warn_partial(error)
                         raise error
             observed = {name: bool(access[name][1]()) for name in sorted(flags)}
-            result = {"node": node.path(), "flags": observed,
+            result = {"node": node.path(), "flags": observed, **gone,
                       **undo_receipt("synapse_set_flags")}
             mismatch = sorted(n for n in observed if observed[n] != flags[n])
             if mismatch:
