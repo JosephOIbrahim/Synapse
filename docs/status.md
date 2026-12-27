@@ -29,7 +29,7 @@ Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 
 ## Who can do what
 
-- **The panel's model, by default:** reads and edits the scene. A line that only asks changes nothing. The model is refused arbitrary Python and VEX, rendering, exporting and PDG cooking. It can delete only nodes the same request created. Tools SYNAPSE does not know are refused. Source: [`worker_policy.py`](../python/synapse/panel/worker_policy.py).
+- **The panel's model, by default:** reads and edits the scene. A line that clearly only asks changes no setting. One that could be an order, such as "should the rim be brighter?", still can. The model is refused arbitrary Python and VEX, rendering, exporting and PDG cooking. It can delete only nodes the same request created. Tools SYNAPSE does not know are refused. Source: [`worker_policy.py`](../python/synapse/panel/worker_policy.py).
 - **A turn ends by itself** after 25 tool rounds, 600 seconds or 3,000,000 input tokens. The time and token limits can be changed.
 - **Outside clients, in `local` mode (the default):** no role is checked. Keep it on one machine.
 - **Outside clients, in a studio mode:** reads, `emergency_halt` and `render_stop` only. Artists don't get separate roles. [Security](../SECURITY.md).
