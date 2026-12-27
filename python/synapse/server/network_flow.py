@@ -27,7 +27,7 @@ from .flow_untangle import MAX_WIRES, cost, least_tangled
 from .handler_helpers import HORIZONTAL_SPACING, VERTICAL_SPACING
 from .network_layout import _ordered
 from .node_placement import (
-    TILE, arranged_positions, drawn_rect, position_at, sideways, staying_rects)
+    _CLEARANCE, _EPS, TILE, _items, arranged_positions, drawn_rect, position_at, sideways, staying_rects)
 
 #: Every Flow click is one undo group named with this. It is the artist's own
 #: click, so undo_scope.ARTIST_STARTED_PREFIXES keeps agents from undoing it.
@@ -171,8 +171,29 @@ def _untangler(sizes, direction, spacing, sideways_wires, total):
     return untangle
 
 
-def step_aside(corners, sizes, occupied, direction) -> dict:
-    """*corners* moved as one clear of the *occupied* rects."""
+def in_a_chain(nodes) -> bool:
+    """Whether these nodes sit in the middle of a chain: they read from a node that stays put, and
+    another one that stays put reads from them."""
+    nodes = list(nodes)
+
+    def outside(getter):
+        return any(other not in nodes for node in nodes for other in _items(node, getter))
+    return outside("inputs") and outside("outputs")
+
+
+def _clear(rects, occupied) -> bool:
+    """Whether nothing is drawn over anything, as a node placed between two others is not."""
+    return not any(x < bx + bw + _CLEARANCE - _EPS and bx < x + w + _CLEARANCE - _EPS
+                   and y < by + bh + _CLEARANCE - _EPS and by < y + h + _CLEARANCE - _EPS
+                   for x, y, w, h in rects for bx, by, bw, bh in occupied)
+
+
+def step_aside(corners, sizes, occupied, direction, chained=False) -> dict:
+    """*corners* moved as one clear of the *occupied* rects. *chained*: they sit in a chain that
+    stays put (``in_a_chain``), so they stay in line with it where they fit; the full step past
+    each neighbour would take a node out of the wire it was put in."""
+    if chained and _clear([(*c, *sizes[p]) for p, c in corners.items()], occupied):
+        return {path: (round(x, 4), round(y, 4)) for path, (x, y) in corners.items()}
     dx, dy = clear_shift([(*c, *sizes[p]) for p, c in corners.items()], occupied,
                          direction == "horizontal")
     return {path: (round(x + dx, 4), round(y + dy, 4)) for path, (x, y) in corners.items()}
@@ -185,7 +206,7 @@ def top_left(rects):
 
 
 def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin=(0.0, 0.0),
-              occupied=(), sizes=None, sideways_wires=False) -> dict:
+              occupied=(), sizes=None, sideways_wires=False, chained=False) -> dict:
     """{path: lower-left (x, y)}, wired nodes in *direction* from the *origin*
     (top left).
 
@@ -193,7 +214,7 @@ def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin
     that share a network box; each keeps a stretch of its own so boxes do not
     overlap. *occupied* holds the drawn rects of nodes that stay put; the whole
     arrangement steps aside when it would land on one. *sideways_wires* is for nodes
-    that take wires on the left and give them on the right.
+    that take wires on the left and give them on the right. *chained*: see ``step_aside``.
     """
     if direction not in DIRECTIONS:
         raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
@@ -216,7 +237,7 @@ def plan_flow(paths, connections, direction, *, compact=False, groups=(), origin
         if (cost(plain, sizes, connections, sideways_wires)
                 <= cost(corners, sizes, connections, sideways_wires)):
             corners = plain
-    return step_aside(corners, sizes, occupied, direction)
+    return step_aside(corners, sizes, occupied, direction, chained)
 
 
 def _editable_network(native, parent_path, doing):
@@ -281,7 +302,8 @@ def apply_flow(native, parent_path, node_paths, direction, *, compact=False, smo
         plan = plan_flow(nodes, connections, direction, compact=compact, groups=groups,
                          origin=top_left(rects.values()), occupied=occupied,
                          sizes={path: rect[2:] for path, rect in rects.items()},
-                         sideways_wires=all(map(sideways, nodes.values())))
+                         sideways_wires=all(map(sideways, nodes.values())),
+                         chained=in_a_chain(nodes.values()))
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
     plan = {path: position_at(nodes[path], corner) for path, corner in plan.items()}

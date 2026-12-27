@@ -32,7 +32,7 @@ from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .handlers_network_layout import _same_color
 from .main_thread import quiet_history
-from .network_flow import stack_sections, step_aside, top_left
+from .network_flow import in_a_chain, stack_sections, step_aside, top_left
 from .node_placement import (
     TILE, _items, _rect, another_took_its_place, drawn_rect, position_at, staying_rects)
 from .network_layout import _ordered
@@ -229,10 +229,10 @@ def _department_color(name, studio_map):
 
 
 def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0),
-                  occupied=()) -> dict:
+                  occupied=(), chained=False) -> dict:
     """Lower-left positions and sections. Departments follow one another in
     *direction*. A node's "size" is what it is drawn in. The whole arrangement
-    steps aside from *occupied*, the drawn rects of the nodes that stay put."""
+    steps aside from *occupied*, the drawn rects of the nodes that stay put (*chained*: see ``step_aside``)."""
     if direction not in DIRECTIONS:
         raise ValueError("direction must be one of: " + ", ".join(DIRECTIONS))
     by_path = {n["path"]: n for n in nodes}
@@ -247,7 +247,7 @@ def plan_organise(nodes, connections, direction, studio_map, origin=(0.0, 0.0),
     sizes = {path: tuple(node.get("size") or TILE) for path, node in by_path.items()}
     corners = stack_sections([grouped[label] for label in labels], order, connections, sizes,
                              direction, origin)
-    positions = step_aside(corners, sizes, occupied, direction)
+    positions = step_aside(corners, sizes, occupied, direction, chained)
     sections = [{"label": label, "nodes": list(grouped[label]),
                  "box_name": _BOX_PREFIX + _slug(label),
                  "color": _department_color(label, studio_map)} for label in labels]
@@ -342,7 +342,8 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
     try:
         plan = plan_organise(descriptors, connections, direction, studio_map,
                              top_left(rects.values()),
-                             staying_rects(parent, nodes.values()))
+                             staying_rects(parent, nodes.values()),
+                             in_a_chain(nodes.values()))
     except ValueError as error:
         raise SynapseUserError(str(error)) from error
     plan["positions"] = {p: position_at(nodes[p], c) for p, c in plan["positions"].items()}
