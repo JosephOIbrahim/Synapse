@@ -5009,7 +5009,7 @@ class SynapsePanel(QtWidgets.QWidget):
             handled = prompt_drive.early(self, text, _ACTIVE_PANEL_WORKERS)
             if handled is not None:
                 return handled
-            if not _ACTIVE_PANEL_WORKERS:           # else the command may be refused, and nothing came between
+            if not _ACTIVE_PANEL_WORKERS or prompt_drive.opens_beside_a_task(text):     # else it is refused, and nothing came between
                 prompt_drive.went_on_by_command(self, text)
         if (text or "").strip().lower() == "/render":
             self._open_render_workspace()

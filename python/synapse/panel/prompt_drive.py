@@ -361,7 +361,15 @@ def _heard(panel, line: str) -> None:
 # -- while a task may be running ------------------------------------------------------
 
 def early(panel, line: str, running) -> "bool | None":
-    """``running``: every panel's live tasks in this Houdini."""
+    """``running``: every panel's live tasks in this Houdini. A question that such a line came after is over."""
+    waiting = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
+    handled = _early(panel, line, running)
+    if handled is not None and waiting is not None and talk(panel).waiting is waiting:
+        went_on(panel)
+    return handled
+
+
+def _early(panel, line: str, running) -> "bool | None":
     if commands.holds_secret(line):                 # also when prompts are switched off
         say(panel, commands.SECRET_SAYS)
         return False
@@ -455,6 +463,14 @@ def ask_again(panel, question: Question) -> None:
 
 #: A held change waits on in the chat that these put away or bring back.
 _CHATS = frozenset(("/new", "/new-conversation", "/clear", "/restore-session", "/restore_session"))
+
+
+#: The commands that do something while a task runs. The panel refuses the others then.
+_BESIDE_A_TASK = frozenset(("/render", "/events", "/saved-recipes", "/lookdev-suggestion", "/identify", "/identify off", "/build"))
+
+
+def opens_beside_a_task(line: str) -> bool:
+    return (line or "").strip().lower() in _BESIDE_A_TASK
 
 
 def went_on_by_command(panel, line: str) -> None:
