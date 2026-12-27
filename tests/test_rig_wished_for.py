@@ -56,7 +56,7 @@ def test_a_wish_that_stands_beside_the_rig_is_heard_whatever_else_is_told(line):
     "the vase looks better without a three point setup", "i like three point lighting but this one stays dark", "good to see three point lighting done well for once",
     "wish i had a three point setup and a camera on it", "the client needs a light rig eventually", "i would love to learn how three point lighting works",
     "i needed three point lighting on the last show", "do i need three point lighting here?", "it would have been nice to have studio lights", "the director wants studio lights, we said no",
-    "my flatmate needs a light rig for a short film", "he wants studio lights in the garage, can you believe it", "i refuse to use three point setups anymore, they all look the same"))
+    "the director wants a full studio light setup but thats next months worry", "my flatmate needs a light rig for a short film", "he wants studio lights in the garage, can you believe it", "i refuse to use three point setups anymore, they all look the same"))
 def test_a_wish_for_later_for_others_or_for_more_is_not_taken_for_it(line):
     assert built(line) is None and built(line, LIT) is None
 

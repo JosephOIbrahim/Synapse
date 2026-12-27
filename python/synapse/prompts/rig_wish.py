@@ -24,7 +24,7 @@ _CANT = re.compile(r"\b(?:can't|cant|cannot|can not|impossible|hard|unable|stuck
 #: Not now, not here, not mine, or not a wish at all.
 _VETO = re.compile(
     r"\b(?:don't|dont|doesn't|doesnt|didn't|didnt|not|never|no longer|nobody|hardly|barely) (?:\w+ )?(?:need|want|deserve|like|love|have|use|miss|after)\w*\b|\b(?:no need|instead of|rather than|used to|should(?:'ve| have)|would(?:'ve| have)|could(?:'ve| have)|"
-    r"eventually|someday|some day|one day|later|next (?:week|time|show|shot|month|year)|last (?:week|time|show|shot|month|year|night)|yesterday|already|by myself|on my own|(?:build|do|make|set) it myself|not (?:for )?us|another (?:shot|file|scene|department)|other (?:shot|file|scene|team|show|department)s?|"
+    r"eventually|someday|some day|one day|later|next (?:weeks?|time|show|shot|months?|year)|last (?:week|time|show|shot|month|year|night)|yesterday|already|by myself|on my own|(?:build|do|make|set) it myself|not (?:for )?us|another (?:shot|file|scene|department)|other (?:shot|file|scene|team|show|department)s?|"
     r"in general|usually|always|often|sometimes|every (?!(?:turntable|time i)\b)|if|when|whether|learn\w*|teach\w*|tutorial|course|book|video|article|how (?:to|do|does)|why|who|which|than|too much|overkill|i'll|we'll|i will|we will)\b|\?")
 #: What they want is told, and may be all it is.
 _OTHERS = re.compile(r"\b(?:clients?|directors?|supervisors?|supes?|leads?|producers?|teachers?|friends?|teams?|people|others?|everyone|everybody|someone|somebody|students?|interns?|lighters?|artists?|studios?|boss|colleagues?|"
@@ -34,7 +34,7 @@ _MORE = re.compile(r"(?:\b(?:and|with|plus|also)|[,&+]) (?:(?:an?|some|the|new|p
                    r"\b(?:cam(?:era)?|material|shader|turntable|floor|backdrop|render settings|animation|dome|sky|sun) (?:and|plus|with|as well as)\b")
 #: Told, and nobody here asks for it now. This also takes back what the wider reading offers.
 _TOLD = re.compile(
-    r"\b(?:refuse|refused) to\b|\b(?:eventually|some ?day|one day)\b|\b(?:i|we) needed\b[^.!?]*\b(?:last|previous|other) (?:show|shot|job|project|film|week|month|year)\b|"
+    r"\b(?:refuse|refused) to\b|\b(?:eventually|some ?day|one day)\b|\b(?:that|it)(?:'s| is|s) (?:for )?next (?:week|month|year)(?:'?s)? (?:problem|worry|job|thing|headache|task|topic)\b|\b(?:i|we) needed\b[^.!?]*\b(?:last|previous|other) (?:show|shot|job|project|film|week|month|year)\b|"
     r"\b(?:learn|understand|know|read|hear)\w* (?:\w+ )?(?:how|why|about|more)\b|\b(?:good|nice|great|lovely) to (?:finally )?(?:see|hear|know)\b|\bwe said no\b|"
     r"\bwish my (?!(?:scene|shot|render|vase|frame|image|picture|still|stage|table|setup|turntable|comp)\b)")
 #: Somebody else and what they want, in one clause with the rig and with nothing of this scene.
