@@ -1035,6 +1035,11 @@ def _build(panel, recipe_id: str, values: dict) -> bool:
 PARTLY = "SYNAPSE did not read the whole scene, so there may be other File Cache nodes."
 
 
+#: "cache the sim" where nothing is there to cache.
+NO_CACHE = ("There is no File Cache node in this scene yet, and SYNAPSE found no simulation node it could add one after. "
+            "Add a File Cache after the node you want on disk, then say \u201ccache the sim\u201d. Nothing was written.")
+
+
 def _started(reply: dict, node: str) -> None:
     """A cache the artist started here sets the version and adds a TOP network. The model's own
     start goes through the command handler, which counts it."""
@@ -1046,6 +1051,14 @@ def _started(reply: dict, node: str) -> None:
 def _cache(panel, action: str, values: dict) -> bool:
     from synapse.sims import cache_control
     node = values.get("node")
+    if action == "cache_none":
+        say(panel, NO_CACHE)
+        return True
+    if action == "cache_add":
+        import hou
+        from synapse.sims import first_cache
+        say(panel, first_cache.words(first_cache.add(node, hou)))
+        return True
     if action == "cache_status":
         say(panel, cache_control.status(node)["says"])
     elif action == "cache_check":

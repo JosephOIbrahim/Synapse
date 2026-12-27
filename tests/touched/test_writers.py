@@ -62,6 +62,7 @@ WRITERS = {
     "sims/cloth.py": (8, STEP, "the cloth setup from the panel"),
     "sims/pyro.py": (3, STEP, "the smoke setup from the panel"),
     "sims/pyro_guide.py": (3, STEP, "one smoke control, from the panel"),
+    "sims/first_cache.py": (3, STEP, "a File Cache after a solver, from the panel"),
     "sims/setups.py": (2, STEP, "panel simulation setups"),
     "touched/inline.py": (6, HANDLE, "the artist's own prompt; the new nodes are recorded there"),
     "touched/layer.py": (7, HANDLE, "the artist's own prompt: wires, and the switch"),

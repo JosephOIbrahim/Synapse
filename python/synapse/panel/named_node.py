@@ -319,7 +319,8 @@ def name_what_is_there(worker):
     worker._open_network = open_in.group(1)
     found = in_scene(worker._asked(), worker._open_network)
     worker._system = with_scene_line(system, scene_line(found))
-    from synapse.panel import type_words
+    from synapse.panel import cache_line, type_words
+    worker._system = with_scene_line(worker._system, cache_line.line(worker._asked()))
     worker._system = with_scene_line(worker._system, type_words.line(worker._asked(), worker._open_network, found))
 
 

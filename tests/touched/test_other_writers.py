@@ -1,8 +1,10 @@
 """Edits that don't go through the command handler still count."""
+from types import SimpleNamespace
+
 import pytest
 
 from synapse.host import saved_networks  # noqa: F401 -- imports cleanly with the hook
-from synapse.sims import cache_control, setups
+from synapse.sims import cache_control, first_cache, setups
 from synapse.touched import capture, ledger, record
 
 
@@ -21,6 +23,16 @@ def test_a_simulation_setup_counts(scene, monkeypatch):
     monkeypatch.setattr(setups, "place_node", lambda n: None)
     made = setups.make("sand_pile", scene.hou)
     assert counted(scene) == [("sim_setup", [made["home"]])]
+
+
+def test_a_cache_added_after_a_solver_counts(scene, monkeypatch):
+    solver = scene.node(scene.geo(), "null", "solver")
+    monkeypatch.setattr(first_cache.recipes, "cache_sim_versioned",
+                        lambda node, **k: {"cache_node": node.parent().createNode("null", "c").path()})
+    monkeypatch.setattr(first_cache, "place_node", lambda n: None)
+    monkeypatch.setattr(scene.hou, "playbar", SimpleNamespace(frameRange=lambda: (1, 24)), raising=False)
+    made = first_cache.add(solver.path(), scene.hou)
+    assert counted(scene) == [("cache_add", [made["cache"]])]
 
 
 def test_playing_the_cache_counts(scene):

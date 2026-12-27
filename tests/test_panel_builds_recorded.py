@@ -10,10 +10,11 @@ import pytest
 
 from synapse.groom import setups as groom
 from synapse.model import setups as model
-from synapse.sims import cloth, fire, pyro, pyro_guide
+from synapse.sims import cloth, fire, first_cache, pyro, pyro_guide
 from synapse.sims import setups as sims
 from synapse.touched import capture
 from test_5108_sim_setups import hou as sim_hou  # noqa: F401 -- fixture
+from test_first_cache import hou as cache_hou  # noqa: F401 -- fixture
 from test_groom_setups import FurHou
 from test_model_setups import hou as model_hou  # noqa: F401 -- fixture
 from test_model_setups import part
@@ -57,6 +58,15 @@ def _pyro(source, make=pyro.make):
     return start
 
 
+def _cache(request):
+    hou = request.getfixturevalue("cache_hou")
+    geo = hou.obj.createNode("geo", "plume")
+    solver = geo.createNode("pyrosolver", "sim1")
+    geo.createNode("null", "OUT").setInput(0, solver)
+    solver.setDisplayFlag(True)
+    return hou, lambda: first_cache.add(solver.path(), hou)
+
+
 def _model(which):
     def start(request):
         hou = request.getfixturevalue("model_hou")
@@ -68,6 +78,7 @@ def _model(which):
 BUILDS = {"fur": _fur, "cloth": _cloth, "cloth, test scene": _cloth_test,
           "smoke": _pyro("/obj/crate"), "smoke, test ring": _pyro(""),
           "fire": _pyro("/obj/crate", fire.make), "fire, test ring": _pyro("", fire.make),
+          "a File Cache after a solver": _cache,
           **{"simulation %s" % which: _sim(which) for which in sims.SETUPS},
           **{"modeling %s" % which: _model(which) for which in model.SETUPS}}
 
@@ -102,6 +113,6 @@ def test_every_panel_build_is_tried():
              if not {"_vendor", "touched"} & set(p.parts) and any(         # touched/ writes the records itself
         isinstance(n, ast.Call) and ast.unparse(n.func) == "undo_record.build"
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))))}
-    assert opens == {"groom/setups.py", "model/setups.py", "sims/cloth.py", "sims/pyro.py", "sims/setups.py",
+    assert opens == {"groom/setups.py", "model/setups.py", "sims/cloth.py", "sims/pyro.py", "sims/setups.py", "sims/first_cache.py",
                      "sims/pyro_guide.py",          # one step of a smoke's control: the test above
                      "dive/learn/network.py"}       # listed in tests/touched/test_writers.py

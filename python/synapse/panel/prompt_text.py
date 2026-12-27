@@ -13,6 +13,8 @@ _EXAMPLE = {"camera": "35mm", "karma_settings": "1280x720", "material": "roughne
 _SENTENCES = {
     "clear_updates": "Clear every finished update from the list? They can't be brought back.",
     "sight_on": "Turn the picture check on with this Python? SYNAPSE starts it once now to test it.\n%(python)s",
+    "cache_add": ("There is no File Cache node in this scene yet. Add one right after %(node)s?\n"
+                  "Nothing is simulated or written by this. You start that yourself, by saying \u201ccache the sim\u201d again."),
     "cache_stop": "Stop caching %(node)s? Frames already written stay on disk.",
 }
 

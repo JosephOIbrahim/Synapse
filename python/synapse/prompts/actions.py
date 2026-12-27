@@ -91,6 +91,8 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("own_layer_on", "SYNAPSE's layer on", CHANGE),
     Action("own_layer_off", "SYNAPSE's layer off", CHANGE),
     Action("build_hda", "Digital asset", CONSENT, ("name", "description")),
+    Action("cache_none", "No File Cache yet", LOOK),
+    Action("cache_add", "Add a File Cache", CONSENT, ("node",), ("node",)),
     Action("cache_start", "Write a cache", CONSENT, ("node",), ("node",)),
     Action("cache_stop", "Stop a cache", CONSENT, ("node",), ("node",)),
     Action("cache_mode", "Cache mode", CONSENT, ("node", "mode"), ("mode",)),

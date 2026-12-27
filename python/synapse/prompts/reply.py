@@ -100,6 +100,8 @@ def _things(kind: str, slot: str, waiting, world: World):
         return tuple(k for k in world.things if k.path in world.cameras)
     if kind == "prim_path":
         return reader._subjects(world)
+    if waiting.action == "cache_add":
+        return tuple(k for k in world.things if k.path in waiting.options or k.path == waiting.values.get("node"))
     if waiting.action.startswith("cache"):
         among = world.running if waiting.action == "cache_stop" else world.caches
         return tuple(k for k in world.things if k.path in among)

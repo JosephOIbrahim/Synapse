@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, groom, loose, modeling, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, loose, modeling, pages, records, saved, seen, shot, simulation, smoke, subnet, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -204,6 +204,19 @@ def _look(text: Text, world: World) -> Reading | None:
             continue
         return Reading(ACT, action)
     return None
+
+
+def _first_cache(text: Text, world: World) -> Reading | None:
+    """One solver: offer the node after it. None: say there is nothing to cache yet."""
+    sims = first_cache.solvers(world)
+    if sims is None or not first_cache.asked(text.said):
+        return None
+    if not sims:
+        return Reading(ACT, "cache_none")
+    near = _cache_near(text, world, sims)
+    if len(near) == 1:
+        return Reading(ASK, "cache_add", {"node": near[0]})
+    return Reading(ASK, "cache_add", {}, asks="node", options=near)
 
 
 def _cache_near(text: Text, world: World, among: tuple[str, ...]):
@@ -1104,6 +1117,9 @@ def _found(line: str, world: World) -> Reading:
     caches = cache_check.read(line or "", world)    # as it was typed only: plainer words could drop half of it
     if caches:
         return Reading(ACT, cache_check.ACTION, caches)
+    first = _first_cache(Text(line or ""), world)
+    if first is not None:
+        return first
     deep = dive.read(line or "", world)
     if deep:
         return Reading(ASK if deep.asks else ACT, deep.action, deep.values, deep.asks, deep.options, deep.left)
@@ -1407,7 +1423,7 @@ def might(line: str, asked: bool = True) -> bool:
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or records.might(line) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or fire.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or records.might(line) or cache_check.MIGHT.search(low) or first_cache.asked(line) or asked and (cloth.hears(line) or fire.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
 
 
 def risk(reading: Reading) -> str:
