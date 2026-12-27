@@ -336,6 +336,16 @@ _NO_SIM = "SYNAPSE has no tested setup for this simulation"
 _NO_KERNEL = "SYNAPSE's tool for it writes a placeholder kernel, which gives no picture"
 _NO_RIG = "nothing in SYNAPSE runs its saved recipe, and no rig setup is tested on Houdini 22.0.508"
 _NO_TIER = "the render card has no quality levels, so all three rows opened the same render"
+def _cloth_is_proven() -> bool:
+    """The Vellum cloth row waits until the setup has cooked in a real Houdini. Typing for it always
+    works. The old saved recipes for cloth stay in DROPPED_RECIPES."""
+    try:
+        from synapse.sims.cloth import PROVEN_IN_HOUDINI
+    except ImportError:
+        return False
+    return PROVEN_IN_HOUDINI is True
+
+
 #: Not on the list, and why. tests/test_palette_requests.py checks that every
 #: saved recipe is in one table or the other, and that no row left on the list
 #: rests on a node type or parameter 22.0.508 lacks.
@@ -508,6 +518,10 @@ def build_palette_entries(*, force_rebuild: bool = False) -> list[PaletteEntry]:
     for title, request, says in groom.rows():
         entries.append(PaletteEntry(label=title, command=request, category="recipe",
                                     description=says, request=request))
+
+    if _cloth_is_proven():
+        from synapse.sims.cloth_guide import ROW
+        entries.append(PaletteEntry(label=ROW[0], command=ROW[1], category="recipe", description=ROW[2], request=ROW[1]))
 
     # -- c) APEX recipes from apex_recipes.APEX_RECIPES -------------------
     try:

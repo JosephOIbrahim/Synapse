@@ -37,6 +37,7 @@ class World:
     carries: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     #: False: ``network`` is a stand-by, not where the artist is looking.
     network_known: bool = True
+    cloths: tuple[str, ...] = ()                # objects that hold a cloth SYNAPSE built
 
     @property
     def on_stage(self) -> bool:

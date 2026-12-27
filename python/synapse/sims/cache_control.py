@@ -1,4 +1,4 @@
-"""Cache one File Cache SOP by prompt: estimate, start, watch, stop, automatic or manual.
+"""Cache one File Cache or Vellum I/O SOP by prompt: estimate, start, watch, stop, automatic or manual.
 
 The API for a code-driven prompt router. No model is involved, and every function returns
 a dict that always holds:
@@ -77,10 +77,14 @@ def _node(node_path, hou):
     node = hou.node(node_path.strip()) if isinstance(node_path, str) and node_path.strip() else None
     if node is None:
         raise J.CacheRefusal(f"I can't find a node at {node_path}." if node_path
-                             else "Which File Cache node?")
+                             else "Which cache node?")
     if not J.is_file_cache(node):
+        # The object or a node beside the cache is easy to name instead of the cache itself.
+        around = node if node.type().category().name() == "Object" else node.parent()
+        near = [n.path() for n in getattr(around, "children", tuple)() if J.is_file_cache(n)]
         raise J.CacheRefusal(f"{node.path()} is a {node.type().name()} node. I can only cache "
-                             f"File Cache SOPs (version 2.0 or later).")
+                             f"File Cache SOPs and Vellum I/O SOPs (version 2.0 or later)." +
+                             (f" Name one of these: {', '.join(near[:5])}." if near else ""))
     return node
 
 
@@ -477,7 +481,7 @@ def _plan(node, hou) -> J.Plan:
         # about the size of this one.
     except Exception:  # noqa: BLE001 -- unreadable: say the size is unknown below
         _log.debug("cache_control: last cache's inputs unread", exc_info=True)
-    per_frame = J._geometry_bytes(node.inputs()[0], hou) if node.inputs() else None
+    per_frame = J.frame_bytes(node, hou) if node.inputs() else None
     if per_frame:
         p.bytes = int(per_frame * J.SIZE_SAFETY * len(p.frames))
         p.bytes_basis = ("the frame that is cooked now, not the last cache, because the last "

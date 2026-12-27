@@ -152,4 +152,4 @@ def test_only_the_light_rig_the_simulations_and_the_groom_rows_are_typed_actions
     taken = [(e.label, got.action) for e in rows
              for got in [reader.read(e.request, World())] if got.route in (reader.ACT, reader.ASK)]
     assert taken == [("3-Point Light Rig", "light_rig"), ("Sand pile", "sim_setup"), ("Soft-body drop", "sim_setup"),
-                     ("Fur on mesh", "fur_setup"), ("Groom check", "groom_check")]
+                     ("Fur on mesh", "fur_setup"), ("Groom check", "groom_check"), ("Vellum cloth", "cloth_make")]

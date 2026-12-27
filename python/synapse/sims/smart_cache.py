@@ -1380,7 +1380,8 @@ def fingerprint(cache_node, hou, frames: Optional[Sequence[int]] = None) -> Dict
             _add_object_space(node, key, slot, entry)
         nodes[key] = entry
     own = {}
-    for name in ("f", "trange", "substeps", "timedependent", "filetype", "cachesim", "initsim"):
+    for name in ("f", "trange", "substeps", "timedependent", "filetype", "cachesim", "initsim",
+                 "storage"):              # Vellum I/O: with the constraints, or without
         p = cache_node.parm(name) or cache_node.parmTuple(name)
         if p is not None:
             own[name] = _raw(p) if hasattr(p, "keyframes") else _jsonable(list(p.eval()))

@@ -362,6 +362,10 @@ EXPECTED_PARMS: Dict[str, Tuple[str, ...]] = {
                   "timedependent", "trange", "cachesim", "initsim", "f", "filetype",
                   "missingframe", "mkpath", "loadfromdisk", "hardenbasename",
                   "cachedir", "sopoutput"),
+    "vellumio": ("filemethod", "basedir", "basename", "enableversion", "version",
+                 "timedependent", "trange", "cachesim", "initsim", "f", "filetype",
+                 "missingframe", "mkpath", "loadfromdisk", "hardenbasename",
+                 "cachedir", "sopoutput", "storage"),
     "topnet": ("topscheduler",),
     "localscheduler": ("maxprocsmenu", "maxprocs"),
     "wedge": ("wedgecount", "wedgeattributes", "name1", "type1", "wedgetype1",
@@ -558,8 +562,13 @@ def _listdir_or_empty(listdir: Callable[[str], List[str]], path: str) -> List[st
 
 def cache_sim_versioned(sim_node, *, name: Optional[str] = None, frame_range=(1, 24),
                         basedir: str = "$HIP/geo", basename: str = "$HIPNAME.$OS",
-                        rewire_outputs: bool = True, hou_module=None) -> Dict[str, Any]:
+                        rewire_outputs: bool = True, cache_type: str = "filecache",
+                        streams: int = 1, hou_module=None) -> Dict[str, Any]:
     """Put a File Cache (2.0 or later) after ``sim_node``: constructed path, versioning on.
+
+    ``cache_type`` is "filecache" or "vellumio" (Vellum I/O, which has the File Cache's path
+    parameters and holds geometry and constraints in one file per frame). ``streams`` is how
+    many of the simulation's outputs run through it: output N goes to input N.
 
     Convention: ``filemethod=constructed``, ``basedir=$HIP/geo``,
     ``basename=$HIPNAME.$OS`` (the node name is the semantic part), versioning on,
@@ -573,15 +582,23 @@ def cache_sim_versioned(sim_node, *, name: Optional[str] = None, frame_range=(1,
     downstream = []
     if rewire_outputs:
         for conn in sim_node.outputConnections():
-            downstream.append((conn.outputNode(), conn.inputIndex()))
-    cache = create(parent, "filecache", node_name, rec, "cache", hou_module)
+            # Which of the simulation's outputs the wire leaves only matters with several.
+            stream = conn.outputIndex() if streams > 1 else 0
+            if stream < streams:
+                downstream.append((conn.outputNode(), conn.inputIndex(), stream))
+    cache = create(parent, cache_type, node_name, rec, "cache", hou_module)
     if not _cache_job.is_file_cache(cache):
         raise RecipeError(f"{cache.path()} is {cache.type().name()!r}: cache_control needs "
-                          f"File Cache 2.0 or later")
+                          f"File Cache or Vellum I/O 2.0 or later")
     cache.setInput(0, sim_node)
-    for node, index in downstream:
-        node.setInput(index, cache)
-    rec.result["rewired"] = [n.path() for n, _i in downstream]
+    for stream in range(1, streams):
+        cache.setInput(stream, sim_node, stream)
+    for node, index, stream in downstream:
+        if stream:
+            node.setInput(index, cache, stream)
+        else:
+            node.setInput(index, cache)
+    rec.result["rewired"] = [n.path() for n, _i, _s in downstream]
 
     start, end = int(frame_range[0]), int(frame_range[1])
     set_menu(cache, "filemethod", "constructed", rec.parms)
@@ -599,6 +616,8 @@ def cache_sim_versioned(sim_node, *, name: Optional[str] = None, frame_range=(1,
     set_menu(cache, "missingframe", "error", rec.parms)
     set_parm(cache, "mkpath", 1, rec.parms)
     set_parm(cache, "loadfromdisk", 0, rec.parms)
+    if cache_type == "vellumio":
+        set_menu(cache, "storage", "packed", rec.parms)      # geometry and constraints
     rec.note("version is planned by cache_control at write time (a folder with no files)")
     rec.result["frame_range"] = [start, end]
     rec.result["cache_node"] = cache.path()
@@ -641,8 +660,9 @@ def wedge_sim_cache(parent, cache_node, *, sim_parm: str, values: Sequence[float
     if hou.parm(sim_parm) is None:
         raise ParmMissingError(f"sim parm {sim_parm!r} does not exist")
     ctype = cache_node.type().name()
-    if split_type_name(ctype)[1] != "filecache":
-        raise RecipeError(f"{cache_node.path()} is {ctype!r}, not a File Cache")
+    if not _cache_job.is_file_cache(cache_node):
+        raise RecipeError(f"{cache_node.path()} is {ctype!r}, not a File Cache or Vellum I/O "
+                          f"(2.0 or later)")
     cachesim = cache_node.parm("cachesim")
     if cachesim is None or int(cachesim.eval()) != 1:
         raise RecipeError(f"{cache_node.path()} is not in Simulation mode (cachesim)")
@@ -738,6 +758,6 @@ def wedge_sim_cache(parent, cache_node, *, sim_parm: str, values: Sequence[float
 RECIPE_TYPES: Tuple[Tuple[str, str], ...] = (
     ("Sop", "box"), ("Sop", "null"), ("Sop", "mpmcontainer"), ("Sop", "mpmsource"),
     ("Sop", "mpmcollider"), ("Sop", "mpmsolver"), ("Sop", "filecache"),
-    ("Sop", "topnet"), ("Object", "topnet"),
+    ("Sop", "vellumio"), ("Sop", "topnet"), ("Object", "topnet"),
     ("Top", "localscheduler"), ("Top", "wedge"), ("Top", "ropfetch"), ("Top", "waitforall"),
 )

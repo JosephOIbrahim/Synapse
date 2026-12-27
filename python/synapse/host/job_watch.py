@@ -437,7 +437,7 @@ class WatchSession:
                     sources.append((node, "Render", "native.rop"))
                 elif isinstance(node, self._hou.TopNode):
                     sources.append((node, "TOP graph", "native.pdg"))
-                elif node.type().name() == "filecache::2.0":
+                elif node.type().name() in {"filecache::2.0", "vellumio::2.0"}:
                     render = node.node("render")
                     if isinstance(render, self._hou.RopNode):
                         sources.append((render, "Foreground cache", "native.rop"))

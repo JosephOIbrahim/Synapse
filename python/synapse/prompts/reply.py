@@ -92,7 +92,7 @@ def _slots(action: str) -> dict:
     """What each value of this action is, by name."""
     if action in library.RECIPES:
         return {s.name: s.kind for s in library.RECIPES[action].slots}
-    return {"node": "scene_node", "mode": "mode", "on": "on", "name": "name", "description": "words"}
+    return {"node": "scene_node", "collider": "scene_node", "mode": "mode", "on": "on", "name": "name", "description": "words"}
 
 
 def _things(kind: str, slot: str, waiting, world: World):

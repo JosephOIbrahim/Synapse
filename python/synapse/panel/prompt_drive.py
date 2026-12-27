@@ -24,11 +24,15 @@ from synapse.prompts.actions import ACTIONS
 from synapse.prompts.conversation import DROPPED, RUN, SAY, SHOW, Conversation, Question, bare_answer
 from synapse.prompts.kinds import LOOK, TIGHTEN
 from synapse.prompts.world import World
+from synapse.scene_recipes.names import NODE
 
 logger = logging.getLogger(__name__)
 
 IDLE = "Nothing is running."
 NO_SELECTION = "Nothing is selected in Houdini, so no subnet was made. Select the nodes to put in it, then ask again."
+NO_CLOTH_SELECTION = ("Nothing is selected in Houdini, so no cloth was made. Select the object or geometry node that should be the cloth, "
+                      "then ask again. For a small test scene, say \u201cmake a cloth sim\u201d.")
+CLOTH_GONE = "That cloth is no longer in the scene, so nothing was read."
 MOVED = "The scene file changed, so the last question was dropped. Nothing was changed."
 NO_HDA = ("SYNAPSE's panel rules don't let a model create asset files, so it can't build the HDA for you. "
           "In Houdini, put the nodes in a subnetwork, then use Assets > New Digital Asset From Selection.")
@@ -372,7 +376,22 @@ def _world(panel, line: str) -> World:
     from synapse.panel import prompt_world
     from synapse.scene_recipes import surface
     from synapse.panel import dive_action
-    return prompt_world.gather(_hou(), line, stage=dive_action.may_read_stage(panel, line, _hou()), recipes=surface.enabled(), models=_models(panel))
+    from synapse.prompts import cloth
+    hou = _hou()
+    world = prompt_world.gather(hou, line, stage=dive_action.may_read_stage(panel, line, hou), recipes=surface.enabled(), models=_models(panel))
+    return replace(world, cloths=_cloths(hou, world)) if hou is not None and cloth.hears(line) else world
+
+
+def _cloths(hou, world: World) -> tuple:
+    """The objects that carry the mark of a cloth SYNAPSE built."""
+    from synapse.sims.cloth_guide import MARK
+    found = []
+    for known in world.things:
+        if known.kind == NODE and re.fullmatch(r"/obj/[^/]+", known.path):
+            node = hou.node(known.path)
+            if node is not None and node.userData(MARK):
+                found.append(known.path)
+    return tuple(found)
 
 
 def take(panel, line: str) -> "bool | None":
@@ -887,6 +906,10 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return simulation(panel, values["which"], line)
     if action == "fur_setup":
         return fur(panel, line)
+    if action == "cloth_make":
+        return cloth_make(panel, values, line)
+    if action in ("cloth_check", "cloth_explain"):
+        return cloth_read(panel, action, values, line)
     if action == "sight_on":
         return _sight_on(panel, values.get("python", ""))
     if action.startswith("network"):
@@ -1082,6 +1105,54 @@ def fur(panel, line: str) -> bool:
             logger.exception("the fur did not report back")
             return None, _timed_out(exc) or str(exc) or type(exc).__name__
     return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
+
+
+def cloth_make(panel, values: dict, line: str) -> bool:
+    """Make a cloth of the node that was meant, or the small test scene when none was."""
+    if values.get("nothing"):
+        say(panel, NO_CLOTH_SELECTION)
+        return True
+
+    def words(made, error):
+        from synapse.sims import cloth
+        if error:
+            return "", error
+        return cloth.words(made), ""
+
+    def build():
+        import hou
+        from synapse.server.main_thread import run_on_main
+        from synapse.sims import cloth
+        try:
+            return run_on_main(lambda: cloth.make(hou, values.get("node", ""), values.get("collider", ""), values.get("pin", "")),
+                               timeout=120.0, label="cloth_make"), None
+        except cloth.ClothRefusal as exc:           # written for the artist, so it is said as it is
+            return None, str(exc)
+        except Exception as exc:  # noqa: BLE001 -- shown in the chat
+            logger.exception("the cloth did not report back")
+            return None, _timed_out(exc) or "The cloth was not built. %s" % (str(exc) or type(exc).__name__)
+    return _edit(panel, build, words, line, lambda made: {"added": [made["home"]]} if made else None)
+
+
+def cloth_read(panel, action: str, values: dict, line: str) -> bool:
+    """Check a cloth on the frame that is there, or explain its controls. Changes nothing."""
+    hou, home = _hou(), None
+    if values.get("node"):
+        from synapse.sims import cloth
+        home = cloth.find(hou, values["node"]) if hou is not None else None
+        if home is None or home.path() != values["node"]:       # the only other cloth isn't the one meant
+            say(panel, CLOTH_GONE)
+            return True
+    if action == "cloth_check":
+        from synapse.sims import cloth_check
+        first, *rows = cloth_check.check(home, hou)["says"].splitlines()
+        text = "\n\n".join([first, "\n".join("- " + row for row in rows)]) if rows else first      # one row per line in the chat
+    else:
+        from synapse.sims import cloth_guide
+        text = cloth_guide.explain(home, hou, values.get("asked", ""))
+    panel._chat.append_synapse_message(text, signed=T.SIGNED)
+    panel._spatial_remember(text, ask=line)         # so "and what should I set it to?" has something to go on
+    return True
 
 
 def subnet(panel, values: dict, line: str) -> bool:

@@ -231,9 +231,10 @@ def test_unsupported_sop_and_null_rop_never_claim_watch():
     watcher.close()
 
 
-def test_filecache_foreground_survives_unavailable_background():
+@pytest.mark.parametrize("typename", ["filecache::2.0", "vellumio::2.0"])
+def test_filecache_foreground_survives_unavailable_background(typename):
     host, journal, node, watcher = setup("sop")
-    node.typename = "filecache::2.0"
+    node.typename = typename
     node.children["render"] = Rop(host, sid=2, path=node.p + "/render")
     node.children["topnet1"] = Top(host, sid=3, path=node.p + "/topnet1", context=None)
     result = watcher.watch_selected()

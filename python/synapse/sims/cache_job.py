@@ -1,4 +1,7 @@
-"""Plan and run one background write of one File Cache SOP (``filecache`` 2.0 or later).
+"""Plan and run one background write of one File Cache or Vellum I/O SOP (2.0 or later).
+
+Vellum I/O 2.0 has every path and range parameter of File Cache 2.0 under the same names,
+so one plan and one job serve both.
 
 :func:`plan` looks and changes nothing in the scene: it cooks no node, sets no parm and
 writes no file. :class:`CacheJob` does the write, only after ``cache_control`` has the
@@ -61,8 +64,9 @@ def split_type_name(name: str) -> Tuple[str, str, Tuple[int, ...]]:
 
 
 def is_file_cache(node) -> bool:
+    """A File Cache or Vellum I/O SOP, version 2.0 or later."""
     ns, base, version = split_type_name(node.type().name())
-    return (not ns and base == "filecache" and version >= (2,)
+    return (not ns and base in ("filecache", "vellumio") and version >= (2,)
             and node.type().category().name() == "Sop")
 
 
@@ -184,7 +188,7 @@ def plan(node, hou) -> Plan:
     """Read the node and the disk. Raises :class:`CacheRefusal` when it can't be written."""
     if not is_file_cache(node):
         raise CacheRefusal(f"{node.path()} is a {node.type().name()} node. I can only cache "
-                           f"File Cache SOPs (version 2.0 or later).")
+                           f"File Cache SOPs and Vellum I/O SOPs (version 2.0 or later).")
     p = Plan()
     p.node_path = node.path()
     hip = hou.text.expandString("$HIP")
@@ -233,7 +237,7 @@ def _estimate(p: Plan, node, hou, on_disk: Stamp) -> None:
         p.bytes = int(sum(sizes) / len(sizes) * len(p.frames))
         p.bytes_basis = "the last cache"
     else:
-        per_frame = _geometry_bytes(node.inputs()[0], hou)
+        per_frame = frame_bytes(node, hou)
         if per_frame:
             p.bytes = int(per_frame * SIZE_SAFETY * len(p.frames))
             p.bytes_basis = "the frame that is cooked now"
@@ -251,13 +255,25 @@ def _estimate(p: Plan, node, hou, on_disk: Stamp) -> None:
                            f"and {human_bytes(free)} is free at {p.shown_folder}.")
 
 
-def _geometry_bytes(source, hou) -> Optional[int]:
+def frame_bytes(node, hou) -> Optional[int]:
+    """One frame's rough size for a cache node, over every input it writes. None when any
+    of them is unknown: a part is not the size."""
+    storage = node.parm("storage")
+    if storage is None or storage.evalAsString() != "packed":
+        return _geometry_bytes(node.inputs()[0], hou)
+    # Vellum I/O writes geometry and constraints. Its third input passes through unwritten.
+    sizes = [_geometry_bytes(c.inputNode(), hou, c.outputIndex())
+             for c in node.inputConnections() if c.inputIndex() < 2]
+    return None if None in sizes else sum(sizes)
+
+
+def _geometry_bytes(source, hou, output: int = 0) -> Optional[int]:
     """One frame's rough size from geometry that is already cooked. Never cooks: a sim's
     first frame can take minutes. Volumes are left unknown, not guessed."""
     try:
         if source.needsToCook():
             return None
-        geo = source.geometry()
+        geo = source.geometry(output) if output else source.geometry()
         if geo is None or any(geo.containsPrimType(t)
                               for t in (hou.primType.VDB, hou.primType.Volume)):
             return None

@@ -8,7 +8,7 @@ Simulation caches by prompt, plus small Houdini 22 sim recipes, QC checks and th
 
 ## The one cache write path
 
-- `cache_control.py` + `cache_job.py`: cache one File Cache SOP (2.0 or later) by prompt. Estimate, start (only with the artist's yes), watch, stop, per-node Manual / Automatic.
+- `cache_control.py` + `cache_job.py`: cache one File Cache or Vellum I/O SOP (2.0 or later) by prompt. Estimate, start (only with the artist's yes), watch, stop, per-node Manual / Automatic.
 - Everything else in this folder **builds**; only `cache_control` **writes**.
 
 ---
@@ -22,6 +22,7 @@ Each builder takes a parent node and options, and returns a dict: node paths, re
 **`mpm_jello_drop`**: box → `mpmsource` (Elastic, soft) + `mpmcontainer` → `mpmsolver` with its ground plane on.
 
 **`cache_sim_versioned`**: a File Cache 2.0 after a sim: constructed path, `$HIP/geo`, `$HIPNAME.$OS`, versioning on, Simulation on, missing frames are errors.
+- `cache_type="vellumio", streams=3` puts a Vellum I/O there instead, with geometry, constraints and collision wired through. Same folders and file names.
 - It does **not** pick the version. `cache_control.estimate` / `start` plan a version folder that holds no files.
 
 **`wedge_sim_cache`**: a topnet: Wedge (Value List into one sim parm) → ROP Fetch (`batchall`) → Wait for All. Each wedge gets its own folder (`.w`@wedgeindex``).
@@ -35,6 +36,21 @@ Every builder:
 
 Starting values are CPU-test guesses, not production settings.
 
+---
+
+## Cloth (`cloth.py`)
+
+`make(hou, source, collider, pin)` turns one object or SOP into a light Vellum cloth in its own object under `/obj`. No source: a test sheet over a ball.
+
+Object Merge → Fuse, Subdivide or Remesh (only where needed) → Vellum Constraints → Vellum Solver → Vellum I/O.
+
+- Reads the source once, on the start frame, in world units. Large meshes are sampled and the reply says so.
+- Refuses in words **before** it builds: packed, volumes, curves, no polygons, same node twice, pins that hold most of the cloth.
+- One undo step. A failed build leaves nothing. The only change to the artist's scene is the source object's display flag.
+- `PROVEN_IN_HOUDINI` stays False until the network has run on 22.0.508.
+
+---
+
 `qc.py`: point count, bounds, floor, NaN, max speed, attributes, stuck sim, frames on disk. `receipt.py`: digest, path redaction, pass / fail / not_run.
 
 ---
@@ -44,7 +60,7 @@ Starting values are CPU-test guesses, not production settings.
 **No Houdini:**
 
 ```
-python -m pytest tests/test_sims_h22.py tests/test_sim_cache.py -q
+python -m pytest tests/test_sims_h22.py tests/test_sim_cache.py tests/test_vellum_cloth_build.py -q
 ```
 
 The fake `hou` takes its node types, parms and menu tokens from the 22.0.508 dump in `rag/catalog/h22.0.508/`.
@@ -72,5 +88,7 @@ powershell -ExecutionPolicy Bypass -File scripts\run_sims_assays.ps1 -OutDir har
 **UNVERIFIED (needs the assays on 22.0.508):**
 - that the networks cook, and how long they take on CPU OpenCL;
 - that `HOUDINI_OCL_DEVICETYPE=CPU` selects the CPU, and that `ocldeviceinfo()` reports it;
+- the whole cloth network, and that a ROP Fetch can write Vellum I/O;
+- that Subdivide and Remesh keep the point groups cloth pins use;
 - anything in `PROBE_TARGETS` (Material Preset tokens, ROP Fetch Cache Mode, solver attributes);
 - the background cache job on an MPM sim (its out-of-process hython must also see CPU OpenCL).
