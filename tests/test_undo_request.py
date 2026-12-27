@@ -382,14 +382,15 @@ def test_what_the_artist_redid_can_be_taken_back_again(hou, ask):  # noqa: F811
     assert '"make a camera"' in said(hou)[1] and len(hou.node("/stage").children()) == 1
 
 
+@pytest.mark.parametrize("name", ["Change Selection", "Clear Node Selection"])
 @pytest.mark.parametrize("when", ["after", "between"])
-def test_selecting_a_node_is_not_in_the_way(hou, ask, when):  # noqa: F811
+def test_selecting_a_node_is_not_in_the_way(hou, ask, when, name):  # noqa: F811
     empty = hou.picture()
     turn = ask("make two nulls")
     turn.make("/stage", "null")
 
     def select():
-        with hou.undos.group("Change Selection"):
+        with hou.undos.group(name):
             hou.undos.write("", lambda: None, lambda: None)
     if when == "between":
         select()
@@ -399,6 +400,16 @@ def test_selecting_a_node_is_not_in_the_way(hou, ask, when):  # noqa: F811
     done, text = said(hou)
     assert (done.how, done.steps, done.selecting) == (undo_record.TAKEN, 2, 1) and hou.picture() == empty
     assert "2 steps" in text and "Your selection since then went back too" in text and "3 times for all of it" in text
+
+
+@pytest.mark.parametrize("name", [
+    "hou.ObjNode.setDisplayFlag", "Change Selection 2", "change selection", "Clear Selection", "SYNAPSE: Change Selection"])
+def test_a_step_that_only_sounds_like_selecting_is_in_the_way(hou, ask, name):  # noqa: F811
+    ask("make a null").make("/stage", "null")
+    with hou.undos.group(name):
+        hou.undos.write("", lambda: None, lambda: None)
+    done, _ = said(hou)
+    assert (done.how, done.label) == (undo_record.NEWER, name) and hou.node("/stage").children()
 
 
 def test_an_edit_among_selections_is_still_in_the_way(hou, ask):  # noqa: F811
@@ -497,11 +508,15 @@ def test_the_probe_finds_the_stand_in_as_expected(hou, request_, monkeypatch, tm
     def select(node, *_, **__):
         with hou.undos.group("Change Selection"):
             hou.undos.write("", lambda: None, lambda: None)
+
+    def current(node, *_, **__):                # the three steps that 22.0.508 leaves
+        for name in ("Change Selection", "Clear Node Selection"):
+            with hou.undos.group(name):
+                hou.undos.write("", lambda: None, lambda: None)
     kind = type(hou.node("/obj"))
-    for name, does in (("setSelected", select), ("setCurrent", select), ("setDisplayFlag", lambda *_: None)):
+    for name, does in (("setSelected", select), ("setCurrent", current), ("setDisplayFlag", lambda *_: None)):
         monkeypatch.setattr(kind, name, does, raising=False)
     hou.setFrame = lambda frame: None
     hou.hipFile.save, hou.hipFile.load = lambda path: None, lambda path, **_: hou.hipFile.clear()
-    # The stand-in redoes nodes without what was written outside the list, so U2 compares less here.
     seen = {name: function(hou, tmp_path) for name, _, function in probe.CHECKS}
     assert len(seen) == 11 and {name: said for name, (said, right) in seen.items() if not right} == {}

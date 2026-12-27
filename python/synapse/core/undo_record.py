@@ -28,8 +28,9 @@ logger = logging.getLogger(__name__)
 
 _MARK = re.compile(r" \(request ([0-9a-f]{6}), step (\d+)\)$")
 _KEPT = 50
-#: What Houdini calls a step that only selects nodes (probed on 22.0.400).
-_SELECTING = frozenset({"Change Selection"})
+#: What Houdini calls the steps that only select nodes (measured on 22.0.508). Whole names, never a
+#: pattern: every other step may be an edit.
+_SELECTING = frozenset({"Change Selection", "Clear Node Selection"})
 _lock = threading.Lock()
 _requests: "list[Request]" = []
 _lines = 0                                       # lines typed to SYNAPSE so far

@@ -6,8 +6,8 @@
 - A write under ``disabler()`` adds none, and ``areEnabled()`` is False meanwhile.
 - A new step empties the redo list. Undo or redo inside a group is refused.
 
-Redoing the creation of a node gives it back as createNode made it, without what was
-written outside the list. That is the harsher guess; scripts/first_five_probe.py measures it.
+Redoing the creation of a node gives it back as it was when it was undone, what was written
+outside the list included (measured in 22.0.508, scripts/first_five_probe.py F7 and F8).
 """
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -160,12 +160,7 @@ class Node(_Item):
 
     def createNode(self, kind, name=None):
         node = Node(self._hou, self, name or kind + "1", kind, self._inside, "Sop" if kind == "geo" else "")
-        blank = dict(node.__dict__)
-
-        def make():
-            node.__dict__.update(blank)
-            self._nodes.append(node)
-        self._hou.undos.write("Create Node", make, lambda: self._nodes.remove(node))
+        self._hou.undos.write("Create Node", lambda: self._nodes.append(node), lambda: self._nodes.remove(node))
         return node
 
     def createNetworkBox(self, name): return self._new(Box, name, self._boxes)

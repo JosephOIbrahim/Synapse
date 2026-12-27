@@ -39,6 +39,16 @@ def _seen(hou):
     return out
 
 
+def _differ(a, b, at=""):
+    """Every place where two scenes differ: {where: [before, after]}."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return {k: v for key in sorted({*a, *b}, key=str)
+                for k, v in _differ(a.get(key), b.get(key), "%s > %s" % (at, key) if at else str(key)).items()}
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        return {k: v for i, (x, y) in enumerate(zip(a, b)) for k, v in _differ(x, y, "%s > %d" % (at, i)).items()}
+    return {} if a == b else {at: [a, b]}
+
+
 def _start(hou):
     from synapse.core import undo_record
     undo_record.forget()
@@ -104,7 +114,7 @@ def marks(hou, folder):
 
 
 @check("U2 a build of five nodes and its tidy, then redo", "one order takes seven steps, the scene is as at the start, seven redos "
-       "bring the nodes back and a second order takes them again")
+       "bring all of it back but for Houdini's own ___Version___ on the nodes, and a second order takes it again")
 def whole(hou, folder):
     _, start = _start(hou)
     _five(hou)
@@ -114,11 +124,13 @@ def whole(hou, folder):
     for _ in range(done.presses):
         hou.undos.performRedo()
     redone = _seen(hou)
+    differs = _differ(tidied, redone)
+    ours = {k: v for k, v in differs.items() if not k.endswith("> ___Version___")}    # Houdini writes that one
     again, _ = _take(hou)
-    seen.update({"as at the start": undone, "after redo as before the undo": redone == tidied, "taken again": again.how,
+    seen.update({"as at the start": undone, "differs after redo": differs, "of that not Houdini's own": ours, "taken again": again.how,
                  "again as at the start": _seen(hou) == start})
     return seen, (done.how == again.how == "taken" and done.steps == again.steps == 7 and undone
-                  and seen["again as at the start"] and len(redone["/obj/made"]["nodes"]) == 5)
+                  and seen["again as at the start"] and len(redone["/obj/made"]["nodes"]) == 5 and not ours)
 
 
 @check("U3 the artist's edit on top", "refused, the edit is named, nothing changed")
@@ -197,7 +209,7 @@ def other_scene(hou, folder):
     return seen, not left and done.how == "gone" and seen["nothing changed"]
 
 
-@check("U9 selecting a node after the build", "it is no step, or one called Change Selection: either way the build is taken back whole")
+@check("U9 selecting a node after the build", "steps called Change Selection and Clear Node Selection at most, and the build is taken back whole")
 def selecting(hou, folder):
     mine, start = _start(hou)
     _five(hou)
