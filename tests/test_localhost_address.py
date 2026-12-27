@@ -3,6 +3,7 @@ import http.client
 import http.server
 import json
 import socket
+import socketserver
 import threading
 import time
 from types import SimpleNamespace
@@ -12,14 +13,29 @@ import pytest
 from synapse.core import loopback
 from synapse.panel import connections, dive_ask
 
-V4, V6 = "127.0.0.1", "127.0.0.2"              # the second stands for ::1, which not every test machine has
+
+def _other():
+    """A second address of this machine. 127.0.0.2 stands for ::1, which not every test machine has; a Mac has
+    ::1 itself and no 127.0.0.2."""
+    for address, family in (("127.0.0.2", socket.AF_INET), ("::1", socket.AF_INET6)):
+        try:
+            with socket.socket(family) as sock:
+                sock.bind((address, 0))
+            return address
+        except OSError:
+            continue
+    return None
+
+
+V4, V6 = "127.0.0.1", _other()
+two_addresses = pytest.mark.skipif(V6 is None, reason="neither 127.0.0.2 nor ::1 can be bound on this machine")
 PROPS = {"model_path": "/models/house.gguf", "model_alias": "house", "default_generation_settings": {"n_ctx": 8192}}
 
 
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     assert loopback.ADDRESSES == ("127.0.0.1", "::1")
-    monkeypatch.setattr(loopback, "ADDRESSES", (V4, V6))
+    monkeypatch.setattr(loopback, "ADDRESSES", (V4, V6 or "::1"))
     loopback.forget()
     yield
     loopback.forget()
@@ -53,6 +69,11 @@ class Server:
 
         class Bound(http.server.ThreadingHTTPServer):
             daemon_threads = True
+            address_family = socket.AF_INET6 if ":" in address else socket.AF_INET
+
+            def server_bind(self):               # without HTTPServer's look-up of the machine's name, slow on a Mac
+                socketserver.TCPServer.server_bind(self)
+                self.server_name, self.server_port = self.server_address[:2]
 
         self.http = Bound((address, port), Handler)
         self.port = self.http.server_address[1]
@@ -107,6 +128,7 @@ def test_a_server_on_the_usual_address_is_checked_whole_and_at_once(serve, windo
     assert {host for _, host in at.asked} == {"localhost:%d" % at.port}      # the server still sees the name
 
 
+@two_addresses
 def test_a_server_on_the_other_address_only_is_found_too(serve, windows):
     at = serve(V6)
     got = connections.check_connection(spec(at.port), "")
@@ -122,6 +144,7 @@ def _chat(port):
         conn.close()
 
 
+@two_addresses
 def test_the_chat_goes_to_the_address_that_was_checked_and_to_no_other(serve):
     checked = serve(V6)
     assert connections.check_connection(spec(checked.port), "").ok
@@ -135,6 +158,7 @@ def test_the_chat_goes_to_the_address_that_was_checked_and_to_no_other(serve):
     assert other.asked
 
 
+@two_addresses
 def test_a_check_that_fails_moves_nothing(serve):
     checked = serve(V4)
     assert connections.check_connection(spec(checked.port), "").ok
@@ -149,6 +173,7 @@ def test_a_check_that_fails_moves_nothing(serve):
     assert len(other.asked) == seen + 1             # the list alone
 
 
+@two_addresses
 def test_one_check_never_mixes_two_servers(serve):
     one = serve(V4)
     two = serve(V6, one.port)
@@ -160,6 +185,7 @@ def test_one_check_never_mixes_two_servers(serve):
     assert two.asked == []
 
 
+@two_addresses
 def test_another_thread_does_not_see_a_check_that_is_under_way(serve):
     at = serve(V6)
     seen = []

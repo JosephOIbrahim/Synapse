@@ -123,10 +123,21 @@ def test_rows_on_disk_give_the_same_answer(tmp_path):
 
 
 def test_blocks_of_columns_match_one_block(monkeypatch):
-    whole = fit.learn(["a", "b"], [0, 0], [1, 1], cooking(bend), REST)[0]
-    monkeypatch.setattr(fit, "_BLOCK", 600)
-    sliced = fit.learn(["a", "b"], [0, 0], [1, 1], cooking(bend), REST)[0]
-    assert sliced.accept and sliced.worst == pytest.approx(whole.worst, abs=1e-3 * whole.limit)
+    def both():
+        verdicts = []
+        for block in (one, 600):
+            monkeypatch.setattr(fit, "_BLOCK", block)
+            verdicts.append(fit.learn(["a", "b"], [0, 0], [1, 1], cooking(bend), REST)[0])
+        return verdicts
+
+    one = fit._BLOCK
+    # Three ways of fitting come out equally good here, so the last digit of a sum picks between them,
+    # and that digit depends on the machine. Left with one way, only the blocks can make a difference.
+    assert all(verdict.accept for verdict in both())
+    monkeypatch.setattr(fit, "_candidates", lambda z: [("cubic", 1.0, 1e-6, 3)])
+    whole, sliced = both()
+    assert whole.accept and sliced.accept
+    assert sliced.worst == pytest.approx(whole.worst, abs=1e-3 * whole.limit)
 
 
 def test_a_model_survives_saving(tmp_path):

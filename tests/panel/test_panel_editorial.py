@@ -418,7 +418,8 @@ def test_narrow_enlarged_panel_reflows_without_overlap_and_restores_draft_height
     panel.resize(900, 1100)
     settle()
     assert panel._input._user_h == 260
-    assert panel._input.height() == 260
+    # the buttons stand in the box, so large text on Windows' fonts needs more than the artist's height
+    assert panel._input.height() == max(260, panel._input._readable_floor())
     assert panel._input.toPlainText() == "Keep the lighting draft"
     # Soft Editorial displays the registry label; exact identity stays available.
     from synapse.panel.providers.registry import model_label
