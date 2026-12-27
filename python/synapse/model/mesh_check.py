@@ -31,6 +31,7 @@ JOIN = 1e-6                   # open edges this close, against the mesh's size, 
 HOLE_EDGES = 6                # an opening this small, level with the faces around it, is noted by itself
 HOLE_FACES = 24               # ... unless its piece has fewer faces than this
 INSIDE_FACES = 1_000_000      # most faces looked at to tell a hollow from a piece that is inside out
+BOX_PAIRS = 5_000_000         # most pairs of piece bounds compared for that, a second or two
 SLIVER = 1e-7                 # area <= SLIVER * the face's own longest edge, squared
 
 #: Attributes of the bulk read, on a copy only.
@@ -781,14 +782,20 @@ def _say_open(out, m, labels, edge, names):
             _count(len(holes), "hole is", "holes are"), _first(holes, edge)))
 
 
+def _width(shell):
+    return sum(h - low for low, h in zip(shell["low"], shell["high"]))
+
+
 class _Boxes:
     """Which piece bounds hold another's, without comparing every pair.
 
     A box goes on a grid whose cells are at least as big as it is, so it fills at most eight,
-    and a box inside it is found by looking up one corner on each grid.
+    and a box inside it is found by looking up one corner on each grid. In a cell the widest come
+    first, so the look ends at the first that is no wider: pieces heaped on one spot are mostly alike.
     """
 
     def __init__(self, shells):
+        self.looked = 0         # pairs compared so far
         self.grids: Dict[float, Dict] = {}
         for s in shells:
             size = 2.0 ** math.frexp(max(h - low for low, h in zip(s["low"], s["high"])))[1]
@@ -796,13 +803,24 @@ class _Boxes:
                      for low, h in zip(s["low"], s["high"])]
             cells = self.grids.setdefault(size, {})
             for key in itertools.product(*spans):
-                cells.setdefault(key, []).append(s)
+                cells.setdefault(key, []).append((_width(s), s))
+        for cells in self.grids.values():
+            for there in cells.values():
+                there.sort(key=lambda pair: -pair[0])
 
     def around(self, shell):
-        """The pieces whose box holds this one's with room on every side."""
+        """The pieces whose box holds this one's with room on every side. None once ``BOX_PAIRS`` is used up."""
+        # Like pieces differ in the last digits, by where they stand: positions have 24 bits, a width has six of them.
+        least = _width(shell) + 2.0 ** -20 * max(map(abs, (*shell["low"], *shell["high"])))
         for size, cells in self.grids.items():
             key = tuple(math.floor(v / size) for v in shell["low"])
-            for o in cells.get(key, ()):
+            for width, o in cells.get(key, ()):
+                if width <= least:
+                    break
+                self.looked += 1
+                if self.looked > BOX_PAIRS:
+                    yield None
+                    return
                 if all(o["low"][a] < shell["low"][a] and shell["high"][a] < o["high"][a]
                        for a in range(3)):
                     yield o
@@ -831,6 +849,7 @@ def _say_inside_out(out, m, labels, mesh, face):
             others, "piece is", "pieces are"))
     around = _Boxes([s for _, s in closed if s["volume"] > 0 and not s["flat"]])
     hollow: List[str] = []
+    unknown: List[str] = []
     wrong, left = 0, INSIDE_FACES
 
     def held(shell):
@@ -838,6 +857,8 @@ def _say_inside_out(out, m, labels, mesh, face):
         nonlocal left
         point = mesh.points[mesh.faces[shell["faces"][0]][0]]
         for outer in around.around(shell):
+            if outer is None:
+                return None
             left -= len(outer["faces"])
             if left < 0:
                 return None
@@ -851,7 +872,9 @@ def _say_inside_out(out, m, labels, mesh, face):
         elif shell["volume"] < 0:
             wrong += 1
             inside = held(shell)
-            if inside is not False:
+            if inside is None:
+                unknown.append(labels[n])
+            elif inside:
                 hollow.append(labels[n])
             else:
                 out["failed"].append("%s is inside out (its faces point inward), for example %s. "
@@ -861,6 +884,10 @@ def _say_inside_out(out, m, labels, mesh, face):
         out["notes"].append("%s inward, inside another piece: %s. That is right for the inner wall of a "
                             "hollow object. A separate part would be inside out." % (
                                 _count(len(hollow), "piece faces", "pieces face"), ", ".join(hollow[:3])))
+    if unknown:
+        out["not_checked"].append("Inside-out: %s inward, such as %s, and too much lies around to tell whether "
+                                  "that is the inner wall of a hollow object." % (
+                                      _count(len(unknown), "piece faces", "pieces face"), unknown[0]))
     if not wrong:
         out["passed"].append("%s not inside out." % _count(len(closed), "closed piece is",
                                                            "closed pieces are"))

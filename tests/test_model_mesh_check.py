@@ -1,8 +1,8 @@
 """Mesh checks on shapes built in Python, and the Houdini reader on a stand-in geometry."""
 import math
 import random
+import struct
 import sys
-import time
 import types
 from pathlib import Path
 
@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 import model_corpus  # noqa: E402
 from synapse import model  # noqa: E402
+from synapse.model import mesh_check  # noqa: E402
 from synapse.model.mesh_check import (  # noqa: E402
     Mesh, check_model, face_order_sign, measure, newell, read_houdini)
 
@@ -185,24 +186,63 @@ def test_a_double_sided_card_says_one_plain_line():
     assert "No faces folded back." not in result["passed"]
 
 
-def test_many_inward_pieces_are_as_quick_as_outward_ones():
-    def cubes(flip):
-        points, faces = [], []
-        for i in range(12000):
-            n = len(points)
-            points += moved(CUBE, (3 * (i % 110), 0, 3 * (i // 110)))
-            faces += [[v + n for v in f] for f in (flipped(OUT) if flip and i % 2 else OUT)]
-        return box(points, faces)
+def heap(count, place, inward=lambda i: i % 2, size=lambda i: 1.0):
+    """``count`` cubes, each at ``place(i)``."""
+    points, faces = [], []
+    for i in range(count):
+        n = len(points)
+        points += moved(CUBE, place(i), size(i))
+        faces += [[v + n for v in f] for f in (flipped(OUT) if inward(i) else OUT)]
+    return box(points, faces)
 
-    def seconds(mesh):
-        start = time.perf_counter()
-        result = check_model(mesh)
-        return time.perf_counter() - start, result
 
-    plain, _ = seconds(cubes(False))
-    mixed, result = seconds(cubes(True))
-    assert sum("is inside out" in line for line in result["failed"]) == 6000
-    assert mixed < 2 * plain + 1.0, (plain, mixed)
+@pytest.fixture
+def compared(monkeypatch):
+    """How many pairs of pieces were compared: the work itself, since a stopwatch measures the machine too."""
+    made, real = [], mesh_check._Boxes.__init__
+
+    def init(self, shells):
+        made.append(self)
+        real(self, shells)
+    monkeypatch.setattr(mesh_check._Boxes, "__init__", init)
+    return lambda: sum(boxes.looked for boxes in made)
+
+
+def anywhere(across):
+    spot = random.Random(1)
+    return lambda i: [spot.random() * across for _ in range(3)]
+
+
+def as_stored(value):
+    """The number as Houdini keeps a position, in 32 bits."""
+    return struct.unpack("f", struct.pack("f", value))[0]
+
+
+@pytest.mark.parametrize("place", [lambda i: (3 * (i % 110), 0, 3 * (i // 110)), lambda i: (0, 0, 0), anywhere(2),
+                                   anywhere(5000)], ids=["in rows", "on one spot", "in a heap", "far apart"])
+@pytest.mark.parametrize("stored", [float, as_stored])
+def test_many_inward_pieces_need_no_look_at_every_other(compared, place, stored):
+    mesh = heap(4000, place)
+    mesh.points = [tuple(map(stored, p)) for p in mesh.points]
+    result = check_model(mesh)
+    assert sum("is inside out" in line for line in result["failed"]) == 2000
+    assert compared() < 4000
+
+
+@pytest.mark.parametrize("wall, away", [(.1, 0), (1e-4, 0), (1e-2, 5000)])
+def test_a_thin_wall_still_makes_a_hollow(wall, away):
+    points, faces = two(moved(CUBE, (away,) * 3), OUT, moved(CUBE, (away + wall,) * 3, 1 - 2 * wall), flipped(OUT))
+    result = check_model(box([tuple(map(as_stored, p)) for p in points], faces))
+    assert result["failed"] == [] and "hollow" in result["notes"][0]
+
+
+def test_a_heap_of_many_sizes_ends_and_says_what_it_left_out(compared, monkeypatch):
+    size = random.Random(2)
+    monkeypatch.setattr(mesh_check, "BOX_PAIRS", 5000)
+    result = check_model(heap(1000, anywhere(1), size=lambda i: 0.6 + 0.3 * size.random()))
+    assert compared() <= 5000 + 500                     # one more look for each piece after that
+    assert any("too much lies around to tell" in line for line in result["not_checked"])
+    assert not any("not inside out" in line for line in result["passed"])
 
 
 def test_a_box_inside_one_of_many_others_is_still_a_hollow():
