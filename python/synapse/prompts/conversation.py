@@ -14,6 +14,8 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Mapping
 
+from synapse.scene_recipes.values import COLORS
+
 from . import reader, reply
 from .actions import ACTIONS, CONSENT, LOOK
 from .world import World
@@ -22,6 +24,8 @@ RUN, SHOW, SAY, MODEL = "run", "show", "say", "model"
 NOTHING_WAITS = "Nothing is waiting for an answer. Say what you would like."
 DROPPED = "Dropped. Nothing was changed."
 NOT_A_YES = "That wasn't a plain yes, so nothing was changed. To go ahead, ask again and answer yes."
+NO_SHADE = ("This setup has no value for %s, so nothing was built yet. It takes %s, or three numbers from 0 to 1, such as 0, 0.5, 0.5. "
+            "Type one of those with the rest of your change, yes for what is shown above, or no.")
 _IDS = itertools.count(1)
 
 
@@ -82,6 +86,8 @@ class Conversation:
                 return self.confirm(waiting.id)
             if said.kind == reply.CANCEL:
                 return Step(SAY, text=NOT_A_YES if said.why == reply.UNCLEAR else DROPPED, dropped=self.drop())
+            if said.kind == reply.NO_VALUE:
+                return Step(SAY, text=NO_SHADE % (said.why, ", ".join(sorted(set(COLORS) - {"grey"}))), question=waiting)
             if said.kind in (reply.AMEND, reply.ANSWER):
                 return self._changed(waiting, said)
         elif bare_answer(line) and not model_asked:
@@ -114,7 +120,7 @@ class Conversation:
             missing = missing or waiting.asks
         new = replace(waiting, values=values, asks=missing, options=() if missing != waiting.asks else waiting.options,
                       id=next(_IDS))
-        if missing or new.consent:
+        if missing or new.consent or said.stepped:
             return self.ask(new)
         # "yeah but wider, 24" and "the lamp" both say go: one change, one undo step.
         self.waiting = None

@@ -461,6 +461,10 @@ def take(panel, line: str) -> "bool | None":
         return _show(panel, again)
     if waiting is None and not reader.might(line) and not bare_answer(line):
         return None
+    if waiting is None and not bare_answer(line):
+        from synapse.panel import worked_on
+        if worked_on.opens_a_second(panel, line):
+            return None                             # "roughness 0.45", right after a material: no second one
     from synapse.panel import dive_action
     answered = dive_action.answered(panel, line)
     if answered is None:
@@ -516,8 +520,8 @@ def left_waiting(panel, line: str) -> str:
     if answer != line or not request or request.lower() == line.strip().lower():
         return ""
     return ("the artist asked \"%s\" just before. SYNAPSE offered a ready-made setup for it and asked yes or no. "
-            "The line below came instead, so nothing was built. If it adds to that request, do both together; "
-            "if it is about something else, leave that request" % request)
+            "The line below came instead, so nothing was built. If it adds to that request, do both together, "
+            "with every new node wired in; if it is about something else, leave that request" % request)
 
 
 def about_undo(panel, line: str) -> bool:
@@ -1396,6 +1400,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
         _sight_shown(panel)                 # this edit's look can pause Sight
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         # A timeout speaks for itself: "was not made" would not be known.
+        before = getattr(panel, "_last_edits", None)
         text, refused = ("", error) if error in (LOST, TOO_BUSY) else words(result, error)
         if refused:
             say(panel, refused)
@@ -1407,6 +1412,9 @@ def _edit(panel, call, words, line: str, touched) -> bool:
             return
         panel._show_turn_receipt(1)
         panel._spatial_remember(text, ask=line, line=picture)
+        from synapse.panel import worked_on
+        fresh = getattr(panel, "_last_edits", None) is not before
+        worked_on.edited(panel, None if fresh else tuple(touched.get("changed") or ()) if isinstance(touched, dict) else ())
 
     def work():
         try:

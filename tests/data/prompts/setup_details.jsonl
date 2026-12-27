@@ -1,0 +1,626 @@
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"drop the rim","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"yes but i want an edge light on it too","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"its the lamp i need lit, not the chair","want":{"subject":"lamp"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"crate pls","want":{"subject":"crate"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":false},"line":"put it round the table and give me a backlight so the edges read","want":{"subject":"table","rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"ok, no rim tho, its blowing out the silhouette","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"ground","rim":true},"line":"why would i light the floor lol. chair","want":{"subject":"chair"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"Could you include a rim as well, please?","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"swap subject to the lamp, lose the rim","want":{"subject":"lamp","rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"just key and fill for this one","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"actualy the table is the hero here","want":{"subject":"table"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"sure w/ rim","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"yep go","want":"yes"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"looks right to me","want":"yes"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":false},"line":"nah","want":"no"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"how many lights are already in the scene?","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"turn the key_light down a stop","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"first paint the crate yellow","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"is the rim_light on right now","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"hang on, show me what cam_wide sees","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_hero"},"line":"85","want":{"focal_length":85}}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"table","name":"cam_top"},"line":"bit longer on the lens","want":{"focal_length":"up"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"table","name":"cam_close"},"line":"point it at the lamp instead","want":{"look_at":"lamp"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"lamp","name":"cam_close"},"line":"call it cam_lampCU","want":{"name":"cam_lampCU"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"yes, 24mm though, i want the whole room","want":{"focal_length":24}}
+{"kind":"detail","action":"camera","shown":{"focal_length":24,"look_at":"table","name":"cam_estab"},"line":"thats way too wide for a product type shot","want":{"focal_length":"up"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":70,"look_at":"crate","name":"cam_prop"},"line":"looking at the chair, 100mm","want":{"look_at":"chair","focal_length":100}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"ground","name":"cam_three"},"line":"why the ground? aim at the crate","want":{"look_at":"crate"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":100,"look_at":"chair","name":"cam_tight"},"line":"ease off a little, less zoomed","want":{"focal_length":"down"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"lamp","name":"cam_side"},"line":"Name it shot_b and use a 65 please","want":{"name":"shot_b","focal_length":65}}
+{"kind":"detail","action":"camera","shown":{"focal_length":40,"look_at":"chair","name":"cam_a"},"line":"ok but frame the table","want":{"look_at":"table"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"table","name":"cam_mid"},"line":"rename: cam_dining","want":{"name":"cam_dining"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_hero"},"line":"yes please","want":"yes"}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"lamp","name":"cam_close"},"line":"build it","want":"yes"}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"crate","name":"cam_low"},"line":"no thanks","want":"no"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_hero"},"line":"whats the focal length on cam_wide","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"table","name":"cam_top"},"line":"actually just switch me to cam_detail","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"lamp","name":"cam_close"},"line":"move the lamp 2 units left","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":24,"look_at":"crate","name":"cam_wide2"},"line":"does 24 distort verticals much?","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":70,"look_at":"table","name":"cam_b"},"line":"scatter some crates on the ground first","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"xpu","want":{"engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_wide"},"line":"render from the detail cam","want":{"camera":"cam_detail"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_detail"},"line":"make it 4k, its for the final","want":{"resolution":"4K"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"cpu","camera":"cam_wide"},"line":"way too big for a test, hd","want":{"resolution":"HD"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"cpu","camera":"cam_detail"},"line":"yes on gpu","want":{"engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_wide"},"line":"card is full, go cpu and 960x540","want":{"engine":"cpu","resolution":"960x540"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"xpu","camera":"cam_wide"},"line":"smaller, this is only lookdev","want":{"resolution":"down"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_detail"},"line":"wide cam, not the close one","want":{"camera":"cam_wide"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_wide"},"line":"could we have 2048x858 for scope?","want":{"resolution":"2048x858"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"ok, higher res","want":{"resolution":"up"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_detail"},"line":"cpu please, xpu keeps dropping the textures","want":{"engine":"cpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"square 1080x1080 thru cam_detail","want":{"resolution":"1080x1080","camera":"cam_detail"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_wide"},"line":"y","want":"yes"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_detail"},"line":"go for it","want":"yes"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"xpu","camera":"cam_wide"},"line":"dont","want":"no"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"how long would a 4k frame take on this box","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_detail"},"line":"the fill looks too hot, lower it to 0.3","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_wide"},"line":"kick off frames 1-48","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_detail"},"line":"where do the renders get saved","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"add a camera looking straight down at the crate","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"brown","roughness":0.6,"metalness":0,"name":"wood_mat"},"line":"darker brown isnt it, try black","want":{"base_color":"black"}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"white","roughness":0.4,"metalness":0,"name":"paint_mat"},"line":"glossier","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"grey","roughness":0.3,"metalness":1,"name":"steel_mat"},"line":"rough 0.55","want":{"roughness":0.55}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"red","roughness":0.5,"metalness":0,"name":"crate_mat"},"line":"green and totally matte","want":{"base_color":"green","roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"blue","roughness":0.5,"metalness":0,"name":"blue_mat"},"line":"put it on the table not the chair","want":{"target":"table"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"yellow","roughness":0.2,"metalness":0,"name":"brass_mat"},"line":"yes, but metal. full metal","want":{"metalness":1}}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"grey","roughness":0.8,"metalness":0,"name":"floor_mat"},"line":"I'd like a touch of sheen on that, it reads very flat","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"black","roughness":0.15,"metalness":0,"name":"lacquer"},"line":"name it piano_black","want":{"name":"piano_black"}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"tan","roughness":0.7,"metalness":0,"name":"cardboard"},"line":"less metal? no wait, more. like 0.4","want":{"metalness":0.4}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"white","roughness":0.25,"metalness":0,"name":"plastic_mat"},"line":"orange, rest is fine","want":{"base_color":"orange"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"grey","roughness":0.5,"metalness":1,"name":"tin"},"line":"not metallic at all, its ceramic","want":{"metalness":0}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"brown","roughness":0.45,"metalness":0,"name":"oak"},"line":"roughness 0.3 metalness 0.1","want":{"roughness":0.3,"metalness":0.1}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0,"name":"red_mat"},"line":"perfect, do it","want":"yes"}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"brown","roughness":0.7,"metalness":0,"name":"wood"},"line":"yeah that works","want":"yes"}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"grey","roughness":0.9,"metalness":0,"name":"concrete"},"line":"no, leave it how it was","want":"no"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"green","roughness":0.5,"metalness":0,"name":"velvet"},"line":"what material is the table using","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"white","roughness":0.3,"metalness":0,"name":"porcelain"},"line":"can you hide the crate for now","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"blue","roughness":0.4,"metalness":0,"name":"blue_top"},"line":"the rim_light should be blue, not this","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"yellow","roughness":0.6,"metalness":0,"name":"hazard"},"line":"undo the last thing","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"black","roughness":0.1,"metalness":0,"name":"wet_asphalt"},"line":"lunch, back in 20","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"make it 12","want":{"count":12}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":5,"upright":true},"line":"a few more","want":{"count":"up"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":200,"upright":false},"line":"thats an insane amount, fewer","want":{"count":"down"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":20,"upright":false},"line":"keep them standing up","want":{"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"table","count":15,"upright":true},"line":"let them tilt with the slope","want":{"upright":false}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":30,"upright":true},"line":"chairs not crates","want":{"object":"chair"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":10,"upright":true},"line":"yes but on the table","want":{"surface":"table"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":40,"upright":true},"line":"only 8 of them, and straight","want":{"count":8}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":25,"upright":false},"line":"6 tables. upright ffs","want":{"count":6,"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":100,"upright":true},"line":"crank it to 350 so it feels like a warehouse","want":{"count":350}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"table","count":10,"upright":true},"line":"onto the floor obviously","want":{"surface":"ground"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":60,"upright":true},"line":"lamps, about 18","want":{"object":"lamp","count":18}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":false},"line":"scatter away","want":"yes"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":4,"upright":true},"line":"yess","want":"yes"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":30,"upright":true},"line":"cancel","want":"no"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":80,"upright":true},"line":"how heavy will 80 copies be on the viewport","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":12,"upright":true},"line":"make the lamp material copper","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"table","count":6,"upright":false},"line":"save the scene","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"table","count":10,"upright":true},"line":"light the crate with a three point setup","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":5,"upright":true},"line":"did that last render finish?","want":"other"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"grey","roughness":0.3,"metalness":1}},"line":"knock the shine back","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"brown","roughness":0.6,"metalness":0}},"line":"redder","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"yellow","roughness":0.2,"metalness":1}},"line":"more like copper tbh","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"tan","roughness":0.8,"metalness":0}},"line":"hmm too light, go deeper","about":"it"}
+{"kind":"after","done":{"action":"material","on":"ground","values":{"base_color":"grey","roughness":0.9,"metalness":0}},"line":"roughness 0.45","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"red","roughness":0.5,"metalness":0}},"line":"can it be navy instead","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"white","roughness":0.4,"metalness":0}},"line":"give it some metalness","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"chair","values":{"rim":true}},"line":"the whole thing is too contrasty","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"table","values":{"rim":false}},"line":"oh and a rim","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"crate","values":{"rim":true}},"line":"warmer overall please","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"lamp","values":{"rim":true}},"line":"take the backlight off again","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_hero","values":{"focal_length":50,"name":"cam_hero"}},"line":"punch in more","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_close","values":{"focal_length":85,"name":"cam_close"}},"line":"go 100","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_estab","values":{"focal_length":24,"name":"cam_estab"}},"line":"rename that to cam_master","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_low","values":{"focal_length":35,"name":"cam_low"}},"line":"lil bit higher up","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_side","values":{"focal_length":65,"name":"cam_side"}},"line":"tilt down slightly","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":2}},"line":"too much, back to 1.5","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"fill_light","values":{"exposure":0.5}},"line":"still muddy, brighter","about":"it"}
+{"kind":"after","done":{"action":"color","on":"rim_light","values":{"color":"blue"}},"line":"teal would sit better","about":"it"}
+{"kind":"after","done":{"action":"intensity","on":"key_light","values":{"intensity":8}},"line":"halve that","about":"it"}
+{"kind":"after","done":{"action":"temperature","on":"key_light","values":{"temperature":4500}},"line":"cooler, like 6000","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"rim_light","values":{"exposure":3}},"line":"nudge it down a third","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"black","roughness":0.1,"metalness":0}},"line":"mmm not that mirror like","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"green","roughness":0.5,"metalness":0}},"line":"satin finish","about":"it"}
+{"kind":"after","done":{"action":"color","on":"fill_light","values":{"color":"orange"}},"line":"way less saturated","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_dining","values":{"focal_length":40,"name":"cam_dining"}},"line":"pull back a touch","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"ground","values":{"rim":false}},"line":"softer shadows","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":1}},"line":"one more stop","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"white","roughness":0.7,"metalness":0}},"line":"off white, bit creamy","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"grey","roughness":0.35,"metalness":1}},"line":"smoother still","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"brown","roughness":0.5,"metalness":0}},"line":"give the table the same wood","about":"table"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"white","roughness":0.3,"metalness":0}},"line":"the crate wants that too","about":"crate"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"yellow","roughness":0.25,"metalness":1}},"line":"ground should be darker","about":"ground"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":2}},"line":"and the rim_light up one","about":"rim_light"}
+{"kind":"after","done":{"action":"color","on":"rim_light","values":{"color":"blue"}},"line":"key should be warm against it","about":"key_light"}
+{"kind":"after","done":{"action":"intensity","on":"fill_light","values":{"intensity":3}},"line":"now do the key","about":"key_light"}
+{"kind":"after","done":{"action":"light_rig","on":"chair","values":{"rim":true}},"line":"set up the lamp like that as well","about":"lamp"}
+{"kind":"after","done":{"action":"camera","on":"cam_close","values":{"focal_length":85,"name":"cam_close"}},"line":"cam_wide needs to be 28","about":"cam_wide"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"red","roughness":0.6,"metalness":0}},"line":"chair in that red pls","about":"chair"}
+{"kind":"after","done":{"action":"exposure","on":"fill_light","values":{"exposure":1}},"line":"cam_detail is looking a bit long, shorten it","about":"cam_detail"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"grey","roughness":0.4,"metalness":1}},"line":"how many polys is the whole scene","about":"none"}
+{"kind":"after","done":{"action":"light_rig","on":"table","values":{"rim":true}},"line":"thanks, thats lovely","about":"none"}
+{"kind":"after","done":{"action":"camera","on":"cam_hero","values":{"focal_length":50,"name":"cam_hero"}},"line":"scatter 40 crates over the ground","about":"none"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":2}},"line":"what version of houdini am i on","about":"none"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"blue","roughness":0.5,"metalness":0}},"line":"set karma to xpu","about":"none"}
+{"kind":"after","done":{"action":"color","on":"rim_light","values":{"color":"red"}},"line":"list the cameras","about":"none"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"brown","roughness":0.7,"metalness":0}},"line":"save a new version before i wreck it","about":"none"}
+{"kind":"after","done":{"action":"light_rig","on":"lamp","values":{"rim":false}},"line":"can you even do volumes","about":"none"}
+{"kind":"after","done":{"action":"camera","on":"cam_top","values":{"focal_length":35,"name":"cam_top"}},"line":"man this day is dragging","about":"none"}
+{"kind":"after","done":{"action":"intensity","on":"fill_light","values":{"intensity":2}},"line":"start a turntable, 120 frames","about":"none"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"without the kicker","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":false},"line":"rim too","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"not the table, the chair","want":{"subject":"chair"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"do the crate instead and separate it from the bg with a rim","want":{"subject":"crate","rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"Yes, although I'd rather not have a rim on this one.","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"lampp","want":{"subject":"lamp"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"the client note was about the table so aim everything there","want":{"subject":"table"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"ground","rim":false},"line":"subject = chair, rim = yes","want":{"subject":"chair","rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"rim off, it fights the practical","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":false},"line":"could use some edge separation","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"i meant the crate sorry","want":{"subject":"crate"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"fine but two lights only, skip the third","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"sounds good","want":"yes"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"ye","want":"yes"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"not now","want":"no"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"delete the old fill_light","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":false},"line":"what exposure is the key at","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"the table needs a marble material actually, do that","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":false},"line":"i thought we had an hdri in here?","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"set the render to 2k","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"chair","name":"cam_new"},"line":"lens 55","want":{"focal_length":55}}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"table","name":"cam_port"},"line":"wayy too tight","want":{"focal_length":"down"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"lamp","name":"cam_a"},"line":"aim: crate","want":{"look_at":"crate"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":28,"look_at":"table","name":"cam_est"},"line":"naming should be cam_table_wide","want":{"name":"cam_table_wide"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_mid"},"line":"go on then but make it a 135, compress it","want":{"focal_length":135}}
+{"kind":"detail","action":"camera","shown":{"focal_length":40,"look_at":"crate","name":"cam_c"},"line":"I want it looking at the lamp with a longer lens","want":{"look_at":"lamp","focal_length":"up"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":100,"look_at":"lamp","name":"cam_tele"},"line":"21mm, lets get dramatic","want":{"focal_length":21}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"ground","name":"cam_d"},"line":"chair is the subject","want":{"look_at":"chair"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":65,"look_at":"table","name":"cam_hero"},"line":"ok and name it beauty_cam","want":{"name":"beauty_cam"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":24,"look_at":"chair","name":"cam_v"},"line":"tighten up the lens a smidge","want":{"focal_length":"up"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"crate","name":"cam_e"},"line":"table. 75.","want":{"look_at":"table","focal_length":75}}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"chair","name":"cam_f"},"line":"yes, call it chairCU though","want":{"name":"chairCU"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"lamp","name":"cam_g"},"line":"yup make it","want":"yes"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"table","name":"cam_h"},"line":"all good, create","want":"yes"}
+{"kind":"detail","action":"camera","shown":{"focal_length":70,"look_at":"crate","name":"cam_i"},"line":"nope","want":"no"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_j"},"line":"how far is cam_detail from the lamp","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":28,"look_at":"table","name":"cam_k"},"line":"give me a wet look on the ground","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"lamp","name":"cam_l"},"line":"cam_wide is clipping the chair, fix its near plane to 0.1","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"crate","name":"cam_m"},"line":"playblast what we have","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":60,"look_at":"chair","name":"cam_n"},"line":"do you prefer 50 or 85 for product stuff","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"cpu","camera":"cam_wide"},"line":"use the gpu pls","want":{"engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_wide"},"line":"full hd","want":{"resolution":"HD"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_detail"},"line":"through cam_wide","want":{"camera":"cam_wide"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"xpu","camera":"cam_detail"},"line":"half that, 1920x1080","want":{"resolution":"1920x1080"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"3840x2160 and switch to xpu or ill be here all night","want":{"resolution":"3840x2160","engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_wide"},"line":"lower res for now","want":{"resolution":"down"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"640x360","engine":"cpu","camera":"cam_detail"},"line":"cant see anything at that size, bigger","want":{"resolution":"up"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_wide"},"line":"yes except use the close up camera","want":{"camera":"cam_detail"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"2K","engine":"xpu","camera":"cam_wide"},"line":"CPU. the farm has no cards","want":{"engine":"cpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"detail cam at 4K please, its going on a poster","want":{"camera":"cam_detail","resolution":"4K"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"cpu","camera":"cam_detail"},"line":"720p","want":{"resolution":"1280x720"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_detail"},"line":"hmm xpu would be quicker no? do that","want":{"engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_wide"},"line":"ok","want":"yes"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_detail"},"line":"ship it","want":"yes"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"cpu","camera":"cam_wide"},"line":"no dont set that up","want":"no"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_wide"},"line":"whats the difference between cpu and xpu anyway","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_wide"},"line":"samples are too low on the last one, set 128","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_detail"},"line":"cam_detail needs to sit closer to the crate","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"xpu","camera":"cam_wide"},"line":"make 4 lamps along the table","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"my viewport just froze","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"brown","roughness":0.5,"metalness":0,"name":"walnut"},"line":"white","want":{"base_color":"white"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"black","roughness":0.3,"metalness":0,"name":"leather"},"line":"more worn, less reflective","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"grey","roughness":0.6,"metalness":0,"name":"crate_paint"},"line":"metal 1","want":{"metalness":1}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"red","roughness":0.4,"metalness":0,"name":"enamel"},"line":"teal and shinier","want":{"base_color":"teal","roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"tan","roughness":0.8,"metalness":0,"name":"sand"},"line":"wrong object, this is for the crate","want":{"target":"crate"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"white","roughness":0.5,"metalness":0,"name":"mat1"},"line":"yes but dont call it mat1, call it chair_plastic","want":{"name":"chair_plastic"}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"grey","roughness":0.2,"metalness":1,"name":"alu"},"line":"0.38 on the roughness","want":{"roughness":0.38}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"grey","roughness":0.1,"metalness":1,"name":"chrome"},"line":"gold, and brush it a bit","want":{"base_color":"gold","roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"blue","roughness":0.5,"metalness":0,"name":"blue_box"},"line":"I think purple would read better against the floor","want":{"base_color":"purple"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"brown","roughness":0.65,"metalness":0.5,"name":"rust"},"line":"zero out the metalness","want":{"metalness":0}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"green","roughness":0.9,"metalness":0,"name":"felt"},"line":"black, roughness 1","want":{"base_color":"black","roughness":1}}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"grey","roughness":0.7,"metalness":0,"name":"floor"},"line":"sure, glossy like it was mopped","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"white","roughness":0.35,"metalness":0,"name":"opal"},"line":"approved","want":"yes"}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"orange","roughness":0.5,"metalness":0,"name":"safety"},"line":"that'll do","want":"yes"}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"red","roughness":0.2,"metalness":0,"name":"gloss_red"},"line":"nooo","want":"no"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"yellow","roughness":0.5,"metalness":0,"name":"sunny"},"line":"is yellow what the lamp is?","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"white","roughness":0.3,"metalness":0,"name":"gesso"},"line":"rotate the table 45 degrees","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"brown","roughness":0.75,"metalness":0,"name":"pine"},"line":"put the warm light back to how it was","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"black","roughness":0.4,"metalness":0,"name":"rubber"},"line":"new camera low to the floor, 24mm","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"grey","roughness":0.5,"metalness":1,"name":"zinc"},"line":"export the whole thing as usd","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":40,"upright":false},"line":"75","want":{"count":75}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":10,"upright":true},"line":"double-ish, it looks empty","want":{"count":"up"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":12,"upright":true},"line":"too crowded for a tabletop","want":{"count":"down"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":35,"upright":true},"line":"they can lean, follow the ground","want":{"upright":false}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":16,"upright":false},"line":"no tipping over, keep em vertical","want":{"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":25,"upright":true},"line":"crates instead of chairs","want":{"object":"crate"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":8,"upright":true},"line":"onto the table please","want":{"surface":"table"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":30,"upright":true},"line":"go ahead but just nine","want":{"count":9}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"table","count":20,"upright":false},"line":"seven, stacked nice and square","want":{"count":7,"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":3,"upright":true},"line":"its the chair i want copied, and on the floor","want":{"object":"chair","surface":"ground"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":500,"upright":false},"line":"500 will kill my machine, try 90","want":{"count":90}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":18,"upright":false},"line":"yeah but not all wonky","want":{"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":64,"upright":true},"line":"make the copies","want":"yes"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":22,"upright":true},"line":"yeh do that","want":"yes"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"table","count":50,"upright":true},"line":"forget it","want":"no"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":45,"upright":false},"line":"can copies each have a random color later?","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":2,"upright":true},"line":"frame the two lamps with cam_detail","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":14,"upright":true},"line":"chair roughness to 0.2","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":6,"upright":true},"line":"wait what did the last step actually change","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"table","count":11,"upright":false},"line":"sim some cloth over the chair","want":"other"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"green","roughness":0.5,"metalness":0}},"line":"olive","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"grey","roughness":0.2,"metalness":1}},"line":"needs to be duller","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"red","roughness":0.3,"metalness":0}},"line":"make that chrome","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"brown","roughness":0.6,"metalness":0}},"line":"ehh warmer wood","about":"it"}
+{"kind":"after","done":{"action":"material","on":"ground","values":{"base_color":"black","roughness":0.5,"metalness":0}},"line":"lift it to a mid grey","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"white","roughness":0.6,"metalness":0}},"line":"roughness down to .15","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"gold","roughness":0.25,"metalness":1}},"line":"slightly less yellow","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"blue","roughness":0.7,"metalness":0}},"line":"lacquer it up","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"chair","values":{"rim":false}},"line":"feels flat. punchier","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"crate","values":{"rim":true}},"line":"dial the whole setup down half","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"table","values":{"rim":true}},"line":"Could that be a bit moodier?","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"lamp","values":{"rim":false}},"line":"add the kicker after all","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_hero","values":{"focal_length":50,"name":"cam_hero"}},"line":"wider plz","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_tele","values":{"focal_length":135,"name":"cam_tele"}},"line":"thats extreme, 90","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_est","values":{"focal_length":28,"name":"cam_est"}},"line":"step it back a metre","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_port","values":{"focal_length":85,"name":"cam_port"}},"line":"name should be cam_lamp_v002","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_mid","values":{"focal_length":40,"name":"cam_mid"}},"line":"recentre, subject is off to the left","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":3}},"line":"nuked. minus one","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"rim_light","values":{"exposure":1}},"line":"barely see it, more","about":"it"}
+{"kind":"after","done":{"action":"color","on":"key_light","values":{"color":"orange"}},"line":"more amber less pumpkin","about":"it"}
+{"kind":"after","done":{"action":"intensity","on":"fill_light","values":{"intensity":5}},"line":"3 instead","about":"it"}
+{"kind":"after","done":{"action":"temperature","on":"fill_light","values":{"temperature":7500}},"line":"not so icy","about":"it"}
+{"kind":"after","done":{"action":"color","on":"rim_light","values":{"color":"white"}},"line":"tint it magenta","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"grey","roughness":0.4,"metalness":1}},"line":"not metal, painted","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"fill_light","values":{"exposure":0}},"line":"+0.75","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_close","values":{"focal_length":70,"name":"cam_close"}},"line":"a hair closer","about":"it"}
+{"kind":"after","done":{"action":"material","on":"ground","values":{"base_color":"tan","roughness":0.9,"metalness":0}},"line":"darken slightly pls","about":"it"}
+{"kind":"after","done":{"action":"intensity","on":"rim_light","values":{"intensity":10}},"line":"ouch thats harsh","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"black","roughness":0.4,"metalness":0}},"line":"love the colour, just more gloss","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"ground","values":{"rim":true}},"line":"flip it so the key comes from the other side","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"white","roughness":0.25,"metalness":0}},"line":"copy that onto the lamp","about":"lamp"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"grey","roughness":0.3,"metalness":1}},"line":"crate next, same treatment","about":"crate"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"blue","roughness":0.5,"metalness":0}},"line":"table could go red","about":"table"}
+{"kind":"after","done":{"action":"exposure","on":"fill_light","values":{"exposure":1}},"line":"do likewise for the rim","about":"rim_light"}
+{"kind":"after","done":{"action":"color","on":"key_light","values":{"color":"orange"}},"line":"fill wants a cool blue","about":"fill_light"}
+{"kind":"after","done":{"action":"intensity","on":"rim_light","values":{"intensity":4}},"line":"key_light at 6 too","about":"key_light"}
+{"kind":"after","done":{"action":"light_rig","on":"lamp","values":{"rim":true}},"line":"crate deserves the same rig","about":"crate"}
+{"kind":"after","done":{"action":"camera","on":"cam_hero","values":{"focal_length":65,"name":"cam_hero"}},"line":"match cam_detail to that","about":"cam_detail"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"brown","roughness":0.55,"metalness":0}},"line":"floor in something darker than that","about":"ground"}
+{"kind":"after","done":{"action":"camera","on":"cam_low","values":{"focal_length":24,"name":"cam_low"}},"line":"chair should be glossy black","about":"chair"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"brown","roughness":0.5,"metalness":0}},"line":"is the scene saved","about":"none"}
+{"kind":"after","done":{"action":"light_rig","on":"chair","values":{"rim":true}},"line":"ok render it","about":"none"}
+{"kind":"after","done":{"action":"camera","on":"cam_new","values":{"focal_length":35,"name":"cam_new"}},"line":"where did the fill go","about":"none"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":1.5}},"line":"brb coffee","about":"none"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"yellow","roughness":0.5,"metalness":0}},"line":"I need 25 chairs spread across the ground","about":"none"}
+{"kind":"after","done":{"action":"color","on":"fill_light","values":{"color":"blue"}},"line":"how do i merge two usd layers","about":"none"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"white","roughness":0.3,"metalness":0}},"line":"make me a new camera for the table","about":"none"}
+{"kind":"after","done":{"action":"light_rig","on":"crate","values":{"rim":false}},"line":"cheers","about":"none"}
+{"kind":"after","done":{"action":"intensity","on":"key_light","values":{"intensity":7}},"line":"rename the ground to floor_geo","about":"none"}
+{"kind":"after","done":{"action":"camera","on":"cam_side","values":{"focal_length":50,"name":"cam_side"}},"line":"whats in the outliner right now","about":"none"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"softer, and grey","want":{"roughness":"up","base_color":"grey"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"make it a bit less shiny pls","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"black with 0.2 roughness","want":{"base_color":"black","roughness":0.2}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"yes in white","want":{"base_color":"white"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"not shiny enough","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"roughness should be more like 0.8","want":{"roughness":0.8}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"drop the roughness to .15","want":{"roughness":0.15}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"lower roughness","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"bring the roughness down a touch","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"bump roughness up","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"more roughness","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"too glossy","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"it's too rough","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":1},"line":"no metal","want":{"metalness":0}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":1},"line":"half metal","want":{"metalness":0.5}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0.8},"line":"dial back the metalness","want":{"metalness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"make the table blue too","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"what if it was yellow?","want":{"base_color":"yellow"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"red is a bit much, go white","want":{"base_color":"white"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"keep the red but make it matte","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"same but on the crate","want":{"target":"crate"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"render it in red first","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"delete the red material","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"add a camera on the chair","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"add a red light","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"scale the crate to 0.5","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"add some smoke","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"the ground looks flat","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.5,"metalness":0},"line":"actually do the lamp","want":{"target":"lamp"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"make it a 35","want":{"focal_length":35}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"wider","want":{"focal_length":"down"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"too tight, 28 maybe","want":{"focal_length":28}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"not so close","want":{"focal_length":"down"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"longer lens and look at the lamp","want":{"focal_length":"up","look_at":"lamp"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"put the camera 3 units higher","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"go to frame 24","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"make the table 80 cm wide","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"delete the chair","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"the chair is too close to the table","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"hide the ground","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"make the lamp red","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_new"},"line":"make the table wider","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"720 is plenty","want":{"resolution":"720p"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"use the gpu","want":{"engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"half res for now","want":{"resolution":"960x540"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"through cam_detail please, and in 4k","want":{"camera":"cam_detail","resolution":"4K"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"make the crate bigger","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"look through cam_detail","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"set samples to 256","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"delete cam_detail","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"twenty is enough","want":{"count":20}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"way more","want":{"count":"up"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"too many","want":{"count":"down"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"not that many","want":{"count":"down"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"put 30 lamps on the table","want":{"count":30,"object":"lamp","surface":"table"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"delete the lamp","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"rotate them 45 degrees","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"make them red","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":50,"upright":true},"line":"make the crate smaller","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"without the rim please","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"move the lamp closer","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"make the lamp red","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"select the table","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"make the key warmer","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"for the table, and with a rim","want":{"subject":"table","rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"group the crate and the lamp","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"can we skip the back light","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"needs a rim or itll melt into the dark","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"lamp is what were lighting","want":{"subject":"lamp"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":false},"line":"chiar please","want":{"subject":"chair"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"table n no rim","want":{"subject":"table","rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"ground","rim":false},"line":"switch to the crate","want":{"subject":"crate"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"yes, minus the rim","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"throw a hair light on as well","want":{"rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"hero prop is the lamp, and rim it","want":{"subject":"lamp","rim":true}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"keep it simple, rim false","want":{"rim":false}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":false},"line":"Actually, would you light the table instead? Thank you","want":{"subject":"table"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"chair, the one we just shaded","want":{"subject":"chair"}}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":false},"line":"mhm","want":"yes"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":true},"line":"set it up","want":"yes"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"n","want":"no"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":false},"line":"can you solo the fill_light for a sec","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"crate","rim":true},"line":"crate colour is wrong, should be olive","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"chair","rim":false},"line":"why is my key casting two shadows","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"lamp","rim":true},"line":"make a 50mm camera first","want":"other"}
+{"kind":"detail","action":"light_rig","shown":{"subject":"table","rim":true},"line":"ugh my coffee went cold","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"table","name":"cam_p"},"line":"32","want":{"focal_length":32}}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"chair","name":"cam_q"},"line":"longer glass","want":{"focal_length":"up"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":70,"look_at":"lamp","name":"cam_r"},"line":"id want to see more of the set, go wider","want":{"focal_length":"down"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"chair","name":"cam_s"},"line":"point at crate not chair","want":{"look_at":"crate"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"crate","name":"cam_t"},"line":"table in frame","want":{"look_at":"table"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":40,"look_at":"table","name":"cam_u"},"line":"yes, name = hero_A","want":{"name":"hero_A"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":28,"look_at":"lamp","name":"cam_w"},"line":"105 macro feel","want":{"focal_length":105}}
+{"kind":"detail","action":"camera","shown":{"focal_length":60,"look_at":"ground","name":"cam_x"},"line":"should look at the lamp, call it cam_practical","want":{"look_at":"lamp","name":"cam_practical"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":24,"look_at":"table","name":"cam_y"},"line":"not 24, too fisheye. 40","want":{"focal_length":40}}
+{"kind":"detail","action":"camera","shown":{"focal_length":100,"look_at":"table","name":"cam_z"},"line":"looks cramped, back the lens off","want":{"focal_length":"down"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"lamp","name":"cam_01"},"line":"sure but aim at the chair and go 80","want":{"look_at":"chair","focal_length":80}}
+{"kind":"detail","action":"camera","shown":{"focal_length":55,"look_at":"chair","name":"cam_02"},"line":"we name them by shot here, sh010_cam","want":{"name":"sh010_cam"}}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"table","name":"cam_03"},"line":"yes thats the one","want":"yes"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"crate","name":"cam_04"},"line":"please do","want":"yes"}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"chair","name":"cam_05"},"line":"negative","want":"no"}
+{"kind":"detail","action":"camera","shown":{"focal_length":50,"look_at":"table","name":"cam_06"},"line":"delete cam_detail, its useless","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":35,"look_at":"lamp","name":"cam_07"},"line":"is depth of field on anywhere","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":65,"look_at":"crate","name":"cam_08"},"line":"the crate should be bigger, scale it 1.5","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":28,"look_at":"chair","name":"cam_09"},"line":"render through cam_wide at hd","want":"other"}
+{"kind":"detail","action":"camera","shown":{"focal_length":85,"look_at":"table","name":"cam_10"},"line":"rim light needs to be green for a minute","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"xpu innit","want":{"engine":"xpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"xpu","camera":"cam_wide"},"line":"960 by 540 is plenty","want":{"resolution":"960x540"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_detail"},"line":"the other camera, wide","want":{"camera":"cam_wide"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"cpu","camera":"cam_wide"},"line":"bump res","want":{"resolution":"up"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"cpu","camera":"cam_detail"},"line":"this is a slap comp, go smaller","want":{"resolution":"down"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"yep, at 2k","want":{"resolution":"2K"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_wide"},"line":"detail_cam pls and on cpu","want":{"camera":"cam_detail","engine":"cpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_detail"},"line":"Please use the CPU; I need matching noise with yesterday.","want":{"engine":"cpu"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"xpu","camera":"cam_detail"},"line":"4096x2160","want":{"resolution":"4096x2160"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"640x480","engine":"cpu","camera":"cam_wide"},"line":"who renders 640 anymore, 1920x1080","want":{"resolution":"1920x1080"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_detail"},"line":"fine, but xpu and view from cam_wide","want":{"engine":"xpu","camera":"cam_wide"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"cpu","camera":"cam_wide"},"line":"vertical 1080x1920 for the socials","want":{"resolution":"1080x1920"}}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"2K","engine":"xpu","camera":"cam_wide"},"line":"yes go","want":"yes"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_wide"},"line":"correct","want":"yes"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"xpu","camera":"cam_detail"},"line":"stop, no","want":"no"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"cpu","camera":"cam_wide"},"line":"do we have motion blur turned on","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"HD","engine":"xpu","camera":"cam_detail"},"line":"the lamp bulb should emit, can you do that","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1920x1080","engine":"cpu","camera":"cam_wide"},"line":"open the last exr","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"4K","engine":"cpu","camera":"cam_wide"},"line":"chair goes 20cm closer to the table","want":"other"}
+{"kind":"detail","action":"karma_settings","shown":{"resolution":"1280x720","engine":"xpu","camera":"cam_wide"},"line":"set the frame range to 1001-1100","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"grey","roughness":0.5,"metalness":0,"name":"chair_mat"},"line":"mustard yellow","want":{"base_color":"yellow"}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"brown","roughness":0.7,"metalness":0,"name":"timber"},"line":"waxed, so a bit more shine","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"white","roughness":0.2,"metalness":0,"name":"glaze"},"line":"rougher rougher","want":{"roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"tan","roughness":0.8,"metalness":0,"name":"box_mat"},"line":"roughness .65","want":{"roughness":0.65}}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"grey","roughness":0.6,"metalness":0,"name":"deck"},"line":"metalness 0.8, it's a steel floor","want":{"metalness":0.8}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"red","roughness":0.4,"metalness":0,"name":"vinyl"},"line":"table, not chair. sorry","want":{"target":"table"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"black","roughness":0.5,"metalness":1,"name":"iron"},"line":"ok, lighter, make it silver","want":{"base_color":"silver"}}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"blue","roughness":0.3,"metalness":0,"name":"m_table"},"line":"matte pink lol","want":{"base_color":"pink","roughness":"up"}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"green","roughness":0.55,"metalness":0,"name":"mil"},"line":"rename it ammo_paint","want":{"name":"ammo_paint"}}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"white","roughness":0.45,"metalness":0.2,"name":"gloss"},"line":"its plastic so metal 0","want":{"metalness":0}}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"black","roughness":0.9,"metalness":0,"name":"tar"},"line":"wet it down, darker is fine as is","want":{"roughness":"down"}}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"orange","roughness":0.5,"metalness":0,"name":"shade"},"line":"yes, cream and 0.75 rough","want":{"base_color":"cream","roughness":0.75}}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"grey","roughness":0.35,"metalness":1,"name":"galv"},"line":"do it!","want":"yes"}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"white","roughness":0.15,"metalness":0,"name":"marble"},"line":"yes, lovely","want":"yes"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"purple","roughness":0.6,"metalness":0,"name":"plush"},"line":"no way","want":"no"}
+{"kind":"detail","action":"material","shown":{"target":"lamp","base_color":"gold","roughness":0.3,"metalness":1,"name":"brass"},"line":"which objects dont have a shader yet","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"crate","base_color":"red","roughness":0.5,"metalness":0,"name":"ox"},"line":"scatter that crate 30 times on the floor","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"ground","base_color":"tan","roughness":0.85,"metalness":0,"name":"dirt"},"line":"key_light exposure 1.2","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"table","base_color":"black","roughness":0.25,"metalness":0,"name":"ink"},"line":"whats 0.25 roughness look like in real life","want":"other"}
+{"kind":"detail","action":"material","shown":{"target":"chair","base_color":"brown","roughness":0.5,"metalness":0,"name":"teak"},"line":"group all the lights under one xform","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":25,"upright":true},"line":"14 pls","want":{"count":14}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":12,"upright":false},"line":"loads more","want":{"count":"up"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"table","count":18,"upright":true},"line":"thin them out","want":{"count":"down"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":20,"upright":true},"line":"tilt is fine, hug the surface","want":{"upright":false}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":9,"upright":false},"line":"tables stand flat on their legs, fix that","want":{"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":55,"upright":false},"line":"copy the lamp instead","want":{"object":"lamp"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":6,"upright":true},"line":"should be sitting on the table","want":{"surface":"table"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"table","count":15,"upright":true},"line":"yes on the ground, 24 of them","want":{"surface":"ground","count":24}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":150,"upright":true},"line":"1000","want":{"count":1000}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":7,"upright":false},"line":"three, upright, thanks","want":{"count":3,"upright":true}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":40,"upright":true},"line":"chairs. forty is fine","want":{"object":"chair"}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":70,"upright":true},"line":"kinda messy it up, tumbled look","want":{"upright":false}}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":33,"upright":true},"line":"do the scatter","want":"yes"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"table","count":5,"upright":true},"line":"thumbs up","want":"yes"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"ground","count":28,"upright":false},"line":"rather not","want":"no"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":48,"upright":true},"line":"are these instances or real copies?","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"chair","surface":"ground","count":16,"upright":true},"line":"turn the ground dark green","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"lamp","surface":"table","count":4,"upright":false},"line":"add a fill from camera left","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"table","surface":"ground","count":13,"upright":true},"line":"cam_wide at 18mm","want":"other"}
+{"kind":"detail","action":"scatter_copies","shown":{"object":"crate","surface":"ground","count":22,"upright":false},"line":"ill come back to this, open the node graph","want":"other"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"blue","roughness":0.4,"metalness":0}},"line":"sky blue rather","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"white","roughness":0.5,"metalness":0}},"line":"polish it","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"grey","roughness":0.15,"metalness":1}},"line":"swap to bronze","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"red","roughness":0.5,"metalness":0}},"line":"faded, sun bleached","about":"it"}
+{"kind":"after","done":{"action":"material","on":"ground","values":{"base_color":"grey","roughness":0.8,"metalness":0}},"line":"puddle it, way glossier","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"brown","roughness":0.6,"metalness":0}},"line":"metalness 0.3 and see","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"black","roughness":0.3,"metalness":0}},"line":"hmm charcoal not pure black","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"yellow","roughness":0.4,"metalness":0}},"line":"I'd prefer it chalkier, if you can","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"chair","values":{"rim":true}},"line":"rim's too much, ease it","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"table","values":{"rim":false}},"line":"brighter all round","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"lamp","values":{"rim":true}},"line":"cooler mood, night time","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"crate","values":{"rim":false}},"line":"nice. now with a backlight","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_p","values":{"focal_length":32,"name":"cam_p"}},"line":"zoom in some","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"sh010_cam","values":{"focal_length":55,"name":"sh010_cam"}},"line":"make it sh020_cam","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"hero_A","values":{"focal_length":40,"name":"hero_A"}},"line":"28 maybe","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_w","values":{"focal_length":105,"name":"cam_w"}},"line":"drop it to eye level","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_practical","values":{"focal_length":60,"name":"cam_practical"}},"line":"dutch it a few degrees","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":2.5}},"line":"quarter stop less","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"fill_light","values":{"exposure":1}},"line":"push to 1.75","about":"it"}
+{"kind":"after","done":{"action":"color","on":"rim_light","values":{"color":"red"}},"line":"actually cyan","about":"it"}
+{"kind":"after","done":{"action":"intensity","on":"key_light","values":{"intensity":4}},"line":"crank it, twice as hard","about":"it"}
+{"kind":"after","done":{"action":"temperature","on":"rim_light","values":{"temperature":3200}},"line":"5600 daylight","about":"it"}
+{"kind":"after","done":{"action":"color","on":"fill_light","values":{"color":"blue"}},"line":"paler","about":"it"}
+{"kind":"after","done":{"action":"exposure","on":"rim_light","values":{"exposure":2}},"line":"good direction, another stop up","about":"it"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"green","roughness":0.3,"metalness":0}},"line":"less minty","about":"it"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"brown","roughness":0.35,"metalness":0}},"line":"too plasticky, fix?","about":"it"}
+{"kind":"after","done":{"action":"camera","on":"cam_01","values":{"focal_length":80,"name":"cam_01"}},"line":"back up, feet are cut off","about":"it"}
+{"kind":"after","done":{"action":"light_rig","on":"ground","values":{"rim":true}},"line":"dimmer pls its blinding","about":"it"}
+{"kind":"after","done":{"action":"temperature","on":"key_light","values":{"temperature":6500}},"line":"warm that up a tad","about":"it"}
+{"kind":"after","done":{"action":"material","on":"crate","values":{"base_color":"grey","roughness":0.5,"metalness":1}},"line":"knock metal off completely","about":"it"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"yellow","roughness":0.5,"metalness":0}},"line":"lamp can have that yellow as well","about":"lamp"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"grey","roughness":0.25,"metalness":1}},"line":"next up chair, do it identical","about":"chair"}
+{"kind":"after","done":{"action":"material","on":"ground","values":{"base_color":"black","roughness":0.2,"metalness":0}},"line":"table gets the gloss too","about":"table"}
+{"kind":"after","done":{"action":"exposure","on":"key_light","values":{"exposure":2}},"line":"fill at half of whatever that is","about":"fill_light"}
+{"kind":"after","done":{"action":"color","on":"rim_light","values":{"color":"teal"}},"line":"match the fill to it","about":"fill_light"}
+{"kind":"after","done":{"action":"intensity","on":"fill_light","values":{"intensity":2}},"line":"whereas the rim can go to 9","about":"rim_light"}
+{"kind":"after","done":{"action":"light_rig","on":"table","values":{"rim":true}},"line":"do one of those for the chair","about":"chair"}
+{"kind":"after","done":{"action":"camera","on":"cam_hero","values":{"focal_length":50,"name":"cam_hero"}},"line":"cam_wide on a 35 as well","about":"cam_wide"}
+{"kind":"after","done":{"action":"material","on":"lamp","values":{"base_color":"red","roughness":0.4,"metalness":0}},"line":"crate needs to be matte black","about":"crate"}
+{"kind":"after","done":{"action":"exposure","on":"rim_light","values":{"exposure":1}},"line":"ground looks too bright, darken it","about":"ground"}
+{"kind":"after","done":{"action":"material","on":"chair","values":{"base_color":"green","roughness":0.6,"metalness":0}},"line":"how much vram am i using","about":"none"}
+{"kind":"after","done":{"action":"light_rig","on":"lamp","values":{"rim":false}},"line":"great, now set up a karma render","about":"none"}
+{"kind":"after","done":{"action":"camera","on":"cam_detail","values":{"focal_length":75,"name":"cam_detail"}},"line":"are there any missing textures","about":"none"}
+{"kind":"after","done":{"action":"exposure","on":"fill_light","values":{"exposure":0.5}},"line":"ta very much","about":"none"}
+{"kind":"after","done":{"action":"material","on":"ground","values":{"base_color":"brown","roughness":0.9,"metalness":0}},"line":"duplicate cam_wide and call it cam_backup","about":"none"}
+{"kind":"after","done":{"action":"color","on":"key_light","values":{"color":"white"}},"line":"what did i name the camera","about":"none"}
+{"kind":"after","done":{"action":"material","on":"table","values":{"base_color":"red","roughness":0.3,"metalness":0}},"line":"build a light rig for the crate","about":"none"}
+{"kind":"after","done":{"action":"light_rig","on":"chair","values":{"rim":true}},"line":"did the autosave run","about":"none"}
+{"kind":"after","done":{"action":"intensity","on":"rim_light","values":{"intensity":3}},"line":"scatter lamps around, maybe ten","about":"none"}
+{"kind":"after","done":{"action":"camera","on":"cam_top","values":{"focal_length":45,"name":"cam_top"}},"line":"my director is going to hate all of this lol","about":"none"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "red", "roughness": 0.5, "metalness": 0}}, "line": "hmm too plasticky, knock the shine down", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "table", "values": {"base_color": "brown", "roughness": 0.6, "metalness": 0}}, "line": "could you go a shade darker please", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "gold", "roughness": 0.2, "metalness": 1}}, "line": "less mirror", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "crate", "values": {"base_color": "green", "roughness": 0.4, "metalness": 0}}, "line": "make that olive", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "ground", "values": {"base_color": "grey", "roughness": 0.8, "metalness": 0}}, "line": "0.95 rough, i dont want any glint off it", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "white", "roughness": 0.3, "metalness": 0}}, "line": "nah go black", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "table", "values": {"base_color": "grey", "roughness": 0.4, "metalness": 1}}, "line": "metalness back to zero, keep everything else", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "blue", "roughness": 0.5, "metalness": 0}}, "line": "perfect colour but it wants to feel more like brushed metal", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "crate", "values": {"base_color": "orange", "roughness": 0.55, "metalness": 0}}, "line": "a touch less saturated?", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "teal", "roughness": 0.7, "metalness": 0}}, "line": "can it be glossier, like fresh lacquer", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "table", "values": {"base_color": "red", "roughness": 0.25, "metalness": 0}}, "line": "eh. warmer", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 24, "name": "cam_wide"}}, "line": "wider still", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 85, "name": "cam_detail"}}, "line": "go to 100mm", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 35, "name": "cam_wide"}}, "line": "feels a bit cramped, open it up", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 50, "name": "cam_detail"}}, "line": "longer lens pls, the perspective is bugging me", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 28, "name": "cam_wide"}}, "line": "yeah but 32", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 70, "name": "cam_detail"}}, "line": "point it at the crate instead", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 40, "name": "cam_wide"}}, "line": "rename to cam_hero", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 135, "name": "cam_detail"}}, "line": "way too tight lol back off", "about": "it"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 18, "name": "cam_wide"}}, "line": "the edges are stretching like crazy, something less extreme", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": true}}, "line": "lose the rim", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "table", "values": {"subject": "table", "rim": false}}, "line": "actually i do want that back edge highlight, add it", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "lamp", "values": {"subject": "lamp", "rim": true}}, "line": "too contrasty, soften the whole setup", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "crate", "values": {"subject": "crate", "rim": true}}, "line": "bit flat imo, more separation between the two sides", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": false}}, "line": "warmer overall", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "table", "values": {"subject": "table", "rim": true}}, "line": "drop the whole lot by a stop", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "lamp", "values": {"subject": "lamp", "rim": false}}, "line": "aim it all at the chair instead", "about": "it"}
+{"kind": "after", "done": {"action": "light_rig", "on": "crate", "values": {"subject": "crate", "rim": true}}, "line": "that halo round the back is screaming, tone it way down", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 20, "upright": true}}, "line": "double it", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "lamp", "surface": "table", "count": 5, "upright": true}}, "line": "just three", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "chair", "surface": "ground", "count": 12, "upright": true}}, "line": "let them tilt with the slope", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "crate", "surface": "table", "count": 30, "upright": false}}, "line": "stand em up straight", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "lamp", "surface": "ground", "count": 50, "upright": true}}, "line": "sparser", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "chair", "surface": "ground", "count": 8, "upright": true}}, "line": "they look too regimented, randomise the rotation", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 100, "upright": true}}, "line": "thats a warehouse not a corner, maybe 25", "about": "it"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "table", "surface": "ground", "count": 6, "upright": true}}, "line": "a couple more would be nice", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 2}}, "line": "up another half stop", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": -1}}, "line": "still too bright", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 3}}, "line": "2.25", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 1}}, "line": "meet me halfway back to where it was", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": 0.5}}, "line": "whoa. undo that bump", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 1.5}}, "line": "and give it a slightly blue tint", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": -0.5}}, "line": "now its murky, push it", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": 1}}, "line": "one third of a stop down, ta", "about": "it"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 4}}, "line": "can you soften its shadows too", "about": "it"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "grey", "roughness": 0.3, "metalness": 1}}, "line": "give the table that exact treatment", "about": "table"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "gold", "roughness": 0.2, "metalness": 1}}, "line": "crate should match this", "about": "crate"}
+{"kind": "after", "done": {"action": "material", "on": "ground", "values": {"base_color": "black", "roughness": 0.9, "metalness": 0}}, "line": "and the chair in a matte cream", "about": "chair"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 2}}, "line": "now pull fill_light down to compensate", "about": "fill_light"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": 0}}, "line": "rim_light could use +1", "about": "rim_light"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 2.5}}, "line": "do the key the same amount", "about": "key_light"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 24, "name": "cam_wide"}}, "line": "cam_detail wants something around 90", "about": "cam_detail"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 85, "name": "cam_detail"}}, "line": "ok and cam_wide, put that one at 21", "about": "cam_wide"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": true}}, "line": "same three point thing for the lamp please", "about": "lamp"}
+{"kind": "after", "done": {"action": "light_rig", "on": "crate", "values": {"subject": "crate", "rim": false}}, "line": "table next, rim included", "about": "table"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 15, "upright": true}}, "line": "sprinkle some lamp copies around as well", "about": "lamp"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "lamp", "surface": "table", "count": 4, "upright": true}}, "line": "try it on the ground", "about": "ground"}
+{"kind": "after", "done": {"action": "material", "on": "crate", "values": {"base_color": "yellow", "roughness": 0.45, "metalness": 0}}, "line": "lamp too but shinier", "about": "lamp"}
+{"kind": "after", "done": {"action": "material", "on": "table", "values": {"base_color": "brown", "roughness": 0.6, "metalness": 0}}, "line": "what about the ground, same brown only rougher", "about": "ground"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": -1}}, "line": "the rim though, leave key and lift rim by two", "about": "rim_light"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "red", "roughness": 0.5, "metalness": 0}}, "line": "lunch, back in 20", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 35, "name": "cam_wide"}}, "line": "note to self: client review moved to thursday 3pm", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "table", "values": {"subject": "table", "rim": true}}, "line": "the farm is crawling again, 40 frames stuck in queue since this morning", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 20, "upright": true}}, "line": "how do i make this panel font bigger", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 2}}, "line": "we always keep fill about two stops under key on this show", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "gold", "roughness": 0.2, "metalness": 1}}, "line": "can you set up a flip sim in the glass", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 85, "name": "cam_detail"}}, "line": "whats the default focal length for a new camera in houdini", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": false}}, "line": "my colleague down the row swears by 85mm for product shots", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "lamp", "surface": "table", "count": 5, "upright": true}}, "line": "why is my viewport suddenly all pink", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": -1}}, "line": "thanks!", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "ground", "values": {"base_color": "grey", "roughness": 0.8, "metalness": 0}}, "line": "render cam_detail at 4k overnight", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 3}}, "line": "rule for the sequence: nothing goes above 0.9 roughness, ever", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "red", "roughness": 0.5, "metalness": 0}}, "line": "the pyro cache on the other shot blew past 200 gigs, great", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 35, "name": "cam_wide"}}, "line": "is xpu going to choke on this many instances", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "table", "values": {"subject": "table", "rim": true}}, "line": "reminder that the hero prop in the next shot is supposed to be copper", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 20, "upright": true}}, "line": "create a null at the origin and call it ctrl", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 2}}, "line": "does the red channel look clipped to you or is it my monitor", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "gold", "roughness": 0.2, "metalness": 1}}, "line": "ugh my coffee went cold", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 85, "name": "cam_detail"}}, "line": "save the hip as a new version", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": false}}, "line": "which lights are currently on the stage?", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "lamp", "surface": "table", "count": 5, "upright": true}}, "line": "the director hates blue rims, apparently. noted for later", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": -1}}, "line": "add a dome light with a studio hdri", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "ground", "values": {"base_color": "grey", "roughness": 0.8, "metalness": 0}}, "line": "how many polys is the chair", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 3}}, "line": "shot 40 is still using the old softbox, someone should fix that", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "red", "roughness": 0.5, "metalness": 0}}, "line": "that wrangle on the other network keeps erroring on line 12", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 35, "name": "cam_wide"}}, "line": "can i undo in this panel or do i use ctrl z", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "table", "values": {"subject": "table", "rim": true}}, "line": "lighting dailies at 5, dont let me forget", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 20, "upright": true}}, "line": "whats the difference between exposure and intensity again", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 2}}, "line": "export the camera to alembic", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "gold", "roughness": 0.2, "metalness": 1}}, "line": "heads up the dp wants everything keyed from camera left this week", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 85, "name": "cam_detail"}}, "line": "set the frame range to 1001-1120", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": false}}, "line": "noise looks awful at 64 samples, what should i bump first", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "lamp", "surface": "table", "count": 5, "upright": true}}, "line": "i had a gold lamp just like that in my old flat", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": -1}}, "line": "isolate the crate in the viewport", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "ground", "values": {"base_color": "grey", "roughness": 0.8, "metalness": 0}}, "line": "the grade will add about half a stop later so dont chase it", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 3}}, "line": "turn on denoising in the karma settings", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "red", "roughness": 0.5, "metalness": 0}}, "line": "show me the node graph for the material library", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 35, "name": "cam_wide"}}, "line": "make a turntable, 96 frames", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "table", "values": {"subject": "table", "rim": true}}, "line": "random question, is mtlx standard surface energy conserving?", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "ground", "values": {"object": "crate", "surface": "ground", "count": 20, "upright": true}}, "line": "ok the compositor needs separate aovs for every light", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "key_light", "values": {"exposure": 2}}, "line": "freeze the sop chain on the rbd debris before it recooks again", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "lamp", "values": {"base_color": "gold", "roughness": 0.2, "metalness": 1}}, "line": "good morning. long one today", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_detail", "values": {"focal_length": 85, "name": "cam_detail"}}, "line": "gamma on the second monitor is off, filed a ticket", "about": "none"}
+{"kind": "after", "done": {"action": "light_rig", "on": "chair", "values": {"subject": "chair", "rim": false}}, "line": "delete the unused cameras", "about": "none"}
+{"kind": "after", "done": {"action": "scatter_copies", "on": "table", "values": {"object": "lamp", "surface": "table", "count": 5, "upright": true}}, "line": "our texture budget is 2k per asset, keep that in mind", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "fill_light", "values": {"exposure": -1}}, "line": "do you remember what i asked yesterday about the green screen spill", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "ground", "values": {"base_color": "grey", "roughness": 0.8, "metalness": 0}}, "line": "write out a usd of the whole stage to the publish folder", "about": "none"}
+{"kind": "after", "done": {"action": "exposure", "on": "rim_light", "values": {"exposure": 3}}, "line": "the sheen on velvet in the reference photos is lovely, wish we had time", "about": "none"}
+{"kind": "after", "done": {"action": "material", "on": "chair", "values": {"base_color": "red", "roughness": 0.5, "metalness": 0}}, "line": "run a quick wedge on the sim viscosity, 3 values", "about": "none"}
+{"kind": "after", "done": {"action": "camera", "on": "cam_wide", "values": {"focal_length": 35, "name": "cam_wide"}}, "line": "someone left the 18mm in the previs file and layout are confused", "about": "none"}

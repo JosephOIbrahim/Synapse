@@ -4650,6 +4650,11 @@ class SynapsePanel(QtWidgets.QWidget):
             self._show_turn_receipt(1)
         self._spatial_remember([receipt_block(text, outcome)], ask=recipe_action.asked(recipe_id, given),
                                line=picture)
+        if changed:
+            from synapse.panel import worked_on
+            self._last_edits = []               # a light edited before this is not "it" any more
+            worked_on.built(self, recipe_id, recipe_action.library.RECIPES[recipe_id].title, given,
+                            (result or {}).get("receipt") or {})
 
     def _open_selection_inspector(self):
         from .selection_inspector import SelectionInspectorDialog
@@ -4903,8 +4908,10 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel import exposure_offer
         if not to_model and exposure_offer.answers(self, text):     # "half a stop", while a value is on offer
             return prompt_drive.take(self, text)
-        held_back = not asks_why and exposure_hold.refuse_request(self, text)
-        if not asks_why and not to_model and exposure_offer.offer(self, text, held_back):
+        from synapse.panel import worked_on
+        its_look = not asks_why and worked_on.its_look(self, text)      # the model gets it, and no light is opened for it
+        held_back = not asks_why and not its_look and exposure_hold.refuse_request(self, text)
+        if not asks_why and not its_look and not to_model and exposure_offer.offer(self, text, held_back):
             return True
         if held_back:
             from synapse.panel import exposure_now
@@ -5001,7 +5008,9 @@ class SynapsePanel(QtWidgets.QWidget):
             self._answered_request = self._prompt_left[0] if left else ""
             from synapse.panel import exposure_offer
             stopped = exposure_offer.just_refused(self, text)
-            told = [*self._pending_context, *told, *([left] if left else ()), *([stopped] if stopped else ())]
+            from synapse.panel import worked_on
+            about = "" if left or stopped else worked_on.context(self, text)
+            told = [*self._pending_context, *told, *(t for t in (left, stopped, about) if t)]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
@@ -5741,6 +5750,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._worker = None
         self._refresh_engine_selector()
         self._last_edits = getattr(finished, "_turn_edits", None) or []
+        from synapse.panel import worked_on
+        worked_on.edited(self)
         if getattr(finished, "_held_call", None):
             from synapse.panel import prompt_drive
             prompt_drive.hold(self, finished._held_call)

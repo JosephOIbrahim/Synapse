@@ -16,12 +16,13 @@ from typing import Any, Mapping
 from synapse.scene_recipes import library, names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import dive, reader, words
+from . import detail, dive, reader, words
 from .actions import ACTIONS
 from .words import Text
 from .world import World
 
 CONFIRM, CANCEL, AMEND, ANSWER, OTHER = "confirm", "cancel", "amend", "answer", "other"
+NO_VALUE = "no value"         # "teal": a detail for this setup, and it has no value for it
 UNCLEAR = "not a plain yes"
 
 
@@ -31,6 +32,7 @@ class Reply:
     values: Mapping[str, Any] = field(default_factory=dict)      # only what the answer changes
     options: tuple[str, ...] = ()                                # an answer that fits several things
     why: str = ""
+    stepped: bool = False                                        # a value is a step SYNAPSE worked out: shown before it is used
 
 
 #: Sayings that hold a no-word and mean yes, or hold no answer at all.
@@ -327,6 +329,25 @@ _OPENS_A_QUESTION = re.compile(
 
 def read(line: str, waiting, world: World) -> Reply:
     """``waiting`` is a ``conversation.Question``, or None when nothing waits."""
+    said = _read(line, waiting, world)
+    but = said.kind == CANCEL and re.match(r"\W*(?:yes|yeah|yep|sure|ok|okay)\b", line or "", re.I)      # "yes, but I'd rather not have a rim"
+    if waiting is None or waiting.action not in detail.SETUPS or waiting.asks:
+        return said
+    if said.kind == AMEND and detail.another_job(line, waiting, world):
+        return Reply(OTHER, why="about the scene")
+    if said.kind not in (OTHER, AMEND) and not but:
+        return said
+    kind, values, stepped = detail.read(line, waiting, world)
+    if said.kind == AMEND and not said.options and not (kind == "change" and set(values) > set(said.values)):
+        return said                                 # else "grey, and rougher" would lose its second half
+    if kind in ("yes", "no"):
+        return Reply(CONFIRM if kind == "yes" else CANCEL)
+    if kind == "shade":
+        return Reply(NO_VALUE, why=values["base_color"])
+    return Reply(AMEND, values, stepped=stepped) if kind == "change" else said
+
+
+def _read(line: str, waiting, world: World) -> Reply:
     if waiting is not None and waiting.action == "light_exposure":
         from synapse.panel import exposure_offer                # it knows the lights and the sums
         return exposure_offer.read(line, waiting)
