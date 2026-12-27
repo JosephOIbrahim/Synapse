@@ -300,7 +300,7 @@ class MemoryHandlerMixin:
             result = bridge.handle_memory_recall(payload)
             if payload.get("scope", "all") != "all" or result.get("error"):
                 return result
-            if result.get("possible_decisions"):
+            if result.get("possible_decisions") or result.get("close_decisions"):
                 return result  # a reference page beside them would read as an answer
             return self._augment_with_knowledge(payload.get("query", ""), result)
         return _fail_on_error(self._memory_on_main(recall))

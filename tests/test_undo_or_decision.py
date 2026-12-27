@@ -196,3 +196,12 @@ def test_one_whole_question_still_gets_its_answer(both):
 @pytest.mark.parametrize("line", ["redo that", "undo the last step", "i meant undo the last two steps and redo the first"])
 def test_houdinis_own_history_is_still_no_work(both, line):
     assert NO_MODEL not in _sent(both, line, edited=True)
+
+
+def test_a_request_for_less_light_is_no_decision(both):
+    """The brightness offer comes later in _send, so both readers have to leave the line alone, also after an edit."""
+    for _ in range(2):
+        assert decision_action.take(both, "make the key light dimmer") is None
+        assert undo_request.take(both, "make the key light dimmer") is None
+        both.build()
+    assert standing(both) == []

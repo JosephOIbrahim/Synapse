@@ -54,6 +54,11 @@ def edits(tool: str, given) -> list[dict]:
     parms = given.get("parms") if isinstance(given.get("parms"), dict) else {}
     if isinstance(given.get("parm"), str) and "value" in given:
         parms = {**parms, given["parm"]: given["value"]}
+    # Karma works one side of the size out itself in every mode but this one (server/parm_write.py),
+    # so another mode changes a decided size without naming it.
+    side = {"autoheight": "resolutiony", "manual": None}.get(parms.get("res_mode"), "resolutionx") if isinstance(parms.get("res_mode"), str) else None
+    if side:
+        parms = {**parms, side: "worked out by Houdini"}
     more = {"write_source": True} if given.get("mode") == "write_source" else {}
     return [{"op": "set_parm", "node": node, "parm": name, "value": value, **more}
             for name, value in parms.items()]

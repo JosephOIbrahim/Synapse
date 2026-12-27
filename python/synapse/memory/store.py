@@ -2824,6 +2824,20 @@ class SynapseMemory:
         return [m for m in found if m.source != "auto"][:limit]
 
     @_on_memory_main
+    def recall_close(self, query: str, tier: Optional[MemoryTier] = None):
+        """For a search that :meth:`recall` finds nothing for: the decisions that have its
+        subject, though not every word (memory/recall_close.py). Not matches: whoever shows
+        them has to say so. A day in the question still holds."""
+        from .recall_close import Close, find
+        asked = recall_question.read((query or "").strip())
+        pool = self.recall("", limit=0, tier=tier)
+        if asked.days:
+            first, last = asked.days
+            pool = [m for m in pool
+                    if first <= (recall_question.local_day(m.created_at) or date.min) <= last]
+        return find(asked.text, [(m.content, m) for m in pool]) if pool else Close([], [])
+
+    @_on_memory_main
     def decision_list(self, tier: Optional[MemoryTier] = None,
                       max_chars: int = 1200) -> Dict[str, Any]:
         """One dated line per decision, newest first, without its reason, for a

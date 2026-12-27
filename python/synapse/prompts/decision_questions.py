@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from typing import NamedTuple, Optional
 
-from synapse.prompts.decisions import _ORDER, _any, fold
+from synapse.prompts.decisions import _ORDER, _any, fold, mentions
 
 _LONGEST = 200
 SURE, MAYBE, OPEN = "sure", "maybe", "open"
@@ -124,7 +124,7 @@ _AS_BEFORE = re.compile(r"\b(?:what|whatever|where|like|the \w+(?: \w+)?) (?:we|
 def leans(line: str) -> bool:
     """"Set it to what we agreed": work after an earlier decision, and no new one."""
     low = fold(line).strip()
-    return bool(_ORDER.match(low) and _AS_BEFORE.search(low))
+    return bool(_ORDER.match(low) and _AS_BEFORE.search(low)) or mentions(line)
 
 
 _ASKS_WITHIN = re.compile(
@@ -148,7 +148,7 @@ def read(line: str) -> Optional[Asked]:
     low = fold(line).strip()
     if not low or len(low) > _LONGEST or "\n" in (line or "").strip() or _NOT.search(low):
         return None
-    if _ORDER.match(low):               # "set it to what we agreed": work, and the model needs the decision for it
+    if _ORDER.match(low) or mentions(line):     # "set it to what we agreed": work, and the model needs the decision for it
         how = OPEN if leans(line) else None
     elif _SURE.search(low) or _NAMES_IT.match(low):
         how = SURE

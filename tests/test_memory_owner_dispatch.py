@@ -197,7 +197,8 @@ def test_registered_memory_tool_route_keeps_owner_work_on_main(
     # lookup at the other scope (to say where the decision is, never to
     # return it): both visits are owner work and both stay on main.
     # Then the notes: one by-type lookup for each of the three kinds.
-    visits = 5 if tool_name == "synapse_recall" else 1
+    # Then the decisions once more, for the nearest one.
+    visits = 6 if tool_name == "synapse_recall" else 1
     expected = [expected_backend] * visits
     if tool_name == "synapse_decide":
         # Before the save: one look for the earlier decision it replaces.

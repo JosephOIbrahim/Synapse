@@ -911,7 +911,23 @@ class SynapseBridge:
                     "No stored decision matches this question, but a note does. Tell the "
                     "artist what the note says and its date, and that it is a note, not a "
                     "recorded decision. Do not offer a reason of your own.")
-            elif _recall_list_on() and not raw_types and not elsewhere:
+            close = None if raw_types or elsewhere or notes else self._synapse.recall_close(query, tier=tier)
+            if close is not None and close.rows:
+                # Under its own key: found and matches are for decisions that answer every word.
+                out["close_decisions"] = [
+                    {"id": m.id, "content": m.content, "date": _recall_date(m),
+                     **({"decided_by": m.decided_by} if m.decided_by else {})} for m in close.rows]
+                out["answer_rule"] = (
+                    "%sclose_decisions holds the saved decision%s nearest to it. If one is about what "
+                    "the artist means, it is the answer: give the decision with its reason, in its "
+                    "own words, and its date. If none is, tell the artist that you found no decision about "
+                    "it, and name the nearest one. Do not say that nothing was decided, and do not "
+                    "offer a reason of your own. Do not search again for this."
+                    % ("No saved decision has the word%s %s. " % (
+                        "s" if len(close.missing) > 1 else "", ", ".join("\"%s\"" % w for w in close.missing))
+                       if close.missing else "No saved decision answers the search word for word. ",
+                       "" if len(close.rows) == 1 else "s"))
+            elif _recall_list_on() and not notes and not raw_types and not elsewhere:
                 # Its own key again: a list of what exists is not a match.
                 listed = self._synapse.decision_list(tier=tier)
                 if listed:

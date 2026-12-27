@@ -36,7 +36,7 @@ SAVED_REASON_NOTE = "\n\nThe reason in your records: \u201c%s\u201d"
 _MEMORY_TOOLS = (RECALL, "synapse_search", "synapse_memory", "synapse_context", "synapse_project")
 
 #: What a recall without a match can still show (session/tracker.py).
-_ELSE_SHOWN = ("notes", "matches_at_other_scope", "possible_decisions")
+_ELSE_SHOWN = ("notes", "matches_at_other_scope", "possible_decisions", "close_decisions")
 
 # ---------------------------------------------------------------------------
 # The question

@@ -494,11 +494,58 @@ def do_it_over(line: str, after_edit: bool) -> bool:
     return after_edit and len(rest) > 3 and bool(_AGAIN.search(low)) and not _STEP_BACK.search(low)
 
 
+# -- work that only mentions a decision -----------------------------------------------------
+
+_SETTLED = (r"(?:agreed|decided|settled|approved|signed[ -]?off|sign[ -]?off|locked(?: in| down)?|picked|chose|chosen|landed|okayed|oked|ok.d|confirmed|discussed|"
+            r"ruled|nailed(?: down)?|committed|cleared|green-?lit|said|asked for|wanted|noted|established|finali[sz]ed)")
+_PEOPLE = r"client|director|sup|supe|supervisor|dp|dop|producer|agency|lead|team|production|studio"
+_WHO = (r"(?:we|they|i|you|he|she|everyone|production|editorial|(?:the |our )?(?:\w+ )?(?:clients?|directors?|art director|sup|supe|supes|supervisor|dp|dop|producer|agency|lead|team|"
+        r"lookdev|layout|comp|brand|studio))")
+_SOME = r"(?:(?:have|had|has|ve|all|already|both|previously|originally|just|finally|last|once|recently) )*"
+_WHEN = (r"(?:(?:,? ?(?:on|to|upon|with|for|in|at|about|as|earlier|before|already|yesterday|today|last (?:week|time|night|review)|this (?:morning|week)|(?:on )?(?:mon|tues|wednes|thurs|fri)day|"
+         r"in (?:the )?(?:dailies|review|the meeting)))\b)*")
+_RULING = r"(?:decisions?|rules?|rulings?|notes?|limits?|caps?|agreements?|calls?|conventions?|approvals?|sign[ -]?offs?|spec|brief|standards?|polic(?:y|ies)|guidelines?)"
+#: Words that point back at a decision, and settle nothing: "the approved level", "what we agreed", "per the note".
+_POINTS_BACK = _any(
+    r"\b(?:what(?:ever)?|where(?:ver)?|as|like|how|than|which|(?:the|that|those|an|every|any)(?: [\w.-]+){1,4}?)(?: that| which)? %s %s%s\b%s" % (_WHO, _SOME, _SETTLED, _WHEN),
+    r"\b(?:as|like|the way) (?:was |it was |its been |previously |already |originally )*%s\b%s" % (_SETTLED, _WHEN),
+    r"\b(?:what|the \w+(?: \w+)? (?:that|which)) (?:was|were|got|has been|had been|is|are) (?:already |previously |originally )?(?:agreed|decided|settled|approved|signed off|locked(?: in)?|chosen|picked)\b%s(?=\W*(?:$|,|so\b|and\b|please\b))" % _WHEN,
+    r"(?<!thats )(?<!that is )(?<!its )(?<!is )(?<!are )(?<!now )\b(?:the|our|an|that|those|its|his|her|their|my|same|already)(?! (?:\w+ )?(?:%s)s? (?:\w+ )?(?:signed|agreed|decided|settled|approved|confirmed|okayed|locked|chosen)(?: ?off)? ?(?:the|an?|that|this|it|its|on|at|for|to|in|all|every|\d|\W|$))(?: (?!(?:is|are|was|were|be|stays?|gets?|got|has|have)\b)\w+){0,2}? (?:agreed|decided|settled|approved|signed[ -]off|locked(?:[ -](?:in|down))?|chosen|confirmed|okayed)(?:[ -]upon| on)?(?: (?!by\b|with\b|and\b|so\b|for\b|from\b|now\b)[\w.-]+)?" % _PEOPLE,
+    r"\b(?:per|as per|following|follows?|according to|based on|given|because of|due to|under|within|inside|in line with|in keeping with|consistent with|respect(?:s|ing)?|honou?r(?:s|ing)?|obeys?|match(?:es|ing)?|meets?|stick(?:s|ing)? (?:to|with)|"
+    r"keep(?:s|ing)? (?:to|with|within)|staying (?:in|within|inside|under)|go(?:es|ing)? by|by|to|against|break(?:s|ing)?|violat(?:es|ing)|over|above|past|ignor(?:es|ing)|like in|from|with|on)"
+    r" (?:the|our|that|this|his|her|their|my|yesterdays|todays|last \w+)(?: [\w-]+){0,2}? %s\b(?:(?: (?:we|they|he|she|i) (?:\w+ )?(?:set|made|gave|wrote|have|had|got|took|agreed|agreed on))?%s)" % (_RULING, _WHEN),
+    r"\b(?:the|our|that|his|her|their|yesterdays)(?: [\w-]+){0,2}? (?:decisions?|rules?|rulings?|agreements?|sign[ -]?offs?|approvals?|limits?|notes?|calls?|conventions?) (?:about|on|for|from|we|they) (?:the |our )?[\w.-]+(?: (?:made|set|gave|had|agreed|agreed on))?",
+)
+_WISH = re.compile(r"\b(?:should|shouldnt|needs? to|has to|have to|ought to|supposed to|(?:i|we) (?:want|need)|id like|i would like|(?:doesnt|dont|does not|didnt|isnt|not) (?:match|follow|respect|look)\w*|please|pls|(?:can|could|would|will) you)\b")
+_FOLLOW = re.compile(r"^%s%s(?:follow|stick (?:to|with)|respect|honou?r|obey|go (?:with|by|back to)|keep (?:to|within|in line)|apply|stay (?:within|under|inside)|make sure|be sure|base|bring|restore|return|correct|conform|fit|get)\b" % (_POLITE, _CAN_YOU))
+#: These change something, and never ask for a list: "swap in the hdri everyone agreed on".
+_CHANGES = re.compile(r"^%s%s(?:set|add|swap|change|move|raise|lower|drop|bump|turn|replace|apply|use|rename|fix|match|switch|scale|rotate|assign|tint|render)\b" % (_POLITE, _CAN_YOU))
+#: The last one of something, and nothing settled: "render the final frame".
+_LAST_ONE = re.compile(r"\bfinal (?=(?:frames?|renders?|image|picture|output|layer|node|merge|cook|pass|quality|comp|version|null|(?:frame )?range|lop|rop|stage|geo|mesh|result|look|gather|position|shot|resolution|res|samples?|cache|sim)\b)")
+
+
+def mentions(line: str) -> bool:
+    """It asks for work and names an earlier decision while it does: "bring the key back to the
+    approved level". Nothing new is settled, unless the rest of the line does that."""
+    low = fold(line)
+    if not low or len(low) > _LONGEST or not _POINTS_BACK.search(low):
+        return False
+    rest = " ".join(_POINTS_BACK.sub(" ", low).split())
+    if _takes_back(low) and (not _POINTS_BACK.match(low) or _takes_back(rest)):
+        return False                                # "forget what we agreed on the lens"
+    if not (_ORDER.match(low) or _FOLLOW.match(low) or _FOLLOW.match(rest.lstrip(" ,.;:-")) or _WISH.search(low) or _wants_work(low) or _ORDER.match(rest.lstrip(" ,.;:-")) or _wants_work(rest)):
+        return False
+    left = by_marks(rest.strip(" ,.;:-"), taken_back=False)
+    return not (left.kind in (SAVE, BOTH) and left.sure)
+
+
 def read(line: str, *, taken_back: bool = True, after_edit: bool = False) -> Said:
     """What the line says about a decision. ``sure`` False: ask before saving. Without ``taken_back``
     a line that seems to withdraw one is read as a statement, for a caller that found none to withdraw.
     A correction of the last edit is work. It is a decision too only where it says that it is to stay."""
     said = _read(line, taken_back)
+    if (said.kind != LIST or _CHANGES.match(fold(line))) and mentions(line):
+        return NONE
     if said.kind not in (SAVE, BOTH) or not corrects(line, after_edit):
         return said
     marked = by_marks(line, taken_back=taken_back)      # what the words' weights say alone isn't enough here
@@ -605,6 +652,7 @@ def by_marks(line: str, *, taken_back: bool = True) -> Said:
     if _OPEN.search(low) or (_CHATTER.search(low) and not _weigh(low)[0]) or (_NOT_YET.search(low) and not _NOBODY.search(low)):
         return NONE
     if first:
+        low = _LAST_ONE.sub("", low)
         rest = low[first.end():]
         parts = _parts(low)
         after = " , ".join(parts[1:]) if len(parts) > 1 else rest

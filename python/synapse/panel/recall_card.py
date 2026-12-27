@@ -30,6 +30,10 @@ def recall_view(result):
         return {"status": "UNKNOWN", "deposit": "UNKNOWN"}
     if type(hit) is not bool:
         return {"status": "UNKNOWN", "deposit": "UNKNOWN"}
+    close = payload.get("close_decisions") if not hit else None
+    texts = [c["content"] for c in close if isinstance(c, Mapping) and isinstance(c.get("content"), str)] if isinstance(close, list) else []
+    if texts:
+        return {"status": "NO HIT", "deposit": "\n\n".join(["No saved decision has every word. The nearest:", *texts])}
     if not hit:
         return {"status": "NO HIT", "deposit": "No matching deposit."}
     deposit = payload.get("deposit")
