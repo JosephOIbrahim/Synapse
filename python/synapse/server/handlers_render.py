@@ -963,8 +963,9 @@ class RenderHandlerMixin:
                 outcome["error"] = exc
                 _sessions.fail_session(token, exc)
 
+        from ..core.scene_tie import follow
         worker = _threading.Thread(
-            target=_job,
+            target=follow(_job),
             name="synapse.render.session.%s" % token,
             daemon=True,
         )

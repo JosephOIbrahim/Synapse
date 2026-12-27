@@ -73,6 +73,7 @@ WRITERS = {
     "worldlabs/importer.py": (23, STEP, "panel import"),
     "core/floor_gate.py": (1, NOT_SCENE, "context variable"),
     "core/request_scope.py": (2, NOT_SCENE, "a context variable"),
+    "core/scene_tie.py": (1, NOT_SCENE, "a context variable"),
     "core/undo_record.py": (1, NOT_SCENE, "a context variable"),
     "dive/learn/worker.py": (2, NOT_SCENE, "its own worker process"),
     "farm/native_driver.py": (7, NOT_SCENE, "its own hython on a frozen copy"),

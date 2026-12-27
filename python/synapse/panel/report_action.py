@@ -85,4 +85,6 @@ def make(run_on_main) -> str:
 def error_text(exc: BaseException) -> str:
     if type(exc).__name__ == "OperationCancelled":
         return "Scene report: cancelled. Nothing was changed."
+    if type(exc).__name__ == "SceneLeft":
+        return "Scene report: stopped, because another scene was opened. Ask again for a report of this one."
     return "Scene report: the scene could not be read: %s" % (str(exc) or type(exc).__name__)

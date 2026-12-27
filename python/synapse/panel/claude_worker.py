@@ -666,7 +666,10 @@ class ClaudeWorker(QThread):
             if self._terminal_messages is not None:
                 return
             if outcome in ("stopped", "error"):
-                reason = ("The artist stopped the previous task." if outcome == "stopped"
+                from synapse.core import scene_tie
+                left = scene_tie.is_cut(self)
+                reason = ("The artist opened another scene, which stopped the previous task." if left
+                          else "The artist stopped the previous task." if outcome == "stopped"
                           else "The previous task ended with an error before completion.")
                 self._messages.append({
                     "role": "user",
@@ -679,8 +682,8 @@ class ClaudeWorker(QThread):
                         " unfinished plan unless the artist asks again. Follow the next user request."
                     ),
                 })
-                from synapse.panel.history_view import ERROR_LINE, NO_ERROR_TEXT, STOPPED_LINE, keep_line
-                keep_line(self._messages, STOPPED_LINE if outcome == "stopped" else
+                from synapse.panel.history_view import ERROR_LINE, LEFT_LINE, NO_ERROR_TEXT, STOPPED_LINE, keep_line
+                keep_line(self._messages, LEFT_LINE if left else STOPPED_LINE if outcome == "stopped" else
                           ERROR_LINE % (getattr(self, "_error_text", None) or NO_ERROR_TEXT), by="panel")
             self._name_replies()
             self._terminal_messages = copy.deepcopy(self._messages)
@@ -705,6 +708,21 @@ class ClaudeWorker(QThread):
         # and delete rules read it (core/request_scope.py).
         from synapse.core import request_scope as _request_scope
         self._request_scope = _request_scope.begin("panel")
+        # The panel tied it to the scene at Send. Every step looks at that first (core/scene_tie.py).
+        from synapse.core import scene_tie as _scene_tie
+        if getattr(self, "_scene_tie", None) is None:
+            self._scene_tie = _scene_tie.Tie()
+        _scene_tie.name(self._request_scope.token, self._scene_tie)
+        with _scene_tie.during(self._scene_tie):
+            outcome, error_message = self._run_request(outcome, error_message, _request_scope)
+        if outcome == "completed":
+            self.stream_done.emit()
+        elif outcome == "error":
+            from synapse.panel.history_view import NO_ERROR_TEXT
+            self.stream_error.emit(error_message or NO_ERROR_TEXT)
+
+    def _run_request(self, outcome, error_message, _request_scope):
+        """The request itself. Returns how it ended, and the words of an error."""
         from synapse.panel import read_first
         read_first.begin(self)
         self._describe_request()
@@ -733,7 +751,9 @@ class ClaudeWorker(QThread):
             if getattr(self, "_window_warning", None):
                 error_message = "%s %s" % (error_message, self._window_warning)
         finally:
-            if self._abort:
+            from synapse.core import scene_tie
+            if self._abort or outcome == "error" and scene_tie.is_cut(self):
+                self._abort = True
                 outcome = "stopped"
             _request_scope.end(getattr(self, "_request_scope", None))
             self._request_scope = None   # a call after the turn has no record
@@ -748,11 +768,7 @@ class ClaudeWorker(QThread):
             grant = getattr(self._provider, "_model_grant", None)
             if grant is not None:
                 grant.release()
-        if outcome == "completed":
-            self.stream_done.emit()
-        elif outcome == "error":
-            from synapse.panel.history_view import NO_ERROR_TEXT
-            self.stream_error.emit(error_message or NO_ERROR_TEXT)
+        return outcome, error_message
 
     def _say_if_silent(self) -> None:
         """A finished turn with no text at all would leave the artist waiting."""
@@ -1606,6 +1622,14 @@ class ClaudeWorker(QThread):
         tool_use_id = block["id"]
         tool_name = block["name"]
         tool_input = block.get("input", {})
+
+        # Another scene is open: this request is over, also with its panel closed.
+        from synapse.core import scene_tie
+        if scene_tie.is_cut(self):
+            self._abort = True
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps({"error": scene_tie.REFUSED, "outcome": "refused",
+                                           "dispatched": "no", "reason": "another_scene"}, sort_keys=True)}
 
         # Exposure is unavailable across profiles, including interactive calls.
         # The gateway re-enters here with its parsed inner arguments.

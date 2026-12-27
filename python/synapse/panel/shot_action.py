@@ -11,6 +11,7 @@ import logging
 import re
 import time
 
+from synapse.core import scene_tie
 from synapse.panel import dive_action as D
 from synapse.panel import shot_words as W
 from synapse.prompts import shot
@@ -150,13 +151,13 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
     if action == shot.MARK and not values.get("name"):
         values = {**values, "name": default_name(hip), "free": True}
     launch, on_main = D._seams(panel)
-    messages = getattr(panel, "_messages", None)
+    messages, tie = getattr(panel, "_messages", None), scene_tie.Tie()
     panel._dive_running, panel._dive_stop = True, False
     drive.say(panel, "Cooking to find out. Press Esc in Houdini to stop." if cook else READING)
 
     def done(reply, note, error):
         panel._dive_running = False
-        if drive._hip() != hip:                     # its paths belong to the other file
+        if tie.cut or drive._hip() != hip:          # its paths belong to the other file
             drive.say(panel, D.MOVED_UNDER)
             return
         try:
@@ -176,12 +177,12 @@ def run(panel, action: str, values: dict, line: str, cook: bool = False) -> bool
             logger.exception("the scene could not be read for %s", action)
             error = drive._timed_out(exc) or "This could not be read. %s: %s" % (type(exc).__name__, exc)
         try:
-            on_main(lambda: done(reply, note, error))
+            scene_tie.delivering(on_main)(lambda: done(reply, note, error))
         except Exception:  # noqa: BLE001 -- the Qt thread never got it
             panel._dive_running = False
             logger.exception("the answer could not be shown")
     try:
-        launch(work)
+        launch(scene_tie.follow(work, tie))
     except Exception:
         panel._dive_running = False
         raise

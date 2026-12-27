@@ -856,8 +856,12 @@ class ToolExecutor(QtCore.QObject):
         """
         try:
             from synapse.core.request_scope import asking
-            with asking(request.tool_name, request.tool_input) as request.tool_input:
-                self._dispatch(request, emit_preflight=False)
+            from synapse.core.scene_tie import SceneLeft
+            try:
+                with asking(request.tool_name, request.tool_input) as request.tool_input:
+                    self._dispatch(request, emit_preflight=False)
+            except SceneLeft as exc:
+                request.error, request.failure = str(exc), exc
         finally:
             # ALWAYS signal done -- the worker thread is blocking on this.
             # Idempotent: a late set after the worker's wait() times out is

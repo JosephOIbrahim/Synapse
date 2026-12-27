@@ -737,17 +737,14 @@ def test_a_new_scene_forgets_a_request_that_has_ended(hou, ask):  # noqa: F811
     assert undo_record.latest() is None and undo_record.requests(hou.undos) == []
 
 
-@pytest.mark.parametrize("busy", [False, True])
-def test_file_new_tells_whether_a_request_still_runs(panel, monkeypatch, busy):  # noqa: F811
+@pytest.mark.parametrize("own", [False, True])
+def test_file_new_forgets_the_last_request_unless_its_own_step_opened_the_scene(panel, monkeypatch, own):  # noqa: F811
     import types
-    from synapse.host.panel_workers import active_workers
+    from synapse.core import scene_tie
     told, kinds = [], types.SimpleNamespace(AfterClear="clear", AfterLoad="load")
     monkeypatch.setitem(sys.modules, "hou", types.SimpleNamespace(
         hipFileEventType=kinds, hipFile=types.SimpleNamespace(path=lambda: "/shots/a.hip")))
     monkeypatch.setattr(undo_record, "new_scene", lambda running=True: told.append(running))
-    slot = active_workers.reserve() if busy else None
-    try:
+    with scene_tie.during(scene_tie.Tie() if own else None):
         panel._on_hip_event("clear")
-    finally:
-        active_workers.release_reservation(slot)
-    assert told == [busy]
+    assert told == [own]

@@ -4609,8 +4609,10 @@ class SynapsePanel(QtWidgets.QWidget):
         # re-enable a button from there.
         self._spatial_running = True
         launch = getattr(self, "_spatial_launch", None) or _spatial_launch_default
+        from synapse.core import scene_tie
+        self._spatial_tie = scene_tie.Tie()
         try:
-            launch(self._spatial_worker)
+            launch(scene_tie.follow(self._spatial_worker, self._spatial_tie))
         except BaseException:                   # no thread: nobody else would free the slot
             self._spatial_running = False
             _ACTIVE_PANEL_WORKERS.release_reservation(self._spatial_admission)
@@ -4622,8 +4624,9 @@ class SynapsePanel(QtWidgets.QWidget):
         to the Qt thread. A call that raises is reported as the tool's error."""
         from synapse.panel import spatial_action
         call = getattr(self, "_spatial_call", None) or spatial_action.call_trail
-        run_on_main = (getattr(self, "_spatial_run_on_main", None)
-                       or _identify_run_on_main_default)
+        from synapse.core import scene_tie
+        run_on_main = scene_tie.delivering(getattr(self, "_spatial_run_on_main", None)
+                                           or _identify_run_on_main_default)
         try:
             result, error = call()
         except Exception as exc:  # noqa: BLE001 -- reported in the chat, never swallowed
@@ -4645,6 +4648,10 @@ class SynapsePanel(QtWidgets.QWidget):
         _ACTIVE_PANEL_WORKERS.release_reservation(getattr(self, "_spatial_admission", None))
         # Observe the click for stale receipt detection only.
         self._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
+        if getattr(getattr(self, "_spatial_tie", None), "cut", False):
+            from synapse.panel.history_view import left_said
+            self._spatial_say(left_said("the camera path"))
+            return False
         if error or not isinstance(result, dict):
             self._hide_turn_receipt()
             self._spatial_say(spatial_action.error_text(error))
@@ -4674,12 +4681,14 @@ class SynapsePanel(QtWidgets.QWidget):
         self._report_running = True
         self._chat.append_system_message(report_action.READING)
         launch = getattr(self, "_report_launch", None) or _spatial_launch_default
-        launch(self._report_worker)
+        from synapse.core import scene_tie
+        launch(scene_tie.follow(self._report_worker, scene_tie.Tie()))
         return True
 
     def _report_worker(self):
         """Off the Qt thread: read on Houdini's main thread, write the file here,
         then show the answer on the Qt thread."""
+        from synapse.core import scene_tie
         from synapse.panel import report_action
         from synapse.server.main_thread import run_on_main
         text = error = None
@@ -4689,7 +4698,7 @@ class SynapsePanel(QtWidgets.QWidget):
             logger.warning("Scene report: %s", exc)
             error = report_action.error_text(exc)
         try:
-            run_on_main(lambda: self._report_done(text, error))
+            scene_tie.delivering(run_on_main)(lambda: self._report_done(text, error))
         except Exception:  # noqa: BLE001 -- the Qt thread never got the result
             logger.exception("Scene report: the result could not be shown")
             self._report_running = False
@@ -4784,14 +4793,17 @@ class SynapsePanel(QtWidgets.QWidget):
         else:
             self._recipe_picker.set_building(True)
         launch = getattr(self, "_recipe_launch", None) or _spatial_launch_default
-        launch(lambda: self._recipe_worker(recipe_id, given, parent))
+        from synapse.core import scene_tie
+        self._recipe_tie = scene_tie.Tie()
+        launch(scene_tie.follow(lambda: self._recipe_worker(recipe_id, given, parent), self._recipe_tie))
         return True
 
     def _recipe_worker(self, recipe_id, given, parent):
         """Off the Qt thread: run the build, then hand its receipt to the Qt thread."""
         from synapse.panel import look, recipe_action
         call = getattr(self, "_recipe_call", None) or recipe_action.call_recipe
-        run_on_main = getattr(self, "_recipe_run_on_main", None) or _identify_run_on_main_default
+        from synapse.core import scene_tie
+        run_on_main = scene_tie.delivering(getattr(self, "_recipe_run_on_main", None) or _identify_run_on_main_default)
         try:
             result, error, picture = look.around(lambda: call(recipe_id, given, parent), look.built, unread=False)
         except Exception as exc:  # noqa: BLE001 -- shown in the chat
@@ -4815,6 +4827,12 @@ class SynapsePanel(QtWidgets.QWidget):
         prompted = getattr(self, "_recipe_prompted", False)
         if not prompted:
             self._recipe_picker.set_building(False)
+        left = getattr(getattr(self, "_recipe_tie", None), "cut", False)
+        built = isinstance(result, dict) and (result.get("receipt") or {}).get("outcome") == "built"
+        if left and not built:              # stopped on the way, and nothing of it is in this scene
+            from synapse.panel.history_view import left_said
+            self._chat.append_system_message(left_said(recipe_action.library.RECIPES[recipe_id].title))
+            return
         text, outcome, changed = recipe_action.outcome(recipe_id, parent, result, error)
         if outcome == "refused" and not prompted:        # nothing was written: the fields stay, with the reason
             self._set_direct_view("recipes")    # the artist may have gone back to the chat
@@ -4824,8 +4842,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._set_direct_view("chat")
         # File > Open swaps both the conversation and its file. Save As moves only the file.
         path, messages = getattr(self, "_recipe_chat", (None, None))
-        if (getattr(self, "_messages", None) is not messages
-                and getattr(self, "_conversation_path", None) != path):
+        if left or (getattr(self, "_messages", None) is not messages
+                    and getattr(self, "_conversation_path", None) != path):
             self._chat.append_system_message(recipe_action.OTHER_SCENE)
             return
         if changed:
@@ -5433,6 +5451,8 @@ class SynapsePanel(QtWidgets.QWidget):
             if hip_file is not None and hasattr(hip_file, "addEventCallback"):
                 self._hip_cb = lambda event: self._on_hip_event(event)
                 hip_file.addEventCallback(self._hip_cb)
+                from synapse.core import scene_tie
+                scene_tie.watch(hou)
                 from synapse.touched import capture
                 capture.watch(hou)
                 self.destroyed.connect(partial(_remove_hip_callback, self._hip_cb))
@@ -5449,9 +5469,10 @@ class SynapsePanel(QtWidgets.QWidget):
             kinds = hou.hipFileEventType
             if event in (getattr(kinds, "AfterLoad", None), getattr(kinds, "AfterClear", None)):
                 self._scenes_opened = getattr(self, "_scenes_opened", 0) + 1
-                from synapse.core import undo_record
-                from synapse.host.panel_workers import active_workers
-                undo_record.new_scene(running=bool(active_workers))     # the undo list is that scene's own
+                from synapse.core import scene_tie, undo_record
+                # The undo list is that scene's own. Only a request whose own step opened it goes on.
+                undo_record.new_scene(running=scene_tie.current() is not None)
+                getattr(self, "_leave_scene", lambda: None)()
                 self._scene_file = hou.hipFile.path()
             if event == getattr(kinds, "BeforeLoad", None):
                 self._hip_loading = True
@@ -5475,6 +5496,17 @@ class SynapsePanel(QtWidgets.QWidget):
                 QTimer.singleShot(0, self, self._say_layer_file)
         except Exception as exc:  # noqa: BLE001 -- a scene event must never break
             logger.warning("Conversation did not follow the scene change: %s", exc)
+
+    def _leave_scene(self):
+        """A request asked in the scene before ends here, and so does a question that waited in it.
+        One whose own step opened this scene goes on (core/scene_tie.py)."""
+        from synapse.core import scene_tie
+        from synapse.panel import prompt_drive
+        scene_tie.scene_opened()
+        prompt_drive.scene_opened(self)
+        worker = getattr(self, "_worker", None)
+        if worker is not None and scene_tie.is_cut(worker):
+            self._on_stop()
 
     def _ask_about_copied_decisions(self):
         """Not while a turn runs in the scene before: its end comes back here."""
@@ -5741,6 +5773,8 @@ class SynapsePanel(QtWidgets.QWidget):
             from synapse.panel import decision_action
             decision_action.bind(self, self._worker)
             self._worker._earlier_edits = list(getattr(self, "_last_edits", None) or ())
+            from synapse.core import scene_tie
+            self._worker._scene_tie = scene_tie.Tie()
             logger.info("Worker roster at send: %d tools",
                         len(getattr(self._worker, "_tools", None) or ()))
         # The selection, current node and view as the artist left them when
@@ -5822,7 +5856,12 @@ class SynapsePanel(QtWidgets.QWidget):
             # asks its question next, and the answer to that goes in the prompt.
             back = "" if getattr(worker, "_held_call", None) else getattr(self, "_draft_back", lambda: "")()
             self._on_done()
-            from synapse.panel.history_view import STOPPED_LINE
+            from synapse.core import scene_tie
+            from synapse.panel.history_view import STOPPED_LINE, left_said
+            if scene_tie.is_cut(worker):        # the chat is the new scene's by now
+                self._chat.append_system_message(left_said(getattr(self, "_last_request_draft", None)
+                                                           or getattr(self, "_last_request_text", "")))
+                return
             self._chat.append_system_message(STOPPED_LINE + back)      # the worker stored it, without "back"
         else:
             self._on_error("The task ended without a completion receipt.")
@@ -5912,18 +5951,22 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
             decision_action.turn_ended(self)
-        layer = getattr(self, "_own_layer_after_turn", None)
+        # What follows works on the nodes this turn made. In another scene they aren't there, and
+        # nodes of the same name may be.
+        from synapse.core import scene_tie
+        left = scene_tie.is_cut(getattr(self, "_worker", None))
+        layer = None if left else getattr(self, "_own_layer_after_turn", None)
         if layer is not None:
             layer()
         # Organise before the receipt's undo snapshot, so a tidy step, when there is
         # one, is part of what this turn left on the stack. Stub hosts carry no such method.
-        organise = getattr(self, "_organise_after_turn", None)
+        organise = None if left else getattr(self, "_organise_after_turn", None)
         if organise is not None:
             organise()
         # Use the same edit evidence for the receipt and the Work face.
         # Best-effort like every seam in this method: a completion must never
         # fail on the receipt (duck-typed completions carry no slot).
-        receipt = getattr(self, "_show_turn_end_receipt", None)
+        receipt = None if left else getattr(self, "_show_turn_end_receipt", None)
         if receipt is not None:
             receipt()
         # BP2-PANELTRUTH T2 / W5-PANEL item 3: the completed task's real token
@@ -5944,10 +5987,12 @@ class SynapsePanel(QtWidgets.QWidget):
         self._task_connection = None
         self._worker = None
         self._refresh_engine_selector()
-        self._last_edits = getattr(finished, "_turn_edits", None) or []
+        self._last_edits = [] if left else getattr(finished, "_turn_edits", None) or []
         from synapse.panel import worked_on
         worked_on.edited(self)
-        if getattr(finished, "_held_call", None):
+        if left:
+            pass                                # its questions were about the scene before
+        elif getattr(finished, "_held_call", None):
             from synapse.panel import prompt_drive
             prompt_drive.hold(self, finished._held_call)
         elif getattr(finished, "_save_offer", ""):

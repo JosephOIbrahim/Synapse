@@ -130,7 +130,7 @@ def test_the_worker_fits_its_roster_before_the_first_model_call():
     from pathlib import Path
     from synapse import panel
     src = (Path(panel.__file__).parent / "claude_worker.py").read_text(encoding="utf-8")
-    run = src[src.index("    def run(self)"):]
+    run = src[src.index("    def _run_request(self"):]
     run = run[:run.index("\n    def ", 1)]
     assert run.index("_fit_roster_to_window") < run.index("_conversation_loop(api_key)")
 

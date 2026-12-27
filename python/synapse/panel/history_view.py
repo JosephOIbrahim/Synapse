@@ -117,6 +117,8 @@ LINES_KEY = "_synapse_lines"
 _PRIVATE_KEYS = (MODEL_KEY, LINES_KEY)
 #: What the panel says when a task stops or fails. The worker stores the same words.
 STOPPED_LINE = "Stopped this task. An operation already sent to Houdini may still be finishing."
+#: Kept in the chat of the scene the request was asked in. The scene open now gets :func:`left_said`.
+LEFT_LINE = "Stopped this task, because another scene was opened. What it had done until then is in this scene, if it was saved."
 ERROR_LINE = "We hit a snag: %s"
 NO_ERROR_TEXT = "The task ended before completion."
 #: What the model is sent in an ending's place.
@@ -751,3 +753,11 @@ class HistoryView:
         self.per_result = kept
         self._shortened.clear()
         return False
+
+
+def left_said(line) -> str:
+    """For the scene that was opened while ``line`` was still being worked on."""
+    line = " ".join(str(line or "").split())
+    line = line if len(line) <= 80 else line[:77].rstrip() + "..."
+    return ("Stopped %s: another scene was opened while it ran. SYNAPSE changed nothing in this one for it. Ask again if you want it here."
+            % ("\u201c%s\u201d" % line if line else "the last request"))

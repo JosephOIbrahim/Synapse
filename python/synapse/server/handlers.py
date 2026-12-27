@@ -3582,8 +3582,9 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
             if agent_usd:
                 owner._record_autonomy_task(agent_usd, task_id, report)
 
+        from ..core.scene_tie import follow
         worker = threading.Thread(
-            target=_worker,
+            target=follow(_worker),
             name="synapse.autonomy.%s" % task_id,
             daemon=True,
         )

@@ -39,6 +39,8 @@ import secrets
 import threading
 from typing import Dict, Iterable, List, Optional
 
+from . import scene_tie
+
 _lock = threading.Lock()
 _active: Dict[int, "RequestScope"] = {}
 _ids = itertools.count(1)
@@ -199,12 +201,17 @@ _asker: contextvars.ContextVar = contextvars.ContextVar("synapse_asker", default
 @contextlib.contextmanager
 def asking(tool_name: str, arguments):
     """While one tool call is dispatched, :func:`asker` is the request whose
-    token it carried. Yields the arguments its handler gets."""
+    token it carried. Yields the arguments its handler gets. Raises ``SceneLeft``
+    when that request's scene is not open any more (core/scene_tie.py)."""
+    token = arguments.get(SCOPE_ARG) if isinstance(arguments, dict) else None
+    tie = scene_tie.named(token) or scene_tie.current()
     held = _asker.set(from_payload(arguments))
     try:
-        if isinstance(arguments, dict) and tool_name not in SCOPE_CARRYING_TOOLS:
-            arguments = {k: v for k, v in arguments.items() if k != SCOPE_ARG}
-        yield arguments
+        with scene_tie.during(tie):
+            scene_tie.check()
+            if isinstance(arguments, dict) and tool_name not in SCOPE_CARRYING_TOOLS:
+                arguments = {k: v for k, v in arguments.items() if k != SCOPE_ARG}
+            yield arguments
     finally:
         _asker.reset(held)
 
@@ -216,13 +223,16 @@ def asker() -> Optional[RequestScope]:
 
 def carried(fn):
     """``fn`` with the caller's :func:`asker`, for a hop to another thread. It is set
-    also when there is none: the main thread can be inside another call by then."""
-    scope = _asker.get()
+    also when there is none: the main thread can be inside another call by then. It raises
+    ``SceneLeft`` instead when another scene has opened meanwhile (core/scene_tie.py)."""
+    scope, tie = _asker.get(), scene_tie.current()
 
     def run():
         held = _asker.set(scope)
         try:
-            return fn()
+            with scene_tie.during(tie):
+                scene_tie.check()
+                return fn()
         finally:
             _asker.reset(held)
     return run

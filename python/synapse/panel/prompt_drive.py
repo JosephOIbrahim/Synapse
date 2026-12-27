@@ -18,6 +18,7 @@ import types
 import uuid
 from dataclasses import replace
 
+from synapse.core import scene_tie
 from synapse.panel import prompt_text as T
 from synapse.prompts import commands, decisions, reader
 from synapse.prompts.actions import ACTIONS
@@ -91,6 +92,15 @@ def start_over(panel) -> None:
     last.remember(None)                     # it goes with the next request, and was measured for that chat
     if getattr(panel, "_prompt_render", None) is not None:
         panel._prompt_render.chat_changed()
+
+
+def scene_opened(panel) -> None:
+    """Another scene is open: what was asked, offered or changed in the one before is not about it. Two scenes
+    that were never saved have the same path, so that alone doesn't tell them apart."""
+    if getattr(panel, "_prompt_talk", None) is not None:
+        panel._prompt_hip = None                # a question that waits is dropped with the next line, and says so
+    panel._last_edits = []
+    panel._offer_after = panel._prompt_left = None
 
 
 def answer_on_its_way(panel):
@@ -828,7 +838,7 @@ def _coming_along(panel):
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
         return recipe_action.BUSY
-    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+    on_main = scene_tie.delivering(getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default)
 
     panel._spatial_running = True                   # the one flag every panel action checks
 
@@ -845,7 +855,7 @@ def _coming_along(panel):
             panel._spatial_running = False
             logger.exception("the network's progress could not be shown")
     try:
-        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(scene_tie.follow(work, scene_tie.Tie()))
     except Exception:
         panel._spatial_running = False
         raise
@@ -867,7 +877,7 @@ def _read_selected(panel, what, read):
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
         return recipe_action.BUSY
-    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+    on_main = scene_tie.delivering(getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default)
     panel._spatial_running = True                   # the one flag every panel action checks
 
     def done(words):
@@ -890,7 +900,7 @@ def _read_selected(panel, what, read):
             panel._spatial_running = False
             logger.exception("the %s check could not be shown", what)
     try:
-        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(scene_tie.follow(work, scene_tie.Tie()))
     except Exception:
         panel._spatial_running = False
         raise
@@ -1090,7 +1100,7 @@ def _sight_on(panel, python: str) -> bool:
     """Off the Qt thread: a Python that was not checked before is started once first."""
     from synapse.panel.synapse_panel import _identify_run_on_main_default, _spatial_launch_default
     from synapse.sight import settings
-    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+    on_main = scene_tie.delivering(getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default)
 
     def work():
         try:
@@ -1491,8 +1501,10 @@ def _edit(panel, call, words, line: str, touched) -> bool:
     _begin(panel, line)
     panel._turn_undo_after, panel._turn_revert_held = None, False
     panel._spatial_running = True                   # the one flag every panel action checks
-    on_main = getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default
+    on_main = scene_tie.delivering(getattr(panel, "_spatial_run_on_main", None) or _identify_run_on_main_default)
     file, messages = getattr(panel, "_conversation_path", None), getattr(panel, "_messages", None)
+
+    tie = scene_tie.Tie()
 
     def done(result, error, picture=""):
         panel._spatial_running = False
@@ -1501,13 +1513,17 @@ def _edit(panel, call, words, line: str, touched) -> bool:
         panel._turn_undo_after = turn_revert.snapshot(turn_revert.hou_undos())
         # A timeout speaks for itself: "was not made" would not be known.
         before = getattr(panel, "_last_edits", None)
+        if tie.cut and (error or result is None):   # stopped on the way, and nothing of it is in this scene
+            from synapse.panel.history_view import left_said
+            say(panel, left_said(line))
+            return
         text, refused = ("", error) if error in (LOST, TOO_BUSY) else words(result, error)
         if refused:
             say(panel, refused)
             return
         panel._chat.append_synapse_message("\n\n".join(p for p in (text, picture) if p), signed=recipe_action.SIGNED)
         # File > Open swaps both, as in _recipe_done. Save As moves only the file.
-        if getattr(panel, "_messages", None) is not messages and getattr(panel, "_conversation_path", None) != file:
+        if tie.cut or getattr(panel, "_messages", None) is not messages and getattr(panel, "_conversation_path", None) != file:
             panel._chat.append_system_message(recipe_action.OTHER_SCENE_EDIT)
             return
         panel._show_turn_receipt(1)
@@ -1536,7 +1552,7 @@ def _edit(panel, call, words, line: str, touched) -> bool:
                 return
 
     try:
-        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(work)
+        (getattr(panel, "_spatial_launch", None) or _spatial_launch_default)(scene_tie.follow(work, tie))
     except BaseException:                           # no thread: nobody else would free the slot
         panel._spatial_running = False
         active_workers.release_reservation(admission)
