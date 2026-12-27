@@ -99,7 +99,7 @@ class Points(Prims):
         super().__init__([], corners)
 
     def pointFloatAttribValues(self, name):
-        return (0.6, 0.8, 1.0) if name == "temperature" else (1.0, 1.0, 1.0)
+        return (0.6, 0.8, 1.0) if name in ("temperature", "burn") else (1.0, 1.0, 1.0)
 
 
 def geometry(node, output=0):
@@ -109,7 +109,8 @@ def geometry(node, output=0):
         return box(1.0, (0., .5, 0.))
     if kind == "grid":
         return sheet(4, standing=True, y=0.0)
-    about = json.loads(node.parent().userData("synapse_smoke"))
+    burns = node.parent().userData("synapse_fire")
+    about = json.loads(burns or node.parent().userData("synapse_smoke"))
     low, high = about["box"]
     size = about["size"]
     above = min(24 * size, max(6 * size, 8 * math.sqrt(size)))              # as pyro._limit has it
@@ -121,7 +122,7 @@ def geometry(node, output=0):
     solver = node.hou.node(node.parent().path() + "/" + about["solver"])
     get = lambda name: solver.parm(name).eval()
     if kind == "volumerasterizeattributes":
-        volumes = [Vdb(Volume(n, np.full((3, 3, 3), v), a, 1.0)) for n, v in (("density", node.hou.source), ("temperature", 0.9))]
+        volumes = [Vdb(Volume(n, np.full((3, 3, 3), v), a, 1.0)) for n, v in (("density", node.hou.source), ("burn" if burns else "temperature", 0.9))]
         return Prims(volumes, (a, b))
     fps, until = node.hou.fps(), 1e9
     for name in ("source_activate1", "source_vscale1"):
@@ -132,13 +133,14 @@ def geometry(node, output=0):
     for frame in range(1, int(node.hou.frame()) + 1):
         left *= (1 - get("dissipation") * node.hou.fades) ** (24 / fps) if get("enable_dissipation") else 1.0
         if frame <= until:
-            left = node.hou.source
-        speed = 5 * get("enable_buoyancy") * math.sqrt(get("buoyancylift") * size) * get("source_vscale2") * node.hou.climbs
+            left = get("soot_amount") if burns else node.hou.source
+        heat = get("temperature_doadd") if burns else get("source_vscale2")
+        speed = 5 * get("enable_buoyancy") * math.sqrt(get("buoyancylift") * size) * heat * node.hou.climbs
         speed *= math.exp(-get("tempcooling") * max(0, frame - until) / 8)
         top += speed / fps if frame > 1 else 0.0
     step = get("divsize")
     turn = get("enable_turbulence") * get("turbulence")
-    noise = node.hou.node(node.parent().path() + "/uneven_heat").parm("offset").eval()
+    noise = node.hou.node(node.parent().path() + ("/uneven_flame" if burns else "/uneven_heat")).parm("offset").eval()
     wide = size * (0.3 + 0.1 * turn + 1e-4 * noise)
     # Voxels only near the smoke, as the sparse solver keeps them, and never past the box.
     middle = [(p + q) / 2 for p, q in zip(a, b)]
@@ -150,8 +152,13 @@ def geometry(node, output=0):
     dx, dz = x[:, None, None] - (a[0] + b[0]) / 2, z[None, None, :] - (a[2] + b[2]) / 2
     density = left * np.exp(-(dx ** 2 + dz ** 2) / wide ** 2) * ((y >= a[1]) & (y <= top + 1e-6))[None, :, None]
     ones = np.ones(cells)
-    fields = {"density": density, "temperature": density * 0.5, "vel.x": -(turn + 1e-4 * noise) * dz * ones,
+    fields = {"density": density, "temperature": density * (0.95 if burns else 0.5), "vel.x": -(turn + 1e-4 * noise) * dz * ones,
               "vel.y": speed * ones, "vel.z": (turn + 1e-4 * noise) * dx * ones}
+    if burns:                                   # a flame as tall as it climbs in its life, torn into columns by shredding
+        reach = 5 * math.sqrt(get("buoyancylift") * size) * get("flames_lifespan") * node.hou.climbs * (node.hou.now <= until)
+        lit = (dx ** 2 + dz ** 2 < (0.4 * size) ** 2) & ((y >= a[1]) & (y <= b[1] + reach + 1e-6))[None, :, None]
+        torn = get("enable_shredding") * get("shredding") * node.hou.tears
+        fields["flame"] = np.where(lit & (np.sin(20 * x / size)[:, None, None] > torn - 1.2), 0.9, 0.0) if reach else 0 * density
     volumes = [Volume(n, f, at, step) for n, f in fields.items() if n not in node.hou.missing]
     return Prims([Vdb(v) for v in volumes] if get("conv_vdb") else volumes, (low, high))
 
@@ -161,6 +168,7 @@ def houdini(monkeypatch, tmp_path):
     hou = Hou()
     hou.hip, hou.range, hou.rate = str(tmp_path / "scene"), [1, 240], 24.0
     hou.obeys, hou.fades, hou.climbs, hou.source, hou.missing, hou.never_clean = "source_activate", 1.0, 1.0, 1.0, (), False
+    hou.tears = 1.0
     hou.hipFile = SimpleNamespace(isNewFile=lambda: True, save=lambda path=None: None)
     hou.playbar = SimpleNamespace(setFrameRange=lambda *r: hou.range.__setitem__(slice(None), r), setPlaybackRange=lambda *r: None)
     hou.text = SimpleNamespace(expandString=lambda v: str({"$FSTART": hou.range[0], "$FEND": hou.range[1]}[v]))

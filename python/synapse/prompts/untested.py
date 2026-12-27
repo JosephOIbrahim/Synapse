@@ -93,12 +93,19 @@ _ASKED = re.compile(r"\W*(?:can|could|would|will) (?:you|we|synapse)\b", re.I)
 
 def words(name: str) -> str:
     """What SYNAPSE has instead, from the setups that ran in Houdini."""
-    from synapse.sims import cloth, pyro
+    from synapse.sims import cloth, fire, pyro
     have = ["**make a sand pile**", "**make a soft-body drop**"]
     have += ["**make a cloth sim**, or select an object and say **make this a cloth**"] if cloth.PROVEN_IN_HOUDINI else []
     have += ["**make a smoke test**, or select an object and say **make this smoke**"] if pyro.PROVEN_IN_HOUDINI else []
+    flames = "**make a fire test**, or select an object and say **make this burn**"
+    have += [flames] if fire.PROVEN_IN_HOUDINI else []
+    if name == "a fire simulation":                 # the fire setup reads its own lines first, so this one asked for more
+        new = "" if fire.PROVEN_IN_HOUDINI else " It is new, and hasn't been tested in Houdini yet."
+        head = f"SYNAPSE's fire starts from one object in your scene, or from a small ring: {flames}.{new} Your line asks for something else, so nothing was built."
+    else:
+        head = f"SYNAPSE has no tested setup for {name} yet, so nothing was built."
     return "\n\n".join((
-        f"SYNAPSE has no tested setup for {name} yet, so nothing was built.",
+        head,
         "These are tested in Houdini:\n" + "\n".join("- " + row for row in have),
         "If your scene already has a simulation like that, I can help with its settings. Name the node and say what "
         "should change.",

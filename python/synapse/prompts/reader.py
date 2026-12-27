@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, groom, loose, modeling, pages, saved, seen, shot, simulation, smoke, subnet, untested, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, groom, loose, modeling, pages, saved, seen, shot, simulation, smoke, subnet, untested, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -1084,6 +1084,9 @@ def read(line: str, world: World) -> Reading:
     fabric = cloth.read(line or "", world)          # after dive, so a line it answers stays its own
     if fabric:
         return _sim(fabric, "cloth")
+    blaze = fire.read(line or "", world)            # before smoke: a fire has smoke of its own
+    if blaze:
+        return _sim(blaze, "fire")
     plume = smoke.read(line or "", world)
     if plume:
         return _sim(plume, "smoke")
@@ -1148,7 +1151,7 @@ def _only_looks(low: str) -> bool:
 
 
 def _sim(got: dict, kind: str) -> Reading:
-    """A cloth or a smoke to build, change, check or explain, or the one question it leaves open."""
+    """A cloth, a smoke or a fire to build, change, check or explain, or the one question it leaves open."""
     asks, options = got["ask"], got.get("options", ())
     if got["do"] != "make":
         values = {"node": got["home"]} if got.get("home") else {}
@@ -1378,7 +1381,7 @@ def might(line: str, asked: bool = True) -> bool:
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
         _MIGHT.search(low) or saved.MIGHT.search(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
-        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
+        _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or cache_check.MIGHT.search(low) or asked and (cloth.hears(line) or fire.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
 
 
 def risk(reading: Reading) -> str:

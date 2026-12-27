@@ -40,6 +40,7 @@ class World:
     cloths: tuple[str, ...] = ()                # objects that hold a cloth SYNAPSE built
     local_model: bool = True            # the chat model runs on this machine; a simulation without a setup isn't left to it
     smokes: Mapping[str, str] = field(default_factory=dict)     # the same for smoke -> the object it comes from, or ""
+    fires: Mapping[str, str] = field(default_factory=dict)      # and for fire
 
     @property
     def on_stage(self) -> bool:

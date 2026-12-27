@@ -209,7 +209,7 @@ def _about(got: dict, which: str, world: World) -> "dict | None":
     homes = world.cloths
     which = (which or "").strip()
     if which:
-        homes = tuple(h for h in homes if h.lower() == which or h.lower().rpartition("/")[2] in (which, which + "_cloth", which + "_smoke"))
+        homes = tuple(h for h in homes if h.lower() == which or h.lower().rpartition("/")[2] in (which, *(which + kind for kind in ("_cloth", "_smoke", "_fire"))))
         if not homes:
             return None
     if len(homes) > 1:

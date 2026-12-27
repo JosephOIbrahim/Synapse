@@ -9,7 +9,7 @@ ASKS = {
     "a water simulation": ("make a water sim", "simulate water pouring into a glass", "can you build a flip simulation?", "make a splash",
                            "I want to make a waterfall", "build a fluid simulation and play it"),
     "an ocean simulation": ("create an ocean simulation",),
-    "a fire simulation": ("make a fire", "set this on fire", "light the kettle on fire", "make this burn", "add a campfire on the ground"),
+    "a fire simulation": ("set the kettle on fire", "light the kettle on fire", "make a fire behind the barn", "add a campfire on the ground"),
     "an explosion": ("make an explosion", "make the crate explode", "create a big explosion over the table"),
     "fire or explosions": ("set up a pyro sim",),
     "a breaking simulation": ("make this break", "make the crate shatter", "shatter this", "build an rbd sim", "make a rigid body simulation",
@@ -48,7 +48,8 @@ def test_the_rest_is_left_alone(line):
 
 
 @pytest.mark.parametrize("line, action", [
-    ("make a sand pile", "sim_setup"), ("make a jello sim", "sim_setup"), ("make a cloth sim", "cloth_make"), ("make a smoke test", "smoke_make")])
+    ("make a sand pile", "sim_setup"), ("make a jello sim", "sim_setup"), ("make a cloth sim", "cloth_make"), ("make a smoke test", "smoke_make"),
+    ("make a fire", "fire_make"), ("add a small campfire", "fire_make"), ("set this on fire", "fire_make")])
 def test_what_has_a_setup_is_built(line, action):
     assert reader.read(line, World()).action == action
 
@@ -62,6 +63,16 @@ def test_the_answer_offers_only_what_ran_in_houdini(monkeypatch):
     assert "make a cloth sim" in said and "smoke" not in said and "\u2014" not in said
     monkeypatch.setattr(pyro, "PROVEN_IN_HOUDINI", True)
     assert "make a smoke test" in untested.words("fire or explosions")
+
+
+def test_a_fire_it_cannot_place_is_told_what_the_fire_starts_from(monkeypatch):
+    from synapse.sims import fire
+    said = untested.words("a fire simulation")
+    assert "starts from one object in your scene, or from a small ring" in said and "**make a fire test**" in said
+    assert said.count("make a fire test") == 1 and "hasn't been tested in Houdini yet" in said
+    monkeypatch.setattr(fire, "PROVEN_IN_HOUDINI", True)
+    assert "hasn't been tested" not in untested.words("a fire simulation")
+    assert "make a fire test" in untested.words("an explosion")
 
 
 def test_every_line_it_offers_builds_something():

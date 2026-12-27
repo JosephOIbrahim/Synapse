@@ -346,6 +346,7 @@ def test_every_action_is_wired(panel):
                  "render", "render_start", "render_cancel", "render_status",
                  "network_find", "network_save", "network_insert", "held_edit", "sight_on", "subnet", "sim_setup", "sim_untested", "fur_setup", "vessel", "cut_and_bevel",
                  "cloth_make", "cloth_check", "cloth_explain", "smoke_make", "smoke_step", "smoke_check", "smoke_explain",
+                 "fire_make", "fire_step", "fire_check", "fire_explain",
                  "dive_trace", "dive_why", "dive_reach", "dive_model", "dive_cook", "dive_learn", "dive_build",
                  "decisions_along", "decisions_merged",
                  "shot_check", "shot_mark", "shot_compare", "shot_cook", "shot_replace", "shot_offer", "decision_save"}

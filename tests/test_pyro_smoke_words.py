@@ -16,7 +16,7 @@ from synapse.prompts import reader
 from synapse.prompts.conversation import RUN, SHOW, Conversation
 from synapse.prompts.world import World
 from synapse.scene_recipes.names import NODE, PRIM, Known
-from synapse.sims import cloth_guide, pyro_guide
+from synapse.sims import cloth_guide, fire, pyro_guide  # noqa: F401 -- fire: loaded before a test swaps the builder
 from test_prompt_panel import NO_MODEL, panel  # noqa: F401 -- fixture
 from test_sims_h22 import CatalogHou
 
@@ -310,7 +310,7 @@ def smoke_panel(panel, monkeypatch, home):  # noqa: F811
     fake.find = lambda hou, path="": home
     monkeypatch.setitem(sys.modules, "synapse.sims.pyro", fake)
     monkeypatch.setattr(sims, "pyro", fake, raising=False)
-    monkeypatch.setattr(pyro_check, "check", lambda home, hou: {"says": "Frame 9: 1 check passed, none failed.\nSmoke, passed: some.", "rows": []})
+    monkeypatch.setattr(pyro_check, "check", lambda home, hou, kind=None: {"says": "Frame 9: 1 check passed, none failed.\nSmoke, passed: some.", "rows": []})
     monkeypatch.setitem(sys.modules, "hou", home.hou)
     monkeypatch.setattr(prompt_drive, "_hou", lambda: home.hou)
     monkeypatch.setattr(prompt_drive, "_hip", lambda: "")
@@ -349,11 +349,11 @@ def test_nothing_selected_and_a_smoke_that_is_gone(smoke_panel):
     from synapse.panel import prompt_drive
     smoke_panel.world = replace(SCENE, selection=())
     smoke_panel._send("make this smoke")
-    assert smoke_panel.said == [prompt_drive.NO_SMOKE_SELECTION] and not smoke_panel.asked
+    assert smoke_panel.said == [prompt_drive.NO_PYRO_SELECTION["smoke"]] and not smoke_panel.asked
     smoke_panel.world = replace(WITH_SMOKE, smokes={"/obj/old_smoke": ""})
     for line in ("check the smoke", "make the smoke fade slower"):
         smoke_panel._send(line)
-        assert smoke_panel.said[-1] == prompt_drive.SMOKE_GONE
+        assert smoke_panel.said[-1] == prompt_drive.PYRO_GONE % "smoke"
 
 
 def test_the_panel_finds_the_smokes_by_their_mark():

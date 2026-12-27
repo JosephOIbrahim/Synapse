@@ -38,6 +38,7 @@ from synapse.sims import h22_recipes as R  # noqa: E402
 STEPS: list = []
 COARSE = 5 / 3              # 12 voxels across the ring, not 20
 FRAMES = 24                 # of a row's run
+LIT = 0.1                   # a flame value that counts as flame
 SEEN = 0.05                 # density that counts as smoke, ten times what the clean-up removes
 MB = 1024 ** 2
 
@@ -143,6 +144,25 @@ def look(node, facts, top):
             middle = [(upper * axis).sum() / upper.sum() for axis in (x[:, None, None], z[None, None, :])]
             away = (x[:, None, None] - middle[0]) ** 2 + (z[None, None, :] - middle[1]) ** 2
             one["spread"] = float(np.sqrt((upper * away).sum() / upper.sum()))
+    if "flame" in got:
+        one.update(burning(got["flame"], top))
+    return one
+
+
+def burning(flame, top):
+    """The flame's numbers: its highest value, how far it reaches above the source, and how torn it is. ``ragged`` is
+    the share of its voxels that lie on its surface, for the same amount of flame."""
+    f = np.nan_to_num(flame.a)
+    lit = f > LIT
+    rows, count = np.flatnonzero(lit.any(axis=(0, 2))), int(lit.sum())
+    one = {"flame": float(f.sum()) * flame.step ** 3, "hottest flame": float(f.max()), "flame height": 0.0, "ragged": 0.0}
+    if count:
+        inside = lit.copy()
+        for axis in range(3):
+            for by in (1, -1):
+                inside &= np.roll(lit, by, axis=axis)
+        one["flame height"] = float(flame.at[1] + flame.step * rows[-1] - top)
+        one["ragged"] = float(1 - inside.sum() / count)
     return one
 
 
@@ -195,13 +215,13 @@ def trial(run, name, last=FRAMES, coarse=COARSE, until=None, source="", stop="so
             facts, solver = json.loads(home.userData(run.cloth.KEY)), nodes["solver"]
             for role, parm in (("points", "particlesep"), ("rasterize", "voxelsize"), ("solver", "divsize")):
                 R.set_parm(nodes[role], parm, facts["voxel"] * coarse)
-            home.node("uneven_heat").parm("offset").set(offset)
+            nodes["rasterize"].inputs()[0].parm("offset").set(offset)
             for node, some in ((nodes["rasterize"], volumes or {}), (solver, values)):
                 for parm, value in some.items():
                     R.set_parm(node, parm, value)
             if until:
                 if stop != "source_activate":
-                    for n in (1, 2):
+                    for n in range(1, solver.parm("numsources").eval() + 1):
                         solver.parm(f"source_activate{n}").deleteAllKeyframes()
                         solver.parm(f"source_activate{n}").set(1)
                 run.cloth.stop_after(solver, until, run.hou, stop)
@@ -214,7 +234,7 @@ def trial(run, name, last=FRAMES, coarse=COARSE, until=None, source="", stop="so
             home.destroy()                      # with the simulation's own cache
     frames, _more = run.kept[key]
     run.seen[name] = {k: [None if f.get(k) is None else float(f"{f[k]:.4g}") for f in frames]
-                      for k in ("smoke", "top", "climb", "swirl", "spread", "seconds")}
+                      for k in ("smoke", "top", "climb", "swirl", "spread", "flame height", "ragged", "seconds") if any(k in f for f in frames)}
     run.write()
     return run.kept[key] if then else frames
 
@@ -668,20 +688,22 @@ def cached(run):
     return P.verdict(problems), dict(seen, problems=problems)
 
 
-def main(argv=None) -> int:
+def main(argv=None, setup=None, steps=None, name="pyro_probe") -> int:
+    """Run the steps. scripts/fire_probe.py passes its own setup and steps."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, required=True, help="the JSON file to write")
     parser.add_argument("--only", default="", help="some steps only, as a,e")
     args = parser.parse_args(argv)
     import hou  # noqa: PLC0415 -- only inside hython
-    from synapse.sims import pyro  # noqa: PLC0415
+    if setup is None:
+        from synapse.sims import pyro as setup  # noqa: PLC0415
     build = hou.applicationVersionString()
     why_not = P.refusal(hou) if build == P.BUILD else f"This is Houdini {build}. The probe is for {P.BUILD}."
     if why_not:
         print(why_not)
         return 2
     only = tuple(p.strip() for p in args.only.split(",") if p.strip())
-    data = P.measure(hou, pyro, args.out.resolve(), only, steps=STEPS, kind=Run, name="pyro_probe")
+    data = P.measure(hou, setup, args.out.resolve(), only, steps=steps or STEPS, kind=Run, name=name)
     if not data["steps"]:
         return 2
     summary = data["summary"]
