@@ -707,9 +707,12 @@ class SynapseBridge:
         """What was decided for this scene and its project and still holds, newest first."""
         if not self._synapse:
             return {"decisions": [], "error": "Memory not available"}
-        only = payload.get("only")
-        return {"storage_dir": str(self._synapse.storage_dir), "decisions": [
+        only, store = payload.get("only"), getattr(self._synapse, "store", None)
+        found = {"storage_dir": str(self._synapse.storage_dir), "decisions": [
             self._decision_row(m) for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+        if getattr(store, "is_degraded", False) is True:
+            found["damaged"] = str(getattr(store, "degraded_reason", "") or "its file is damaged")
+        return found
 
     @staticmethod
     def _decision_row(m) -> Dict:

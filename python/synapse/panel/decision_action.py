@@ -230,8 +230,8 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
 
 
 def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> str:
-    old = saved.get("already")
-    out = ["**Already decided%s**" % (" on %s" % old["date"] if old.get("date") else "") if old else "**Decision saved**",
+    old, owed = saved.get("already"), any("not on disk yet" in w for w in saved.get("warnings") or ())
+    out = ["**Already decided%s**" % (" on %s" % old["date"] if old.get("date") else "") if old else "**Decision kept for now, not on disk yet**" if owed else "**Decision saved**",
            "\u201c%s\u201d" % spoken(decision)]
     if reason:
         out.append("Why: %s" % spoken(reason))
@@ -241,7 +241,7 @@ def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> st
     if scope != "project" and not _in_file():
         out.append("Save the scene once, so that a copy made outside SYNAPSE has it too.")
     out.append(_guard_words(saved, work))
-    if saved.get("storage_dir"):
+    if saved.get("storage_dir") and not owed:
         out.append("Kept in `%s`, beside your scene. SYNAPSE puts none of these words in the scene file or the USD." % saved["storage_dir"])
     out += ["Note: %s" % w for w in saved.get("warnings") or ()]
     out.append("To take it back, say \u201cforget that decision\u201d.")
@@ -479,7 +479,13 @@ def count():
     if not may_have_decisions(prompt_drive._hou()):
         return 0                                    # and no memory folder is made for a scene without any
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
+    if found.get("damaged"):
+        return "some can't be read: %s" % found["damaged"]
     return str(found["error"]) if found.get("error") else len(found.get("decisions") or ())
+
+
+DAMAGED = ("**Some saved decisions can't be read.** The file in `%s` is damaged: %s. SYNAPSE can't check changes against what is missing, "
+           "and saves no new decision until the file is repaired. decisions.md beside it may still have their words.")
 
 
 def listed(panel, line: str) -> bool:
@@ -493,6 +499,8 @@ def listed(panel, line: str) -> bool:
         text = "\n\n".join(["**%d decision%s standing, newest first**" % (len(rows), "" if len(rows) == 1 else "s")] + [_row(d) for d in rows[:_SHOWN]])
         if len(rows) > _SHOWN:
             text += "\n\n%d older ones are in `%s`, in decisions.md." % (len(rows) - _SHOWN, found.get("storage_dir"))
+    if found.get("damaged"):
+        text = (DAMAGED % (found.get("storage_dir"), found["damaged"])) + ("\n\n" + text if found["decisions"] else "")
     _show(panel, line, text)
     return True
 

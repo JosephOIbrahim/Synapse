@@ -765,6 +765,7 @@ class MemoryStore:
         # append can never land on a file that save() has just replaced (BP12 item 21).
         # Order: _append_lock, then _lock, then _write_lock. add() never takes it.
         self._append_lock = threading.Lock()
+        self._not_taken_in = None       # the state of a file that take_in_new could not read
         self._flush_interval = 2.0  # seconds
         self._flush_max = 50  # items
         self._flush_event = threading.Event()  # Wakes flusher immediately on buffer full
@@ -892,6 +893,22 @@ class MemoryStore:
         self._last_seen = before
         if new:
             logger.warning("%d records another session saved in %s were kept", len(new), self.memory_file)
+
+    def take_in_new(self) -> None:
+        """Before decisions are read: what another Houdini saved here counts from now on, not only once this one saves.
+        It costs a look at the file's date and size, and one read when they changed. Never raises for a file it can't read."""
+        state = self._file_state()
+        if self._last_seen is None or self._degraded_load or state in ((), self._last_seen, self._not_taken_in):
+            return
+        if not self._append_lock.acquire(timeout=0.2):
+            return                                      # a save is under way; the next look finds it
+        try:
+            self._take_in_what_others_wrote()
+        except Exception as exc:  # noqa: BLE001 -- half a line, or another key: what is known already still counts
+            self._not_taken_in = state                  # not read again until it changes
+            logger.warning("What another session saved in %s was not read: %s", self.memory_file, exc)
+        finally:
+            self._append_lock.release()
 
     def _log_unsaved(self, exc: Exception) -> None:
         """Remember, and log once per cause, that memory is ahead of the disk."""
@@ -2588,6 +2605,9 @@ class SynapseMemory:
     def _decisions_in_reach(self, tier: Optional[MemoryTier] = None) -> List[Memory]:
         """Every decision that applies here: this scene's own, and the project's."""
         sources = self._scene_sources()
+        take_in = getattr(self.store, "take_in_new", None)
+        if callable(take_in):
+            take_in()
         return [m for m in self.store.get_by_type(MemoryType.DECISION)
                 if (tier is None or m.tier == tier)
                 and (m.tier != MemoryTier.SHOT or self._belongs_to_scene(m, sources))]

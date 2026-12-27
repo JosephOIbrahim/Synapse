@@ -355,7 +355,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
         <dd>The reply says something was done, and SYNAPSE found nothing that did it. Or it names a menu
         entry, and the node is on another one. It also names a value you typed that the scene does not have,
         a step that failed, a warning the reply left out, and new nodes that are not connected to the node
-        on display.</dd>
+        on display. After a question such as &ldquo;how many points are there?&rdquo; it shows what SYNAPSE counted in
+        the finished scene, when the reply gives another number.</dd>
         <dt><span class="says">no edit ran in this request</span></dt>
         <dd>The model talks as if it worked on the scene. Nothing in the scene changed.</dd>
         <dt><span class="says">The model's reply was left out:</span></dt>
@@ -503,7 +504,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>If the model wants to change something you saved a decision about, SYNAPSE holds that change.
       It shows what was decided and why, then asks <span class="says">Change it anyway?</span>
       A line of yours that gives another value than the saved one gets the same question.</p>
-      <p>A typed yes makes that one change. After a no, nothing changes.</p>
+      <p>A typed yes makes that one change. After a no, nothing changes. Any other line sets the question aside.</p>
+      <p>To go back to what you decided, say so: &ldquo;bring the key back to the approved level&rdquo;. That needs no yes.</p>
       <p>It covers parameter changes, bypass, delete, and a new wire that stops the decided node from
       feeding what it fed.</p>
       <p>The card of a decision says &ldquo;only a note&rdquo; when SYNAPSE can't guard it. Your own edits are

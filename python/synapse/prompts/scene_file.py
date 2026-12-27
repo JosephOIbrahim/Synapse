@@ -54,6 +54,9 @@ _REMARK = re.compile(r"(?:that(?:'s|s| is)|this is|it's|looks|looking|i'm|im|i a
                      r"right|yep|yes|yeah|awesome|love it|lovely|hey|hi|yo|lunch|coffee|don'?t overwrite)\b[^,.!:;]{0,50}(?:[,.!:;]+| -) +", re.I)
 _REQUEST = re.compile(r"(?:(?:would|do) you mind|i want to|i'd like to|i would like to|i need to|we should|we need to|can we|could we|gotta|i gotta|you should|time to|"
                       r"i wanna|remember to|make sure (?:to|you)|you can) ", re.I)
+#: The file as it was last saved is wanted too, so this asks for a new version.
+_KEEP_OLD = re.compile(r"\b(?:don['\u2019]?t|do not|without|never|not) (?:over ?writ|replac|los|touch)\w*|\bbackup\b|\b(?:keep|kept|have|want|need|stays?|lose)\b.*\b(?:old|previous|last|original|earlier|both|other|current)\b|"
+                       r"\b(?:old|previous|last|original|earlier|both|current)\b.*\b(?:keep|kept|stays?|safe|untouched|remains?)\b", re.I)
 _RATHER = re.compile(r"(?:no|nope|nah|actually|wait)(?:(?:, | - | )(?:no|wait|actually))*(?:, | - |\. )(?:just )?|(?:yes|yeah|ok|okay|sure),? but (?:just )?", re.I)
 _INSTEAD = re.compile(r",? (?:instead|rather)\Z", re.I)
 _MY_QUESTION = re.compile(r"(?:can|could|may|should|do|did|shall|would) i\b", re.I)
@@ -136,6 +139,8 @@ def read(line: str) -> "tuple[str, dict] | None":
     if not low:
         return None
     if _OVER.fullmatch(low):
+        if _KEEP_OLD.search(line):                  # "don't overwrite, save the scene"
+            return SAVE, {"how": "next"}
         return SAVE, {"how": "over", "sure": plain and not asked}
     if _VAGUE.fullmatch(low):
         return SAVE, {"how": "over", "sure": False, "vague": True}
