@@ -165,10 +165,13 @@ def probe(density):
         assert token_face._rows["cost"].text() == "0"
 
         card = panel._recall_card
-        for status, hit, expected in (("SUCCESS", True, "HIT"), ("BLOCKED", True, "BLOCKED"),
-                                      ("UNAVAILABLE", True, "UNAVAILABLE"), ("SUCCESS", False, "NO HIT")):
+        for status, hit, expected in (("SUCCESS", True, "Saved"), ("BLOCKED", True, "Not allowed"),
+                                      ("UNAVAILABLE", True, "Couldn't look"), ("SUCCESS", False, None)):
             panel._display_recall_result({"STATUS": status, "payload": {"hit": hit, "deposit": "line\n" * 100}})
             app.processEvents()
+            assert card.isHidden() is (expected is None)        # nothing found: nothing to show
+            if expected is None:
+                continue
             assert card.status.text() == expected
             assert card.minimumSizeHint().width() <= 380
             assert card.layout().spacing() == 0

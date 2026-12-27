@@ -233,14 +233,18 @@ def _format_code_block(match, font_scale=1.0):
 
 
 def _format_inline_code(match, font_scale=1.0):
-    """Render `inline code` as mono signal text — a thing named in the line,
-    no bubble (matches the comp's `.code`)."""
+    """Render `inline code` as mono text — a thing named in the line, no bubble.
+    A node's path is a link, as it is without the backticks. Blue is for what a click
+    works on, so any other code is only brighter than the words around it."""
+    named = _NODE_PATH_RE.fullmatch(match.group(1))
+    if named and _split_node_path(named.group(1)) == (named.group(1), ""):
+        return _format_node_path(named.group(1), font_scale)
     code = html.escape(match.group(1))
     return (
         '<code style="color:{fg}; font-family:{mono}; font-size:{sz}px;">'
         "{code}</code>"
     ).format(
-        fg=_SIGNAL, mono=_MONO, sz=_scale(_SMALL_PX, font_scale), code=code,
+        fg=_TEXT_BRIGHT, mono=_MONO, sz=_scale(_SMALL_PX, font_scale), code=code,
     )
 
 
@@ -268,6 +272,23 @@ def _format_node_path(path, font_scale=1.0, signed=None):
         path=path, bg=_GROUND, mark=_SIGNAL, fg=_TEXT_BRIGHT,
         mono=_MONO, sz=sz, note=note,
     )
+
+
+_NODE_LINK_RE = re.compile(r'<a href="node:([^"]+)"[^>]*>(.*?)</a>', re.DOTALL)
+_NODE_MARK_RE = re.compile(r'<span style="color:[^"]*;">&#9642;</span> ')
+
+
+def drop_dead_links(rendered, leads_somewhere):
+    """``rendered`` with a link only on the paths a click can show; the others keep their words.
+
+    A prim's path looks like a node's (/lights/sky), and only the scene can tell them apart.
+    ``leads_somewhere(path)`` asks it, so this belongs on the main thread, not in the formatter."""
+    def keep(match):
+        if leads_somewhere(html.unescape(match.group(1))):
+            return match.group(0)
+        words = _NODE_MARK_RE.sub("", match.group(2)).replace("&#160;</span>", "</span>")
+        return re.sub(r'(<span style=")background:[^;"]*; ?', r"\1", words)
+    return _NODE_LINK_RE.sub(keep, rendered) if rendered and "node:" in rendered else rendered
 
 
 def _format_list_items(text):

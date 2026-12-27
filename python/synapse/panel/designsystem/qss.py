@@ -1255,6 +1255,14 @@ QGroupBox#DsJevRouting::title {{
     subcontrol-origin: margin; subcontrol-position: top left;
     left: {t.SPACE_SM}px; background: {t.PANEL}; color: {t.TEXT_PRIMARY};
 }}
+/* Found in the first run in a real window: a card's bands grow with the text they hold,
+   and a header button shows that it has the keyboard. */
+#DsCard > #DsCardHeader {{ min-height: {t.scaled(t.SPACE_XL, scale) - 1}px; max-height: {t.scaled(t.SPACE_XL, scale) - 1}px; }}
+#DsCard > #DsCardFooter {{ min-height: {t.scaled(t.SPACE_XL, scale)}px; max-height: {t.scaled(t.SPACE_XL, scale)}px; }}
+#DsCard > #DsCardFooter[role="lookdev_suggestion"] {{ min-height: {t.scaled(t.SPACE_XL, scale) * 2}px; max-height: {t.scaled(t.SPACE_XL, scale) * 2}px; }}
+#DsCard > #DsCardFooter > QPushButton#DsVerb {{ padding-left: {t.SPACE_MD}px; }}
+QTextBrowser#DsCardBody {{ color: {t.TEXT_PRIMARY}; font-size: {t.scaled(t.SIZE_BODY, scale)}px; }}
+QPushButton#DsVerb:focus {{ border-bottom: 2px solid {t.TEXT_PRIMARY}; padding: 2px 0 0; }}
 """
 # --- END EDITORIAL_PANEL
 

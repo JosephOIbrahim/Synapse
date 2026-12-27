@@ -99,6 +99,32 @@ def latest_recall_result(messages):
     return latest
 
 
+def this_turn(messages):
+    """The messages since the artist's last line: what an earlier answer recalled is not this one's."""
+    messages = list(messages or ())
+    for at in range(len(messages) - 1, -1, -1):
+        message = messages[at]
+        if not isinstance(message, Mapping) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        if not isinstance(content, list) or not any(
+                isinstance(b, Mapping) and b.get("type") == "tool_result" for b in content):
+            return messages[at:]
+    return messages
+
+
+#: The status as the artist reads it. The card isn't shown for the last two.
+STATUS_WORDS = {"HIT": "Saved", "UNAVAILABLE": "Couldn't look", "BLOCKED": "Not allowed",
+                "NO HIT": "Nothing saved", "UNKNOWN": "Not readable"}
+
+
+def worth_showing(result):
+    """Whether the card has something to tell: a saved note, or why nobody could look."""
+    view = recall_view(result)
+    return (view["status"] in ("UNAVAILABLE", "BLOCKED")
+            or view["status"] == "HIT" and view["deposit"] != "UNKNOWN")
+
+
 def plain_deposit(text):
     """The deposit as the card shows it: a stored ``**Label:**`` reads ``Label:``.
 
@@ -151,7 +177,7 @@ if QtWidgets is not None:
             row = QtWidgets.QHBoxLayout(footer)
             self.action = c.Button("Copy", variant="ghost")
             self.action.setObjectName("DsVerb")
-            self.action.setToolTip("Copy the displayed deposit")
+            self.action.setToolTip("Copy what is shown here")
             self.action.clicked.connect(self._copy_deposit)
             self.status = c.Badge("UNKNOWN")
             self.status.setProperty("rhythm_role", "tag")
@@ -166,7 +192,7 @@ if QtWidgets is not None:
         def set_result(self, result):
             view = recall_view(result)
             self.body.setPlainText(plain_deposit(view["deposit"]))
-            self.status.setText(view["status"])
+            self.status.setText(STATUS_WORDS.get(view["status"], view["status"]))
             self.status.setProperty("status", view["status"])
             self.action.setEnabled(view["deposit"] != "UNKNOWN")
             c.repolish(self.status)

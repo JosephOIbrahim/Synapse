@@ -70,6 +70,26 @@ def mime_is_acceptable(mime):
         return False
 
 
+def _node_at(hou, node_path):
+    node = hou.node(node_path)
+    if node is None:                    # a line may name a setting: its node is what to show
+        parm = hou.parm(node_path)
+        if parm is None:                # or write it with a dot, as sphere1.tx
+            head, dot, tail = node_path.rpartition(".")
+            parm = hou.parm(head + "/" + tail) if dot and "/" not in tail else None
+        node = parm.node() if parm is not None else None
+    return node
+
+
+def leads_to_a_node(node_path):
+    """Whether a click on this path has a node to show. True where that can't be asked."""
+    try:
+        import hou
+        return _node_at(hou, node_path) is not None
+    except Exception:  # noqa: BLE001 -- no Houdini, or not now: the click itself says what it finds
+        return True
+
+
 def show_node(node_path):
     """A click on a node link: go to the node in the network editor.
 
@@ -80,13 +100,7 @@ def show_node(node_path):
     """
     try:
         import hou
-        node = hou.node(node_path)
-        if node is None:                    # a line may name a setting: its node is what to show
-            parm = hou.parm(node_path)
-            if parm is None:                # or write it with a dot, as sphere1.tx
-                head, dot, tail = node_path.rpartition(".")
-                parm = hou.parm(head + "/" + tail) if dot and "/" not in tail else None
-            node = parm.node() if parm is not None else None
+        node = _node_at(hou, node_path)
         if node is None:
             return False
         editors = [pane for pane in hou.ui.paneTabs() if pane.type() == hou.paneTabType.NetworkEditor]

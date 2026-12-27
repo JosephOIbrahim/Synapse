@@ -125,6 +125,32 @@ def _back():
     return _APP.focusWidget()
 
 
+def _on():
+    QTest.keyClick(_APP.focusWidget(), QtCore.Qt.Key.Key_Tab)
+    return _APP.focusWidget()
+
+
+def test_tab_goes_from_the_prompt_along_the_box_to_the_header_and_round(real):
+    real._input.setPlainText("half a line")
+    walked = []
+    while len(walked) < 60 and _on() is not real._input:
+        walked.append(_APP.focusWidget())
+    box = [w for w in (*real._input.offers.buttons, real._input._attach_widget, real._input._commands_widget,
+                       *real._inset_footer.controls, real._send_btn) if w.isVisible() and w.isEnabled()]
+    assert walked[:len(box)] == box             # what stands under the text, left to right, Send last
+    header = [w for w in real._header_controls() if w.isVisible() and w.isEnabled()]
+    assert {real._connect_btn, real._doctor_btn, real._overflow_btn} <= set(header)
+    assert [w for w in walked if w in header] == header
+    assert _APP.focusWidget() is real._input and real._input.toPlainText() == "half a line"
+
+
+def test_a_pasted_tab_stays_a_tab(real):
+    mime = QtCore.QMimeData()
+    mime.setText("a\tb")
+    real._input.insertFromMimeData(mime)
+    assert real._input.toPlainText() == "a\tb"
+
+
 def test_shift_tab_goes_from_the_prompt_to_every_footer_button(real):
     real._input.setPlainText("half a line")
     footer = [b for b in real.findChildren(QtWidgets.QPushButton, "DsFooterLink") if b.isEnabled()]
@@ -133,7 +159,7 @@ def test_shift_tab_goes_from_the_prompt_to_every_footer_button(real):
         walked.append(_APP.focusWidget())
     reached = [w for w in walked if w in footer]
     assert len(footer) >= 6 and len(reached) == len(set(reached)) == len(footer)
-    assert walked[0] is real._send_btn and walked.index(reached[0]) == 1 and _APP.focusWidget() is real._input
+    assert walked.index(reached[0]) == walked.index(real._send_btn) + 1 and _APP.focusWidget() is real._input
     assert all(real.isAncestorOf(w) for w in walked)    # never one of Houdini's own fields
     assert real._input.toPlainText() == "half a line"
 
@@ -146,7 +172,6 @@ def test_shift_tab_goes_through_the_footer_and_the_resize_bar_round_to_the_promp
     late.show()
     hidden = QtWidgets.QLineEdit(real)
     hidden.hide()
-    # Tab types a tab in the prompt, so the way out of it is Shift+Tab, once round the panel.
     real._input.setFocus()
     walked = []
     while len(walked) < 60 and _APP.focusWidget() is not (real._input if walked else None):
@@ -179,13 +204,6 @@ def test_houdinis_own_fields_keep_houdinis_tab(real):
     outside.setFocus()
     QTest.keyClick(outside, QtCore.Qt.Key.Key_Tab)
     assert _APP.focusWidget() is outside
-
-
-def test_tab_still_types_a_tab_in_the_prompt(real):
-    _back()
-    real._input.setFocus()
-    QTest.keyClick(real._input, QtCore.Qt.Key.Key_Tab)
-    assert real._input.toPlainText() == "\t" and _APP.focusWidget() is real._input
 
 
 def _contrast(one, two):

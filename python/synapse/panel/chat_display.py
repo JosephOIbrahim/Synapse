@@ -25,6 +25,7 @@ from synapse.panel.message_formatter import (
     KEEP_SCHEME,
     decode_copy_href,
     format_save_link,
+    drop_dead_links,
 )
 # W2-S2 (F4): the off-main formatting pipeline. Qt-free / hou-free by construction,
 # so importing it never pulls Qt and the ordering/off-main proof is unit-testable
@@ -42,6 +43,7 @@ except Exception:  # pragma: no cover
 from synapse.panel.designsystem import tokens as t
 from synapse.panel.designsystem import rhythm, fontload, components
 from synapse.panel.activity import elapsed
+from synapse.panel.dnd import leads_to_a_node
 from synapse.panel.welcome_motion import WelcomeMotion
 
 # W5-PANEL item 5: the absolute-leading enum, resolved once across PySide6/2.
@@ -862,7 +864,7 @@ class ChatDisplay(QtWidgets.QTextBrowser):
         start = cursor.position()
         self._reply_at = QtGui.QTextCursor(cursor)
         self._reply_at.setKeepPositionOnInsert(True)
-        cursor.insertHtml(html_str or "")
+        cursor.insertHtml(drop_dead_links(html_str or "", leads_to_a_node))
         cursor.insertBlock()
         self.setTextCursor(cursor)
         self._apply_leading(start, grouped=grouped, speaker="SYNAPSE")

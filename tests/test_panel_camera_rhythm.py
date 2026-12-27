@@ -298,6 +298,11 @@ def _assert_lifecycle_method(current, original, name):
         addition = '        self._fit_panel_chrome()\n'
         assert current.count(addition) == 1
         current = current.replace(addition, "", 1)
+    if name == "showEvent":
+        # Tab reaches the header's buttons (2026-12-27). It sorts the focus order; no worker, no lifetime.
+        addition = '        self._order_header_tabs()\n'
+        assert current.count(addition) == 1
+        current = current.replace(addition, "", 1)
     if name in ("showEvent", "_set_busy"):
         # The owner's Sight on/off button (2026-12-25) shows the saved switch again. It
         # reads a setting; it adds no worker or resource lifetime operation.

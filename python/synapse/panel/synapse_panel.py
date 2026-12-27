@@ -327,7 +327,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
 
     def _autosize(self):
         # The draft grows the box once it reaches the controls under it.
-        content = int(self.document().size().height()) + 18 + self.viewportMargins().bottom()
+        content = self.draft_height()
         # Preserve at least one readable line above the action band, even
         # when the taller inset footer exhausts a short dock's space.
         floor = self._readable_floor()
@@ -342,6 +342,12 @@ class _GrowingInput(QtWidgets.QTextEdit):
             required = owner.layout().totalHeightForWidth(owner.width())
             if required >= 0:
                 owner.setMinimumHeight(required)
+
+    def draft_height(self):
+        """The height that shows the whole draft above the controls."""
+        around, inside = self.contentsMargins(), self.viewportMargins()
+        above = max(18, around.top() + around.bottom() + inside.top())
+        return int(self.document().size().height()) + above + inside.bottom()
 
     def _readable_floor(self):
         insets = self.contentsMargins()
@@ -389,6 +395,7 @@ class _GrowingInput(QtWidgets.QTextEdit):
     def attach_send(self, btn, accessory=None, stop=None, commands=None, verbs=None, scale=1.0):
         """Put every control on the box's own bottom edge, outside the scrolling text.
         ``verbs`` is an ``inset_footer.FooterViewport``."""
+        self.setTabChangesFocus(True)
         self._send_widget, self._stop_widget = btn, stop
         self._attach_widget, self._commands_widget, self._verbs = accessory, commands, verbs
         self._bar_scale = scale
@@ -433,11 +440,10 @@ class _GrowingInput(QtWidgets.QTextEdit):
         return attach.iconSize().width() + 2 * t.scaled(t.SPACE_SM, self._bar_scale) + words
 
     def order_tabs(self):
-        """Tab types a tab in the prompt, so the way to the controls is Shift+Tab: Send first, then
-        back along the bottom edge to the first offer."""
-        stops = [*self.offers.buttons, self._attach_widget, self._commands_widget,
+        """Tab goes from the text to what stands under it, left to right, and Send is last."""
+        stops = [self, *self.offers.buttons, self._attach_widget, self._commands_widget,
                  *(self._verbs.controls if self._verbs is not None else ()), self._send_widget,
-                 self._stop_widget, self]
+                 self._stop_widget]
         stops = [stop for stop in stops if stop is not None]
         for first, second in zip(stops, stops[1:]):
             QtWidgets.QWidget.setTabOrder(first, second)
@@ -614,17 +620,10 @@ class _GrowingInput(QtWidgets.QTextEdit):
         super().keyPressEvent(e)
 
     def focusNextPrevChild(self, forward):
-        """Shift+Tab leaves the prompt; Tab still types a tab. Qt's editor keeps both for
-        itself while it may type tabs, so the keyboard could not get out of here."""
+        """Tab and Shift+Tab leave the prompt. A tab that is pasted stays a tab."""
         if self._inside() is not None:          # a control on the box, which types nothing
             return self.parentWidget().focusNextPrevChild(forward)
-        if forward:
-            return super().focusNextPrevChild(forward)
-        self.setTabChangesFocus(True)
-        try:
-            return super().focusNextPrevChild(forward)
-        finally:
-            self.setTabChangesFocus(False)
+        return super().focusNextPrevChild(forward)
 
     def focusOutEvent(self, e):
         super().focusOutEvent(e)
@@ -1580,9 +1579,23 @@ class SynapsePanel(QtWidgets.QWidget):
         overflow.setProperty("edge", "right")       # flush with the model name and the hairline
         overflow.setFixedWidth(t.scaled(t.SPACE_32, self._chrome_scale))
         self._overflow_btn = overflow
+        for control in self._header_controls():     # Houdini's style makes a button without keyboard focus
+            if control.focusPolicy() == Qt.FocusPolicy.NoFocus:
+                control.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self._regate_stop()
         self._region_cache["_build_rail"] = w
         return w
+
+    def _header_controls(self):
+        """The header's buttons as they stand, top line first."""
+        return [control for control in (getattr(self, name, None) for name in (
+            "_author_lbl", "_decisions_btn", "_connect_btn", "_doctor_btn", "_overflow_btn")) if control is not None]
+
+    def _order_header_tabs(self):
+        """Tab reads the header as it stands. Qt sorts the order anew when a box finds its window."""
+        stops = self._header_controls()
+        for first, second in zip(stops, stops[1:]):
+            QtWidgets.QWidget.setTabOrder(first, second)
 
     def _on_connect(self):
         """Force-start the Synapse bridge server — the hwebserver that serves the
@@ -1820,6 +1833,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def _build_converse(self):
         if ChatDisplay is not None:
             self._chat = ChatDisplay()
+            self._chat.document().documentLayout().documentSizeChanged.connect(self._follow_reply)
         else:  # graceful fallback
             self._chat = QtWidgets.QTextBrowser()
         if hasattr(self._chat, "node_clicked"):
@@ -2190,6 +2204,16 @@ class SynapsePanel(QtWidgets.QWidget):
             receipt.show()
         self._sync_consent_slot()
 
+    def _forget_last_result(self):
+        """Another conversation is on the screen: nothing of the one before is a result of it."""
+        self._hide_turn_receipt()
+        card = getattr(self, "_recall_card", None)
+        if card is not None:
+            card.hide()
+        if getattr(self, "_turn_state", None) == "done":
+            self._turn_state = "idle"
+            self._render_state()
+
     def _hide_turn_receipt(self):
         # A setup or a click shows the row again: it must not bring the last turn's words.
         for label in (getattr(self, "_receipt_stamp", None), getattr(self, "_receipt_source", None)):
@@ -2548,6 +2572,42 @@ class SynapsePanel(QtWidgets.QWidget):
                     self._input.cap_height(self._input._readable_floor())
                 settle()
 
+    def _box_undragged(self):
+        """The box still has the height it opens with; one the artist dragged is a choice."""
+        return self._input._user_h == t.scaled(4 * t.SPACE_48, self._chrome_scale)
+
+    def _reply_wants_room(self):
+        """The conversation is longer than the chat shows beside a box of its full starting height."""
+        chat = getattr(self, "_chat", None)
+        if chat is None or chat.welcome_shown() or chat.isHidden() or self._converse_stack.currentWidget() is not chat:
+            return False
+        return chat.document().size().height() > chat.viewport().height()
+
+    def _follow_reply(self, *_size):
+        """The conversation got longer or shorter: see, a moment later, whether the box gives way."""
+        timer = getattr(self, "_reply_room", None)
+        if timer is None:
+            timer = self._reply_room = QTimer(self)
+            timer.setSingleShot(True)
+            timer.setInterval(120)
+            timer.timeout.connect(self._give_reply_room)
+        if not timer.isActive():
+            timer.start()
+
+    def _give_reply_room(self):
+        """Fit the box again if the conversation needs its room now, or doesn't any more."""
+        chat, inp = getattr(self, "_chat", None), getattr(self, "_input", None)
+        if chat is None or inp is None or not self.isVisible() or not self._box_undragged():
+            return
+        over = chat.document().size().height() > chat.viewport().height()
+        if (inp._cap is None) != over:
+            return                              # it fits at full height, or it gave way already
+        bar = chat.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum() - t.SPACE_SM
+        self._fit_composer_to_pane()
+        if at_end:
+            self._scroll_chat_to_end()
+
     def _fit_composer(self, inp, gone):
         lay = self.layout()
         # Live-found 2026-09-05: the old "relax by the room below the
@@ -2605,7 +2665,13 @@ class SynapsePanel(QtWidgets.QWidget):
                 widget.cap_height(target)
                 _reserve()
         one_line = inp._readable_floor()
-        if inp._user_h == t.scaled(4 * t.SPACE_48, self._chrome_scale):
+        undragged = self._box_undragged()
+        if undragged and self._reply_wants_room():
+            # Two lines are enough to ask the next thing. Once and all the way, so the box
+            # doesn't creep down with every line of the answer; a longer draft grows it again.
+            inp.cap_height(max(one_line + inp.fontMetrics().height(), inp.draft_height()))
+            _reserve()
+        if undragged:
             _yield(inp, one_line + inp.fontMetrics().height())
         if footer is not None:
             _yield(footer, 0, 1)    # the verbs keep one row; the box around them gives the space back
@@ -2767,6 +2833,7 @@ class SynapsePanel(QtWidgets.QWidget):
     def showEvent(self, e):
         super().showEvent(e)
         self._refresh_sight()
+        self._order_header_tabs()
         self._fit_panel_chrome()
         self._settle_composer_height()
         self._fit_composer_to_pane()
@@ -3254,10 +3321,8 @@ class SynapsePanel(QtWidgets.QWidget):
         P2: also credits what the turn DID — the five setters that had no
         product caller until now.
         """
-        from synapse.panel.recall_card import latest_recall_result
-        result = latest_recall_result(getattr(self, "_messages", ()))
-        if result is not None:
-            self._display_recall_result(result)
+        from synapse.panel.recall_card import latest_recall_result, this_turn
+        self._display_recall_result(latest_recall_result(this_turn(getattr(self, "_messages", ()))))
         rf = getattr(self, "_review_face", None)
         if rf is None:
             return
@@ -4001,16 +4066,17 @@ class SynapsePanel(QtWidgets.QWidget):
         call.start()
 
     def _display_recall_result(self, result):
+        """Show what was remembered. Nothing found, only reference articles, or an answer nobody
+        can read leave the card off the screen."""
         card = getattr(self, "_recall_card", None)
-        if card is not None:
-            from synapse.panel.recall_card import recall_view
-            if recall_view(result)["status"] == "KNOWLEDGE":
-                # Only reference articles came back: nothing was remembered,
-                # so "what I remember" stays off the screen.
-                card.hide()
-                return
-            card.set_result(result)
-            card.show()
+        if card is None:
+            return
+        from synapse.panel.recall_card import worth_showing
+        if result is None or not worth_showing(result):
+            card.hide()
+            return
+        card.set_result(result)
+        card.show()
 
     def _on_direct_tool_done(self, tool_name, result, done_key=None):
         if tool_name == "synapse_recall":
@@ -5164,7 +5230,7 @@ class SynapsePanel(QtWidgets.QWidget):
             self._parked_exposure_hold = getattr(self, "_exposure_deferred", False) is True
         unasked = prompt_drive.UNASKED if prompt_drive.yes_waits(self) else ""
         prompt_drive.start_over(self)
-        self._hide_turn_receipt()
+        self._forget_last_result()
         self._chat.clear()
         self._rest_hints()
         self._chat.append_system_message(
@@ -5212,7 +5278,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 prompt_drive.start_over(self)
                 self._exposure_deferred, self._parked_exposure_hold = parked_hold, held
                 self._rest_hints()
-                self._hide_turn_receipt()
+                self._forget_last_result()
                 try:
                     self._replay_history(restored)
                 except (RuntimeError, AttributeError, TypeError) as exc:
@@ -5372,6 +5438,9 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.core.tool_results import cap_history as _cap_history
         self._messages = _cap_history(messages)
         self._conversation_path = new
+        forget = getattr(self, "_forget_last_result", None)
+        if forget is not None:
+            forget()
         self._parked_previous = (scope == "previous_parked")
         if scope == "unreadable":
             self._chat.append_system_message(_session_store.CHAT_NOT_READ)
