@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
+from ..core.file_lock import locked
 from ..core.patient_write import PATIENCE, patiently
 from .models import Memory, MemoryQuery, MemorySearchResult, MemoryTier, MemoryType
 
@@ -165,6 +166,24 @@ def _reset_sleep_pass_stats_for_tests() -> None:
     with _SLEEP_PASS_LOCK:
         _SLEEP_PASS_STATS.clear()
         _SLEEP_PASS_STATS.update(_fresh_sleep_pass_stats())
+
+
+# Seconds one Houdini waits while another saves the same project's memory. After a
+# save that was already refused it barely waits: the panel must not stall.
+_TURN, _TURN_OWED = 1.0, 0.1
+
+
+@contextlib.contextmanager
+def _turn_on(path, patience=_TURN):
+    """This project's memory for one writer at a time (two Houdinis can have it open).
+    Yields "" while held, else why it isn't ours. The system frees it when a process dies."""
+    with contextlib.ExitStack() as stack:
+        try:
+            stack.enter_context(locked(path, patience))
+            busy = ""
+        except PermissionError:
+            busy = "another Houdini is saving this project's memory"
+        yield busy
 
 
 def score_memories(
@@ -434,6 +453,11 @@ class MonetaBackedStore:
         # RLock (not Lock) because close() -> save() is a guarded-calls-guarded edge.
         self._lock = threading.RLock()
         self._last_save: float = 0.0
+        # Two Houdinis on one folder: each save writes the whole engine, so it first
+        # takes in what the other one wrote.
+        self._looked = None                 # the two files as they were at the last take-in
+        self._lines: set = set()            # memory.jsonl lines already dealt with
+        self._known: set = set()            # ids the engine has had
         self._save_interval: float = 30.0
         self._add_count: int = 0
         self._load_issue: Optional[str] = None
@@ -458,6 +482,11 @@ class MonetaBackedStore:
     # (``store.auto_consolidate = True``/``False``) without mutating the process
     # environment, which no test can do safely while it shares an interpreter.
     auto_consolidate: Optional[bool] = None
+
+    # No folder shared with another Houdini until from_storage_dir says so.
+    _shared: Path | None = None
+    _takes_in = False
+    _busy: str | None = None       # None: no turn open; "": ours; else why not
 
     @classmethod
     def from_storage_dir(
@@ -609,8 +638,11 @@ class MonetaBackedStore:
         store = cls(handle, embedder, protected_floor=protected_floor,
                     cortex=cortex, jsonl_net=jsonl_net)
         store._load_issue = load_issue
-        if load_issue is None and not require_compatible_snapshot:
-            store._apply_leftover_attention()
+        store._shared = base / "store"
+        store._takes_in = not require_compatible_snapshot
+        with store._turn():     # what an earlier overwrite dropped comes back here
+            if load_issue is None and not require_compatible_snapshot:
+                store._apply_leftover_attention()
         # Retain the clean-exit checkpoint in addition to per-deposit saves.
         import atexit
         atexit.register(store.close)
@@ -892,6 +924,130 @@ class MonetaBackedStore:
         return {"rebuilt": rebuilt, "from_dim": stale_dim, "to_dim": live_dim,
                 "corrupt_rows": corrupt}
 
+    # -- two Houdinis, one project folder ------------------------------------
+
+    @contextlib.contextmanager
+    def _turn(self):
+        """Take in, then write. Holds ``_lock``; safe to nest. When the other
+        Houdini keeps its turn too long, ``save`` writes nothing: each record is
+        still added to memory.jsonl, which the next turn reads."""
+        with self._lock:
+            if self._shared is None or self._busy is not None:
+                yield
+                return
+            owed = self._unsaved and not getattr(self, "_closed", False)
+            with _turn_on(self._shared, _TURN_OWED if owed else _TURN) as busy:
+                self._busy = busy
+                try:
+                    self._take_in()
+                    yield
+                finally:
+                    self._busy = None
+
+    def take_in_new(self) -> None:
+        """Before decisions or recall are read: what another Houdini saved here counts.
+        A look at the date and size of two files, and a read when they changed."""
+        if self._lock.acquire(timeout=0.2):     # else a save is under way; the next look finds it
+            try:
+                self._take_in()
+            finally:
+                self._lock.release()
+
+    def _engine_ids(self) -> set:
+        found = set()
+        for row in self._handle.ecs.iter_rows():
+            try:
+                found.add(json.loads(row.payload).get("id"))
+            except (TypeError, ValueError, AttributeError):
+                continue
+        return found
+
+    def _removed_file(self) -> Path:
+        return self._shared.with_name("removed.ids")
+
+    def _take_in(self) -> None:
+        """Deposit the records of memory.jsonl the engine lacks, and drop the ones a
+        sleep pass removed (here or in the other Houdini). Never raises. Holds ``_lock``."""
+        net = self._jsonl_net
+        if net is None or not self._takes_in:
+            return
+        try:
+            removed_file = self._removed_file()
+            try:
+                seen = os.stat(removed_file)
+                removed_state = (seen.st_mtime_ns, seen.st_size)
+            except FileNotFoundError:
+                removed_state = ()
+            now = (net._file_state(), removed_state)
+            if now == self._looked:
+                return
+            gone = set(removed_file.read_text(encoding="utf-8").split()) if removed_state else set()
+            if gone and (self._looked is None or self._looked[1] != removed_state):
+                for row in list(self._handle.ecs.iter_rows()):
+                    try:
+                        if json.loads(row.payload).get("id") not in gone:
+                            continue
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                    index = getattr(self._handle, "vector_index", None)
+                    if index is not None:
+                        index.delete(row.entity_id)
+                    self._handle.ecs.remove(row.entity_id)
+            if now[0]:
+                self._deposit_missing(net.memory_file, gone)
+            self._looked = now
+        except Exception as exc:  # noqa: BLE001 -- what is loaded already still counts
+            logger.warning("What another session saved in %s was not read (%s: %s)",
+                           net.memory_file, type(exc).__name__, exc)
+
+    def _deposit_missing(self, memory_file: Path, gone: set) -> None:
+        from .store import _get_crypto
+        crypto = _get_crypto()
+        if not self._known:
+            self._known = self._engine_ids()
+        ids = None          # the engine's, read once and only if a new line needs it
+        back = 0
+        with open(memory_file, encoding="utf-8", errors="replace") as stream:
+            for line in stream:
+                line = line.strip()
+                if not line or line in self._lines:
+                    continue
+                try:
+                    data = json.loads(crypto.decrypt_line(line) if crypto else line)
+                    if not (data["id"] and data["created_at"]):
+                        continue
+                    memory = Memory.from_dict(data)
+                except Exception as exc:  # noqa: BLE001 -- half a line, or another key: skip that one
+                    logger.debug("unreadable line in %s: %s", memory_file, exc)
+                    continue
+                if memory.id not in self._known and memory.id not in gone:
+                    if ids is None:
+                        ids = self._engine_ids()
+                    if memory.id not in ids:
+                        floor = self._protected_floor if self._is_protected(memory) else 0.0
+                        self._handle.deposit(
+                            memory.to_json(),
+                            self._embedder.embed(memory.content or memory.summary or ""),
+                            protected_floor=floor)
+                        ids.add(memory.id)
+                        back += 1
+                    self._known.add(memory.id)
+                self._lines.add(line)
+        if back:
+            logger.warning("%d records in %s that this session did not have were taken in",
+                           back, memory_file)
+
+    def _mark_removed(self, memory_ids) -> None:
+        """Name what a sleep pass removed, so memory.jsonl can't bring it back."""
+        if self._shared is None or not memory_ids:
+            return
+        try:
+            gone = set(memory_ids) - self._engine_ids()     # a second row can survive
+            with open(self._removed_file(), "a", encoding="utf-8") as stream:
+                stream.write("".join(memory_id + "\n" for memory_id in sorted(gone)))
+        except OSError as exc:
+            logger.warning("Removed records were not noted; they can come back: %s", exc)
+
     # -- write --------------------------------------------------------------
 
     def _is_protected(self, memory: Memory) -> bool:
@@ -908,13 +1064,15 @@ class MonetaBackedStore:
         identity checkpoints that deposit instead of creating a duplicate.
         Failure is not rollback, and callers must not report it as STORED.
         """
-        with self._lock:
+        with self._turn():
             self._require_durable()
             matches = [m for m in self._iter_memories(strict=True) if m.id == memory.id]
             if matches:
                 if len(matches) != 1 or matches[0].to_json() != memory.to_json():
                     raise DuplicateMemoryIdentityError(
                         memory.id, [m.to_json() for m in matches])
+                if self._busy:
+                    self._dual_write_jsonl(memory, only_if_missing=True)
                 self.save(require_durable=True)
                 self._write_cortex(memory, memory.to_json())
                 self._dual_write_jsonl(memory, only_if_missing=True)
@@ -942,7 +1100,7 @@ class MonetaBackedStore:
         already present with identical data is not deposited again, but its
         mirrors are re-checked, as add_durable_if_absent does on a retry.
         """
-        with self._lock:
+        with self._turn():
             self._require_durable()
             present: Dict[str, str] = {}
             for existing in self._iter_memories(strict=True):
@@ -975,8 +1133,10 @@ class MonetaBackedStore:
                         # A backend error may land after ECS insertion; never
                         # retry the deposit here (same rule as add()).
                         self._strict_deposit_failed = True
-            self.save(require_durable=True)
             items = list(batch.values())
+            if self._busy:
+                self._dual_write_jsonl_items([memory for memory, _ in items], only_if_missing=True)
+            self.save(require_durable=True)
             self._write_cortex_items(items)
             self._dual_write_jsonl_items([memory for memory, _ in items], only_if_missing=True)
         return len(fresh)
@@ -1002,7 +1162,7 @@ class MonetaBackedStore:
         embedding = self._embedder.embed(text)
         payload = memory.to_json()
         floor = self._protected_floor if self._is_protected(memory) else 0.0
-        with self._lock:
+        with self._turn():
             # Close or a strict failure can race embedding; recheck before deposit.
             if getattr(self, "_closed", False):
                 raise RuntimeError("Memory store is closed")
@@ -1037,6 +1197,8 @@ class MonetaBackedStore:
                     # arm: a failed snapshot may have left the FIRST deposit
                     # only in memory, so converge on a save rather than a
                     # second deposit. Mirrors re-assert with only_if_missing.
+                    if self._busy:
+                        self._dual_write_jsonl(memory, only_if_missing=True)
                     self.save(require_durable=require_durable)
                     self._write_cortex(memory, payload)
                     self._dual_write_jsonl(memory, only_if_missing=True)
@@ -1064,6 +1226,12 @@ class MonetaBackedStore:
                     self._handle.deposit(payload, embedding, protected_floor=0.0)
                 else:
                     raise
+            self._known.add(memory.id)
+            # The other Houdini has the turn, so no snapshot: the line in memory.jsonl
+            # is what keeps the record, and it goes in first.
+            busy = bool(self._busy)
+            if busy:
+                self._dual_write_jsonl(memory)
             # Durability (PRST SEAM A): persist EVERY deposit synchronously
             # before add() returns. The previous 30s throttle
             # (now - _last_save >= _save_interval) acknowledged a NON-FIRST
@@ -1117,10 +1285,10 @@ class MonetaBackedStore:
             # mutation is serialized against reads). The moneta deposit +
             # snapshot above are the PRIMARY substrate; these MIRROR it. Both are
             # isolated -- a sink failure is logged and never breaks the caller or
-            # the moneta write. Order: moneta (durable) -> cortex (typed USD) ->
-            # JSONL safety net.
+            # the moneta write. The plain line goes first: until it is in the file,
+            # the other Houdini's next save would drop this record.
+            self._dual_write_jsonl(memory, only_if_missing=busy)
             self._write_cortex(memory, payload)
-            self._dual_write_jsonl(memory)
         return memory.id
 
     # -- identity integrity (R-033, incident B2) ---------------------------
@@ -1183,7 +1351,7 @@ class MonetaBackedStore:
             "kept": {}, "dropped": [], "refusals": [],
             "persistence": "not_attempted", "remaining_duplicate_ids": [],
         }
-        with self._lock:
+        with self._turn():
             if getattr(self, "_closed", False):
                 raise RuntimeError("Memory store is closed")
             plan = _live_duplicate_plan(list(self._handle.ecs.iter_rows()))
@@ -1763,6 +1931,7 @@ class MonetaBackedStore:
         )[:limit]
 
     def get_by_type(self, memory_type: MemoryType) -> List[Memory]:
+        self.take_in_new()
         return [m for m in self._iter_memories(holding=json.dumps(memory_type.value))
                 if m.memory_type == memory_type]
 
@@ -1804,6 +1973,7 @@ class MonetaBackedStore:
         # owner lock with add/prune/save/close. Text search previously bypassed
         # that lock, including when reached through recall's knowledge fallback.
         embedding = self._embedder.embed(query.text) if query.text else None
+        self.take_in_new()
         with self._lock:
             if getattr(self, "_closed", False):
                 raise RuntimeError("Memory store is closed")
@@ -1875,12 +2045,14 @@ class MonetaBackedStore:
 
     def save(self, *, require_durable: bool = False) -> None:
         """Snapshot the engine; strict callers receive missing/failed durability."""
-        with self._lock:
+        with self._turn():
             if require_durable:
                 self._require_durable()
             dur = getattr(self._handle, "durability", None)
             if dur is not None:
                 try:
+                    if self._busy:      # not ours to write now; the records are in memory.jsonl
+                        raise PermissionError(self._busy)
                     # Each snapshot holds the whole engine, so the next one (any
                     # add, or close() at exit) also lands what this one didn't.
                     # After a refusal, one try each: a lasting one must not cost every edit the wait.
@@ -1914,7 +2086,9 @@ class MonetaBackedStore:
         :func:`sleep_pass_stats` (the doctor's ``moneta_consolidation`` reads
         it); an operator interrupt is not.
         """
-        with self._lock:
+        with self._turn():
+            if self._busy:      # the pass writes a snapshot of its own
+                raise PermissionError(self._busy)
             ecs = self._handle.ecs
             before_payload: Dict[str, str] = {}
             before_mem: Dict[str, Optional[Memory]] = {}
@@ -1935,14 +2109,16 @@ class MonetaBackedStore:
                 failed = self._log_failed_pass_audit(
                     ecs, before_payload, before_mem, count_before, exc)
                 _record_sleep_pass("failed", failed, exc)
+                self._mark_removed(failed.pruned_ids if failed is not None else ())
                 raise
 
             survivors = {str(row.entity_id) for row in ecs.iter_rows()}
             count_after = ecs.n
+            audit = self._diff_prune_audit(
+                before_payload, before_mem, survivors, count_before, count_after, result,
+            )
+            self._mark_removed(audit.pruned_ids)
 
-        audit = self._diff_prune_audit(
-            before_payload, before_mem, survivors, count_before, count_after, result,
-        )
         _record_sleep_pass("completed", audit)
         if audit.pruned:
             logger.warning(
@@ -2063,6 +2239,7 @@ class MonetaBackedStore:
                 if callable(close):
                     close()
             finally:
+                self._shared, self._takes_in = None, False
                 self._release_usd_root_layer()
 
     def _release_usd_root_layer(self) -> None:
