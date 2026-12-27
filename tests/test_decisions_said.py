@@ -615,6 +615,18 @@ def test_a_line_with_a_question_in_it_is_asked_about(studio):
     assert standing(studio) == [] and "Yes saves it" in studio.said[-1]
 
 
+@pytest.mark.parametrize("line", ["the client approved the key at 5.5 right", "not sure whether we locked the key at 5.5 from now on",
+                                  "drop the fill to 0.4, and which key did we lock from now on"])
+def test_a_question_is_never_saved_unasked(studio, line):
+    studio._send(line)
+    assert standing(studio) == []
+
+
+def test_a_polite_request_with_a_decision_is_no_question():
+    assert not Q.may_ask("can you drop the fill to 0.4? we keep it there from now on")
+    assert not Q.may_ask("less orange more deep red, thats what were matching to")
+
+
 def test_an_order_that_leans_on_a_decision_stays_an_order(studio):
     studio._send("The key stays at 5.5")
     assert decision_action.take(studio, "set the key to what we agreed") is None

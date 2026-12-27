@@ -82,7 +82,7 @@ def take(panel, line: str):
         if said.kind not in (D.SAVE, D.BOTH):
             return None
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
-    if said.kind == D.SAVE and (not said.sure or Q.may_ask(line)):
+    if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):
         if asked or (said.guess and _a_request(panel, line)):
             return None
         prompt_drive._heard(panel, line)

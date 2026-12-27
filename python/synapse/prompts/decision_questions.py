@@ -127,13 +127,21 @@ def leans(line: str) -> bool:
     return bool(_ORDER.match(low) and _AS_BEFORE.search(low))
 
 
-_ASKS_WITHIN = re.compile(r"(?<!thats )\b(?:what|which(?: \w+)?|who|how(?: (?!we\b)\w+)?|where|why) (?:did|was|were|is|are|do|does|has|have)\b|(?:[,.;:?]| -) ?(?:what|which|who|whose|how|where|why)\b|"
-                          r"\b(?:did|do|are|were|have) (?:we|they)\b|\bwas it\b|\?")
+_ASKS_WITHIN = re.compile(
+    r"\?|\b(?:did|do|does|are|were|was|is|have|has|had) (?:we|they|it|that|there|anyone|anybody|someone|the \w+ (?:\w+ )?(?:ever |already )?(?:say|decide|agree|approve|pick|want|settle|sign))\b|"
+    r"^\W*(?:(?:so|ok|okay|hey|wait|and|but|um|sorry|quick one|quick question|remind me)\W+)*(?:what|whats|which|who|whos|whose|when|whens|why|where|wheres|how|is|are|was|were|did|do|does|has|have|had|any|remind)\b|"
+    r"(?<!thats )\b(?:what|which(?: \w+)?|who|how(?: (?!we\b)\w+)?|where|why|when) (?:did|was|were|do|does|has|have)\b|(?:[,.;:]| -) ?(?:what|whats|which|who|whos|whose|how|where|wheres|why|when did)\b|"
+    r"\b(?:forget|forgot|remember|recall|wonder|wondering|not sure|unsure|no idea|curious|know|check|confirm|tell me) (?:\w+ ){0,2}?(?:what|which|who|whose|how|where|why|when|if|whether)\b|"
+    r"\b(?:right|yeah|yes|correct|or not|or no|or was it|or is it|isnt it|wasnt it|didnt we|arent we|or something(?: else)?)\W*$")
+
+
+_PLEASE = re.compile(r"\b(?:can|could|would|will) (?:you|we)\b[^?]*\??")
 
 
 def may_ask(line: str) -> bool:
-    """Has a question somewhere in it: too little to say that it is one, enough not to save it unasked."""
-    return bool(_ASKS_WITHIN.search(fold(line)))
+    """Has a question somewhere in it: too little to say that it is one, enough not to save it unasked.
+    "Can you drop the fill to 0.4?" only asks for work."""
+    return bool(_ASKS_WITHIN.search(_PLEASE.sub(" ", fold(line))))
 
 
 def read(line: str) -> Optional[Asked]:
