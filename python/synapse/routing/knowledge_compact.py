@@ -35,7 +35,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .knowledge import SENTENCE_WORDS, is_a_sentence
+from .knowledge import SENTENCE_WORDS, is_a_sentence, plain_names
 
 logger = logging.getLogger(__name__)
 
@@ -728,6 +728,10 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     notes_build = build
     build, running = _builds(root, build)
 
+    if root is not None and root.is_dir():
+        types = _type_index(root)
+        query, kind = plain_names(query, lambda name: _resolve(types, name, None) is not None)
+        context = kind or context
     ctx = None
     if context:
         c = str(context).lower().strip()

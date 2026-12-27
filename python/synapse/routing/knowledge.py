@@ -19,7 +19,7 @@ import re
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Callable, Dict, List, Optional, Any, Tuple
 
 try:
     from . import solaris_recipes as _solaris_recipes
@@ -131,6 +131,25 @@ SENTENCE_WORDS = frozenset(
 
 def is_a_sentence(tokens) -> bool:
     return len(tokens) >= 4 and any(t.strip("?!.,;:'\"") in SENTENCE_WORDS for t in tokens)
+
+
+# "sop/scatter": a node type as the replies here spell it, with its kind of network in front.
+_SPELLED = re.compile(r"(?P<kind>sop|lop|vop|dop|cop2?|chop|top|obj|object|out|rop|driver|shop)/(?P<type>[a-z][\w.]*(?:::[\w.]+)*)")
+_ALSO_CALLED = {"driver": "out", "object": "obj"}
+
+
+def plain_names(query: str, a_type: Callable[[str], bool]) -> Tuple[str, Optional[str]]:
+    """``query`` with "sop/scatter" as "scatter", and the context that its names agree on. Only what
+    ``a_type`` knows is touched, so a path such as obj/geo1 stays as it was written."""
+    words, kinds = str(query).split(), set()
+    for at, word in enumerate(words):
+        found = _SPELLED.fullmatch(word.strip("?!.,;:'\"`()").lower())
+        if found and a_type(found["type"]):
+            words[at] = found["type"]
+            kinds.add(_ALSO_CALLED.get(found["kind"], found["kind"]))
+    if not kinds:
+        return query, None
+    return " ".join(words), kinds.pop() if len(kinds) == 1 else None
 
 
 def an_artist_says(word: str) -> bool:
@@ -762,6 +781,8 @@ class KnowledgeIndex:
         if not query or not query.strip():
             return KnowledgeLookupResult(found=False)
 
+        query, kind = plain_names(query, self._h22_by_type.__contains__)
+        context = kind or context
         query_lower = query.lower().strip()
         query_words = set(self._tokenize(query_lower))
         floor = DENSE_MATCH_FLOOR if min_similarity is None else float(min_similarity)
