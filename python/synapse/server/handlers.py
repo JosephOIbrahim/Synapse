@@ -745,7 +745,8 @@ class CommandHandlerRegistry:
             return self._floor_gate.wrap(command_type, payload, handler, ctx=ctx)
         # Before touching history or invoking any child of a batch. Live
         # commands, bridge calls and batch children all cross this boundary.
-        from .expansion_guard import check_command
+        from .expansion_guard import check_command, forward_slashes
+        payload = forward_slashes(command_type, payload, _READ_ONLY_COMMANDS)
         check_command(command_type, payload, _READ_ONLY_COMMANDS)
         # R-012: this may add to Houdini's history, so it ends every handler's
         # redo run -- before (its entries may land at any point) and after

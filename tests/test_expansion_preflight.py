@@ -231,3 +231,40 @@ def test_supported_multi_shot_data_is_one_expansion_free_literal(registry):
                   if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "loads")
     assert isinstance(string, ast.Constant)
     assert json.loads(string.value) == shots
+
+
+# -- a path as Windows copies it -------------------------------------------------------------------
+
+@pytest.mark.parametrize("path, kept", [
+    ("D:\\show\\sh 010\\wood.<UDIM>.exr", "D:/show/sh 010/wood.<UDIM>.exr"), ("\\\\server\\share\\a.usd", "//server/share/a.usd"),
+    ("D:\\new\\table.usd", "D:/new/table.usd")])
+@pytest.mark.parametrize("command, payload", [
+    ("reference_usd", {"parent": "/stage", "file": "#PATH#"}), ("set_parm", {"node": "/stage/file", "parm": "file", "value": "#PATH#"}),
+    ("set_parm", {"node": "/stage/file", "parms": {"tx": 2, "file": "#PATH#"}}), ("solaris_shotsetup_karma_xpu", {"shot": "sh010", "layer_dir": "#PATH#"}),
+    ("solaris_build_graph", {"nodes": [{"parms": {"file": "#PATH#"}}]}),
+    ("batch_commands", {"commands": [{"type": "create_node", "payload": {"parms": {"file": "#PATH#"}}}, {"type": "ping"}]})])
+def test_a_whole_windows_path_goes_on_with_forward_slashes(registry, command, payload, path, kept):
+    def put(value):
+        return json.loads(json.dumps(payload).replace("#PATH#", json.dumps(value)[1:-1]))
+    given = put(path)
+    issue(registry, command, given)
+    assert registry._floor_gate.wrap.call_args.args[1] == put(kept)
+    assert given == put(path)                       # the caller's own is not written over
+
+
+@pytest.mark.parametrize("value", [
+    "wood\\new.exr", "D:/show\\new.exr", "D:\\show\\`rm`", "D:\\show\\$(x)", "D:\\show\nD:\\other", "D:\\a.exr D:\\b.exr", "\\n", "\\\\", "D:\\a\0b"])
+def test_what_is_not_one_whole_path_is_still_refused(registry, value):
+    with pytest.raises(ValueError, match="Houdini"):
+        issue(registry, "set_parm", {"node": "/stage/file", "parm": "file", "value": value})
+    registry._floor_gate.wrap.assert_not_called()
+
+
+def test_text_that_people_read_is_not_rewritten(registry):
+    with pytest.raises(ValueError, match="Backslash in parms.text"):
+        issue(registry, "create_node", {"parms": {"text": "D:\\show"}})
+
+
+def test_code_keeps_its_own_backslashes(registry):
+    issue(registry, "execute_python", {"content": "D:\\show"})
+    assert registry._floor_gate.wrap.call_args.args[1] == {"content": "D:\\show"}

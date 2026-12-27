@@ -4,6 +4,8 @@ Shared by MCP and live commands, including composite batches. This is a
 refusal boundary, separate from encoding data inside generated Python. A raw
 string parameter has no Python decoder, so encoding its contents would change
 the artist's data. Never repair an ambiguous value by silently rewriting it.
+One value isn't ambiguous: a whole Windows file path, as Explorer copies it.
+Houdini writes the same path with forward slashes, so it gets them.
 """
 import json
 import re
@@ -30,6 +32,41 @@ _MAX_DEPTH = 32
 
 _MARK_NAMES = {"`": "Backtick", "$(": "Dollar sign then (", "\\": "Backslash", "\0": "Null character"}
 _MARK = re.compile("|".join(re.escape(mark) for mark in _MARK_NAMES))
+
+
+# A drive letter or a share, then nothing that a file path can't hold ("<UDIM>" is Houdini's).
+_WINDOWS_PATH = re.compile(r"""(?:[A-Za-z]:\\|\\\\[^\\/\s]+\\)[^\x00-\x1f`"|?*:]*""")
+# What stands in these is shown to people, so it stays as it was written.
+_SHOWN = frozenset({"text", "label", "comment", "description", "content", "name"})
+
+
+def _slashes(value, depth, field=""):
+    if depth > _MAX_DEPTH or field in _SHOWN:
+        return value
+    if isinstance(value, str):
+        return value.replace("\\", "/") if _WINDOWS_PATH.fullmatch(value) else value
+    if isinstance(value, dict):
+        new = {key: _slashes(item, depth + 1, key) for key, item in value.items()}
+        return new if any(new[key] is not value[key] for key in new) else value
+    if isinstance(value, list):
+        items = [_slashes(item, depth + 1, field) for item in value]
+        return items if any(a is not b for a, b in zip(items, value)) else value
+    return value
+
+
+def forward_slashes(command, payload, read_only, depth=0):
+    """The payload with each whole Windows path written as Houdini writes it; the caller's own stays as it is."""
+    command = normalize_command_type(command)
+    if not isinstance(payload, dict) or depth > _MAX_DEPTH or command in read_only or command in _NON_PARM or command in _ENCODED:
+        return payload
+    if command != "batch_commands":
+        return _slashes(payload, 0)
+    steps = payload.get("commands")
+    if not isinstance(steps, list):
+        return payload
+    return {**payload, "commands": [
+        {**step, "payload": forward_slashes(step["type"], step["payload"], read_only, depth + 1)}
+        if isinstance(step, dict) and isinstance(step.get("type"), str) and "payload" in step else step for step in steps]}
 
 
 def _refusal(mark, field, is_key):
