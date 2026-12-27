@@ -815,6 +815,26 @@ def value(want: Dict[str, Any]) -> str:
     return " and ".join("%s %s" % (word, text(want[k])) for k, word in (("low", "at least"), ("high", "at most")) if k in want)
 
 
+def touches(line: str, rows: Iterable[dict]) -> List[dict]:
+    """The standing decisions (newest first) that share a thing, a kind of thing or a setting with this
+    order, at most three. It says nothing about whether the order needs them."""
+    tokens = _tokens(line)
+    if not tokens or len(line) > 200 or "?" in tokens or any(t[:1].isdigit() for t in tokens) \
+            or next((t for t in tokens if t not in _POLITE), "") in _ASKS:
+        return []
+    read = Line(tokens)
+    if not (read.works or read.makes or read.prepares or read.points or set(tokens) & {"add", "make", "build", "need", "back", "like", "at"}):
+        return []
+    keys, named = set().union(*read.keys), names_in(line)
+    kinds = set(read.kinds) | ({read.makes} - {""}) | {_KIND[t] for t in tokens if t in _KIND}
+    out = []
+    for age, held in enumerate(_still_standing([_Held(r) for r in rows])):
+        score = 2 * len(named & held.words) + len(keys & held.keys) + len(kinds & (held.kinds | {k for k in _HOME if held.wide and _HOME[k] & held.keys}))
+        if score:
+            out.append((-score, age, held.row))
+    return [row for _s, _a, row in sorted(out, key=lambda o: o[:2])[:3]]
+
+
 def facts(uses: List[Use]) -> str:
     """"use these values for this order: /stage/key exposure = 5.5 ("...")"."""
     by_row: Dict[str, list] = {}

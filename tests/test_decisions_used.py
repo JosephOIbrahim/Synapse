@@ -459,3 +459,23 @@ def test_a_change_against_another_scenes_decision_names_that_scene(monkeypatch):
     ("backdrop tint is as approved", False), ("the lamp stays at 4 as agreed", False), ("no haze, as agreed", False)])
 def test_an_order_for_what_was_settled_is_no_new_decision(line, order):
     assert U.only_points_back(line) is order
+
+
+def test_the_decisions_that_share_a_thing_with_an_order():
+    rows = _rows("no green anywhere on the title", "every camera on this show is a 40mm", "the key stays at exposure 5.5")
+    assert [r["decision"] for r in U.touches("add a second camera for the reverse", rows)] == ["every camera on this show is a 40mm"]
+    assert [r["decision"] for r in U.touches("set the key up for the wide", rows)][:1] == ["the key stays at exposure 5.5"]
+    assert U.touches("which key is on?", rows) == [] and U.touches("key to 3", rows) == []
+
+
+@pytest.mark.parametrize("mode", ["1", "all"])
+def test_they_are_handed_over_only_when_that_is_switched_on(studio, monkeypatch, mode):    # noqa: F811
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(studio)
+    line = "make the key feel like late afternoon"
+    studio._send(line)
+    assert "exposure 5.5" not in " ".join(decision_action.context(studio)).lower()
+    monkeypatch.setattr(decision_action, "NEARBY", mode)
+    prompt_drive.start_over(studio)
+    studio._send(line)
+    assert "exposure 5.5" in " ".join(decision_action.context(studio)).lower()

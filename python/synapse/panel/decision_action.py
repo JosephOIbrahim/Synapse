@@ -10,6 +10,7 @@ The words go where decisions are kept, beside the scene. None go into the scene 
 from __future__ import annotations
 
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -29,6 +30,11 @@ HINT = ("saved decisions that this line may be about: %s. They say what was deci
         "If the line asks what was decided, answer from them; otherwise leave them out")
 LIST = ("%s: %s. If the line asks what was decided, give the one that is meant in its own words with its date, or %s, and never "
         "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
+#: Off until a run with the model shows that it helps. "1": decisions that share a thing or a setting go
+#: with an order. "all": every standing one does, up to ALL_OF_THEM, so that a newer one in other words is there too.
+NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "0")
+ALL_OF_THEM = 12
+NEAR = "what the artist decided earlier for this scene, newest first: %s"
 _NO_ONE = "say that no saved decision covers it"
 _LOOK = "if none of these is, look with synapse_recall before you " + _NO_ONE
 _LIST_CHARS = 2400              # of decisions in one list; over it they are shortened, then cut
@@ -603,6 +609,15 @@ def _told_of(d: dict, dated: bool = True) -> str:
         " on %s" % d["date"] if dated and d["date"] else "")
 
 
+def beside(line: str, rows: list) -> str:
+    """The decisions that go with an order whose values code couldn't work out, or ""."""
+    near = [] if NEARBY == "0" else decision_used.U.touches(line, rows)
+    if NEARBY == "all" and len(rows) <= ALL_OF_THEM and "?" not in line:
+        near = rows
+    near = [d for d in rows if any(d is n for n in near)]
+    return NEAR % "; ".join(_told_of(d, dated=False) for d in near) if near else ""
+
+
 def about(panel, line: str):
     """"What did we decide about the key?" Read from the saved decisions in code. A model that was
     asked to look didn't always, and then said that there were none. A decision is given as the answer
@@ -610,7 +625,7 @@ def about(panel, line: str):
     decisions if it asks."""
     asked = Q.read(line)
     order = decision_used.U.might(line)
-    if asked is None and not order:
+    if asked is None and not order and NEARBY == "0":
         return None
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
@@ -618,6 +633,11 @@ def about(panel, line: str):
         needed = decision_used.hint(panel, line, rows)      # an order that needs a decided value
         if needed:
             panel._decision_hint = needed
+            return None
+    if asked is None and rows:
+        near = beside(line, rows)
+        if near:
+            panel._decision_hint = near
             return None
     if asked is None:
         return None
