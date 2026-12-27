@@ -286,6 +286,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <li><a href="#t-fur">Fur</a></li>
       <li><a href="#t-modeling">Modeling, and a mesh check</a></li>
       <li><a href="#t-cloth">Vellum cloth</a></li>
+      <li><a href="#t-smoke">Smoke</a></li>
     </ul></div>
   </div>
 
@@ -488,7 +489,7 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>A scene copied for a new shot brings its decisions along. A copy made outside
       Houdini has them too, if you saved the scene after you made them. The first time you open the copy, SYNAPSE
       names them and asks whether they still hold.</p>
-      <p>When no decision matches, SYNAPSE says it found none. That does not prove there never was one.</p>
+      <p>When no decision matches, SYNAPSE says it found none. It may name the nearest one. That does not prove there never was one.</p>
       <p>Lighting a subject by role also saves your rule, if you said which lights skip a thing or light
       only that thing. If nothing was saved, the reply says so.</p>
       <p>A recalled note is advice. It does not authorize a change to your scene.</p>
@@ -499,7 +500,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
     <div><h4>A held change</h4><p class="where">When it goes against a saved decision</p></div>
     <div>
       <p>If the model wants to change something you saved a decision about, SYNAPSE holds that change.
-      It shows what was decided and why, then asks <span class="says">Change it anyway?</span></p>
+      It shows what was decided and why, then asks <span class="says">Change it anyway?</span>
+      A line of yours that gives another value than the saved one gets the same question.</p>
       <p>A typed yes makes that one change. After a no, nothing changes.</p>
       <p>It covers parameter changes, bypass, delete, and a new wire that stops the decided node from
       feeding what it fed.</p>
@@ -822,6 +824,15 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       &ldquo;pinned at the top&rdquo;.</p>
       <p>Then type &ldquo;check the cloth&rdquo;, or &ldquo;what does bend stiffness do on the cloth&rdquo;.</p>
       <p>Nothing is written to disk until you say &ldquo;cache the sim&rdquo; and then yes.</p>
+    </div>
+  </div>
+
+  <div class="row" id="t-smoke">
+    <div><h4>Smoke</h4><p class="where">No model &middot; one undo step</p></div>
+    <div>
+      <span class="well" data-does="smoke_make">make a smoke test</span>
+      <p>It builds a small test. To use your own mesh, select it and type &ldquo;make this smoke&rdquo;.</p>
+      <p>Then type &ldquo;check the smoke&rdquo;. It tells you whether the smoke reaches the edge of its box.</p>
     </div>
   </div>
 
