@@ -63,6 +63,7 @@ class Light:
     path: str
     value: "float | None"           # None: it moves or comes from an expression
     selected: bool = False
+    parm: str = ""
 
 
 def direction(text: str) -> int:
@@ -156,7 +157,7 @@ def lights(hou) -> "list[Light]":
                     seen.add(node.path())
                     control = node.parm(control_name) if control_name else None
                     plain = not parm.keyframes() and (control is None or control.eval() == "set")
-                    found.append(Light(node.name(), node.path(), float(parm.eval()) if plain else None, node.isSelected()))
+                    found.append(Light(node.name(), node.path(), float(parm.eval()) if plain else None, node.isSelected(), parm_name))
                     break
     return sorted(found, key=lambda light: light.path)
 

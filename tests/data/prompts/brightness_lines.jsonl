@@ -1,0 +1,620 @@
+{"set": "practice", "kind": "first", "line": "key is too hot", "offer": {"key_light": 2}}
+{"set": "practice", "kind": "first", "line": "can you lift the fill a touch please", "offer": {"fill_light": 1.5}}
+{"set": "practice", "kind": "first", "line": "rim needs more punch", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "first", "line": "dome down two stops", "offer": {"dome_light": -2}}
+{"set": "practice", "kind": "first", "line": "double the key", "offer": {"key_light": 4}}
+{"set": "practice", "kind": "first", "line": "the fill is washing everythign out, pull it back", "offer": {"fill_light": 0}}
+{"set": "practice", "kind": "first", "line": "rim half as bright", "offer": {"rim_light": 4}}
+{"set": "practice", "kind": "first", "line": "I think our dome could use slightly more", "offer": {"dome_light": 0.5}}
+{"set": "practice", "kind": "first", "line": "take a stop and a half off the key", "offer": {"key_light": 1.5}}
+{"set": "practice", "kind": "first", "line": "brighter fill", "offer": {"fill_light": 2}}
+{"set": "practice", "kind": "first", "line": "ease off the rim a bit, it's haloing the hair", "offer": {"rim_light": 4.5}}
+{"set": "practice", "kind": "first", "line": "+1 on the dome", "offer": {"dome_light": 1}}
+{"set": "practice", "kind": "first", "line": "Could we nudge the key up slightly? faces feel muddy", "offer": {"key_light": 3.5}}
+{"set": "practice", "kind": "first", "line": "fil too dim", "offer": {"fill_light": 2}}
+{"set": "practice", "kind": "first", "line": "knock the rim down by two", "offer": {"rim_light": 3}}
+{"set": "practice", "kind": "first", "line": "supe says the key is blown out", "offer": {"key_light": 2}}
+{"set": "practice", "kind": "first", "line": "half a stop less on the dome", "offer": {"dome_light": -0.5}}
+{"set": "practice", "kind": "first", "line": "give me more from the rim_light", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "first", "line": "key up 2 stops", "offer": {"key_light": 5}}
+{"set": "practice", "kind": "first", "line": "that fill's a hair strong", "offer": {"fill_light": 0.5}}
+{"set": "practice", "kind": "first", "line": "crank the dome, twice as bright", "offer": {"dome_light": 1}}
+{"set": "practice", "kind": "first", "line": "lower key_light by a quarter stop", "offer": {"key_light": 2.75}}
+{"set": "practice", "kind": "first", "line": "rim. brighter. thanks", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "first", "line": "would you mind dimming the dome for me", "offer": {"dome_light": -1}}
+{"set": "practice", "kind": "first", "line": "the shadows are dead, open them up with a stop more fill", "offer": {"fill_light": 2}}
+{"set": "practice", "kind": "first", "line": "keylight feels weak", "offer": {"key_light": 4}}
+{"set": "practice", "kind": "first", "line": "tone down that rim", "offer": {"rim_light": 4}}
+{"set": "practice", "kind": "first", "line": "add three quarters of a stop to the fill", "offer": {"fill_light": 1.75}}
+{"set": "practice", "kind": "first", "line": "less key", "offer": {"key_light": 2}}
+{"set": "practice", "kind": "first", "line": "the rim light is barely reading, bump it", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "first", "line": "sky dome is a little bright for dusk", "offer": {"dome_light": -0.5}}
+{"set": "practice", "kind": "first", "line": "back the fill off one and a half stops", "offer": {"fill_light": -0.5}}
+{"set": "practice", "kind": "first", "line": "hit the key with another stop", "offer": {"key_light": 4}}
+{"set": "practice", "kind": "first", "line": "rmi is screaming, bring it dwon", "offer": {"rim_light": 4}}
+{"set": "practice", "kind": "first", "line": "dome brighter by 1.5", "offer": {"dome_light": 1.5}}
+{"set": "practice", "kind": "first", "line": "just a smidge off the key, nothing drastic", "offer": {"key_light": 2.5}}
+{"set": "practice", "kind": "first", "line": "key and fill both down a stop", "offer": {"key_light": 2, "fill_light": 0}}
+{"set": "practice", "kind": "first", "line": "everything up half a stop", "offer": {"key_light": 3.5, "fill_light": 1.5, "rim_light": 5.5, "dome_light": 0.5}}
+{"set": "practice", "kind": "first", "line": "whole rig is way hot for a night scene, all of them down two", "offer": {"key_light": 1, "fill_light": -1, "rim_light": 3, "dome_light": -2}}
+{"set": "practice", "kind": "first", "line": "rim + dome need a little boost", "offer": {"rim_light": 5.5, "dome_light": 0.5}}
+{"set": "practice", "kind": "first", "line": "double all the lights", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "practice", "kind": "first", "line": "could you pull the fill and the rim back slightly", "offer": {"fill_light": 0.5, "rim_light": 4.5}}
+{"set": "practice", "kind": "first", "line": "too bright", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "can we get a bit more light", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "dim it", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "that lamp on the left is blinding", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "one stop up pls", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "it needs to be punchier", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "half as bright, thanks", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "the light behind the chair could go down some", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "hmm feels blown out to me", "offer": "which"}
+{"set": "practice", "kind": "first", "line": "drop the key a stop and push the camera in", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "all lights down except the dome", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "if the rim is clipping, take it down", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "make the fill 30% brighter", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "dim the key then start a render", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "boost the dome unless it flattens the shadows", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "rim down a stop and tint it warmer", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "get the key to fill ratio somewhere nicer", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "brighten everything but not the rim", "offer": "unsure"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "half a stop", "offer": {"key_light": 2.5}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "no the fill", "offer": {"fill_light": 0}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "make it 2.5 instead", "offer": {"key_light": 2.5}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "other way round", "offer": {"key_light": 4}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "more like two stops", "offer": {"key_light": 1}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "not that much, just a touch", "offer": {"key_light": 2.5}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "actually I meant the rim", "offer": {"rim_light": 4}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "1.5", "offer": {"key_light": 1.5}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "sorry, brighter not dimmer", "offer": {"key_light": 4}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "a stop and a half down would be better", "offer": {"key_light": 1.5}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "do the dome, not the key", "offer": {"dome_light": -1}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "only a quarter stop", "offer": {"key_light": 2.75}}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "yes", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "yep go for it", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "sounds good to me", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "nah leave it", "offer": "no"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "cancel that", "offer": "no"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "is the key the one on the left", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "render frame 12", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "what's the rim set to right now?", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "rename key_light to sun_main", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "how many samples are we rendering at", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "the director liked yesterday's version btw", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "go a whole stop", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "6.5", "offer": {"rim_light": 6.5}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "nope, the fill", "offer": {"fill_light": 1.5}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "wait, it's too strong. go down instead", "offer": {"rim_light": 4.5}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "two stops, really push it", "offer": {"rim_light": 7}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "just a quarter", "offer": {"rim_light": 5.25}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "try 5.75", "offer": {"rim_light": 5.75}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "I'd rather you double it", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "put that on the key instead", "offer": {"key_light": 3.5}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "stop and a half", "offer": {"rim_light": 6.5}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "do it", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "sure thing", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "yes please", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "no thanks", "offer": "no"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "forget it, it's fine", "offer": "no"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "can you save the scene first", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "why is the dome at 0?", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "add a camera looking at the table", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "lunch then back to this", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "does exposure go negative", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "set the rim colour to teal", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "only the key", "offer": {"key_light": 2}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "make that half a stop", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "leave the dome where it is", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "two stops actually", "offer": {"key_light": 1, "fill_light": -1, "rim_light": 3, "dome_light": -2}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "ugh no, up. up a stop", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "just rim and dome", "offer": {"rim_light": 4, "dome_light": -1}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "not the fill", "offer": {"key_light": 2, "rim_light": 4, "dome_light": -1}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "quarter stop is plenty", "offer": {"key_light": 2.75, "fill_light": 0.75, "rim_light": 4.75, "dome_light": -0.25}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "ok", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "yeah that works", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "scrap that", "offer": "no"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "how many lights are in the scene?", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "group all four under one null", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "the key looked great in dailies", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "undo the last material change", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "the key", "offer": {"key_light": 2}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "fill", "offer": {"fill_light": 0}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "rim light please", "offer": {"rim_light": 4}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "I mean the dome", "offer": {"dome_light": -1}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "key, but only slightly", "offer": {"key_light": 2.5}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "all of em", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "the rim, two stops", "offer": {"rim_light": 3}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "fill and dome", "offer": {"fill_light": 0, "dome_light": -1}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "set the fill to 0.25", "offer": {"fill_light": 0.25}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "actually don't bother", "offer": "no"}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "which ones do I have?", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "open the render settings", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "is the fill even on", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "scatter some rocks on the ground", "offer": "other"}
+{"set": "practice", "kind": "reply", "before": "make the key dimmer", "line": "hmm, can we go 2.25", "offer": {"key_light": 2.25}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "not enough, one full stop please", "offer": {"rim_light": 6}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "fill only, the rest are good", "offer": {"fill_light": 0}}
+{"set": "practice", "kind": "reply", "before": "make the light dimmer", "line": "that would be the rim, half a stop", "offer": {"rim_light": 4.5}}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "knock a stop and a half off instead", "offer": {"key_light": 1.5, "fill_light": -0.5, "rim_light": 3.5, "dome_light": -1.5}}
+{"set": "practice", "kind": "reply", "before": "the rim is a bit weak", "line": "great, thanks, set it", "offer": "yes"}
+{"set": "practice", "kind": "reply", "before": "bring the lights down a stop", "line": "all good, proceed", "offer": "yes"}
+{"set": "first", "kind": "first", "line": "the key's cooking his forehead", "offer": {"key_light": 2}}
+{"set": "first", "kind": "first", "line": "gimme another stop on that dome", "offer": {"dome_light": 1}}
+{"set": "first", "kind": "first", "line": "pls soften the rim slightly", "offer": {"rim_light": 4.5}}
+{"set": "first", "kind": "first", "line": "fill's gone missing, raise it", "offer": {"fill_light": 2}}
+{"set": "first", "kind": "first", "line": "minus two on the key", "offer": {"key_light": 1}}
+{"set": "first", "kind": "first", "line": "I want the rim twice as strong", "offer": {"rim_light": 6}}
+{"set": "first", "kind": "first", "line": "environment light half as bright", "offer": {"dome_light": -1}}
+{"set": "first", "kind": "first", "line": "a touch more key would sell the sunset", "offer": {"key_light": 3.5}}
+{"set": "first", "kind": "first", "line": "yank the fill down", "offer": {"fill_light": 0}}
+{"set": "first", "kind": "first", "line": "rim_light +0.5", "offer": {"rim_light": 5.5}}
+{"set": "first", "kind": "first", "line": "is it me or is the dome weak? lift it", "offer": {"dome_light": 1}}
+{"set": "first", "kind": "first", "line": "key dimmer by a stop and a half, the clipping is nasty", "offer": {"key_light": 1.5}}
+{"set": "first", "kind": "first", "line": "ramp up fill two stops", "offer": {"fill_light": 3}}
+{"set": "first", "kind": "first", "line": "rim way too hot", "offer": {"rim_light": 4}}
+{"set": "first", "kind": "first", "line": "when you get a sec, a quarter stop more on the key", "offer": {"key_light": 3.25}}
+{"set": "first", "kind": "first", "line": "doem is flooding the set, reel it in", "offer": {"dome_light": -1}}
+{"set": "first", "kind": "first", "line": "fill could be a smidgen lower", "offer": {"fill_light": 0.5}}
+{"set": "first", "kind": "first", "line": "Boost the key light.", "offer": {"key_light": 4}}
+{"set": "first", "kind": "first", "line": "drop rim three stops", "offer": {"rim_light": 2}}
+{"set": "first", "kind": "first", "line": "need the fill stronger, the eye sockets are black", "offer": {"fill_light": 2}}
+{"set": "first", "kind": "first", "line": "halve the key", "offer": {"key_light": 2}}
+{"set": "first", "kind": "first", "line": "shave half a stop from the rim", "offer": {"rim_light": 4.5}}
+{"set": "first", "kind": "first", "line": "dome up a bit", "offer": {"dome_light": 0.5}}
+{"set": "first", "kind": "first", "line": "that key is nuclear", "offer": {"key_light": 2}}
+{"set": "first", "kind": "first", "line": "less on the fill side thanks, losing all the contrast", "offer": {"fill_light": 0}}
+{"set": "first", "kind": "first", "line": "rimlight needs to pop more", "offer": {"rim_light": 6}}
+{"set": "first", "kind": "first", "line": "go down 0.75 on the dome", "offer": {"dome_light": -0.75}}
+{"set": "first", "kind": "first", "line": "our keey is underexposed", "offer": {"key_light": 4}}
+{"set": "first", "kind": "first", "line": "one and a half stops extra for the fill please", "offer": {"fill_light": 2.5}}
+{"set": "first", "kind": "first", "line": "kindly reduce the rim light", "offer": {"rim_light": 4}}
+{"set": "first", "kind": "first", "line": "dome wants one less, rest is fine", "offer": {"dome_light": -1}}
+{"set": "first", "kind": "first", "line": "punch up the key a full two stops", "offer": {"key_light": 5}}
+{"set": "first", "kind": "first", "line": "fill. half stop. up.", "offer": {"fill_light": 1.5}}
+{"set": "first", "kind": "first", "line": "feels like the rim is bleeding over the shoulder, tame it", "offer": {"rim_light": 4}}
+{"set": "first", "kind": "first", "line": "can the key come down just slightly", "offer": {"key_light": 2.5}}
+{"set": "first", "kind": "first", "line": "dim the hdri by two stops", "offer": {"dome_light": -2}}
+{"set": "first", "kind": "first", "line": "the key and the rim can each take another stop", "offer": {"key_light": 4, "rim_light": 6}}
+{"set": "first", "kind": "first", "line": "pull every light back a touch", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "first", "kind": "first", "line": "all four up one, it's a noon shot", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "first", "kind": "first", "line": "halve the fill and the dome", "offer": {"fill_light": 0, "dome_light": -1}}
+{"set": "first", "kind": "first", "line": "lights are too much. every one of them, two stops down", "offer": {"key_light": 1, "fill_light": -1, "rim_light": 3, "dome_light": -2}}
+{"set": "first", "kind": "first", "line": "raise key n fill half a stop", "offer": {"key_light": 3.5, "fill_light": 1.5}}
+{"set": "first", "kind": "first", "line": "brighter", "offer": "which"}
+{"set": "first", "kind": "first", "line": "ouch my eyes, tone it down", "offer": "which"}
+{"set": "first", "kind": "first", "line": "could you take that one down a notch", "offer": "which"}
+{"set": "first", "kind": "first", "line": "needs a stop less imo", "offer": "which"}
+{"set": "first", "kind": "first", "line": "the big light near the door is too weak", "offer": "which"}
+{"set": "first", "kind": "first", "line": "double it", "offer": "which"}
+{"set": "first", "kind": "first", "line": "little bit dimmer please", "offer": "which"}
+{"set": "first", "kind": "first", "line": "her face is overexposed", "offer": "which"}
+{"set": "first", "kind": "first", "line": "pump up the exposure", "offer": "which"}
+{"set": "first", "kind": "first", "line": "bump the rim and give me a turntable", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "dim all of them apart from the key", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "only if the floor looks grey, raise the dome", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "key down but keep the floor reading exactly the same", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "switch the fill off", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "lower the rim a stop, also delete the old grid", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "make the key a gazillion times brighter lol", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "when the camera cuts to the closeup, dim the fill", "offer": "unsure"}
+{"set": "first", "kind": "first", "line": "raise the dome and soften its shadows", "offer": "unsure"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "gentler than that, half", "offer": {"key_light": 2.5}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "wrong one, I want the fill lowered", "offer": {"fill_light": 0}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "take it to 1", "offer": {"key_light": 1}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "reverse that, go up", "offer": {"key_light": 4}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "could you do 2 stops rather than one", "offer": {"key_light": 1}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "rim, not key", "offer": {"rim_light": 4}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "2.25 pls", "offer": {"key_light": 2.25}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "smaller step, slightly is enough", "offer": {"key_light": 2.5}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "I meant dome", "offer": {"dome_light": -1}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "three quarters of a stop", "offer": {"key_light": 2.25}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "yea", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "please do", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "correct, set it", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "no", "offer": "no"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "hold off, keep it as is", "offer": "no"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "where is the key light in the network", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "export the camera as alembic", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "what does one stop even mean", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "frame 2 is noisy", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "make the floor material rougher", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "who set the key to 3?", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "needs a full stop", "offer": {"rim_light": 6}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "7", "offer": {"rim_light": 7}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "not rim, key", "offer": {"key_light": 3.5}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "oh I had it backwards, lower it", "offer": {"rim_light": 4.5}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "go bigger: two stops", "offer": {"rim_light": 7}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "quarter stop only", "offer": {"rim_light": 5.25}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "make it 6.25", "offer": {"rim_light": 6.25}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "apply it to the dome instead", "offer": {"dome_light": 0.5}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "double actually", "offer": {"rim_light": 6}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "1.5 stops up", "offer": {"rim_light": 6.5}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "yup", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "perfect, go", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "alright then", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "nvm", "offer": "no"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "don't set it", "offer": "no"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "show me the render view", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "the client wants it by 5", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "move rim_light a metre to the right", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "will 5.5 blow out the hair?", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "create a new area light above the desk", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "rim of the teacup needs a bevel", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "half that", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "just the fill pls", "offer": {"fill_light": 0}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "skip the key, do the others", "offer": {"fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "deeper, take two off each", "offer": {"key_light": 1, "fill_light": -1, "rim_light": 3, "dome_light": -2}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "I said that wrong, they need to go up", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "key and rim only", "offer": {"key_light": 2, "rim_light": 4}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "keep rim as it was", "offer": {"key_light": 2, "fill_light": 0, "dome_light": -1}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "a stop and a half each", "offer": {"key_light": 1.5, "fill_light": -0.5, "rim_light": 3.5, "dome_light": -1.5}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "go on then", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "looks right, yes", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "stop, don't", "offer": "no"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "can you list their names first", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "cache the smoke sim", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "do we have light linking set up", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "my viewport froze for a second there", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "that'd be the key", "offer": {"key_light": 2}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "the fill one", "offer": {"fill_light": 0}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "rim", "offer": {"rim_light": 4}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "dome pls", "offer": {"dome_light": -1}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "rim, just a touch", "offer": {"rim_light": 4.5}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "every light", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "key, down 2", "offer": {"key_light": 1}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "the key and the fill", "offer": {"key_light": 2, "fill_light": 0}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "put the dome on -0.5", "offer": {"dome_light": -0.5}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "ignore me", "offer": "no"}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "not sure, which is the brightest?", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "frame the camera on the statue", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "can the dome take a different texture", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "write out a playblast", "offer": "other"}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "nudge it less, 2.75 would do", "offer": {"key_light": 2.75}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "my mistake, it wants to be hotter", "offer": {"key_light": 4}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "let's be brave and do a stop and a half", "offer": {"rim_light": 6.5}}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "I was thinking fill", "offer": {"fill_light": 1.5}}
+{"set": "first", "kind": "reply", "before": "bring the lights down a stop", "line": "only the rim needs it", "offer": {"rim_light": 4}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "fill, by a stop and a half", "offer": {"fill_light": -0.5}}
+{"set": "first", "kind": "reply", "before": "make the light dimmer", "line": "both the rim and the dome", "offer": {"rim_light": 4, "dome_light": -1}}
+{"set": "first", "kind": "reply", "before": "make the key dimmer", "line": "mm yes that one", "offer": "yes"}
+{"set": "first", "kind": "reply", "before": "the rim is a bit weak", "line": "that'll do nicely", "offer": "yes"}
+{"set": "second", "kind": "first", "line": "sheesh the rim is frying", "offer": {"rim_light": 4}}
+{"set": "second", "kind": "first", "line": "one more stop of fill, the chin's disappearing", "offer": {"fill_light": 2}}
+{"set": "second", "kind": "first", "line": "dial the dome back a hair", "offer": {"dome_light": -0.5}}
+{"set": "second", "kind": "first", "line": "key: brighter", "offer": {"key_light": 4}}
+{"set": "second", "kind": "first", "line": "could I trouble you for half a stop less fill", "offer": {"fill_light": 0.5}}
+{"set": "second", "kind": "first", "line": "drop dome_light one", "offer": {"dome_light": -1}}
+{"set": "second", "kind": "first", "line": "i'd like two stops off that rim", "offer": {"rim_light": 3}}
+{"set": "second", "kind": "first", "line": "key is a tad dull", "offer": {"key_light": 3.5}}
+{"set": "second", "kind": "first", "line": "let the fill breathe, double it", "offer": {"fill_light": 2}}
+{"set": "second", "kind": "first", "line": "the ambient from the dome is too strong", "offer": {"dome_light": -1}}
+{"set": "second", "kind": "first", "line": "up the rmi slightly", "offer": {"rim_light": 5.5}}
+{"set": "second", "kind": "first", "line": "turn the key down, it's burning the tabletop", "offer": {"key_light": 2}}
+{"set": "second", "kind": "first", "line": "more fill", "offer": {"fill_light": 2}}
+{"set": "second", "kind": "first", "line": "dome +2", "offer": {"dome_light": 2}}
+{"set": "second", "kind": "first", "line": "my note: rim underlit. raise.", "offer": {"rim_light": 6}}
+{"set": "second", "kind": "first", "line": "back off the key by three quarters of a stop", "offer": {"key_light": 2.25}}
+{"set": "second", "kind": "first", "line": "can the fill be half as intense", "offer": {"fill_light": 0}}
+{"set": "second", "kind": "first", "line": "lose a stop and a half from the rim would ya", "offer": {"rim_light": 3.5}}
+{"set": "second", "kind": "first", "line": "dome feels sleepy, wake it up", "offer": {"dome_light": 1}}
+{"set": "second", "kind": "first", "line": "reduce key exposure by 2", "offer": {"key_light": 1}}
+{"set": "second", "kind": "first", "line": "fill needs like a quarter stop more", "offer": {"fill_light": 1.25}}
+{"set": "second", "kind": "first", "line": "I'm not seeing enough rim on the silhouette", "offer": {"rim_light": 6}}
+{"set": "second", "kind": "first", "line": "key hotter by one and a half", "offer": {"key_light": 4.5}}
+{"set": "second", "kind": "first", "line": "please darken the dome a little", "offer": {"dome_light": -0.5}}
+{"set": "second", "kind": "first", "line": "that fill is obnoxious, bring it down", "offer": {"fill_light": 0}}
+{"set": "second", "kind": "first", "line": "twice the key pls", "offer": {"key_light": 4}}
+{"set": "second", "kind": "first", "line": "rim dimmer", "offer": {"rim_light": 4}}
+{"set": "second", "kind": "first", "line": "nudge dome brighter, just a little", "offer": {"dome_light": 0.5}}
+{"set": "second", "kind": "first", "line": "we're crushing the blacks, fill up two", "offer": {"fill_light": 3}}
+{"set": "second", "kind": "first", "line": "KEY TOO BRIGHT", "offer": {"key_light": 2}}
+{"set": "second", "kind": "first", "line": "a stop off the back rim_light, it's distracting", "offer": {"rim_light": 4}}
+{"set": "second", "kind": "first", "line": "lift the hdri exposure one stop", "offer": {"dome_light": 1}}
+{"set": "second", "kind": "first", "line": "slightly less key if you would", "offer": {"key_light": 2.5}}
+{"set": "second", "kind": "first", "line": "fill's clipping the white shirt", "offer": {"fill_light": 0}}
+{"set": "second", "kind": "first", "line": "give the rim a two stop kick", "offer": {"rim_light": 7}}
+{"set": "second", "kind": "first", "line": "keyy up half", "offer": {"key_light": 3.5}}
+{"set": "second", "kind": "first", "line": "fill and rim down one, keep it moody", "offer": {"fill_light": 0, "rim_light": 4}}
+{"set": "second", "kind": "first", "line": "everybody gets +1", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "second", "kind": "first", "line": "the entire setup is a bit dim", "offer": {"key_light": 3.5, "fill_light": 1.5, "rim_light": 5.5, "dome_light": 0.5}}
+{"set": "second", "kind": "first", "line": "two stops brighter on both the key and the dome", "offer": {"key_light": 5, "dome_light": 2}}
+{"set": "second", "kind": "first", "line": "cut all the lights in half", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "second", "kind": "first", "line": "slightly lower on key + dome please", "offer": {"key_light": 2.5, "dome_light": -0.5}}
+{"set": "second", "kind": "first", "line": "crank it", "offer": "which"}
+{"set": "second", "kind": "first", "line": "wayy too much light", "offer": "which"}
+{"set": "second", "kind": "first", "line": "hey can you soften that a smidge", "offer": "which"}
+{"set": "second", "kind": "first", "line": "down two stops", "offer": "which"}
+{"set": "second", "kind": "first", "line": "the lamp over the sofa needs more oomph", "offer": "which"}
+{"set": "second", "kind": "first", "line": "its dingy in here, brighten up the light", "offer": "which"}
+{"set": "second", "kind": "first", "line": "this feels hot, pull back", "offer": "which"}
+{"set": "second", "kind": "first", "line": "a stop more, ta", "offer": "which"}
+{"set": "second", "kind": "first", "line": "that one behind her is glowing too much", "offer": "which"}
+{"set": "second", "kind": "first", "line": "fill up a stop and then submit to the farm", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "every light except fill, half a stop up", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "should the key be too hot on the wide, knock it back", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "match the dome to whatever the reference photo has", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "dim the rim over frames 1 to 48", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "key down a stop and swing it round to camera left", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "make the fill kind of different", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "duplicate the rim and make the copy brighter", "offer": "unsure"}
+{"set": "second", "kind": "first", "line": "raise the lights, but leave the dome alone", "offer": "unsure"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "ehh only half", "offer": {"key_light": 2.5}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "swap that to the fill", "offer": {"fill_light": 0}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "set it at 2.75", "offer": {"key_light": 2.75}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "nah the opposite direction", "offer": {"key_light": 4}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "make the drop two stops", "offer": {"key_light": 1}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "my bad, the rim", "offer": {"rim_light": 4}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "0.5, go moody", "offer": {"key_light": 0.5}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "less extreme, a bit is fine", "offer": {"key_light": 2.5}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "dome rather than key", "offer": {"dome_light": -1}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "1.5 stops if you can", "offer": {"key_light": 1.5}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "yess", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "that's fine, do that", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "k", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "no don't", "offer": "no"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "I changed my mind, leave the key be", "offer": "no"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "what colour temperature is it", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "bake the ao for the crate", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "did the render on frame 40 finish", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "turn on motion blur", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "hang on, someone's at my desk", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "point the key at the vase", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "give it a whole one", "offer": {"rim_light": 6}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "6.75 maybe", "offer": {"rim_light": 6.75}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "fill instead pls", "offer": {"fill_light": 1.5}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "flip it, take some off", "offer": {"rim_light": 4.5}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "more than that, 2 stops", "offer": {"rim_light": 7}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "even subtler, quarter", "offer": {"rim_light": 5.25}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "I'll take 8", "offer": {"rim_light": 8}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "sorry I was talking about the key", "offer": {"key_light": 3.5}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "twice as bright is what I want", "offer": {"rim_light": 6}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "three quarters", "offer": {"rim_light": 5.75}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "the dome, not that one", "offer": {"dome_light": 0.5}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "ya go", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "works for me", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "approved", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "nope", "offer": "no"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "abort", "offer": "no"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "which side is the rim coming from?", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "merge the two cameras", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "I have 6 shots left today", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "can you name the nodes properly", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "check the usd for errors", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "too much, half stop each", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "only dome", "offer": {"dome_light": -1}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "all but the rim", "offer": {"key_light": 2, "fill_light": 0, "dome_light": -1}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "I'd go with 2 stops on these", "offer": {"key_light": 1, "fill_light": -1, "rim_light": 3, "dome_light": -2}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "wrong direction, raise them", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "just key and fill", "offer": {"key_light": 2, "fill_light": 0}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "exclude the dome please", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "a smidge rather than a full stop", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "yes all of that", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "ship it", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "leave everything alone", "offer": "no"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "what are they all at currently", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "freeze the transforms on the chairs", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "does the dome have an hdr plugged in", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "render a still at 1080", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "key please", "offer": {"key_light": 2}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "I was after the fill", "offer": {"fill_light": 0}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "the rim one", "offer": {"rim_light": 4}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "dome", "offer": {"dome_light": -1}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "fill, a bit", "offer": {"fill_light": 0.5}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "the whole lot", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "dome by two stops", "offer": {"dome_light": -2}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "rim and key both", "offer": {"rim_light": 4, "key_light": 2}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "key at 1.75", "offer": {"key_light": 1.75}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "oh never mind all that", "offer": "no"}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "what do you mean which one, how many are there", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "import the fbx from my downloads", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "is the rim parented to the camera?", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "fix the flickering on the window glass", "offer": "other"}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "a full two, it's really hot", "offer": {"key_light": 1}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "could we try 6 on it", "offer": {"rim_light": 6}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "everything except the key", "offer": {"fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "quarter of a stop, gently does it", "offer": {"key_light": 2.75, "fill_light": 0.75, "rim_light": 4.75, "dome_light": -0.25}}
+{"set": "second", "kind": "reply", "before": "make the light dimmer", "line": "the key, three quarters down", "offer": {"key_light": 2.25}}
+{"set": "second", "kind": "reply", "before": "make the key dimmer", "line": "apply that to rim_light", "offer": {"rim_light": 4}}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "mhm", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "bring the lights down a stop", "line": "yep, all four, thank you", "offer": "yes"}
+{"set": "second", "kind": "reply", "before": "the rim is a bit weak", "line": "the coffee machine is broken again", "offer": "other"}
+{"set": "last", "kind": "first", "line": "key's too hot, can you take it down", "offer": {"key_light": 2}}
+{"set": "last", "kind": "first", "line": "fill needs a bit more", "offer": {"fill_light": 1.5}}
+{"set": "last", "kind": "first", "line": "rim is blown out, knock it back two stops", "offer": {"rim_light": 3}}
+{"set": "last", "kind": "first", "line": "could you please lift the dome by one stop", "offer": {"dome_light": 1}}
+{"set": "last", "kind": "first", "line": "double the fill", "offer": {"fill_light": 2}}
+{"set": "last", "kind": "first", "line": "halve the rim for me", "offer": {"rim_light": 4}}
+{"set": "last", "kind": "first", "line": "her face is getting lost so key slightly brighter", "offer": {"key_light": 3.5}}
+{"set": "last", "kind": "first", "line": "dome is washing everything out", "offer": {"dome_light": -1}}
+{"set": "last", "kind": "first", "line": "pull the key back 1.5 stops", "offer": {"key_light": 1.5}}
+{"set": "last", "kind": "first", "line": "needs more punch from the rim imo", "offer": {"rim_light": 6}}
+{"set": "last", "kind": "first", "line": "ease off the fill a touch", "offer": {"fill_light": 0.5}}
+{"set": "last", "kind": "first", "line": "give teh dome a quarter stop more", "offer": {"dome_light": 0.25}}
+{"set": "last", "kind": "first", "line": "rim_light: minus three quarters of a stop, thx", "offer": {"rim_light": 4.25}}
+{"set": "last", "kind": "first", "line": "make the key twice as bright", "offer": {"key_light": 4}}
+{"set": "last", "kind": "first", "line": "i want the fill half as bright as it is", "offer": {"fill_light": 0}}
+{"set": "last", "kind": "first", "line": "drop dome 2 stops so the practicals read", "offer": {"dome_light": -2}}
+{"set": "last", "kind": "first", "line": "moar rim", "offer": {"rim_light": 6}}
+{"set": "last", "kind": "first", "line": "crank the key up by 3 stops, go nuclear", "offer": {"key_light": 6}}
+{"set": "last", "kind": "first", "line": "fill feels heavy. thin it out a little", "offer": {"fill_light": 0.5}}
+{"set": "last", "kind": "first", "line": "sorry to nag, the sky dome still feels slightly dim", "offer": {"dome_light": 0.5}}
+{"set": "last", "kind": "first", "line": "lower rim_light", "offer": {"rim_light": 4}}
+{"set": "last", "kind": "first", "line": "honestly the key could use another stop", "offer": {"key_light": 4}}
+{"set": "last", "kind": "first", "line": "can we get 2 more stops out of the fill? shadows are crushed", "offer": {"fill_light": 3}}
+{"set": "last", "kind": "first", "line": "that rim is screaming at me. down.", "offer": {"rim_light": 4}}
+{"set": "last", "kind": "first", "line": "just a touch less on the key when you get a sec", "offer": {"key_light": 2.5}}
+{"set": "last", "kind": "first", "line": "boost fill", "offer": {"fill_light": 2}}
+{"set": "last", "kind": "first", "line": "tone the rim down slightly, its reading like a halo", "offer": {"rim_light": 4.5}}
+{"set": "last", "kind": "first", "line": "dome +1.5 stops please", "offer": {"dome_light": 1.5}}
+{"set": "last", "kind": "first", "line": "cut the key's output in half", "offer": {"key_light": 2}}
+{"set": "last", "kind": "first", "line": "fil way too bright", "offer": {"fill_light": 0}}
+{"set": "last", "kind": "first", "line": "the rim wants to sing, bump it a stop and a half", "offer": {"rim_light": 6.5}}
+{"set": "last", "kind": "first", "line": "dim dome", "offer": {"dome_light": -1}}
+{"set": "last", "kind": "first", "line": "back the key off by half a stop, the highlights are clipping", "offer": {"key_light": 2.5}}
+{"set": "last", "kind": "first", "line": "raise fill_light by 0.25", "offer": {"fill_light": 1.25}}
+{"set": "last", "kind": "first", "line": "not enough kick off the rim, open it up 2 stops", "offer": {"rim_light": 7}}
+{"set": "last", "kind": "first", "line": "I'm finding the environment light too strong.", "offer": {"dome_light": -1}}
+{"set": "last", "kind": "first", "line": "key and rim both need to come down a stop", "offer": {"key_light": 2, "rim_light": 4}}
+{"set": "last", "kind": "first", "line": "everything is too bright", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "last", "kind": "first", "line": "lift fill and dome, half a stop each", "offer": {"fill_light": 1.5, "dome_light": 0.5}}
+{"set": "last", "kind": "first", "line": "double all four, the plate is way hotter than us", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "last", "kind": "first", "line": "rim up one stop, key down one stop", "offer": {"key_light": 2, "rim_light": 6}}
+{"set": "last", "kind": "first", "line": "whole rig slightly darker please", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "last", "kind": "first", "line": "too dim", "offer": "which"}
+{"set": "last", "kind": "first", "line": "can u turn it up a bit?", "offer": "which"}
+{"set": "last", "kind": "first", "line": "that light is blowing out the shoulder", "offer": "which"}
+{"set": "last", "kind": "first", "line": "one stop down on the one by the window", "offer": "which"}
+{"set": "last", "kind": "first", "line": "brighter pls", "offer": "which"}
+{"set": "last", "kind": "first", "line": "the light wants half a stop less", "offer": "which"}
+{"set": "last", "kind": "first", "line": "nah thats cooking, pull it back", "offer": "which"}
+{"set": "last", "kind": "first", "line": "that lamp feels flat, give it some punch", "offer": "which"}
+{"set": "last", "kind": "first", "line": "could we double its intensity", "offer": "which"}
+{"set": "last", "kind": "first", "line": "dim the key and push the camera in a bit", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "if the render comes out flat, add a stop to the rim", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "bring everything down except the fill", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "key lower, anywhere from half a stop to two, dunno", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "take 30 percent off the dome", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "more fill, then kick off a test render", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "take the rim down unless it already matches the plate", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "drop the key a stop and warm it up", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "fill up a stop but only for frames after 40", "offer": "unsure"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "half a stop is plenty", "offer": {"key_light": 2.5}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "no the fill", "offer": {"fill_light": 0}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "set it at 2.25 instead", "offer": {"key_light": 2.25}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "other way round", "offer": {"key_light": 4}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "more like two stops", "offer": {"key_light": 1}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "sorry i meant the rim", "offer": {"rim_light": 4}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "dome not key", "offer": {"dome_light": -1}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "only a touch tho", "offer": {"key_light": 2.5}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "BRIGHTER. i typed the wrong thing", "offer": {"key_light": 4}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "exposure 1.75 pls", "offer": {"key_light": 1.75}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "a quarter of a stop, no more", "offer": {"key_light": 2.75}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "do that to the fill as well as the key", "offer": {"key_light": 2, "fill_light": 0}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "actually three stops, its nuking the skin", "offer": {"key_light": 0}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "rim and dome instead", "offer": {"rim_light": 4, "dome_light": -1}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "I think 1.5 stops down would be better", "offer": {"key_light": 1.5}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "swap to fill, and just half a stop", "offer": {"fill_light": 0.5}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "give it a whole stop", "offer": {"rim_light": 6}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "flip that, half a stop down", "offer": {"rim_light": 4.5}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "i'd rather the key went up by that much", "offer": {"key_light": 3.5}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "5.25 is enough", "offer": {"rim_light": 5.25}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "two stops, really let it ring", "offer": {"rim_light": 7}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "dome, not rim", "offer": {"dome_light": 0.5}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "push it to 5.8", "offer": {"rim_light": 5.8}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "quarter stop will do", "offer": {"rim_light": 5.25}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "fill too, same bump", "offer": {"fill_light": 1.5, "rim_light": 5.5}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "just double it", "offer": {"rim_light": 6}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "eh, make that 1.5 stops", "offer": {"rim_light": 6.5}}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "wrong light - the fill", "offer": {"fill_light": 1.5}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "half a stop only", "offer": {"key_light": 2.5, "fill_light": 0.5, "rim_light": 4.5, "dome_light": -0.5}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "leave the dome where it is", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "just the key and fill", "offer": {"key_light": 2, "fill_light": 0}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "two stops actually", "offer": {"key_light": 1, "fill_light": -1, "rim_light": 3, "dome_light": -2}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "oh no, up a stop, not down", "offer": {"key_light": 4, "fill_light": 2, "rim_light": 6, "dome_light": 1}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "only do the rim", "offer": {"rim_light": 4}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "make it 1.5 stops across the board", "offer": {"key_light": 1.5, "fill_light": -0.5, "rim_light": 3.5, "dome_light": -1.5}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "everything but the key", "offer": {"fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "a quarter stop each is all i need", "offer": {"key_light": 2.75, "fill_light": 0.75, "rim_light": 4.75, "dome_light": -0.25}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "rim", "offer": {"rim_light": 4}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "the dome one", "offer": {"dome_light": -1}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "fill, and only slightly", "offer": {"fill_light": 0.5}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "key, two stops", "offer": {"key_light": 1}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "both the key and the rim", "offer": {"key_light": 2, "rim_light": 4}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "all of em", "offer": {"key_light": 2, "fill_light": 0, "rim_light": 4, "dome_light": -1}}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "i mean the fill, take it to 0.25", "offer": {"fill_light": 0.25}}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "yes", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "yep do it", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "go ahead, thats the one", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "sure", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "sounds right to me", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "k", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "please do", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "yeah all of them, go", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "ok apply", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "perfect, set it", "offer": "yes"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "nah leave it", "offer": "no"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "no thanks", "offer": "no"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "cancel that", "offer": "no"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "forget it, the rim's fine as is", "offer": "no"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "don't. keep them where they are", "offer": "no"}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "never mind", "offer": "no"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "is the key the one on the left?", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "render frame 12", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "what does a stop actually mean", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "move the key up about a metre", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "who put it at 3 in the first place", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the key dimmer", "line": "rename key_light to sun_key", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "can you aim the rim at the shoulders", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "make the rim a warm orange", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "how bright is the dome right now", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "save the hip first", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "the rim is a bit weak", "line": "my lead thought the rim looked great on tuesday", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "which of these are casting shadows", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "cache the sim before lunch", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "link the fill to the hero only", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "brb coffee", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "bring the lights down a stop", "line": "does that include the dome?", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "what lights are in the scene?", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "delete the old spotlight under /stage", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "why cant you tell which one", "offer": "other"}
+{"set": "last", "kind": "reply", "before": "make the light dimmer", "line": "add a new area light behind the door", "offer": "other"}
+{"set": "last", "kind": "first", "line": "whats the exposure on the key right now?", "offer": "none"}
+{"set": "last", "kind": "first", "line": "is the rim even hitting the character", "offer": "none"}
+{"set": "last", "kind": "first", "line": "why is dome_light sitting at 0", "offer": "none"}
+{"set": "last", "kind": "first", "line": "the fill was way too bright in yesterdays version", "offer": "none"}
+{"set": "last", "kind": "first", "line": "someone pushed the rim to 5 last week", "offer": "none"}
+{"set": "last", "kind": "first", "line": "we agreed the key stays at 3, thats locked", "offer": "none"}
+{"set": "last", "kind": "first", "line": "set key_light exposure to 2.5", "offer": "none"}
+{"set": "last", "kind": "first", "line": "fill exposure = 1.5", "offer": "none"}
+{"set": "last", "kind": "first", "line": "put the rim on 4.25", "offer": "none"}
+{"set": "last", "kind": "first", "line": "dome to -1 please", "offer": "none"}
+{"set": "last", "kind": "first", "line": "move the rim behind her and higher", "offer": "none"}
+{"set": "last", "kind": "first", "line": "aim the key at the table", "offer": "none"}
+{"set": "last", "kind": "first", "line": "can you make the fill a cooler blue", "offer": "none"}
+{"set": "last", "kind": "first", "line": "rename fill_light to bounce_fill", "offer": "none"}
+{"set": "last", "kind": "first", "line": "unlink the rim from the background set", "offer": "none"}
+{"set": "last", "kind": "first", "line": "delete dome_light, we're going with an hdri card later", "offer": "none"}
+{"set": "last", "kind": "first", "line": "add a spot light above the doorway", "offer": "none"}
+{"set": "last", "kind": "first", "line": "render the beauty with only the key on", "offer": "none"}
+{"set": "last", "kind": "first", "line": "cache the lights to disk", "offer": "none"}
+{"set": "last", "kind": "first", "line": "how many stops between key and fill?", "offer": "none"}
+{"set": "last", "kind": "first", "line": "does +1 really double it or is that intensity", "offer": "none"}
+{"set": "last", "kind": "first", "line": "i remember the dome being darker before the merge", "offer": "none"}
+{"set": "last", "kind": "first", "line": "the supervisor signed off on the light levels this morning", "offer": "none"}
+{"set": "last", "kind": "first", "line": "rim stays as hot as it is, its a choice", "offer": "none"}
+{"set": "last", "kind": "first", "line": "which light is the brightest atm", "offer": "none"}
+{"set": "last", "kind": "first", "line": "solo the fill for a sec", "offer": "none"}
+{"set": "last", "kind": "first", "line": "rotate the dome 45 degrees so the sun comes from the left", "offer": "none"}
+{"set": "last", "kind": "first", "line": "swap the hdri on dome_light", "offer": "none"}
+{"set": "last", "kind": "first", "line": "the key looked dim on my laptop but its fine on the grading monitor", "offer": "none"}
+{"set": "last", "kind": "first", "line": "change key color temperature to 3200", "offer": "none"}
+{"set": "last", "kind": "first", "line": "i already lowered the fill by hand, just so you know", "offer": "none"}
+{"set": "last", "kind": "first", "line": "could you list every light with its exposure", "offer": "none"}
+{"set": "last", "kind": "first", "line": "set all four exposures to 2", "offer": "none"}
+{"set": "last", "kind": "first", "line": "what did the rim start at before we touched it?", "offer": "none"}
+{"set": "last", "kind": "first", "line": "duplicate the key light and call the copy kicker", "offer": "none"}
+{"set": "last", "kind": "first", "line": "is the fill light linked to the floor?", "offer": "none"}
+{"set": "last", "kind": "first", "line": "make the rim's shadows softer", "offer": "none"}
+{"set": "last", "kind": "first", "line": "mute the dome in the viewport while i check something", "offer": "none"}
+{"set": "last", "kind": "first", "line": "good, the light levels feel right now", "offer": "none"}
+{"set": "last", "kind": "first", "line": "last show we always ran fill two stops under key", "offer": "none"}
+{"set": "last", "kind": "first", "line": "key exposure 3.5, type it in exactly", "offer": "none"}
+{"set": "last", "kind": "first", "line": "parent the rim to the camera", "offer": "none"}
+{"set": "last", "kind": "first", "line": "turn off shadows on fill_light", "offer": "none"}
+{"set": "last", "kind": "first", "line": "when did the dome get added", "offer": "none"}
+{"set": "last", "kind": "first", "line": "snapshot the render so we can compare light levels later", "offer": "none"}
+{"set": "last", "kind": "first", "line": "the client note about brightness was from the old cut, already dealt with", "offer": "none"}
+{"set": "last", "kind": "first", "line": "give the key a bigger area size", "offer": "none"}
+{"set": "last", "kind": "first", "line": "point rim_light at the hero's head", "offer": "none"}
+{"set": "last", "kind": "first", "line": "export the light rig as a usd layer", "offer": "none"}
+{"set": "last", "kind": "first", "line": "did i leave the key at 3 on purpose?", "offer": "none"}
+{"set": "last", "kind": "first", "line": "move dome_light into the /lights/env group", "offer": "none"}
+{"set": "last", "kind": "first", "line": "we're keeping the fill low for mood, noted for the record", "offer": "none"}
+{"set": "last", "kind": "first", "line": "change the rim to a disk light", "offer": "none"}
+{"set": "last", "kind": "first", "line": "rim exposure should be exactly 6, set it", "offer": "none"}
+{"set": "last", "kind": "first", "line": "write the current exposures into a sticky note", "offer": "none"}
+{"set": "last", "kind": "first", "line": "does the glass look dark because of the dome or the shader", "offer": "none"}
+{"set": "last", "kind": "first", "line": "is there a light mixer i can open", "offer": "none"}
+{"set": "last", "kind": "first", "line": "i dimmed it earlier and then undid it, ignore that", "offer": "none"}
+{"set": "last", "kind": "first", "line": "exclude the fog volume from the key", "offer": "none"}
+{"set": "last", "kind": "first", "line": "render a turntable with the current lighting", "offer": "none"}

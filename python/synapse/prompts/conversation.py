@@ -98,6 +98,13 @@ class Conversation:
     def _changed(self, waiting: Question, said) -> Step:
         """New values always make a new question, or run the change they completed."""
         values = {**waiting.values, **said.values}
+        if waiting.action == "light_exposure":
+            new = replace(waiting, values=values, asks=None if values["about"] else "about", id=next(_IDS),
+                          options=() if values["about"] else tuple(x[0] for x in values["lights"] if x[3] is not None))
+            if new.asks or new.consent:
+                return self.ask(new)
+            self.waiting = None
+            return Step(RUN, new.action, values, confirmed=new)
         if said.options:
             asks = waiting.asks or next((s for s in ACTIONS[waiting.action].slots
                                          if s in ("subject", "look_at", "camera", "target", "object", "source", "node")), None)

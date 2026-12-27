@@ -23,6 +23,8 @@ class Action:
             return TIGHTEN
         if self.id == "sight_on" and values.get("python"):      # it starts the program that was named
             return CONSENT
+        if self.id == "light_exposure" and values.get("stated") and len(values.get("about") or ()) == 1:
+            return CHANGE                                       # "make it 2.5": the artist gave the number
         return self.risk
 
 
@@ -107,6 +109,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("decision_save", "Save this as a decision?", CONSENT, ("line",)),
     Action("decisions_along", "Do these decisions still hold?", CONSENT, ("ids", "from")),
     Action("decisions_merged", "Do these decisions hold here too?", CONSENT, ("rows", "from", "records")),
+    Action("light_exposure", "A light's Exposure", CONSENT, ("lights", "about", "by", "to")),
     Action("held_edit", "This goes against a saved decision", CONSENT, ("tool", "input", "found", "more", "line")),
     Action("render_status", "Render progress", LOOK),
     Action("local_only", "Local only", CONSENT, ("on",), ("on",)),

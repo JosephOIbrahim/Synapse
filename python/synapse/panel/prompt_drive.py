@@ -84,6 +84,7 @@ def start_over(panel) -> None:
     """A new conversation: no question or refusal of the one before is taken up in it.
     A held change stays on record, so its question waits again once that chat is restored."""
     panel._prompt_talk = panel._prompt_declined = panel._prompt_no_setup = panel._prompt_left = None
+    panel._light_refused = None
     panel._exposure_deferred = False        # its "state the value" was about a request in that chat
     panel._dive_plan = None
     from synapse.sight import last
@@ -113,8 +114,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
     elif old is not None and old.id != question.id and old.action != question.action and old.consent:
         say(panel, T.set_aside(old))        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
-    from synapse.panel import dive_action, shot_action
-    words = dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
+    from synapse.panel import dive_action, exposure_offer, shot_action
+    words = exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
     panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
     if question.action == "held_edit":
@@ -943,6 +944,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         return shot_action.run(panel, action, values, line)
     if action.startswith("cache"):
         return _cache(panel, action, values)
+    if action == "light_exposure":
+        from synapse.panel import exposure_offer
+        return exposure_offer.run(panel, values, line)
     if action == "held_edit":
         return held(panel, values)
     if action == "decision_save":

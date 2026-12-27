@@ -4900,9 +4900,16 @@ class SynapsePanel(QtWidgets.QWidget):
         # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back,
         # as long as the panel itself will answer it. A line for the model is stopped as ever.
         asks_why = not to_model and dive_action.answers(self, text)
-        if not asks_why and exposure_hold.refuse_request(self, text):
+        from synapse.panel import exposure_offer
+        if not to_model and exposure_offer.answers(self, text):     # "half a stop", while a value is on offer
+            return prompt_drive.take(self, text)
+        held_back = not asks_why and exposure_hold.refuse_request(self, text)
+        if not asks_why and not to_model and exposure_offer.offer(self, text, held_back):
+            return True
+        if held_back:
             from synapse.panel import exposure_now
             self._chat.append_system_message(exposure_now.stop_message(text))
+            exposure_offer.refused(self, text)
             return False
         if not asks_why and move_recovery.stop_retry(self, text):
             self._chat.append_system_message(move_recovery.STOP)
@@ -4992,7 +4999,9 @@ class SynapsePanel(QtWidgets.QWidget):
             told = decision_action.context(self)
             left = prompt_drive.left_waiting(self, text)
             self._answered_request = self._prompt_left[0] if left else ""
-            told = [*self._pending_context, *told, *([left] if left else ())]
+            from synapse.panel import exposure_offer
+            stopped = exposure_offer.just_refused(self, text)
+            told = [*self._pending_context, *told, *([left] if left else ()), *([stopped] if stopped else ())]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
@@ -5013,6 +5022,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._messages.pop()
                 return False
             exposure_hold.accepted(self, display)
+            self._light_refused = None
             self._prompt_left = None            # said once; a send that failed keeps it for the next try
             self._refresh_engine_selector()
             return True

@@ -327,6 +327,9 @@ _OPENS_A_QUESTION = re.compile(
 
 def read(line: str, waiting, world: World) -> Reply:
     """``waiting`` is a ``conversation.Question``, or None when nothing waits."""
+    if waiting is not None and waiting.action == "light_exposure":
+        from synapse.panel import exposure_offer                # it knows the lights and the sums
+        return exposure_offer.read(line, waiting)
     text = Text(line)
     low = text.low
     consent = waiting is not None and waiting.consent
