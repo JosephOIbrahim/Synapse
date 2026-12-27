@@ -16,8 +16,9 @@ from . import pyro
 from .cloth import find as _find
 from .h22_recipes import set_menu, set_parm
 
-#: False: it passed in Houdini 22.0.508, and it isn't in Commands until an artist has judged its look. Typing builds it.
-PROVEN_IN_HOUDINI = False
+#: True puts the row in Commands. It passed in Houdini 22.0.508 on 2026-12-27, and an artist picked its look from a
+#: rendered clip and drawn previews.
+PROVEN_IN_HOUDINI = True
 KEY = "synapse_fire"
 FRAMES, SOURCE_FRAMES = pyro.FRAMES, pyro.SOURCE_FRAMES
 #: The test ring's average on the processor, from scripts/fire_probe.py.

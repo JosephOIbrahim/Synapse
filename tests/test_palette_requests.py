@@ -154,4 +154,4 @@ def test_only_the_light_rig_the_simulations_the_groom_and_modeling_rows_are_type
     assert taken == [("3-Point Light Rig", "light_rig"), ("Sand pile", "sim_setup"), ("Soft-body drop", "sim_setup"),
                      ("Fur on mesh", "fur_setup"), ("Groom check", "groom_check"),
                      ("Glass, bottle or bowl", "vessel"), ("Cut and bevel", "cut_and_bevel"), ("Model check", "model_check"),
-                     ("Vellum cloth", "cloth_make"), ("Smoke", "smoke_make")]
+                     ("Vellum cloth", "cloth_make"), ("Smoke", "smoke_make"), ("Fire", "fire_make")]

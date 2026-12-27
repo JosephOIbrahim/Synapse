@@ -67,6 +67,7 @@ def test_the_answer_offers_only_what_ran_in_houdini(monkeypatch):
 
 def test_a_fire_it_cannot_place_is_told_what_the_fire_starts_from(monkeypatch):
     from synapse.sims import fire
+    monkeypatch.setattr(fire, "PROVEN_IN_HOUDINI", False)
     said = untested.words("a fire simulation")
     assert "starts from one object in your scene, or from a small ring" in said and "**make a fire test**" in said
     assert said.count("make a fire test") == 1 and "hasn't been tested in Houdini yet" in said
