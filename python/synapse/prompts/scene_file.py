@@ -45,7 +45,7 @@ _OTHER_KIND = re.compile(r"\.(?:usd[acz]?|abc|fbx|obj|stl|gltf|glb|b?geo|bgeo\.s
 #: First words after "as" that name no file.
 _NO_NAME = frozenset("""is it a an the default usual before new one ones backup back copy template normal well soon this that these those asset hda
     usd usda usdc usdz alembic abc fbx obj exr png jpg jpeg preset image picture my our its something needed long far you i we if when once""".split())
-_SENTENCE = re.compile(r"\b(?:and|then|when|is|are|was|the|but|so|if|because|after|before|once|until|i|we|you|it|please|not|instead|to|every)\b", re.I)
+_SENTENCE = re.compile(r"\b(?:and|then|when|is|are|was|the|but|so|if|because|after|before|once|until|i|we|you|it|please|not|instead|to|every|stays?|must|never|always)\b", re.I)
 _ORDERS = re.compile(r"(?:add|build|make|create|render|cache|open|show|turn|switch|delete|move|scatter|insert|find|put|give|change|assign|import|set|"
                      r"why|what|how|where|which|who|can|could|does|do|leave|undo|wait|later|skip|cancel|save|stop)\b", re.I)
 _CONDITION = re.compile(r"\b(?:if|when|once|unless|until|after|assuming)\b")
@@ -170,5 +170,9 @@ CANT = ("you have no tool that saves the scene file, and SYNAPSE saves it only w
 _SPOKEN = re.compile(r"\b(?:%s|saving|overwrite)\b(?! (?:time|memory|space|ram|vram|money|energy|disk)\b)|\b(?:version up|up ?-?version|increment(?:al)? save|quicksave)\b" % _S, re.I)
 
 
+#: "Save that decision": the memory's own tool does that.
+_IN_MEMORY = re.compile(r"\b%s (?:(?:that|this|the|our|my|it) ?)*(?:as an? )?(?:decision|note|rule|memory)\b" % _S, re.I)
+
+
 def for_the_model(line: str) -> str:
-    return CANT if _SPOKEN.search(line or "") else ""
+    return CANT if _SPOKEN.search(_IN_MEMORY.sub("", line or "")) else ""

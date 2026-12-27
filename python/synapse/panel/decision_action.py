@@ -16,7 +16,7 @@ from synapse.core import undo_record, undo_words
 from synapse.panel import prompt_drive
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
-from synapse.prompts import reader, reply, there_already
+from synapse.prompts import reader, reply, scene_file, there_already
 from synapse.prompts.conversation import Question
 from synapse.prompts.world import World
 
@@ -75,6 +75,8 @@ def take(panel, line: str):
     if just_offered and _SAVE_THAT.match(line) and just_offered in [o[0] for o in _offered(panel)]:
         prompt_drive._heard(panel, line)
         return save_offered(panel, just_offered)
+    if scene_file.read(line):
+        return None                     # "remember to save the scene" is about the file, and no rule
     panel._decision_card = panel._decision_open = panel._line_shown = panel._decision_taken = None      # of a line that never got to the model
     edited = panel._after_an_edit = not just_saved and _just_edited(panel)       # prompt_drive asks for it too
     said = D.read(line, after_edit=edited)
@@ -106,8 +108,16 @@ def take(panel, line: str):
         prompt_drive._heard(panel, line)
         return prompt_drive._show(panel, Question("decision_save", {"line": line}, line=line))
     goes_on = said.kind == D.BOTH or asked
+    _forget_the_file(panel)
     done = save(panel, line, heard=False, work=goes_on)
     return GO_ON if goes_on else done
+
+
+def _forget_the_file(panel) -> None:
+    """A decision came between the question about a scene file and its answer. The next yes must not write that file."""
+    talk = getattr(panel, "_prompt_talk", None)
+    if getattr(getattr(talk, "waiting", None), "action", None) == scene_file.SAVE:
+        prompt_drive.say(panel, prompt_drive.T.set_aside(talk.drop()))
 
 
 def _just_edited(panel) -> bool:
