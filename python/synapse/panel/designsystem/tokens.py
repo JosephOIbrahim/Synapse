@@ -785,7 +785,7 @@ RADIUS_PILL = 14
 # tests/test_bp2_paneldesign_density.py so they are contract, not dead code.
 FOOTER_HEIGHT = 32        # a verb's box, outer height before host scale
 FOOTER_LINE_HEIGHT = 28   # a row of words on the prompt box
-BOX_BAR = 44              # the prompt box's bottom bar, with every control on one line
+BOX_BAR = 50              # the prompt box's bottom bar, with every control on one line
 BOX_BAR_SMALL = 36        # the same with the scene verbs in rows below it
 FOOTER_GAP = 6
 

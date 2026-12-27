@@ -49,15 +49,16 @@ def _classify(name, title, desc):
     except Exception:
         return "build", None
 
-def group_head_item(text, scale=t.FONT_SCALE_DEFAULT):
+def group_head_item(text, scale=t.FONT_SCALE_DEFAULT, first=True):
     """A palette group head (bc-wave BC-3): one SPACE_48 cell wearing the
     rhythm-label eyebrow - sans, uppercase, LABEL_RHYTHM (+0.08em),
     TEXT_TERTIARY - with the text sitting at the
     bottom of the cell (the label doctrine's 24 above / 12 below inside one
-    48 rung). Not selectable, not a row. Shared by both palettes."""
+    48 rung). A later head is as much taller as the text is larger, so it stands
+    apart from the row above it and near its own. Not selectable, not a row. Shared by both palettes."""
     head = QtWidgets.QListWidgetItem(str(text).upper())
     head.setFlags(Qt.ItemFlag.NoItemFlags)
-    head.setSizeHint(QtCore.QSize(0, t.SPACE_48))
+    head.setSizeHint(QtCore.QSize(0, t.SPACE_48 if first else max(t.SPACE_48, t.scaled(t.SPACE_48, scale))))
     head.setTextAlignment(Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft)
     font = fontload.tracked_font("LABEL_RHYTHM", t.SIZE_SMALL, scale=scale)
     font.setCapitalization(type(font).AllUppercase)
@@ -78,6 +79,32 @@ class _FitRowsDelegate(QtWidgets.QStyledItemDelegate):
     row as wide as its viewport and the style elides the title right (the
     view's default mode), with the whole title on the tooltip. The row height
     stays the sheet's (::item min-height + padding = SPACE_XL)."""
+
+    WORD, INK = Qt.ItemDataRole.UserRole + 1, Qt.ItemDataRole.UserRole + 2
+
+    def _word(self, option, index):
+        """(what stands at the right edge, its rectangle)"""
+        word = index.data(self.WORD) or ""
+        wide = option.fontMetrics.horizontalAdvance(word) if word else 0
+        return word, option.rect.adjusted(option.rect.width() - wide - option.fontMetrics.height() // 2, 0,
+                                          -(option.fontMetrics.height() // 2), 0)
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        word, rect = self._word(option, index)
+        if word:                # the name ends before the word begins
+            option.text = option.fontMetrics.elidedText(
+                option.text, Qt.TextElideMode.ElideRight, rect.left() - option.rect.left() - 2 * option.fontMetrics.height())
+
+    def paint(self, painter, option, index):
+        super().paint(painter, option, index)
+        word, rect = self._word(option, index)
+        if word:
+            painter.save()
+            painter.setFont(option.font)
+            painter.setPen(QColor(index.data(self.INK) or t.TEXT_TERTIARY))
+            painter.drawText(rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, word)
+            painter.restore()
 
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
@@ -148,8 +175,7 @@ def _load_entries():
         ASK       Explain / Fix / Optimize, each safe with nothing selected
         RECIPES   network + APEX + VEX knowledge, pinned prefix intact
         TOOLS     the registry and the prompt rows, by context
-                  SOP / LOP / COP / Karma / USD (destructive keep the warn
-                  prefix in _populate)
+                  SOP / LOP / COP / Karma / USD
         PRESETS   ten materials
 
     Every name this function needs beyond the module's own constants is
@@ -351,8 +377,7 @@ class ToolPalette(QtWidgets.QWidget):
         lay.addWidget(self._list, 1)
 
         # One line (BC-3): the legend gives its rows back to the options.
-        # The destructive gate is told where it acts (the warn row tint and
-        # its tooltip), not repeated here.
+        # What a row does to the scene is told on the row, not repeated here.
         hint = c.label("A group shows all its tools \u00b7 Esc closes", role="caption", scale=self._scale)
         hint.setWordWrap(True)
         lay.addWidget(hint)
@@ -488,22 +513,18 @@ class ToolPalette(QtWidgets.QWidget):
         for e in rows:
             group = e["head"]           # one SPACE_48 eyebrow cell (BC-3)
             if grouped and group != last_domain:
-                self._list.addItem(group_head_item(group, self._scale))
+                self._list.addItem(group_head_item(group, self._scale, first=last_domain is None))
                 last_domain = group
-            label = ("  ⚠ " if e["destructive"] else "  ") + e["title"]
-            item = QtWidgets.QListWidgetItem(label)
+            item = QtWidgets.QListWidgetItem("  " + e["title"])
             item.setData(Qt.ItemDataRole.UserRole, e["send"])
             # The whole title first (a row wider than the view elides right -
             # fit_rows - so the tooltip is where it reads whole), then the
             # description / prompt.
-            item.setToolTip("%s\n%s%s" % (
-                e["title"], e["desc"],
-                "\n\n(destructive — will ask before running)" if e["destructive"] else ""))
-            if e["destructive"]:
-                try:
-                    item.setForeground(QColor(t.WARN))
-                except Exception:
-                    pass
+            word, heavy = palette_groups.effect(e)
+            item.setToolTip("%s\n%s%s" % (e["title"], e["desc"], "\n\n" + palette_groups.SAYS[word] if word else ""))
+            item.setData(_FitRowsDelegate.WORD, word)
+            if heavy:                   # amber only where a press can't be taken back
+                item.setData(_FitRowsDelegate.INK, t.WARN)
             self._list.addItem(item)
         for i in range(self._list.count()):
             if self._list.item(i).data(Qt.ItemDataRole.UserRole):

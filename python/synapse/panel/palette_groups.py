@@ -172,6 +172,15 @@ _DESCRIBED: Mapping[str, int] = {       # command_palette names these by what th
     "Inspect geometry or node details": READ, "High-level APEX architecture": READ, "Explain APEX graph structure": READ,
     "Trace APEX evaluation order": READ, "KineFX to APEX migration guide": READ}
 
+# What a press does, as a quiet word at the end of the row.
+EDITS, ASKS, STOPS, DELETES, CLEARS = "edits", "asks first", "stops it", "deletes", "clears"
+SAYS = {EDITS: "Changes the open scene.", ASKS: "Asks before it starts.", STOPS: "Stops it at once. It can't be resumed.",
+        DELETES: "Deletes nodes from the scene.", CLEARS: "Throws away results, which then cook again."}
+_HEAVY = {"line:cancel the render": STOPS, "tops_cancel_cook": STOPS, "houdini_delete_node": DELETES, "tops_dirty_node": CLEARS}
+_EDITS = {"line:undo that", "line:add a camera", "line:tidy this network", "/spatial", "synapse_light_by_role",
+          "synapse_spatial_trail", "houdini_layout_network", "synapse_solaris_build_graph", "synapse_solaris_assemble_chain",
+          "synapse_add_explode_control", "add fur to this", "make a sand pile", "make a soft-body drop"}
+
 _TOOL = re.compile(r"Use the `(\w+)` tool\.")
 
 # What is selected decides which rows stand at the top as well. They keep their own places further down.
@@ -196,6 +205,17 @@ def tool_of(row: Mapping) -> str:
 
 def _names(row: Mapping) -> Tuple[str, ...]:
     return (row.get("send") or "", tool_of(row), row.get("title") or "", row.get("desc") or "")
+
+
+def effect(row: Mapping) -> Tuple[str, bool]:
+    """(the word for what a press does or "", whether it can't be taken back)"""
+    names = {row.get("key"), tool_of(row), row.get("send")}
+    for name in names & set(_HEAVY):
+        return _HEAVY[name], True
+    if "line:cache the sim" in names:
+        return ASKS, False
+    model_builds = row.get("group") in ("RECIPES", "PRESETS") and row.get("place") in (DIRECT, BUILD)
+    return (EDITS if row.get("destructive") or names & _EDITS or model_builds else ""), False
 
 
 def _own_rows(answers: bool) -> List[dict]:

@@ -123,3 +123,13 @@ def test_the_selection_adds_rows_and_moves_none(placed):
         assert {r["head"] for r in top} == {head}
     assert groups.for_selection(placed, "") == []
     assert json.dumps(placed, default=str) == before
+
+
+def test_only_what_cannot_be_taken_back_is_loud(placed):
+    said = {r.get("key") or groups.tool_of(r): groups.effect(r) for r in placed}
+    assert {k for k, (_w, heavy) in said.items() if heavy} == {
+        "line:cancel the render", "tops_cancel_cook", "houdini_delete_node", "tops_dirty_node"}
+    assert said["houdini_create_material"] == said["synapse_light_by_role"] == ("edits", False)
+    assert said["/check"] == said["/report"] == said["houdini_get_parm"] == ("", False)
+    assert all(groups.effect(r)[0] for r in placed if r["destructive"])
+    assert {w for w, _heavy in said.values()} - {""} == set(groups.SAYS)
