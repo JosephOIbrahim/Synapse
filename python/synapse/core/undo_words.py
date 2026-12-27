@@ -27,15 +27,15 @@ _UNDO = re.compile(
     r"\bun[- ]?doo*\b|\bun-?make\b|\bre-?vert(?:ing)?\b|\brevertt?\b|\b(?:revret|revrt|rever|udno|unod|undp|uundo|unndo|undio|udo)\b|\bundoing\b|"
     r"\brollback\b|\b(?:ctrl|cntrl|ctl|cmd|control|command)\s*[-+]?\s*z\b")
 _LEAD = _set(
-    "please pls plz pleas just now then ok okay no nope nah wait oops whoops sorry hey hi synapse actually well right yeah yes "
+    "yikes uhh umm hmmm thx please pls plz pleas just now then ok okay no nope nah wait oops whoops sorry hey hi synapse actually well right yeah yes "
     "argh ugh hmm hm um uh oh so also again quick quickly kindly maybe man dude mate god damn dammit shit crap and but lol "
     "alright cheers thanks immediately simply great perfect cool k kk nvm mb whoa woah ah aw meh negative oi yo overruled haha")
 _ASK = re.compile(
-    r"(?:(?:would|do) you mind|(?:can|could|would|will) (?:you|u|ya)(?: be able to| have)?|(?:can|could) we(?: please)?(?: have)?|is it possible to|(?:i|we) (?:want|need)(?: you)? to|(?:i|we)'d like(?: you)? to|"
+    r"(?:if (?:you|u) (?:could|can|would)(?: please| kindly)?|no thank you|no thanks|(?:would|do) you mind|(?:can|could|would|will) (?:you|u|ya)(?: be able to| have)?|(?:can|could) we(?: please)?(?: have)?|is it possible to|(?:i|we) (?:want|need)(?: you)? to|(?:i|we)'d like(?: you)? to|"
     r"i would like(?: you)? to|(?:i think |maybe )?(?:you|we) (?:should|can|could|must|need to|have to|had better|better)|"
     r"(?:why )?(?:don't|dont) (?:you|we)(?= (?:just )?UNDO)|let's|lets|let us|time to|try(?= UNDO)|"
     r"go ahead(?: and)?|please to|(?:do|hit|press|use|run)(?: an?| the)?(?= UNDO))\b")
-_TRAIL = _set("please pls plz pleas thanks thank you cheers ta now for me asap mate sorry ok okay quickly quick lol haha again real right away entirely completely fully totally "
+_TRAIL = _set("thx tysm appreciated please pls plz pleas thanks thank you cheers ta now for me asap mate sorry ok okay quickly quick lol haha again real right away entirely completely fully totally "
               "immediately man dude instead then will would kindly u")
 _PRONOUN = _set("it that this those these them there")
 # What was done, without saying what.
@@ -67,6 +67,10 @@ _MINE = re.compile(
 # After these, "undo" is the thing or somebody else's doing: "that needs an undo", "it won't undo".
 _BEFORE_THE_THING = _set("the a an any my your no said say saying says type typed called pressed hit to can could will would should must does do did is was won't can't doesn't isn't i we they "
                          "it's that's of for with by and or without needs has have one this that it")
+# After the order: it isn't meant after all ("jk", "keep it", "on second thought"), or it is praise.
+_AFTER_ALL = re.compile(r"\b(?:jk|j/k|kidding|joking|keep|leave|forget|stay|nvm|nevermind|never mind|second thought|on reflection|(?:do not|don't|dont) (?!(?:really )?(?:like|love|want|need)\b))\b|"
+                        r"\b(?:don't|dont|do not) \w")
+_PRAISE = _set("great good fine nice perfect love lovely awesome worth")
 _SPLIT = re.compile(r"(\s*(?:[,;:.!?\n]+|\s[-\u2013\u2014]+\s)\s*|\s+(?:and then|and|then|but|&|\+|because|cos|cause|so)\s+)")
 _KEEP = _set("keep except only leave without not")
 _BACK_VERB = _set("put change set turn switch bring get take pull wind roll make go step move restore return reset")
@@ -228,6 +232,9 @@ def _remark(words):
 def _called_off(part, words):
     """ "Undo that, no wait don't": what follows the order takes it back."""
     said = _tokens(part)
+    kind = re.sub(r"\b(?:don't|dont|do not) (?:really )?(?:like|love|want|need)\b", "", " ".join(said))
+    if _AFTER_ALL.search(kind) or set(said) & _PRAISE and not set(said) & (_WORK | _set("before old previous earlier was were looked without not")):
+        return True
     while said and said[0] in _set("oh um uh hm hmm sorry actually but and then well"):
         said = said[1:]
     if said[:1] and said[0] in ("don't", "dont") or said[:2] == ["do", "not"]:

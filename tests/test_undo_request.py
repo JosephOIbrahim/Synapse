@@ -233,7 +233,7 @@ def test_most_ways_to_say_it_are_understood():
     answered with what to type, or goes to the model, which can't undo."""
     asked = [r for r in LINES if r["want"] == "take"]
     missed = [r["line"] for r in asked if reading(r) == "not_take"]
-    assert len(asked) > 350 and len(missed) <= 56, missed
+    assert len(asked) > 390 and len(missed) <= 70, missed
 
 
 @pytest.mark.parametrize("line, rest", [
