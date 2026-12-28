@@ -298,6 +298,8 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **It asks before a decision ends.** When a new decision may replace an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
 
+**It asks which setting you mean.** `the key stays at 5.5` names none. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and then asks before it goes against that value.
+
 **It finds a decision in other words.** Ask about the main light, and it can find what you said about the key.
 
 **Two Houdinis can share a folder.** Both keep what they save.

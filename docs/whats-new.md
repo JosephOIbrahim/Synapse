@@ -28,7 +28,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 **Take it back.** `undo that` takes back all SYNAPSE did for your last request, and typed again, the one before. If an edit of yours came after it, nothing changes and it names that edit.
 
-**Decisions.** `the key stays at 5.5` is saved as you type it. SYNAPSE asks before it goes against a decision that it can guard, and the card says whether it can. `what have we decided so far?` lists them all.
+**Decisions.** `the key exposure stays at 5.5` is saved as you type it, and SYNAPSE asks before it goes against it. Name the setting: without it, the decision may be only a note, and the card says so. `what have we decided so far?` lists them all.
 
 **Setups that need no model.**
 
