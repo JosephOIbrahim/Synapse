@@ -25,7 +25,7 @@ Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 - **"Undo that" takes back one request at a time, newest first, and only you can ask for it.** It stops when an edit of yours came after. The model's Undo and Redo tools always refuse. Ctrl+Z takes back one step. Neither undoes files written to disk, and a failed build can leave some nodes behind.
 - **The setups are starting points.** Fur suits short fur, the cloth isn't a measured fabric, and the checks for fur, meshes and shots name what they didn't look at.
 - **SYNAPSE can cancel a TOP cook, but not pause or resume it,** and it can't set up a frame range or several shots in TOPs from one request. Use the panel's Render window for a frame range.
-- **Your model isn't told what you decided. It has to look, and it can miss a decision, use an outdated one, or set the wrong setting for it.** SYNAPSE asks before it goes against a value it can guard. For "the approved level", give the setting and the number.
+- **Your model usually has to look a decision up. It can miss one, use an outdated one, or set the wrong setting for it.** SYNAPSE asks before it goes against a value it can guard. For "the approved level", give the setting and the number.
 - **Two Houdinis on one folder both keep what they save.** An older version of SYNAPSE beside this one still overwrites notes.
 - **Stop ends the panel's current turn.** So does opening another scene, or File > New: the request adds nothing to the new scene. Stop does not end a cook or render already running. [Three ways to stop](../README.md#three-ways-to-stop).
 
