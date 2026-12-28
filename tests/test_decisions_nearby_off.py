@@ -76,6 +76,13 @@ def test_a_polite_question_goes_to_the_model_with_the_decision(studio, line):   
     ("what did we decide about the key, fill and rim?", True), ("skin roughness, where did that end up?", True),
     ("what's the agreed exposure on the key, i want to check", True), ("what did we use it for?", True), ("who set the lens to 35mm?", True),
     ("what was the approved level, back to that please", False), ("which lens did we lock then change the camera to it", False),
+    ("what did we approve for the key? restore", False), ("what did we approve for the key, apply", False), ("what did we approve for the key apply", False),
+    ("what did we approve for the key? rim as well", False), ("what did we approve for the key? then rim", False),
+    ("what did we approve for the key? needs to be applied", False), ("what did we approve for the key? transfer to shot", False),
+    ("restore, what did we approve for the key?", False), ("revert the key, what did we approve for it?", False),
+    ("what did we approve for the key, i have to tell editorial", True), ("what did we approve for the key? don't change anything", True),
+    ("are the key and fill at the levels we agreed?", True), ("did we settle on xpu or cpu for dailies?", True), ("what should the HDRI be set to?", True),
+    ("does the rim still match what we agreed?", True), ("what's the cap we set for cache size per shot", True),
     ("quick one: reset samples back like we agreed then save", False), ("why is exposure on key 12 - set it to 10", False)])
 def test_only_a_whole_question_counts_as_one(line, asks):
     assert Q.only_asks(line) is asks

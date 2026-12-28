@@ -335,43 +335,78 @@ def takes_the_list(line: str, share: float) -> bool:
     return share > 0 or not _SCENE_ONLY.search(low)
 
 
-_CLAUSES = re.compile(r"[?.!;,:]+(?: |$)| - |\b(?:and|or|but|so|then|if not|if (?:it|they|thats?|its|this) ?(?:isnt|arent|is not|are not|not))\b")
+# Without the trial (SYNAPSE_DECISIONS_NEARBY) a line gets no decision unless all of it asks. So this side is closed: a part
+# that isn't known as a question, a name or a remark counts as an order.
+_CLAUSES = re.compile(r"([?.!;,:]+(?: |$)| - |\b(?:and|or|but|so(?= i can\b)|then|if not|if (?:it|they|thats?|its|this) ?(?:isnt|arent|is not|are not|not))\b)")
 #: "Can you tell me", "do you remember": asks, though it is put like a request.
 _TELL = re.compile(r"^(?:(?:ok|okay|hey|hi|so|and|also|now|wait|sorry|um|please|pls|just|quickly|again) )*(?:(?:can|could|would|will) (?:you|u) (?:please |just |quickly )*)?"
                    r"(?:(?:tell|remind) me\b(?! to\b)|do you (?:still |happen to |even )?(?:remember|recall|know)\b(?! (?:how )?to\b)|"
                    r"(?:check|confirm|show me|look up|find|find out|see|say) (?:what|which|who|whose|when|where|why|whether|if)\b)")
-_ASIDE = re.compile(r"^(?:again|please|pls|thanks|thank you|cheers|right|yeah|yes|no|not|correct|exactly|roughly|remember|anyone|(?:i|ive|im) (?:just )?(?:forgot\w*|forget|cant remember|dont remember|cannot remember|not sure)|"
-                    r"(?:the )?\w+ (?:is|was|are|were|keeps?) (?:asking|wondering)|(?:did|has|is|was) (?:it|that))\b[\w ]*$")
-#: Something is to be done with "it", "that", "there": "use that", "i want it there".
-_WITH_IT = re.compile(r"(?<!\bwe )(?<!\bthey )(?<!\byou )(?<!\bto )\b(?:set|put|make|use|apply|fix|do|restore|reset|match|give|go with|bring|take|dial|turn|change|move|correct|adjust|get|want|need) "
-                      r"(?:it|that|them|those|this|these|there|same)\b|(?<!\bdid )(?<!\bdo )(?<!\bwhat )\b(?:i|we|id|wed) (?:want|need|like|would like|have to|gotta)\b(?! to (?:know|check|see|be sure|make sure))")
-
-
-_NO_THING = re.compile(r"\b(?:go|it|that|there|same|ditto|likewise|back|now|up|down|too|also)\b")
 _STARTS = re.compile(_OPENS + _A_QUESTION)
 _BACK_TO = re.compile(r"\bback\b|^(?!the )\w+ (?:the|my|our|all|it)\b")        # "return the lights to what we agreed" names nothing
+_DO = frozenset("""apply restore revert reset reapply reinstate enforce implement honour honor overwrite override correct conform sync copy transfer port follow
+    stick respect proceed continue carry lock unlock match relight dial adjust change switch move bring take put set make use fix update go render crank raise lower
+    drop push pull turn return roll undo redo save write enter give add remove delete replace swap keep leave hold force align bake cache publish resolve repair redo
+    sort clean run push tweak tune bump boost dim brighten warm cool swing rotate aim shift scale wire connect assign link build create load import export""".split())
+_SAYS = re.compile(r"^(?:%s|%s)$" % (_CLEAR, _LOOSE))
+#: The word before a verb that is said of somebody, or asked: "did we set", "to match", "the approved look".
+_WHOSE_DOING = frozenset("""we they you to who i he she it anyone anybody someone client director sup supervisor dp team lead producer or the a an our is was are were
+    still not already never ever that which what be been get gets got""".split())
+#: "Set dressing", "cache size": no verb, whatever stands before it.
+_A_THING = frozenset("dressing size scale writes res resolution settings passes pass layers format engine limit count type folder node nodes writer".split())
+_NAMED = frozenset("""the a an our my its and or on for in of at with both all each other light lights lighting key fill rim back kicker top dome sun sky hdri camera cam shotcam lens karma
+    exposure intensity level levels brightness color colour temperature temp focal length stop aperture focus distance samples resolution size width height engine render renders
+    shot shots scene sequence show look grade studio sunset one ones left right first second last new old hero metal skin roughness fog dof motion blur comp fps final finals frames
+    preview previews wide wides close up ups""".split())
+_REMARK = re.compile(r"^(?:again|please|pls|thanks|thank you|cheers|right|yeah|yes|no|not|exactly|roughly|remember|anyone|out of curiosity|thanks in advance|(?:just )?so i know|(?:the )?\w+ asked|(?:dont|do not) (?:change|touch) (?:anything|a thing)|no changes(?: yet)?)$|"
+                     r"^(?:(?:i|ive|im) (?:just )?(?:forgot\w*|forget|cant remember|dont remember|cannot remember|not sure|thought|think)|asking|just asking|just curious|"
+                     r"(?:i|we) (?:have to|need to|want to|can|must|should) (?:tell|know|check|see|brief)|(?:the )?\w+ (?:wants?|needs?) to know|"
+                     r"(?:the )?\w+ (?:is|was|are|were|keeps?) (?:asking|wondering)|(?:did|has|is|was) (?:it|that))\b")
+
+
+_LEAVES = re.compile(r"(?:dont|do not) (?:change|touch) (?:anything|a thing)$")
+
+
+def _does_something(part: str) -> bool:
+    """A verb in it says what to do: "restore", also at the end of "what did we approve for the key restore"."""
+    words = re.findall(r"[a-z]+", part)
+    doing = [i for i, w in enumerate(words) if w in _DO or _SAYS.match(w)]
+    if doing and re.match(_OPENS + r"(?:do|does|did)\b", part):
+        doing = doing[1:]                           # "does the rim match what we agreed"
+    return any(words[i] in _DO and (i == 0 or words[i - 1] not in _WHOSE_DOING) and words[i + 1:] != ["to"]
+               and not set(words[i + 1:i + 2]) & _A_THING for i in doing)
 
 
 def only_asks(line: str) -> bool:
     """The whole line is a question about what was decided. "What did we approve for the key, use that" is an order too, and
-    so is "is it where we agreed? if not fix it". What isn't clearly a question counts as an order."""
+    so is "is it where we agreed? if not fix it"."""
     low = fold(line).strip()
-    parts = [p.strip() for p in _CLAUSES.split(low) if p.strip()]
-    if not parts or _WITH_IT.search(low):
+    pieces, parts, mark = _CLAUSES.split(low), [], ""
+    for i, piece in enumerate(pieces):
+        if i % 2:
+            mark += piece
+        elif piece.strip():
+            parts.append((mark, piece.strip()))
+            mark = ""
+    asks = [bool(_TELL.match(p) or _DOES.match(p + "?") or _QUESTION.search(p) or _NAMES_IT.match(p) and not _BACK_TO.search(p)) for _, p in parts]
+    if not any(asks) or leans(line) and not any(_TELL.match(p) or _STARTS.match(p) for _, p in parts):
         return False
-    if leans(line) and not any(_TELL.match(p) or _STARTS.match(p) for p in parts):
-        return False                                # "return the lights to what we agreed"
-    asked = False
-    for part in parts:
-        if _TELL.match(part) or _DOES.match(part + "?"):
-            asked = True
-        elif _ORDER.match(part) and (" " in part or not asked) or _ASKS_WORK.search(part):    # "the key, fill and rim" names lights
+    first = asks.index(True)
+    for i, (mark, part) in enumerate(parts):
+        words = part.split()
+        if re.match(r"(?:has|have|is|are) to\b", part):
+            return False                                # "it has to be applied"
+        if i > first and not asks[i] and set(words) <= _NAMED | {w for w in words if w[0].isdigit()} and not re.search(r"[?.!;]|\b(?:then|so|if|but)\b", mark):
+            continue                                # "the key, fill and rim"
+        if i > first and mark.strip() == "or" and len(words) < 5 and not _does_something(part) and not _ORDER.match(part):
+            continue                                # "xpu or cpu for dailies"
+        if not _LEAVES.match(part) and _does_something(part) or not asks[i] and re.search(r"\b(?:needs?|should|must|has to|have to|want|like)\b", part) and not _REMARK.match(part):
             return False
-        elif _QUESTION.search(part) or _NAMES_IT.match(part) and not _BACK_TO.search(part):
-            asked = True
-        elif asked and not _ASIDE.match(part) and (len(part.split()) > 4 or _NO_THING.search(part)):
+        if i > first and not asks[i] and not _REMARK.match(part):
             return False
-    return asked or bool(_QUESTION.search(low))
+        if _ASKS_WORK.search(part) and not _TELL.match(part) and part not in ("please", "pls"):
+            return False
+    return True
 
 
 # -- a reply that says there are none ------------------------------------------------------
