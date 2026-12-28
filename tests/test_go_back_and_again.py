@@ -83,6 +83,7 @@ def test_no_other_write_is_asked_about(turn, given):
 
 @pytest.mark.parametrize("line", [
     "set the fill back to the approved level", "just the fill back to the approved level", "set key2 back to the approved level",
+    "set the fill lights back to the approved level", "set everything on the fill back to the approved level", "set the lights in the background back to the approved level",
     "set the fill back to approved, hold the key", "set the fill back to approved, key later", "add a rim light to match the approved look"])
 def test_nor_when_the_line_is_about_another_light(turn, line):
     assert turn(line, DECIDED) == ""
@@ -99,6 +100,24 @@ def test_an_order_that_points_back_is_no_new_decision(studio, line):      # noqa
     studio._send(line)
     (row,) = standing(studio)
     assert "5.5" in row["decision"] and not row.get("unsettled") and "stays at exposure 5.5" in (studio._decision_hint or "")
+
+
+@pytest.mark.parametrize("line", [
+    "We agreed to use ACEScg for the whole show", "we agreed, use Karma XPU on this show", "The client approved the warm key, use it from now on",
+    "from now on use the approved hdri on the dome", "The sup approved the softer rim, use that for every shot", "remember that we agreed to use Karma XPU",
+    "the signed off hdri replaces the old one, use it", "decision: we agreed to use the warm key", "approved. use half samples for previews",
+    "lets use the agreed color space going forward", "we agreed that the key is back to warm", "remember to always put the key back to the approved level after a test"])
+def test_a_decision_with_a_word_of_approval_is_saved(studio, line):      # noqa: F811
+    studio._send(line)
+    assert len(standing(studio)) == 1
+
+
+@pytest.mark.parametrize("line", ["render out the shot", "write out the cache to disk", "zoom the camera out a bit", "that rock is not right"])
+def test_a_line_about_something_else_leaves_the_decision_alone(bare_turn, studio, line):      # noqa: F811
+    studio._send("the key stays at exposure 5.5")
+    studio._send(line)
+    prompt_drive.talk(studio).drop()
+    assert "not 5.5" in bare_turn(BACK, DECIDED)
 
 
 @pytest.mark.parametrize("line", ["don't bring the key exposure back to the approved level", "leave the key exposure at the approved level"])

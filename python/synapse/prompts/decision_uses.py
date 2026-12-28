@@ -143,11 +143,6 @@ def points_back(line: str) -> bool:
     return Line(tokens).points
 
 
-def orders_back(line: str) -> bool:
-    """"The client approved it, set the key back to that level": work on what was settled, and nothing new to save."""
-    return points_back(line) and Line(_tokens(line)).works and not _STATES.search(_before_the_pointer(line)[0])
-
-
 def names_in(text: str) -> set:
     """The things a line is about: "key", "fill"."""
     return {_canon(p) for t in _tokens(text) for p in [t, *t.split("_")] if p in ("key", "fill", "rim") or _canon(p) not in notes._WORK
@@ -176,6 +171,17 @@ def only_points_back(line: str) -> bool:
     """An order for what was settled earlier. It says nothing that could be saved."""
     said, back = _before_the_pointer(line)
     return back and not _STATES.search(said) and not _HOLDS.search(said)
+
+
+#: "Set the key back to the approved level". Not "we agreed to use ACEScg", which is a decision.
+_ORDERS_BACK = re.compile(r"\b(?:set|put|bring|take|move|turn|dial|get) (?:[\w/]+ ){1,5}?back (?:up |down )?(?:to|on) (?:that|this|the %s|what|where|how)\b" % _SETTLED)
+_FOR_GOOD = re.compile(r"\b(?:remember|decisions?|from now on|from here on|going forward|always|never|every (?:shot|scene)|all shots)\b")
+
+
+def orders_back(line: str) -> bool:
+    """"The client approved it, set the key back to that level": work on what was settled, and nothing new to save."""
+    low = " ".join(_tokens(line))
+    return points_back(line) and bool(_ORDERS_BACK.search(low)) and not _STATES.search(_before_the_pointer(line)[0]) and not _FOR_GOOD.search(low)
 
 
 # -- the decisions ------------------------------------------------------------------------

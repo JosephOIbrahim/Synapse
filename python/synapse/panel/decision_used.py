@@ -28,6 +28,8 @@ def _main(call, label: str):
 _IN_DOUBT = re.compile(r"\b(?:no longer|any ?more|scrap\w*|redo(?:ing)?|forget|ignore|retract|dead|obsolete|outdated|changed?|pulled|killed|prefers?|new \w+ (?:value|level|number|exposure)|(?:is|are) now|not (?:the )?(?:approved|agreed|right))\b|\bnow \d|\bout\b", re.I)
 #: "The fill stays at 2" says something about the fill only.
 _STATED = re.compile(r"(?:the |my |our )?[\w.]+(?: light)?(?: (?:exposure|level|color|intensity))? (?:stays|stay|remains) (?:locked )?(?:at |on )?(?:exposure |frame )?-?[\d.]+\W*", re.I)
+#: "The client changed their mind", "5.5 is out": about a decision, without a word that says which.
+_NO_NAME = re.compile(r"\b(?:clients?|director|dp|sup\w*|they|he|she|mind|levels?|values?|numbers?|decisions?|approv\w*|agreed|signed|(?:that|it|this)(?:.?s| is| was|$))\b|^\W*-?[\d.]+ (?:is|was)\b", re.I)
 _NOT_TO = re.compile(r"(?:don.?t|do not|never|stop)\b", re.I)
 
 
@@ -42,7 +44,7 @@ def heard(panel, line: str, unclear: bool = False) -> None:
     about = {d["id"] for d in rows if named & U.names_in(d["decision"])}
     # Which light "the main" is, or "that level", isn't known here. So it can be any of them.
     panel._in_doubt = getattr(panel, "_in_doubt", None) or set()
-    panel._in_doubt |= about or {d["id"] for d in rows}
+    panel._in_doubt |= about or ({d["id"] for d in rows} if over or _NO_NAME.search(text) else set())
 
 
 def said_again(panel, line: str, decision_id) -> None:
@@ -62,7 +64,6 @@ _BRIGHT = ("exposure", "intensity")
 _LEAVES = re.compile(r"\b(?:leav(?:e|ing)|left|keep\w*|kept|touch\w*|untouched|alone|unchanged|chang(?:e|ing)|stays?|not|never|without|as (?:it )?is)\b|n.t\b", re.I)
 #: The order sets the light aside in other words, or has moved on from what was decided. An offer would go against it.
 _SETS_ASIDE = re.compile(r"\b(?:except|besides|apart from|other than|hands off|(?<!signed.)(?<!sign.)off|skip\w*|ignor\w*|forget\w*|drop\w*|no|only|same|fine|good|right|wrong|changed|hold\w*|hid(?:e|den)|mut(?:e|ed)|fr(?:eez\w*|ozen)|wait|later)\b", re.I)
-_ALL_OF_THEM = re.compile(r"\b(?:lights|everything|every light)\b", re.I)
 
 
 def _undone() -> bool:
@@ -107,7 +108,7 @@ def _named(line: str, row: dict, node: str) -> bool:
     """The order is about this light. "Set the fill back" isn't about the key, whatever the model tried."""
     ours = U.names_in(row["decision"]) | U.names_in(node.rsplit("/", 1)[-1])
     said = U.names_in(line) - {"exposure", "intensity", "level", "look"}
-    return bool(_ALL_OF_THEM.search(line) or (said - {"light"}) & ours or said == {"light"})
+    return bool((said - {"light"}) & ours or said == {"light"})     # "the light", "all the lights"
 
 
 def _decided_all_the_same(panel, calls: list, line: str) -> list:
