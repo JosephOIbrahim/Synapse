@@ -76,7 +76,7 @@ def replaced_by(new: Memory, earlier: Iterable[Memory]) -> Optional[Memory]:
     earlier = list(earlier)
     gone = replaced_ids(earlier)
     holds = [m for m in earlier if m.id != new.id and m.id not in gone and m.tier == new.tier and WITHDRAWN not in (m.tags or ())]
-    same_places = [m for m in holds if _same_places(new, m)]
+    same_places = [m for m in holds if _same_places(new, m.targets)]
     if len(same_places) == 1:
         return same_places[0]
     words, left = _words(_decision_text(new)), _left_behind(new)
@@ -116,6 +116,15 @@ def _left_behind(memory: Memory) -> set:
     return {w for hit in _LEFT_BEHIND.finditer(_decision_text(memory)) for w in _words(hit.group(1))}
 
 
+def left_for(line: str, old: Memory) -> bool:
+    """The line names what it moves away from, and that is in the old decision. "On the lid, not the whole crate"
+    names the thing once more, which is no value it leaves."""
+    from ..prompts.decision_notes import _ONE
+    left = {w for hit in _LEFT_BEHIND.finditer(line) for w in _words(hit.group(1))}
+    kept = _words(_LEFT_BEHIND.sub(" ", line)) | set(_ONE)
+    return bool(left & _words(_decision_text(old)) - kept)
+
+
 # "Lower the key to 2" and "Key is 3" are about the same key.
 _CHANGE_VERBS = frozenset(
     "one now go use lower raise drop bring push pull switch change swap move increase reduce "
@@ -142,6 +151,32 @@ def replaced_ids(decisions: Iterable[Memory]) -> set:
 WITHDRAWN = "withdrawn"
 
 
+#: Tag on a decision that may replace the one with this id. The artist hasn't said so far.
+MAY_REPLACE = "may_replace:"
+
+
+def unsettled(decisions: Iterable[Memory]) -> List[tuple]:
+    """``(newer, older)`` for each two standing decisions of which one may replace the other."""
+    decisions = list(decisions)
+    now, text = {m.id: m for m in standing(decisions)}, {m.id: _decision_text(m) for m in decisions}
+    after = {link.target_id: m.id for m in decisions for link in m.links if link.link_type == LinkType.SUPERSEDES
+             and text.get(link.target_id) == text[m.id]}        # the same words saved again, with a setting to guard
+
+    def today(i: str) -> str:
+        seen = set()
+        while i in after and i not in seen:
+            seen.add(i)
+            i = after[i]
+        return i
+    pairs = {(m.id, today(t[len(MAY_REPLACE):])) for m in now.values() for t in m.tags or () if t.startswith(MAY_REPLACE)}
+    return [(now[a], now[b]) for a, b in sorted(pairs) if b in now and a != b]
+
+
+def open_with(decisions: Iterable[Memory], decision_id: str) -> List[str]:
+    """Ids of the standing decisions that this one may replace, or that may replace it."""
+    return [b.id if a.id == decision_id else a.id for a, b in unsettled(decisions) if decision_id in (a.id, b.id)]
+
+
 def standing(decisions: Iterable[Memory]) -> List[Memory]:
     """The decisions that nothing replaced or took back, newest first."""
     decisions = list(decisions)
@@ -151,9 +186,13 @@ def standing(decisions: Iterable[Memory]) -> List[Memory]:
 
 
 def _numbers(memory: Memory) -> set:
+    return _places(re.split(r"\*\*Reasoning:\*\*", memory.content or "", maxsplit=1)[0])
+
+
+def _places(line: str) -> set:
+    """The numbered shots, cameras and lights that a line names."""
     from .recall_question import shots
-    line = re.split(r"\*\*Reasoning:\*\*", memory.content or "", maxsplit=1)[0]
-    return set(re.findall(r"\b(?:sh|sequence|take|camera|cam|light|version)\s*_?\d+\w*",
+    return set(re.findall(r"\b(?:sh|sequence|take|camera|cam|light|version)\s*_?\d+(?!\w*\.\d)\w*",
                           shots(line).lower()))
 
 
@@ -163,9 +202,9 @@ def _other_place(a: Memory, b: Memory) -> bool:
     return first != second and bool(first or second)
 
 
-def _same_places(a: Memory, b: Memory) -> bool:
+def _same_places(a: Memory, targets: List[Dict[str, Any]]) -> bool:
     first = {(t["node"], t["parm"]) for t in a.targets if t.get("parm")}
-    second = {(t["node"], t["parm"]) for t in b.targets if t.get("parm")}
+    second = {(t["node"], t["parm"]) for t in targets or () if t.get("parm")}
     return bool(first) and first == second
 
 

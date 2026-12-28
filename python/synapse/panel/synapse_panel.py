@@ -6041,6 +6041,9 @@ class SynapsePanel(QtWidgets.QWidget):
             if not left:
                 decision_used.ended(self, finished)
             self._order_used = None
+        if not left:
+            from synapse.panel import decision_action
+            decision_action.after_the_turn(self, finished)
         count = getattr(self, "_count_decisions", None)
         if count is not None:
             count()                             # the model can save one too

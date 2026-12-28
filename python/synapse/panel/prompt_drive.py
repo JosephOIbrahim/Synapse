@@ -123,11 +123,11 @@ def ask(panel, question: Question, plan: str = "") -> None:
     if old is not None and old.action == "held_edit":
         _settle(panel, old)
     elif old is not None and old.id != question.id and old.action != question.action and old.consent:
-        say(panel, T.set_aside(old))        # a read that ended can ask while another yes waits
+        _say_aside(panel, old)        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
     panel._prompt_times_asked = _times_asked(panel) + 1
-    from synapse.panel import dive_action, exposure_offer, shot_action
-    words = exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
+    from synapse.panel import decision_action, dive_action, exposure_offer, shot_action
+    words = decision_action.question(question) or exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
     panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
     panel._prompt_words = (question.id, words)
@@ -440,6 +440,14 @@ def put_away(panel) -> None:
     _forget(panel)
 
 
+def _say_aside(panel, question: Question) -> None:
+    if question.action == "decision_replaces":
+        from synapse.panel import decision_action
+        if not decision_action.still_open(question):
+            return                                  # one of the two was just taken back or replaced
+    say(panel, T.set_aside(question))
+
+
 def went_on(panel) -> None:
     """The panel dealt with a line that was no answer. The next yes must not reach the question before it."""
     waiting = talk(panel).waiting
@@ -450,7 +458,7 @@ def went_on(panel) -> None:
     file_yes.over(panel)
     if waiting.action == "held_edit":
         panel._prompt_declined = (dict(waiting.values), _last_message(panel))      # the same request asks again
-    say(panel, T.set_aside(waiting))
+    _say_aside(panel, waiting)
 
 
 def _times_asked(panel) -> int:
@@ -483,8 +491,8 @@ def after_a_line(panel, line: str, before: tuple, sent, to_model, busy: bool = F
     if file_yes.guards(waiting):
         if busy and not sent and not to_model and not getattr(panel, "_pending_context", None) and _is_a_yes(line, waiting):
             file_yes.yes_had_to_wait(panel, waiting)
-        else:
-            went_on(panel)
+        elif waiting.action not in file_yes.DECISIONS or _times_asked(panel) == times:
+            went_on(panel)                  # a look at the saved decisions put that question on screen again
         return
     if _times_asked(panel) != times:
         return
@@ -661,7 +669,7 @@ def take(panel, line: str) -> "bool | None":
         panel._prompt_declined = (dict(step.dropped.values), _last_message(panel))
     if step.kind not in (RUN, SHOW, SAY):
         if step.dropped is not None:
-            say(panel, T.set_aside(step.dropped))
+            _say_aside(panel, step.dropped)
             _pass_on(panel, step.dropped, line)
         return None
     panel._hide_turn_receipt()                      # it speaks for the turn before this line
@@ -682,7 +690,7 @@ def take(panel, line: str) -> "bool | None":
         say(panel, step.text)
         return True
     if step.dropped is not None and step.dropped.action != (step.action or step.question.action):
-        say(panel, T.set_aside(step.dropped))
+        _say_aside(panel, step.dropped)
     if step.kind == SHOW:
         return _show(panel, step.question)
     panel._prompt_asked = step.confirmed.line if step.confirmed is not None else ""     # the line may be only a yes
@@ -1198,6 +1206,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     if action == "decision_save":
         from synapse.panel import decision_action
         return decision_action.save(panel, values["line"], heard=True)
+    if action == "decision_replaces":
+        from synapse.panel import decision_action
+        return decision_action.settle(panel, line, values, [r["id"] for r in values["rows"]])
     if action == "decisions_along":
         say(panel, "They stay, and they are this scene's own now.")
         return True

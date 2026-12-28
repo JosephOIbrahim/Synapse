@@ -92,6 +92,17 @@ def take(panel, line: str):
     if just_offered and _SAVE_THAT.match(line) and just_offered in [o[0] for o in _offered(panel)]:
         prompt_drive._heard(panel, line)
         return save_offered(panel, just_offered)
+    asked = prompt_drive.talk(panel).waiting
+    if asked is not None and asked.action == "decision_replaces":
+        ended = _which(line, asked)
+        if ended is not None:
+            prompt_drive._heard(panel, line)
+            prompt_drive.talk(panel).drop()
+            return settle(panel, line, asked.values, ended)
+        if reply.read(line, asked, World(read=False)).kind == reply.CONFIRM:
+            prompt_drive._heard(panel, line)
+            prompt_drive.ask_again(panel, asked)        # "ok" can be said to anything, and the yes is for good
+            return True
     if scene_file.read(line):
         decision_used.heard(panel, line)        # "save the scene, the client killed the approved level"
         return None                     # "remember to save the scene" is about the file, and no rule
@@ -253,6 +264,8 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     else:
         text = NOT_SAVED % (saved.get("error") or "the decision store gave no answer")
     panel._decision_told = work and ok
+    may = saved.get("may_replace") or [d for d in (saved.get("already") or {}).get("unsettled") or () if not d["newer"]]
+    panel._ask_replaces = panel._last_decision if ok and may and work else None
     panel._decision_open = {"id": saved["id"], "decision": decision, "reasoning": reason, "scope": scope,
                             "where": saved.get("storage_dir")} if (
         work and ok and saved.get("id") and not saved.get("guards")) else None
@@ -264,7 +277,113 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
         panel._decision_card = text
     else:
         _show(panel, line, text, heard=not heard)
+        if ok and may:
+            ask_replaces(panel, panel._last_decision, line)
     return True
+
+
+# -- does it replace an older one? ----------------------------------------------------------
+
+def _older(decision_id) -> tuple:
+    """This decision's row and the older ones that it may replace, as they stand now."""
+    rows = _asked(lambda bridge: bridge.handle_decisions_standing({})).get("decisions") or ()
+    row = next((d for d in rows if d["id"] == decision_id), None)
+    return row, [d for d in (row or {}).get("unsettled") or () if not d["newer"]]
+
+
+def still_open(q) -> bool:
+    return bool(_older(q.values["id"])[1])
+
+
+def ask_replaces(panel, decision_id, line: str = "") -> None:
+    """One question about the older decisions that this one may replace. It never takes the place of another question,
+    and without an answer neither is given to the model."""
+    if prompt_drive.talk(panel).waiting is not None:
+        return
+    row, older = _older(decision_id)
+    if not older:
+        return
+    several = len(older) > 1
+    prompt_drive.ask(panel, Question("decision_replaces", {"id": decision_id, "decision": row["decision"], "rows": tuple(older)}, asks="which" if several else None,
+                                     options=tuple(d["decision"] for d in older) if several else (), line=line))
+
+
+def question(q) -> str:
+    if q.action != "decision_replaces":
+        return ""
+    rows, new = q.values["rows"], spoken(q.values["decision"])
+    if q.asks is None:
+        return "**Does \u201c%s\u201d replace this: \u201c%s\u201d?**\n\nYes ends the older one. No keeps both. Until you answer, SYNAPSE gives neither to the model." % (
+            new, spoken(rows[0]["decision"]))
+    return "\n\n".join(["**Does \u201c%s\u201d replace one of these?**" % new,
+                        "\n".join("%d. \u201c%s\u201d" % (i, spoken(d["decision"])) for i, d in enumerate(rows, 1)),
+                        "Type its number, \u201call\u201d, or \u201cno\u201d to keep every one. Until you answer, SYNAPSE gives none of them to the model."])
+
+
+_NONE_OF = re.compile(r"\W*(?:no,? )?(?:no|nope|nah|none|neither|no thanks|keep (?:both|them all|all of them)|both (?:stand|stay|hold))(?: of (?:them|these|those))?\W*", re.I)
+_ALL_OF = re.compile(r"\W*(?:yes,? )?(?:all|both|every one)(?: of (?:them|these|those))?\W*", re.I)
+_SOME_OF = re.compile(r"\W*(?:(?:yes|number|no\.|#)\W*)?(\d)(?:(?:\s*(?:,|and|&|\+)\s*)+(\d))*\W*", re.I)
+
+_A_YES = re.compile(r"\b(?:y|yes|yeah|yep|yup|yea|sure|correct|right|exactly|confirm(?:ed)?|absolutely|definitely|replaces?|it does)\b", re.I)
+_IT_DOES = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|sure)\W+)?(?:it|that) (?:does|replaces (?:it|that|this))\W*", re.I)
+_NTH_OF = re.compile(r"\W*(?:yes,? )?(?:the )?(first|second|third|fourth|fifth)(?: one)?\W*", re.I)
+
+
+def _which(line: str, asked):
+    """The ids that the artist says are replaced, none of them (an empty list), or None: this line is no clear answer."""
+    rows = asked.values["rows"]
+    if asked.asks is None:
+        said = reply.read(line, asked, World(read=False))
+        if said.kind == reply.CONFIRM and _A_YES.search(line) or _IT_DOES.fullmatch(line):
+            return [rows[0]["id"]]
+        return [] if _NONE_OF.fullmatch(line) or said.kind == reply.CANCEL and re.match(r"\W*(?:no|nope|nah)\b(?! idea)", line, re.I) else None
+    if _NONE_OF.fullmatch(line):
+        return []
+    if _ALL_OF.fullmatch(line) and not (len(rows) > 2 and "both" in line.lower()):
+        return [d["id"] for d in rows]
+    if _SOME_OF.fullmatch(line):
+        picked = {int(n) for n in re.findall(r"\d", line)}
+        return [rows[n - 1]["id"] for n in sorted(picked)] if all(1 <= n <= len(rows) for n in picked) else None
+    # Only by its place: an older decision's own words, typed again, say that it holds.
+    nth = _NTH_OF.fullmatch(line)
+    place = ("first", "second", "third", "fourth", "fifth").index(nth.group(1).lower()) if nth else len(rows)
+    return [rows[place]["id"]] if place < len(rows) else None
+
+
+def settle(panel, line: str, values: dict, ended) -> bool:
+    done = _asked(lambda bridge: bridge.handle_decision_settle({"id": values["id"], "replaces": list(ended)}))
+    if done.get("recorded") is not True:
+        prompt_drive.say(panel, NOT_SAVED % (done.get("error") or "the decision store gave no answer"))
+        return True
+    panel._last_decision = done.get("id")
+    if ended:
+        text = "**Replaced**\n\n%s\n\nWhat holds now: \u201c%s\u201d. The older words stay in the record." % (
+            "\n".join("\u201c%s\u201d" % spoken(d) for d in done["ended"]), spoken(values["decision"]))
+        if done.get("guards"):
+            text += "\n\n" + guard_line(done["guards"])
+    else:
+        text = "Both stand." if len(values["rows"]) == 1 else "They all stand."
+    panel._chat.append_synapse_message(text, signed=_SIGNED)
+    if callable(getattr(panel, "_keep_panel_line", None)):
+        panel._keep_panel_line(text)
+    if callable(getattr(panel, "_count_decisions", None)):
+        panel._count_decisions()
+    return True
+
+
+def after_the_turn(panel, worker) -> None:
+    """A decision saved beside work, or by the model in this turn, is asked about when the turn is over."""
+    from synapse.panel.claim_check import request_calls
+    mine, panel._ask_replaces = getattr(panel, "_ask_replaces", None), None
+    mine = mine if isinstance(mine, str) else None
+    try:
+        saved = [c["result"]["id"] for c in request_calls(getattr(worker, "_messages", None))
+                 if isinstance(c.get("result"), dict) and c["result"].get("may_replace") and c["result"].get("id")]
+    except Exception:  # noqa: BLE001 -- only the question is left out, and neither value is handed over
+        logger.warning("the turn's saved decisions were not looked at", exc_info=True)
+        saved = []
+    if (mine or saved) and not prompt_drive.model_asked(panel):
+        ask_replaces(panel, mine or saved[-1])
 
 
 def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> str:
@@ -282,6 +401,8 @@ def _card(decision: str, reason: str, scope: str, saved: dict, work: bool) -> st
     if scope != "project" and not _in_file():
         out.append("Save the scene once, so that a copy made outside SYNAPSE has it too.")
     out.append(_guard_words(saved, work))
+    if work and saved.get("may_replace"):
+        out.append("It may replace %s. SYNAPSE asks when the work is done." % " or ".join("\u201c%s\u201d" % spoken(d["decision"]) for d in saved["may_replace"]))
     if saved.get("storage_dir") and not owed:
         out.append("Kept in `%s`, beside your scene. SYNAPSE puts none of these words in the scene file or the USD." % saved["storage_dir"])
     out += ["Note: %s" % w for w in saved.get("warnings") or ()]
@@ -499,6 +620,8 @@ def turn_ended(panel, finished: bool = True) -> None:
     saved = _asked(again)
     if saved.get("gone"):
         return
+    if saved.get("id") and getattr(panel, "_ask_replaces", None) == left["id"]:
+        panel._ask_replaces = saved["id"]
     if saved.get("guards"):
         panel._last_decision = saved.get("id")
         text = "The decision you just made now has a setting to guard.\n\n" + guard_line(saved["guards"])
@@ -525,6 +648,9 @@ def _row(d: dict) -> str:
     where = "Whole project. " if d["scope"] == "project" else ""
     if made_in(d):
         where += "Decided in `%s`. " % made_in(d)
+    for other in d.get("unsettled") or ():
+        where += "Not settled: \u201c%s\u201d may replace %s. " % (
+            (spoken(other["decision"]), "it") if other["newer"] else (spoken(d["decision"]), "\u201c%s\u201d" % spoken(other["decision"])))
     return "%s  \n%s%s" % (head, where, "Guards %s%s." % ("; ".join(guards[:3]), more) if guards else "Only a note.")
 
 
@@ -612,12 +738,15 @@ def _the_list(near: list) -> str:
 
 def _told_of(d: dict, dated: bool = True) -> str:
     return "\u201c%s\u201d" % (spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
-                                + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) + (
+                                + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) + "".join(
+        " (not settled: %s \u201c%s\u201d, so say both)" % ("maybe replaced by" if o["newer"] else "it may replace", spoken(o["decision"]))
+        for o in d.get("unsettled") or ()) + (
         " on %s" % d["date"] if dated and d["date"] else "")
 
 
 def beside(line: str, rows: list) -> str:
     """The decisions that go with an order whose values code couldn't work out, or ""."""
+    rows = [d for d in rows if not d.get("unsettled")]      # which of the two holds isn't known: neither goes along
     near = [] if NEARBY == "0" else decision_used.U.touches(line, rows)
     if NEARBY == "all" and len(rows) <= ALL_OF_THEM and "?" not in line:
         near = rows
@@ -662,7 +791,8 @@ def about(panel, line: str):
             if Q.takes_the_list(line, fit.share):
                 panel._decision_hint = _the_list(near)
             elif Q.leans(line) and (fit.count >= 2 or fit.share >= 0.5):     # work after "what we agreed"
-                panel._decision_hint = HINT % "; ".join(_told_of(d, dated=False) for d in fit.rows[:3])
+                clear_ones = [d for d in fit.rows if not d.get("unsettled")][:3]
+                panel._decision_hint = HINT % "; ".join(_told_of(d, dated=False) for d in clear_ones) if clear_ones else None
         return None
     if found.get("error"):
         text = "The saved decisions could not be read: %s" % found["error"]

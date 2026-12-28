@@ -158,7 +158,7 @@ def hint(panel, line: str, rows: list) -> str:
         return {"uses": uses, "line": line, "facts": facts, "at": at, "hip": prompt_drive._hip()}
     try:
         used = _main(look, "memory:decision_uses")
-        if used and any(_in_doubt(panel, u.row, off=True) for u in used["uses"]):
+        if used and any(u.row.get("unsettled") or _in_doubt(panel, u.row, off=True) for u in used["uses"]):
             used = None
     except Exception:  # noqa: BLE001 -- the order goes on without it
         logger.warning("saved decisions were not picked for this order", exc_info=True)
@@ -219,7 +219,7 @@ def only_handed(worker, tool: str, given) -> bool:
     if not out:
         return False
     try:
-        standing, there = _main(lambda: ({d["id"] for d in _standing()}, {v[0]: _at(v[0]) for v in out}), "memory:decision_handed")
+        standing, there = _main(lambda: ({d["id"] for d in _standing() if not d.get("unsettled")}, {v[0]: _at(v[0]) for v in out}), "memory:decision_handed")
     except Exception:  # noqa: BLE001 -- then the hold decides, as for any other value
         logger.warning("the decisions were not read again before %s", tool, exc_info=True)
         return False
@@ -308,7 +308,7 @@ def _still(used: dict) -> list:
     """The handed values that the decisions standing now would still give: none that was
     replaced or taken back since."""
     now = U.pick(used["line"], _standing(), used["facts"])
-    return [u for u in used["uses"] if any((u.node, u.parm, u.want, u.new) == (n.node, n.parm, n.want, n.new) for n in now)]
+    return [u for u in used["uses"] if any((u.node, u.parm, u.want, u.new) == (n.node, n.parm, n.want, n.new) for n in now if not n.row.get("unsettled"))]
 
 
 def _offer(panel, sets: list, line: str) -> None:
@@ -387,7 +387,7 @@ def built(panel, recipe: str, given, paths) -> None:
         if not rows:
             return []
         made = [n for n in map(hou.node, paths or ()) if n is not None and re.search(U._TYPE[kind], G._types(n))]
-        uses = [u for u in U.for_made(kind, rows, _facts([])) if G._plain(u.parm) not in typed] if made else []
+        uses = [u for u in U.for_made(kind, rows, _facts([])) if G._plain(u.parm) not in typed and not u.row.get("unsettled")] if made else []
         return _missing(uses, lambda use: made)
     try:
         sets = _main(look, "memory:decision_built")

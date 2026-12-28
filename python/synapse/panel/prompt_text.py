@@ -69,7 +69,13 @@ def question(q: Question, plan: str = "") -> str:
     return "\n\n".join("\n".join(part.rstrip() for part in line.splitlines()) for line in lines if line)
 
 
+NOT_SETTLED = ("Left open: whether that decision replaces an earlier one. Both stay saved, and SYNAPSE gives neither to the model. "
+               "Say the new one again, and SYNAPSE asks again.")
+
+
 def set_aside(q: Question) -> str:
+    if q.action == "decision_replaces":
+        return NOT_SETTLED
     known = ACTIONS.get(q.action)       # said while a task ends, where an error would lose the rest of the ending
     return "Set aside: %s. Nothing was changed. Ask again if you still want it." % (
         "the change that goes against a saved decision" if q.action == "held_edit" else known.title if known else "the last question")

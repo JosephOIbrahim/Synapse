@@ -519,6 +519,9 @@ class SynapseBridge:
         }
         if invalid:
             out["invalid_kinds"] = invalid
+        open_ = self._open_words({r.memory.id for r in results})
+        if open_:
+            out["not_settled"] = open_
         return out
 
     def handle_memory_add(self, payload: Dict) -> Dict:
@@ -593,8 +596,22 @@ class SynapseBridge:
         # "key exposure set to 5.5" says what was done.
         from ..prompts.decisions import SAVE, Said, read
         look = payload.get("find_targets", True) and (payload.get("source") == "user" or read(decision) == Said(SAVE))
-        guard = self._decided_settings(decision, str(payload.get("work") or "")) if look else None
+        from ..prompts.decision_same import about_another, by_amount, numbered
+        # "A second rim, intensity 1.2" is no value for the rim that is there.
+        guard = self._decided_settings(decision, str(payload.get("work") or "")) if look and not about_another(decision) else None
+        how_much = by_amount(decision)                      # "the key drops 2 stops": 2 isn't where it is then
+        if guard is not None and any(isinstance(t.get("value"), (int, float)) and abs(t["value"]) in how_much for t in guard.targets):
+            guard = None
+        which = {n.rsplit(" ", 1)[1] for n in numbered(decision)}
+        if guard is not None and which and not all(any(n in t["node"].rsplit("/", 1)[-1] for n in which) for t in guard.targets):
+            guard = None                                    # "key 2 stays at 3", and the scene has one key
         from ..memory.store import NotOnDiskYet
+        replaces = payload.get("replaces")
+        replaces = [replaces] if isinstance(replaces, str) else [i for i in replaces or () if isinstance(i, str)]
+        from ..memory.decision_links import MAY_REPLACE
+        tags = [t for t in tags if isinstance(t, str) and not t.startswith(MAY_REPLACE)]
+        if not payload.get("settled"):
+            tags += self._open_from(replaces) if replaces else self._may_replace(decision, scope, tags, guard)
         try:
             memory = self._synapse.decision(
                 decision=decision,
@@ -604,7 +621,8 @@ class SynapseBridge:
                 tier=_scope_tier(scope),
                 targets=_settings_of(from_edits, guard),
                 source=payload.get("source", "ai"),
-                **({"replaces": payload["replaces"]} if isinstance(payload.get("replaces"), str) else {}),
+                set_now=bool(from_edits),
+                **({"replaces": replaces} if replaces else {}),
             )
         except NotOnDiskYet as exc:
             # "Not recorded" would be wrong a moment later, and saying it again would double it.
@@ -686,9 +704,111 @@ class SynapseBridge:
         old = self._synapse.store.get(memory.links[0].target_id) if memory.links else None
         if old is not None:
             result["replaces"] = {"id": old.id, "summary": old.summary, "date": _recall_date(old)}
+        try:
+            may = self._unsettled().get(memory.id)
+        except Exception:  # noqa: BLE001 -- the decision is saved, and only the question is left out
+            logger.warning("Could not look for what this decision leaves open", exc_info=True)
+            may = None
+        if may:
+            result["may_replace"] = [{"id": d["id"], "decision": d["decision"]} for d in may if not d["newer"]]
+            result["not_settled"] = ("The artist hasn't said whether this replaces an earlier decision. SYNAPSE asks. "
+                                     "Until then, use neither value.")
         if warnings:
             result["warnings"] = warnings
         return result
+
+    def _may_replace(self, decision: str, scope: str, tags: List[str], guard) -> List[str]:
+        """A tag for each standing decision that this one may replace, in words that code can't be sure of
+        (prompts/decision_same.py)."""
+        from ..memory.decision_links import MAY_REPLACE, WITHDRAWN, _decision_text, _numbers, _places
+        from ..prompts.decision_same import Said, meant
+        if WITHDRAWN in tags:
+            return []
+        try:
+            new = list(guard.targets) if guard is not None else []
+            here = _places(decision)
+            older = [Said(m.id, _decision_text(m), tuple(m.targets or ())) for m in self._synapse.standing_decisions()
+                     if not (scope == "project" and m.tier != MemoryTier.SHOW)
+                     and here == _numbers(m)]
+            found = meant(Said("", decision, tuple(new)), older, self._called_in_scene()) if older else []
+            # What was left open with one of them belongs in the same question, or it would stand unasked beside the new one.
+            unsettled = self._unsettled() if found else {}
+            for i in found:
+                found += [d["id"] for d in unsettled.get(i, ()) if d["id"] not in found]
+        except Exception:  # noqa: BLE001 -- the decision itself must still be saved
+            logger.warning("Could not look for decisions this one may replace", exc_info=True)
+            return []
+        return [MAY_REPLACE + i for i in found]
+
+    def _open_from(self, replaced: List[str]) -> List[str]:
+        """The same words saved again, now with a setting to guard: what the artist wasn't sure of, or wasn't
+        asked yet, stays open."""
+        from ..memory.decision_links import MAY_REPLACE
+        return [MAY_REPLACE + d["id"] for i in replaced for d in self._unsettled().get(i, ())
+                if not d["newer"] and d["id"] not in replaced]
+
+    @staticmethod
+    def _called_in_scene() -> set:
+        """The words in the names of the scene's nodes."""
+        if not HOU_AVAILABLE:
+            return set()
+        from ..memory.store import _read_on_main
+        from ..panel.prompt_world import _nodes
+        from ..prompts.decision_notes import _called
+        return _read_on_main(lambda: {w for n in _nodes(hou)[0] for w in _called({"node": n.path()})[0]}, label="memory:node_names")
+
+    def _open_words(self, among=None) -> str:
+        """What isn't settled, for a model that is given saved decisions, or "". ``among``: ids of those it is given."""
+        if among is not None and not among:
+            return ""
+        try:
+            open_, now = self._unsettled(), {}
+            if open_:
+                from ..memory.decision_links import _decision_text
+                now = {m.id: _decision_text(m) for m in self._synapse.standing_decisions()}
+        except Exception:  # noqa: BLE001 -- the answer goes out, and says that this couldn't be told
+            logger.warning("Could not look for what is left open", exc_info=True)
+            return "It couldn't be read whether a later decision may replace one of these. Say so, and use none of their values for a change."
+        pairs = ["\"%s\" may replace \"%s\"" % (now[i], d["decision"]) for i, others in open_.items() for d in others
+                 if not d["newer"] and (among is None or i in among or d["id"] in among)]
+        if not pairs:
+            return ""
+        return ("Not settled, the artist hasn't said which holds: %s. Give both and say that. Use neither value for a change until the artist says which."
+                % "; ".join(pairs[:8]))
+
+    def _unsettled(self) -> Dict[str, List[Dict]]:
+        """For each standing decision that may replace another, or be replaced: the other ones, and whether they are newer."""
+        from ..memory.decision_links import MAY_REPLACE, _decision_text, unsettled
+        out: Dict[str, List[Dict]] = {}
+        standing = self._synapse.standing_decisions()
+        if not any(t.startswith(MAY_REPLACE) for m in standing for t in m.tags or ()):
+            return out
+        for newer, older in unsettled(standing):
+            out.setdefault(newer.id, []).append({"id": older.id, "decision": _decision_text(older), "newer": False})
+            out.setdefault(older.id, []).append({"id": newer.id, "decision": _decision_text(newer), "newer": True})
+        return out
+
+    def handle_decision_settle(self, payload: Dict) -> Dict:
+        """The artist said which older decisions the one with ``id`` replaces: those in ``replaces``, or none. It is saved
+        once more with that answer. What it replaces stays in the record."""
+        if not self._synapse:
+            return {"error": "Memory not available", "recorded": False}
+        from ..memory.decision_links import MAY_REPLACE, _decision_text
+        from ..prompts.decision_same import value_for
+        standing = {m.id: m for m in self._synapse.standing_decisions()}
+        new, open_ = standing.get(payload.get("id")), self._unsettled().get(payload.get("id")) or []
+        asked = [d["id"] for d in open_ if not d["newer"]]
+        ended = [i for i in payload.get("replaces") or () if i in asked]
+        if new is None or not asked or len(ended) != len(payload.get("replaces") or ()):
+            return {"error": "One of these decisions no longer stands", "recorded": False}
+        targets = list(new.targets or ()) or (value_for(_decision_text(new), _decision_text(standing[ended[0]]), standing[ended[0]].targets or ())
+                                              if len(ended) == 1 else [])
+        saved = self.handle_memory_decide({
+            "decision": _decision_text(new), "reasoning": new.reasoning or "", "alternatives": list(new.alternatives or ()),
+            "scope": "project" if new.tier == MemoryTier.SHOW else "scene", "source": new.source, "replaces": [*ended, new.id],
+            "tags": [t for t in new.tags or () if t != "ai_decision" and not t.startswith(MAY_REPLACE)],
+            "targets": targets, "find_targets": False, "mirror": False, "settled": True})
+        return {**saved, "ended": [_decision_text(standing[i]) for i in ended]}
 
     def _decided_settings(self, decision: str, work: str = ""):
         """The settings of the open scene that these words are about (server/decision_guard.py),
@@ -709,9 +829,10 @@ class SynapseBridge:
             return {"decisions": [], "error": "Memory not available"}
         only, store = payload.get("only"), getattr(self._synapse, "store", None)
         from ..host import memory_lifecycle as lifecycle
-        others = lifecycle.from_other_shots(self._synapse)
+        others, open_ = lifecycle.from_other_shots(self._synapse), self._unsettled()
         found = {"storage_dir": str(self._synapse.storage_dir), "decisions": [
-            {**self._decision_row(m), "came": lifecycle.FROM_ANOTHER_SHOT in m.tags or lifecycle._key(m.hip_file or "") in others} for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+            {**self._decision_row(m), "came": lifecycle.FROM_ANOTHER_SHOT in m.tags or lifecycle._key(m.hip_file or "") in others,
+             **({"unsettled": open_[m.id]} if m.id in open_ else {})} for m in self._synapse.standing_decisions() if only is None or m.id in only]}
         if getattr(store, "is_degraded", False) is True:
             found["damaged"] = str(getattr(store, "degraded_reason", "") or "its file is damaged")
         return found
@@ -774,12 +895,47 @@ class SynapseBridge:
             found = self._synapse.decision_conflicts(edits)
             if payload.get("line") and HOU_AVAILABLE:
                 found += self._notes_against(str(payload["line"]), edits, {row["id"] for row in found})
+            found = self._with_unsettled(edits, found)
         except Exception as exc:  # noqa: BLE001
             logger.warning("Decision check failed: %s", exc)
             return {"conflicts": [], "error": f"Decision check failed: {exc}"}
         for row in found:
             row["date"] = _stamp_date(row["date"])
         return {"conflicts": found}
+
+    def _with_unsettled(self, edits: List[Dict], found: List[Dict]) -> List[Dict]:
+        """While it isn't settled which of two decisions holds, a change of that setting is asked about whatever its
+        value is, and both are named."""
+        open_ = self._unsettled()
+        if not open_:
+            return found
+        from ..memory.decision_links import _asked_value, _decision_text, _origin, _row
+        from ..prompts import decision_notes
+        from ..server.decision_guard import as_said
+        for row in found:
+            if row["id"] in open_:
+                row["unsettled"] = open_[row["id"]]
+        sets = [e for e in edits or () if isinstance(e, dict) and e.get("op") == "set_parm" and isinstance(e.get("node"), str)]
+        said = as_said(hou, sets) if HOU_AVAILABLE else []
+        named = {i for row in found for i in (row["id"], *(d["id"] for d in row.get("unsettled") or ()))}
+        out = []
+        for m in self._synapse.standing_decisions():
+            if m.id not in open_ or m.id in named:
+                continue
+            row = next((_row(m, t, e, "set_parm", e["node"].rstrip("/")) for e in sets for t in m.targets or ()
+                        if t.get("parm") and t["node"] in {e["node"].rstrip("/"), *(e.get("names") or ())}
+                        and _asked_value(t["parm"], e) is not None), None)
+            if row is None and not m.targets:
+                # any value, far off both ways: is this the setting that its words give a value for?
+                hit = next((e for e, told, others in said for far in (1e9, -1e9)
+                            if decision_notes.breaks(_decision_text(m), {**told, "value": far, "now": None}, others)), None)
+                row = hit and {"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning, "date": m.created_at,
+                               "decided_by": m.decided_by, "op": "set_parm", **_origin(m), "node": hit["node"], "parm": hit.get("parm") or "",
+                               "decided": None, "asked": hit.get("value"), "note": True}
+            if row:
+                named |= {m.id, *(d["id"] for d in open_[m.id])}
+                out.append({**row, "unsettled": open_[m.id]})
+        return found + out
 
     def _notes_against(self, line: str, edits: List[Dict], known: set) -> List[Dict]:
         """The decisions that guard no node and still give another value for what these edits set
@@ -822,13 +978,15 @@ class SynapseBridge:
             md = self.get_context_markdown()
             if file_context.get("summary"):
                 md += "\n\n" + file_context["summary"]
-            return {"format": "markdown", "context": md}
+            open_ = self._open_words()
+            return {"format": "markdown", "context": md + "\n\n" + open_ if open_ else md}
         else:
             base_context = self.get_connection_context()
             if file_context:
                 base_context["scene_memory"] = file_context.get("summary", "")
                 base_context["evolution_stage"] = file_context.get("scene", {}).get("evolution", "none")
-            return {"format": "json", "context": base_context}
+            open_ = self._open_words()
+            return {"format": "json", "context": {**base_context, **({"not_settled": open_} if open_ else {})}}
 
     def handle_memory_recall(self, payload: Dict) -> Dict:
         """
@@ -1009,6 +1167,10 @@ class SynapseBridge:
                     " An earlier decision on the same subject is dated %s. The first "
                     "match is the newest one: give that as the current one."
                     % _recall_date(others[0]))
+        given = None if "possible_decisions" in out else {m["id"] for m in [*matches, *out.get("close_decisions", ())]}
+        open_ = self._open_words(given)
+        if open_:
+            out["answer_rule"] += " " + open_
         return out
 
 

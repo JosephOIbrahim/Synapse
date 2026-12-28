@@ -201,8 +201,9 @@ def test_registered_memory_tool_route_keeps_owner_work_on_main(
     visits = 6 if tool_name == "synapse_recall" else 1
     expected = [expected_backend] * visits
     if tool_name == "synapse_decide":
-        # Before the save: one look for the earlier decision it replaces.
-        expected.insert(0, "get_by_type")
+        # Before the save: one look for decisions it may replace, one for the one it does.
+        # After it: one look at what is left open.
+        expected = ["get_by_type", "get_by_type", *expected, "get_by_type"]
     assert calls == [(name, threading.main_thread().ident) for name in expected]
     assert augmentation == []
     if requests:

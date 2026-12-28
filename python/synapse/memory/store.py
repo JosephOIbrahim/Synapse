@@ -25,7 +25,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
-from typing import List, Dict, Optional, Any, Callable, Set
+from typing import List, Dict, Optional, Any, Callable, Set, Union
 from datetime import date
 from dataclasses import dataclass, field
 from functools import wraps
@@ -2541,7 +2541,8 @@ class SynapseMemory:
         tier: MemoryTier = MemoryTier.SHOT,
         targets: List[Dict[str, Any]] = None,
         source: str = "ai",
-        replaces: Optional[str] = None,
+        replaces: Union[str, List[str], None] = None,
+        set_now: bool = False,
     ) -> Memory:
         """
         Record a decision with reasoning. Who made it and which earlier
@@ -2555,9 +2556,10 @@ class SynapseMemory:
             tags: Categorical tags
             targets: The edits it is about, [{"node", "parm", "value"}]
             source: "user" when the artist typed it to the panel, "ai" for a model's own
-            replaces: Id of the decision it takes the place of, when that is known
+            replaces: Id of the decision it takes the place of, or several, when that is known
+            set_now: ``targets`` are settings that were just set, not read from the words
         """
-        from .decision_links import clean_targets, replaced_by, who_decided
+        from .decision_links import MAY_REPLACE, _decision_text, _same_places, clean_targets, left_for, open_with, replaced_by, who_decided
 
         content_lines = [
             f"**Decision:** {decision}",
@@ -2569,14 +2571,25 @@ class SynapseMemory:
                 content_lines.append(f"- {alt}")
 
         targets = clean_targets(targets)
-        links = [{"target_id": replaces, "type": LinkType.SUPERSEDES.value}] if replaces else []
+        links = [{"target_id": i, "type": LinkType.SUPERSEDES.value}
+                 for i in ([replaces] if isinstance(replaces, str) else replaces or ()) if i]
         try:
+            from ..prompts.decision_same import called, ends, several
+            reach = [] if links else self._decisions_in_reach(tier)
             old = None if links else replaced_by(
                 Memory(content="\n".join(content_lines), memory_type=MemoryType.DECISION,
-                       tier=tier, targets=targets),
-                self._decisions_in_reach(tier))
-            if old is not None:
+                       tier=tier, targets=targets), reach)
+            sure = old is not None and ends(decision, _decision_text(old), called([*(targets or ()), *(old.targets or ())]))
+            if old is not None and (sure is None and left_for(decision, old) or set_now and _same_places(old, targets)):
+                sure = True                             # "from teal to sand" says it, and so does the very setting set anew
+            if sure is None and all(MAY_REPLACE + old.id != t for t in tags or ()):
+                tags = [*(tags or ["decision"]), MAY_REPLACE + old.id]          # "384 samples" beside "never above 256": the artist is asked
+            if sure:
                 links = [{"target_id": old.id, "type": LinkType.SUPERSEDES.value}]
+                # Known, so there is nothing to ask, except what the replaced one had left open.
+                rest = [t for t in tags or () if t.startswith(MAY_REPLACE) and t != MAY_REPLACE + old.id] if several(decision) else []
+                tags = ([t for t in tags or () if not t.startswith(MAY_REPLACE)] or ["decision"]) + rest + [
+                    MAY_REPLACE + i for i in open_with(reach, old.id)]
         except Exception:  # noqa: BLE001 -- the decision itself must still be saved
             logger.warning("Could not look for the decision this one replaces", exc_info=True)
 

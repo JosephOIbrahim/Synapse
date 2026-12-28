@@ -111,6 +111,7 @@ ACTIONS: Mapping[str, Action] = {a.id: a for a in (
     Action("sight_status", "Picture check", LOOK),
     Action("sight_last", "In the picture", LOOK),
     Action("decision_save", "Save this as a decision?", CONSENT, ("line",)),
+    Action("decision_replaces", "Does this replace an earlier decision?", CONSENT, ("id", "rows", "which")),
     Action("decisions_along", "Do these decisions still hold?", CONSENT, ("ids", "from")),
     Action("decisions_merged", "Do these decisions hold here too?", CONSENT, ("rows", "from", "records")),
     Action("decision_apply", "Set the decided value?", CONSENT, ("sets",)),

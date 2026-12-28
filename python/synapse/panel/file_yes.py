@@ -19,8 +19,12 @@ logger = logging.getLogger(__name__)
 FILES = frozenset(("scene_save", "cache_start", "shot_replace"))
 
 
+#: Its yes ends an older decision for good, so it is held to the same rule. Its answer can be a number in a list.
+DECISIONS = frozenset(("decision_replaces",))
+
+
 def guards(question) -> bool:
-    return question is not None and question.asks is None and question.action in FILES
+    return question is not None and (question.asks is None and question.action in FILES or question.action in DECISIONS)
 
 
 def shown(panel, question) -> None:

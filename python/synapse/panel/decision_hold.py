@@ -215,6 +215,8 @@ def plan(found: list[dict]) -> str:
         parts.append("Decided%s%s: %s" % (" on %s" % str(c["date"])[:10] if c.get("date") else "", by, _line(c["decision"])))
         parts.append("Why: %s" % _line(c["reasoning"]) if c.get("reasoning") else "No reason was saved with it.")
         parts.append(_change(c))
+        for d in c.get("unsettled") or ():
+            parts.append("Not settled: %s \u201c%s\u201d." % ("it may have been replaced by" if d["newer"] else "it may replace", _line(d["decision"])))
     if len(found) > _SHOWN:
         parts.append("%d more saved decisions are affected." % (len(found) - _SHOWN))
     return "\n".join(parts + ["Change it anyway?"])
