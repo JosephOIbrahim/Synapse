@@ -30,9 +30,9 @@ HINT = ("saved decisions that this line may be about: %s. They say what was deci
         "If the line asks what was decided, answer from them; otherwise leave them out")
 LIST = ("%s: %s. If the line asks what was decided, give the one that is meant in its own words with its date, or %s, and never "
         "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
-#: A trial, off by default. "0": no saved decision goes along with an order. "1": those that share a thing or a setting
-#: do. "all": every standing one, up to ALL_OF_THEM. Off because the model got the artist's sentence and not their answer
-#: to "Which setting?": with "the key stays at 5.5" meant as exposure, it set the intensity.
+#: A trial, off by default. "0": the chat model gets no saved decision along with a line, whatever it says. "1": those
+#: that share a thing or a setting. "all": every standing one, up to ALL_OF_THEM. Off because the model got the artist's
+#: sentence and not their answer to "Which setting?": with "the key stays at 5.5" meant as exposure, it set the intensity.
 NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "0")
 ALL_OF_THEM = 12
 NEAR = "what the artist decided earlier for this scene, newest first: %s"
@@ -858,8 +858,8 @@ def beside(line: str, rows: list) -> str:
 def about(panel, line: str):
     """"What did we decide about the key?" Read from the saved decisions in code. A model that was
     asked to look didn't always, and then said that there were none. A decision is given as the answer
-    only when it has every word of the question. None: the model gets the line, with the saved
-    decisions if it asks."""
+    only when it has every word of the question. None: the model gets the line, and the saved
+    decisions only with NEARBY on."""
     asked = Q.read(line)
     if asked is None and NEARBY == "0":
         return None
@@ -883,7 +883,7 @@ def about(panel, line: str):
         fit, good = Q.Match([clear], 1.0, 1), True
     sure = asked.how == Q.SURE and not (Q.why(line) and not good)
     if not sure and (not good or asked.how == Q.OPEN):      # a word that no decision has: the model judges, not code
-        if NEARBY == "0" and not Q.only_asks(line):         # "set the key to what we agreed", also behind a question
+        if NEARBY == "0":                                   # an order can stand in the same line: no decision goes along
             return None
         if rows and not Q.why(line):                        # a why has its own look (saved_reasons.py)
             if Q.takes_the_list(line, fit.share):

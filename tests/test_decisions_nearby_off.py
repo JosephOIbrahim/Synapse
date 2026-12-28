@@ -1,4 +1,4 @@
-"""What SYNAPSE does by default: no saved decision goes along with an order, and every line that 5.115.0 saved is saved.
+"""What SYNAPSE does by default: no saved decision goes along with a line, and every line that 5.115.0 saved is saved.
 
 ``decided_lines/saved_in_5.115.0.json``: lines written to be decisions, by what the published 5.115.0 did with them. Many end
 by pointing back ("lens locked as approved"), and a check for orders had swallowed those.
@@ -13,7 +13,6 @@ import pytest
 
 pytest.importorskip("PySide6")
 from synapse.panel import decision_action, prompt_drive                                     # noqa: E402
-from synapse.prompts import decision_questions as Q                                         # noqa: E402
 from synapse.prompts import decision_uses as U                                              # noqa: E402
 from test_decisions_said import standing, studio                                            # noqa: E402,F401
 from test_prompt_panel import panel                                                         # noqa: E402,F401
@@ -42,7 +41,15 @@ def test_it_is_off_unless_somebody_switches_it_on():
     "what did the client approve for the key, apply it", "who approved the key level? restore it",
     "what level did we lock for the key and match the fill to it", "which level did we approve for the key? i want the key there",
     "what did we approve for the key? same for the fill", "can you tell me the approved key level and set it",
-    "do you remember the approved key level? put the key on it"])
+    "do you remember the approved key level? put the key on it",
+    # An order and a question in one line, which a reading of the words had taken for a question
+    "increase the key to what we agreed. what did we agree?", "darken the key to what we approved, what was it?",
+    "get the key back to the approved exposure. what was it again?", "decrease the key to the approved exposure, what was that?",
+    "what did we approve for the key so darken it to that", "what did we approve for the key, render the shot", "what did we approve for the key, key back",
+    "what did we approve for the key? i think its time to go back to that", "what did we approve for the key? i need to tell you to put it back",
+    "what did we approve for the key \u2014 darken it to that", "what did we approve for the key?darken it to that",
+    "what did we approve for the key, exposure 6", "what did we approve for the key to apply now", "what did we approve for the key? restore",
+    "restore, what did we approve for the key?"])
 def test_an_order_gets_no_decision_and_no_question_after_it(studio, line):      # noqa: F811
     studio._send("the key stays at exposure 5.5")
     prompt_drive.start_over(studio)
@@ -57,35 +64,18 @@ def test_a_question_still_gets_its_answer(studio):      # noqa: F811
     for line in ("what did we decide about the key?", "are we still on 5.5 for the key?"):
         studio._send(line)
         assert "exposure 5.5" in studio.said[-1]
-    studio._send("how hot is the key?")
-    assert "exposure 5.5" in decision_action.context(studio)[0]
 
 
 @pytest.mark.parametrize("line", [
     "can you tell me the agreed key exposure", "could you remind me what we decided on the key?", "do you remember the agreed key level",
-    "do you remember what we signed off for the key?", "could you check what we said about the key", "what is the approved key level?",
-    "what lens did we pick? the client is asking", "are we still on xpu?", "please tell me what the approved key level is"])
-def test_a_polite_question_goes_to_the_model_with_the_decision(studio, line):    # noqa: F811
+    "what is the approved key level?", "who approved the key level?", "what did we approve for the key? just curious", "how hot is the key?",
+    "what did we approve for the key and fill?", "what did we decide about the key?", "what have we decided so far?"])
+def test_no_question_takes_one_along_either(studio, line):    # noqa: F811
+    """SYNAPSE answers some of them itself. The others reach the model as they are, and it can look."""
     studio._send("the key stays at exposure 5.5")
     prompt_drive.start_over(studio)
     studio._send(line)
-    assert "exposure 5.5" in "".join(decision_action.context(studio))
-
-
-@pytest.mark.parametrize("line,asks", [
-    ("what did we decide about the key, fill and rim?", True), ("skin roughness, where did that end up?", True),
-    ("what's the agreed exposure on the key, i want to check", True), ("what did we use it for?", True), ("who set the lens to 35mm?", True),
-    ("what was the approved level, back to that please", False), ("which lens did we lock then change the camera to it", False),
-    ("what did we approve for the key? restore", False), ("what did we approve for the key, apply", False), ("what did we approve for the key apply", False),
-    ("what did we approve for the key? rim as well", False), ("what did we approve for the key? then rim", False),
-    ("what did we approve for the key? needs to be applied", False), ("what did we approve for the key? transfer to shot", False),
-    ("restore, what did we approve for the key?", False), ("revert the key, what did we approve for it?", False),
-    ("what did we approve for the key, i have to tell editorial", True), ("what did we approve for the key? don't change anything", True),
-    ("are the key and fill at the levels we agreed?", True), ("did we settle on xpu or cpu for dailies?", True), ("what should the HDRI be set to?", True),
-    ("does the rim still match what we agreed?", True), ("what's the cap we set for cache size per shot", True),
-    ("quick one: reset samples back like we agreed then save", False), ("why is exposure on key 12 - set it to 10", False)])
-def test_only_a_whole_question_counts_as_one(line, asks):
-    assert Q.only_asks(line) is asks
+    assert decision_action.context(studio) == [] and getattr(studio, "_order_used", None) is None
 
 
 @pytest.mark.parametrize("line", [w for w in PUBLISHED["saved"] if w.rstrip(".,").endswith(POINTS_BACK) or "locked" in w])

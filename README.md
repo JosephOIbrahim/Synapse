@@ -300,9 +300,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **It asks which setting you mean.** `the key stays at 5.5` names none. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and then asks before it goes against that value.
 
-**It finds a decision in other words.** Ask about the main light, and it can find what you said about the key.
-
-**An order doesn't tell your chat model what you decided.** Asked for "the approved level", it can look a decision up and still set the wrong setting. Give the setting and the number, and look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
+**Your chat model isn't told what you decided.** SYNAPSE answers about half of the questions about decisions itself. For the rest, and for "the approved level" in an order, the model has to look, and it can set the wrong setting. Give the setting and the number, and look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
 
 [What's new](docs/releases/v5.116.0.md) · [Earlier releases](docs/whats-new.md)
 

@@ -10,9 +10,8 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 - **Does this replace …?** When a new decision may end an older one, SYNAPSE asks.
 - **Which setting?** `the key stays at 5.5` names no setting. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and guards that one.
-- **In other words:** ask about the main light, and SYNAPSE can find what you said about the key.
 
-**Limits.** An order doesn't tell your chat model what you decided. Asked for "the approved level", it can look a decision up and still set the wrong setting. Give the setting and the number.
+**Limits.** Your chat model isn't told what you decided. SYNAPSE answers about half of the questions about decisions itself. For the rest, and for "the approved level" in an order, the model has to look, and it can set the wrong setting. Give the setting and the number.
 
 [Full notes and limits](releases/v5.116.0.md).
 

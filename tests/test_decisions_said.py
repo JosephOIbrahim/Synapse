@@ -717,7 +717,13 @@ def test_a_question_with_no_question_mark_is_never_saved(at_work, line):
     assert len(standing(at_work)) == 1
 
 
-def test_a_question_the_scene_can_answer_too_goes_to_the_model_with_the_decision(studio):
+@pytest.fixture
+def with_the_trial(monkeypatch):
+    monkeypatch.setattr(decision_action, "NEARBY", "all")
+
+
+def test_a_question_the_scene_can_answer_too_goes_to_the_model_with_the_decision(studio, monkeypatch):
+    monkeypatch.setattr(decision_action, "NEARBY", "1")
     studio._send("The key stays at 5.5 because the client signed it off")
     assert decision_action.take(studio, "how hot is the key?") is None
     (told,) = decision_action.context(studio)
@@ -816,7 +822,7 @@ def test_a_property_and_a_thing_find_it_in_code(at_work, line):
     "how strong should the fog be?",                        # a property alone
     "what is the main light for?",                          # a thing alone
     "how strong should the witness camera be?"])
-def test_one_anchor_only_hands_the_list(studio, line):
+def test_one_anchor_only_hands_the_list(studio, with_the_trial, line):
     studio._send("The key stays at 5.5")
     studio._send("The fill stays at 2")
     assert decision_action.take(studio, line) is None
@@ -825,7 +831,7 @@ def test_one_anchor_only_hands_the_list(studio, line):
     assert "never that nothing was decided" in told and "\n" not in told
 
 
-def test_the_nearest_is_first_and_a_long_list_is_cut(studio):
+def test_the_nearest_is_first_and_a_long_list_is_cut(studio, with_the_trial):
     studio._send("The key stays at 5.5")
     for thing in "bridge tower canal market station harbor forest tunnel garden stadium temple bunker orchard".split():
         studio._send("from now on the %s caches go to the farm disk" % thing)
@@ -896,7 +902,7 @@ def test_a_polite_order_gets_no_list(studio, line):
 @pytest.mark.parametrize("line", [
     "what should the HDRI be set to?", "what should we send comp?", "how do we label our bakes?",
     "how big is a unit in our sets?", "what is MaterialX?"])
-def test_a_plain_question_gets_the_list(studio, line):
+def test_a_plain_question_gets_the_list(studio, with_the_trial, line):
     studio._send("The key stays at 5.5")
     assert decision_action.take(studio, line) is None
     (told,) = decision_action.context(studio)

@@ -20,10 +20,10 @@ import unicodedata
 from synapse.core import manual_history
 from synapse.prompts import then_set
 
-WRITE_STOP = ("This request did not make that light, and I only set an existing light's Exposure "
-              "to a value you state, so its brightness was left as it is. The rest of this "
-              "request can go on. Do not send this value another way; say at the end that "
-              "Exposure still needs a value.")
+WRITE_STOP = ("The artist's line states no Exposure for this light, so this edit was not made. The tool itself works: "
+              "it sets an existing light's Exposure when the artist types the value. The rest of this request can go on. "
+              "Do not send this value another way. If you found the value yourself, say at the end which value you found "
+              "and where, and ask the artist to type it as an order that names the light, its Exposure and the number.")
 KEEP_STOP = ("The request says to leave the exposure as it is, so this edit was not made. The rest of this "
              "request can go on. Do not change how bright a light is another way, such as through its Intensity.")
 UNCLEAR_STOP = ("The request gives no new Exposure for a light, so this edit was not made. The rest of this "
