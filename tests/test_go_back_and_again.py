@@ -81,6 +81,26 @@ def test_no_other_write_is_asked_about(turn, given):
     assert turn(BACK, given) == ""
 
 
+@pytest.mark.parametrize("line", [
+    "set the fill back to the approved level", "just the fill back to the approved level", "set key2 back to the approved level",
+    "set the fill back to approved, hold the key", "set the fill back to approved, key later", "add a rim light to match the approved look"])
+def test_nor_when_the_line_is_about_another_light(turn, line):
+    assert turn(line, DECIDED) == ""
+
+
+def test_every_light_is_this_one_too(turn):
+    for line in ("reset all the lights to the approved levels", "set the light back to the approved level"):
+        assert "not 5.5" in turn(line, DECIDED)
+
+
+@pytest.mark.parametrize("line", ["the client approved it, set the key back to that level", "client signed it off, bring the key back to the approved level"])
+def test_an_order_that_points_back_is_no_new_decision(studio, line):      # noqa: F811
+    studio._send("the key stays at exposure 5.5")
+    studio._send(line)
+    (row,) = standing(studio)
+    assert "5.5" in row["decision"] and not row.get("unsettled") and "stays at exposure 5.5" in (studio._decision_hint or "")
+
+
 @pytest.mark.parametrize("line", ["don't bring the key exposure back to the approved level", "leave the key exposure at the approved level"])
 def test_nor_is_it_when_the_line_says_to_leave_it(turn, line):
     assert turn(line, {"node": KEY, "parm": "exposure", "value": 5.5}) == ""
@@ -97,7 +117,7 @@ def test_a_newer_decision_without_a_guard_puts_the_value_out(turn, newer):
 
 @pytest.mark.parametrize("remark", [
     "hold off on the approved level, the dp is rethinking it", "the client has doubts about the key", "5.5 on the key is temporary",
-    "the client wants another number, that level is up in the air"])
+    "the client changed their mind", "5.5 is out", "the client wants another number, that level is up in the air"])
 def test_a_remark_that_opens_it_again_puts_the_value_out(bare_turn, studio, remark):     # noqa: F811
     studio._send("the key stays at 5.5")
     studio._send(remark)

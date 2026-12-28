@@ -143,6 +143,11 @@ def points_back(line: str) -> bool:
     return Line(tokens).points
 
 
+def orders_back(line: str) -> bool:
+    """"The client approved it, set the key back to that level": work on what was settled, and nothing new to save."""
+    return points_back(line) and Line(_tokens(line)).works and not _STATES.search(_before_the_pointer(line)[0])
+
+
 def names_in(text: str) -> set:
     """The things a line is about: "key", "fill"."""
     return {_canon(p) for t in _tokens(text) for p in [t, *t.split("_")] if p in ("key", "fill", "rim") or _canon(p) not in notes._WORK

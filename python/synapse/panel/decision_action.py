@@ -145,7 +145,8 @@ def take(panel, line: str):
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
             return None
-    if said.kind == D.SAVE and decision_used.U.only_points_back(line):      # "the fill as agreed": nothing new to save
+    if said.kind == D.SAVE and decision_used.U.only_points_back(line) or said.kind in (D.SAVE, D.BOTH) and decision_used.U.orders_back(line):
+        # "the fill as agreed": nothing new to save
         return _looked(panel, about(panel, line))
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):

@@ -666,12 +666,6 @@ def _other_shots(hips, hip_path):
 FROM_ANOTHER_SHOT = "from_another_shot"
 
 
-def from_other_shots(owner):
-    """The files of other shots whose decisions this scene sees until they are copied in, as ``_key`` has them."""
-    binding = getattr(owner, "_memory_binding", None)
-    return _other_shots(scene_hip_paths(owner), binding.hip_path) if binding is not None and not binding.unsaved else set()
-
-
 def may_have_decisions(hou):
     """False when this scene carries no id and nothing has opened its memory yet."""
     from synapse.memory import store as module

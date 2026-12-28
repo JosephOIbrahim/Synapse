@@ -885,11 +885,9 @@ class SynapseBridge:
         if not self._synapse:
             return {"decisions": [], "error": "Memory not available"}
         only, store = payload.get("only"), getattr(self._synapse, "store", None)
-        from ..host import memory_lifecycle as lifecycle
-        others, open_ = lifecycle.from_other_shots(self._synapse), self._unsettled()
+        open_ = self._unsettled()
         found = {"storage_dir": str(self._synapse.storage_dir), "decisions": [
-            {**self._decision_row(m), "came": lifecycle.FROM_ANOTHER_SHOT in m.tags or lifecycle._key(m.hip_file or "") in others,
-             **({"unsettled": open_[m.id]} if m.id in open_ else {})} for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+            {**self._decision_row(m), **({"unsettled": open_[m.id]} if m.id in open_ else {})} for m in self._synapse.standing_decisions() if only is None or m.id in only]}
         if getattr(store, "is_degraded", False) is True:
             found["damaged"] = str(getattr(store, "degraded_reason", "") or "its file is damaged")
         return found

@@ -42,7 +42,7 @@ def heard(panel, line: str, unclear: bool = False) -> None:
     about = {d["id"] for d in rows if named & U.names_in(d["decision"])}
     # Which light "the main" is, or "that level", isn't known here. So it can be any of them.
     panel._in_doubt = getattr(panel, "_in_doubt", None) or set()
-    panel._in_doubt |= about or ({d["id"] for d in rows} if over else set())
+    panel._in_doubt |= about or {d["id"] for d in rows}
 
 
 def said_again(panel, line: str, decision_id) -> None:
@@ -61,7 +61,8 @@ def beside(panel, line: str) -> None:
 _BRIGHT = ("exposure", "intensity")
 _LEAVES = re.compile(r"\b(?:leav(?:e|ing)|left|keep\w*|kept|touch\w*|untouched|alone|unchanged|chang(?:e|ing)|stays?|not|never|without|as (?:it )?is)\b|n.t\b", re.I)
 #: The order sets the light aside in other words, or has moved on from what was decided. An offer would go against it.
-_SETS_ASIDE = re.compile(r"\b(?:except|besides|apart from|other than|hands off|(?<!signed.)(?<!sign.)off|skip\w*|ignor\w*|forget\w*|drop\w*|no|only|same|fine|good|right|wrong|changed)\b", re.I)
+_SETS_ASIDE = re.compile(r"\b(?:except|besides|apart from|other than|hands off|(?<!signed.)(?<!sign.)off|skip\w*|ignor\w*|forget\w*|drop\w*|no|only|same|fine|good|right|wrong|changed|hold\w*|hid(?:e|den)|mut(?:e|ed)|fr(?:eez\w*|ozen)|wait|later)\b", re.I)
+_ALL_OF_THEM = re.compile(r"\b(?:lights|everything|every light)\b", re.I)
 
 
 def _undone() -> bool:
@@ -102,6 +103,13 @@ def _the_last_word(row: dict, standing: list, node: str) -> bool:
     return all(guards and all(t.get("node") != node for t in guards) for guards in newer)
 
 
+def _named(line: str, row: dict, node: str) -> bool:
+    """The order is about this light. "Set the fill back" isn't about the key, whatever the model tried."""
+    ours = U.names_in(row["decision"]) | U.names_in(node.rsplit("/", 1)[-1])
+    said = U.names_in(line) - {"exposure", "intensity", "level", "look"}
+    return bool(_ALL_OF_THEM.search(line) or (said - {"light"}) & ours or said == {"light"})
+
+
 def _decided_all_the_same(panel, calls: list, line: str) -> list:
     """What to offer when the hold on unstated exposure stopped the model from setting brightnesses that the artist did
     decide, and nothing else was stopped. Without it the artist is told to type a value that is saved already.
@@ -126,7 +134,7 @@ def _decided_all_the_same(panel, calls: list, line: str) -> list:
                         and G._plain(t.get("parm") or "") == name and "value" in t and stands({"value": t["value"]}, e.get("value"))), None)
             node = hou.node(e["node"]) if row and e.get("node") else None
             real = scene.setting(node, (name,))[:1] if node is not None else ()
-            if not real or not _free(node.parm(real[0])) or not _the_last_word(row, standing, e["node"]):
+            if not real or not _free(node.parm(real[0])) or not _named(line, row, e["node"]) or not _the_last_word(row, standing, e["node"]):
                 return []
             now, value = node.parm(real[0]).eval(), next(t["value"] for t in row["guards"] if t.get("node") == e["node"] and G._plain(t.get("parm") or "") == name)
             if not stands({"value": value}, now):

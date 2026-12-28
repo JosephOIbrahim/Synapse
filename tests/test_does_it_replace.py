@@ -442,3 +442,10 @@ def test_two_numbers_and_an_or_give_no_guard():
 def test_the_digit_of_a_name_moves_no_guard():
     guard = {"node": "/stage/light1", "parm": "exposure", "value": 2.0}
     assert value_for("light1 goes to -3 now", "light1 exposure stays at 2", [guard]) in ([], [{**guard, "value": -3.0}])
+
+
+def test_a_number_tells_two_lights_apart_only_where_the_words_say_it():
+    one, two = ({"node": "/stage/key%d" % n, "parm": "exposure", "value": 3} for n in (1, 2))
+    assert not meant(Said("", "key2 exposure stays at 5", (two,)), [Said("a", "key1 exposure stays at 3", (one,))])
+    # the light was swapped for another one
+    assert meant(Said("", "the key exposure stays at 5", (two,)), [Said("a", "the key exposure stays at 3", (one,))]) == ["a"]
