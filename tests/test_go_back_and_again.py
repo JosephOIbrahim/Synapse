@@ -83,7 +83,7 @@ def test_no_other_write_is_asked_about(turn, given):
 
 @pytest.mark.parametrize("line", [
     "set the fill back to the approved level", "just the fill back to the approved level", "set key2 back to the approved level",
-    "set the fill lights back to the approved level", "set everything on the fill back to the approved level", "set the lights in the background back to the approved level",
+    "set the back light back to the approved level", "set the fill lights back to the approved level", "set everything on the fill back to the approved level", "set the lights in the background back to the approved level",
     "set the fill back to approved, hold the key", "set the fill back to approved, key later", "add a rim light to match the approved look"])
 def test_nor_when_the_line_is_about_another_light(turn, line):
     assert turn(line, DECIDED) == ""
@@ -106,7 +106,9 @@ def test_an_order_that_points_back_is_no_new_decision(studio, line):      # noqa
     "We agreed to use ACEScg for the whole show", "we agreed, use Karma XPU on this show", "The client approved the warm key, use it from now on",
     "from now on use the approved hdri on the dome", "The sup approved the softer rim, use that for every shot", "remember that we agreed to use Karma XPU",
     "the signed off hdri replaces the old one, use it", "decision: we agreed to use the warm key", "approved. use half samples for previews",
-    "lets use the agreed color space going forward", "we agreed that the key is back to warm", "remember to always put the key back to the approved level after a test"])
+    "lets use the agreed color space going forward", "we agreed that the key is back to warm", "new rule: put the fill back to what we agreed",
+    "set the dome back to what we agreed and use ACEScg show wide", "the client approved it, set the key back to that level for all scenes", "we decided: take the show back to the agreed color space",
+    "remember to always put the key back to the approved level after a test"])
 def test_a_decision_with_a_word_of_approval_is_saved(studio, line):      # noqa: F811
     studio._send(line)
     assert len(standing(studio)) == 1
@@ -136,7 +138,7 @@ def test_a_newer_decision_without_a_guard_puts_the_value_out(turn, newer):
 
 @pytest.mark.parametrize("remark", [
     "hold off on the approved level, the dp is rethinking it", "the client has doubts about the key", "5.5 on the key is temporary",
-    "the client changed their mind", "5.5 is out", "the client wants another number, that level is up in the air"])
+    "the client changed their mind", "the old one is obsolete", "5.5 is out", "the client wants another number, that level is up in the air"])
 def test_a_remark_that_opens_it_again_puts_the_value_out(bare_turn, studio, remark):     # noqa: F811
     studio._send("the key stays at 5.5")
     studio._send(remark)

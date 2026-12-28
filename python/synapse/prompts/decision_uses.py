@@ -173,15 +173,15 @@ def only_points_back(line: str) -> bool:
     return back and not _STATES.search(said) and not _HOLDS.search(said)
 
 
-#: "Set the key back to the approved level". Not "we agreed to use ACEScg", which is a decision.
-_ORDERS_BACK = re.compile(r"\b(?:set|put|bring|take|move|turn|dial|get) (?:[\w/]+ ){1,5}?back (?:up |down )?(?:to|on) (?:that|this|the %s|what|where|how)\b" % _SETTLED)
-_FOR_GOOD = re.compile(r"\b(?:remember|decisions?|from now on|from here on|going forward|always|never|every (?:shot|scene)|all shots)\b")
+#: The whole line is "set the key back to the approved level", maybe after "the client approved it".
+_ORDERS_BACK = re.compile(r"(?:(?:the )?(?:client|director|dp|sup|supervisor) (?:approved|signed off|signed|agreed)(?: on)?(?: it| that)?(?: off)?(?: ,| and| so)? )?"
+                          r"(?:please )?(?:set|put|bring|take|turn|dial) (?:the |my |our )?[\w/]+(?: light)?(?: (?:exposure|intensity|level|brightness))? back (?:up |down )?(?:to|on) "
+                          r"(?:that|(?:the |its )?%s|that (?:level|value)|(?:the |its )?%s (?:level|value|exposure|intensity|brightness|look)|what %s %s)(?: please)?[ .!]*" % (_SETTLED, _SETTLED, _WHO, _DID))
 
 
 def orders_back(line: str) -> bool:
-    """"The client approved it, set the key back to that level": work on what was settled, and nothing new to save."""
-    low = " ".join(_tokens(line))
-    return points_back(line) and bool(_ORDERS_BACK.search(low)) and not _STATES.search(_before_the_pointer(line)[0]) and not _FOR_GOOD.search(low)
+    """An order for what was settled and not a word more, so there is nothing new to save."""
+    return bool(_ORDERS_BACK.fullmatch(" ".join(_tokens(line))))
 
 
 # -- the decisions ------------------------------------------------------------------------

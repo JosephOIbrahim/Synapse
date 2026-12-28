@@ -29,7 +29,7 @@ _IN_DOUBT = re.compile(r"\b(?:no longer|any ?more|scrap\w*|redo(?:ing)?|forget|i
 #: "The fill stays at 2" says something about the fill only.
 _STATED = re.compile(r"(?:the |my |our )?[\w.]+(?: light)?(?: (?:exposure|level|color|intensity))? (?:stays|stay|remains) (?:locked )?(?:at |on )?(?:exposure |frame )?-?[\d.]+\W*", re.I)
 #: "The client changed their mind", "5.5 is out": about a decision, without a word that says which.
-_NO_NAME = re.compile(r"\b(?:clients?|director|dp|sup\w*|they|he|she|mind|levels?|values?|numbers?|decisions?|approv\w*|agreed|signed|(?:that|it|this)(?:.?s| is| was|$))\b|^\W*-?[\d.]+ (?:is|was)\b", re.I)
+_NO_NAME = re.compile(r"\b(?:clients?|director|dp|sup\w*|they|he|she|mind|levels?|values?|numbers?|brightness|decisions?|(?:last|old|first|other) one|approv\w*|agreed|signed|(?:that|it|this)(?:.?s| is| was|$))\b|^\W*-?[\d.]+ (?:is|was)\b", re.I)
 _NOT_TO = re.compile(r"(?:don.?t|do not|never|stop)\b", re.I)
 
 
@@ -104,11 +104,14 @@ def _the_last_word(row: dict, standing: list, node: str) -> bool:
     return all(guards and all(t.get("node") != node for t in guards) for guards in newer)
 
 
+_THE_LIGHTS = re.compile(r"\b(?:the|all|every|each|both|my|our|these|those) lights?\b", re.I)      # not "the back light"
+
+
 def _named(line: str, row: dict, node: str) -> bool:
     """The order is about this light. "Set the fill back" isn't about the key, whatever the model tried."""
     ours = U.names_in(row["decision"]) | U.names_in(node.rsplit("/", 1)[-1])
     said = U.names_in(line) - {"exposure", "intensity", "level", "look"}
-    return bool((said - {"light"}) & ours or said == {"light"})     # "the light", "all the lights"
+    return bool((said - {"light"}) & ours or said == {"light"} and _THE_LIGHTS.search(line))
 
 
 def _decided_all_the_same(panel, calls: list, line: str) -> list:
