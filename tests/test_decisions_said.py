@@ -10,7 +10,7 @@ import json
 import pytest
 
 from synapse.memory import decision_links as links
-from synapse.panel import decision_action, decision_hold, prompt_world
+from synapse.panel import decision_action, decision_hold, prompt_drive, prompt_world
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.server import decided_nodes, decision_guard, main_thread
@@ -1006,3 +1006,156 @@ def test_a_request_put_as_who_gets_no_list(line):
                                   "who would have approved that?"])
 def test_asking_who_did_it_still_gets_the_list(line):
     assert Q.takes_the_list(line, 1.0)
+
+
+# -- a light and a number, and no setting -------------------------------------------------------
+
+@pytest.fixture
+def moved(studio):
+    """The key's exposure is 4, so 5.5 is the value of none of its settings."""
+    studio.scene.nodes["/stage/key"].values[EXPOSURE] = 4.0
+    return studio
+
+
+def _waits(p):
+    waiting = prompt_drive.talk(p).waiting
+    return waiting.action if waiting is not None else None
+
+
+def _guards(p):
+    return [(g["node"], g["parm"], g.get("value", g.get("high"))) for d in standing(p) for g in d["guards"]]
+
+
+def test_it_asks_which_setting_is_meant_and_guards_that_one(moved):
+    assert moved._send("The key stays at 5.5, the client signed it off") is True
+    assert _waits(moved) == "decision_setting" and _guards(moved) == [] and "Nothing is guarded yet" in moved.said[-2]
+    assert "1. exposure: 5.5 (4 now)" in moved.said[-1] and "2. intensity: 5.5 (1 now)" in moved.said[-1]
+    assert moved._send("exposure") is True
+    (saved,) = standing(moved)
+    assert saved["decision"] == "The key stays at 5.5, the client signed it off" and saved["typed"]
+    assert _guards(moved) == [("/stage/key", EXPOSURE, 5.5)] and _waits(moved) is None
+    assert "exposure: 5.5" in moved.said[-1] and "exposure is 4 now" in moved.said[-1]
+    found = moved.bridge.handle_decision_check({"edits": [{"op": "set_parm", "node": "/stage/key", "parm": EXPOSURE, "value": 3}]})
+    assert [c["id"] for c in found["conflicts"]] == [saved["id"]]
+    assert moved.scene.nodes["/stage/key"].values[EXPOSURE] == 4.0
+
+
+@pytest.mark.parametrize("answer,parm", [("1", EXPOSURE), ("the second one", INTENSITY), ("I mean the exposure", EXPOSURE), ("key light intensity please", INTENSITY),
+                                         ("the key exposure stays at 5.5", EXPOSURE), ("the last one", INTENSITY), ("no, exposure", EXPOSURE), ("exposure, thanks", EXPOSURE),
+                                         ("use exposure", EXPOSURE), ("the intensity is what I meant", INTENSITY), ("the latter", INTENSITY), ("its exposure", EXPOSURE)])
+def test_the_ways_to_answer_it(moved, answer, parm):
+    moved._send("the key stays at 5.5")
+    moved._send(answer)
+    assert _guards(moved) == [("/stage/key", parm, 5.5)] and len(standing(moved)) == 1
+
+
+def test_none_keeps_the_note_and_ok_asks_again(moved):
+    moved._send("the key stays at 5.5")
+    moved._send("ok")
+    assert _waits(moved) == "decision_setting" and "Which setting" in moved.said[-1]
+    moved._send("none")
+    assert _waits(moved) is None and _guards(moved) == [] and "stays a note" in moved.said[-1]
+    moved._send("the key stays at 5.5")
+    assert _waits(moved) == "decision_setting" and len(standing(moved)) == 1
+
+
+def test_an_order_is_no_answer(moved):
+    moved._send("the key stays at 5.5")
+    moved._send("set the key exposure to 3")
+    assert _guards(moved) == [] and NO_MODEL in moved.said and any("Left open: which setting" in t for t in moved.said)
+
+
+def test_taken_back_it_leaves_no_question(moved):
+    moved._send("the key stays at 5.5")
+    moved._send("forget that decision")
+    assert standing(moved) == [] and _waits(moved) is None and not any("Left open" in t for t in moved.said)
+
+
+def test_the_older_one_is_asked_about_once_the_setting_is_known(moved):
+    moved._send("key exposure stays at 4")
+    moved._send("the key stays at 5.5")
+    assert _waits(moved) == "decision_setting"
+    moved._send("exposure")
+    assert _waits(moved) == "decision_replaces"
+    moved._send("yes")
+    assert _guards(moved) == [("/stage/key", EXPOSURE, 5.5)]
+
+
+def test_a_setting_that_is_gone_guards_nothing(moved):
+    moved._send("the key stays at 5.5")
+    del moved.scene.nodes["/stage/key"]
+    moved._send("1")
+    assert _guards(moved) == [] and "Nothing is guarded" in moved.said[-1] and len(standing(moved)) == 1
+
+
+@pytest.mark.parametrize("line", ["the key stays at 45 degrees", "the key stays at 45°", "the key stays at 3200", "the camera stays at 7", "the key stays as approved on 12/27",
+                                  "the key stays on layer 2", "the key size stays at 2", "the key stays at height 3"])
+def test_a_number_of_something_else_is_not_asked_about(moved, line):
+    moved._send(line)
+    assert _waits(moved) is None and "only a note" in moved.said[-1]
+
+
+def test_a_limit_that_only_an_untouched_setting_keeps_is_asked_about(moved):
+    moved._send("the key never goes above 3")
+    assert _waits(moved) == "decision_setting" and _guards(moved) == []
+    moved._send("exposure")
+    assert _guards(moved) == [("/stage/key", EXPOSURE, 3)]
+
+
+def test_every_light_named_gets_it(moved):
+    moved._send("all lights stay at 7")
+    moved._send("exposure")
+    assert {(parm, value) for _, parm, value in _guards(moved)} == {(EXPOSURE, 7)} and len(_guards(moved)) == 4
+
+
+def test_a_model_is_not_told_to_choose(moved):
+    saved = moved.bridge.handle_memory_decide({"decision": "The key stays at 5.5", "source": "ai"})
+    assert "could_be" not in saved and saved["guards"] == []
+
+
+@pytest.mark.parametrize("line", ["fill exposure", "the rim intensity", "not the exposure", "set exposure to 3", "exposure 3", "why the exposure?", "is it the exposure?", "leave the exposure"])
+def test_another_light_or_number_is_no_answer(moved, line):
+    moved._send("the key stays at 5.5")
+    moved._send(line)
+    assert _guards(moved) == []
+
+
+def test_its_a_note(moved):
+    moved._send("the key stays at 5.5")
+    moved._send("no, it's a note")
+    assert _waits(moved) is None and "stays a note" in moved.said[-1]
+
+
+def test_another_scene_gets_no_guard_from_it(moved, tmp_path):
+    moved._send("for the whole show the key stays at 5.5")
+    assert _waits(moved) == "decision_setting"
+    moved.scene.hipFile.where = str(tmp_path / "shot_b.hip")
+    moved._send("1")
+    assert _guards(moved) == []
+
+
+def test_said_later_with_its_setting_it_takes_the_notes_place(moved):
+    moved._send("the key stays at 5.5 because the client signed it off")
+    moved._send("hello there")
+    moved._send("the key exposure stays at 5.5")
+    (saved,) = standing(moved)
+    assert saved["decision"] == "The key exposure stays at 5.5" and saved["reasoning"] == "the client signed it off" and _guards(moved) == [("/stage/key", EXPOSURE, 5.5)]
+
+
+def test_left_open_says_that_an_older_one_is_open_too(moved):
+    moved._send("key exposure stays at 4")
+    moved._send("the key stays at 5.5")
+    moved._send("hello there")
+    assert any("Left open: which setting" in t for t in moved.said) and any("whether that decision replaces" in t for t in moved.said)
+
+
+def test_a_second_such_decision_leaves_the_first_one_said(moved):
+    moved._send("the key stays at 5.5")
+    decision_action.save(moved, "the fill stays at 7")
+    assert any("Left open: which setting \u201cThe key" in t for t in moved.said) and "The fill stays at 7" in moved.said[-1]
+
+
+def test_a_light_that_the_scene_lacks_is_not_asked_about_the_second_time(moved):
+    for _ in range(2):
+        moved._send("the second key stays at 3")
+        assert _waits(moved) is None and "Which setting" not in moved.said[-1]

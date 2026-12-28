@@ -29,6 +29,7 @@ class Guard:
     why: str = ""               # why nothing is guarded: "subject", "two", "exception", "value", "rule", "large", "later"
     options: Tuple[str, ...] = ()
     today: bool = False         # the values are those the scene has now, not said in the line
+    could_be: Tuple[Dict[str, Any], ...] = ()   # the settings a light's bare number can mean: {"name", "now", "targets"}
 
 
 # -- words ---------------------------------------------------------------------------------
@@ -704,6 +705,30 @@ _USUAL = ((re.compile(_LIGHTS), (("exposure", "light_exposure"), 0.0), (("intens
           (re.compile(_CAMERAS), (("focallength", "focal"), None)))
 
 
+#: "45 degrees", "2 meters", "frame 1001", "12/27", "layer 2": a number of something else than a light's brightness or color.
+_OF_ITS_OWN = re.compile(r"%s ?(?:[%%°'\"/]|(?:degrees?|deg|percent|meters?|m|cm|mm|feet|ft|inch(?:es)?|units?|frames?|fps|seconds?|hours?|am|pm|px|x|times)\b)|"
+                         r"\d-\d|\d(?:st|nd|rd|th)\b|\b(?:frames?|layers?|passe?s?|groups?|takes?|numbers?|january|february|march|april|may|june|july|august|september|october|november|december|"
+                         r"jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec) (?:\w+ )?%s" % (_NUM, _NUM))
+
+
+def _could_be(scene: _Scene, found: list, amount: Dict[str, Any], low: str) -> Tuple[Dict[str, Any], ...]:
+    """What a bare number said of a light can mean, for the artist to choose from: "the key stays at 5.5",
+    and neither its exposure nor its intensity is 5.5 now."""
+    if not found or not amount or _OF_ITS_OWN.search(low) or _NO_SETTING.search(low) or not all(re.search(_LIGHTS, _types(n)) for n in found):
+        return ()
+    names = [("exposure", ("exposure", "light_exposure")), ("intensity", ("intensity", "light_intensity"))]
+    if max(amount.values()) >= 1000:
+        names = [("color temperature", ("colortemperature", "temperature")), *names[1:]]
+    out = []
+    for name, parms in names:
+        held = [(n, p, _value(n.parm(p))) for n in found for p in scene.setting(n, parms)[:1]]
+        if len(held) == len(found) and all(isinstance(now, (int, float)) for _, _, now in held):
+            values = {now for _, _, now in held}
+            out.append({"name": name, "now": held[0][2] if len(values) == 1 else None, "targets": [_entry(n, p, amount, now) for n, p, now in held]})
+    kelvin = names[0][0] == "color temperature"
+    return () if kelvin and (not out or out[0]["name"] != names[0][0]) else tuple(out)     # 3200 is no intensity on its own
+
+
 def _by_value(scene: _Scene, low: str) -> Guard:
     """No setting is named: the whole node when it is to be left alone, or the setting whose
     value today is the one said ("the key stays at 5.5")."""
@@ -747,7 +772,7 @@ def _by_value(scene: _Scene, low: str) -> Guard:
                 want = _share(scene, share, names, [node], unused) if share else amount
                 if want and _fits(now, want):
                     fits.append((now != unused, name, want, now))
-        used = [f for f in fits if f[0]] or fits
+        used = [f for f in fits if f[0]] or [f for f in fits if share or "value" in f[2]]      # "never above 3" isn't about an intensity left at 1
         if len(used) == 1:
             out.append(_entry(node, used[0][1], used[0][2], used[0][3]))
         else:
@@ -756,10 +781,10 @@ def _by_value(scene: _Scene, low: str) -> Guard:
     for fits in unclear:                        # "no light above 6": the setting the other lights use
         same = [f for f in fits if meant == {_plain(f[1])}]
         if len(same) != 1:
-            return Guard(why="value")
+            return Guard(why="value", could_be=_could_be(scene, found, amount, low))
         node = next(n for n, f in zip([n for n in found if n.path() not in {t["node"] for t in out}], unclear) if f is fits)
         out.append(_entry(node, same[0][1], same[0][2], same[0][3]))
-    return Guard(targets=out[:MANY]) if out else Guard(why="value")
+    return Guard(targets=out[:MANY]) if out else Guard(why="value", could_be=_could_be(scene, found, amount, low))
 
 
 # -- for a decision that is only words -------------------------------------------------------

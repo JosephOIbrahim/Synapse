@@ -73,7 +73,13 @@ NOT_SETTLED = ("Left open: whether that decision replaces an earlier one. Both s
                "Say the new one again, and SYNAPSE asks again.")
 
 
+NO_SETTING = ("Left open: which setting \u201c%s\u201d means. It is saved as a note, and nothing is guarded. "
+              "Say it again with the setting's name, or in the same words to be asked again.")
+
+
 def set_aside(q: Question) -> str:
+    if q.action == "decision_setting":
+        return NO_SETTING % " ".join(q.values["decision"].split())
     if q.action == "decision_replaces":
         return NOT_SETTLED
     known = ACTIONS.get(q.action)       # said while a task ends, where an error would lose the rest of the ending

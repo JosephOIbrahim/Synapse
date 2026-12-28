@@ -441,11 +441,13 @@ def put_away(panel) -> None:
 
 
 def _say_aside(panel, question: Question) -> None:
-    if question.action == "decision_replaces":
+    if question.action in ("decision_replaces", "decision_setting"):
         from synapse.panel import decision_action
         if not decision_action.still_open(question):
             return                                  # one of the two was just taken back or replaced
     say(panel, T.set_aside(question))
+    if question.action == "decision_setting" and decision_action.may_end(question):
+        say(panel, T.NOT_SETTLED)                   # that question was to come after this one
 
 
 def went_on(panel) -> None:
@@ -1216,6 +1218,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     if action == "decision_replaces":
         from synapse.panel import decision_action
         return decision_action.settle(panel, line, values, [r["id"] for r in values["rows"]])
+    if action == "decision_setting":
+        from synapse.panel import decision_action
+        return decision_action.set_setting(panel, values, next((r for r in values["rows"] if r["name"] == values.get("which")), None))
     if action == "decisions_along":
         say(panel, "They stay, and they are this scene's own now.")
         return True

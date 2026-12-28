@@ -596,15 +596,7 @@ class SynapseBridge:
         # "key exposure set to 5.5" says what was done.
         from ..prompts.decisions import SAVE, Said, read
         look = payload.get("find_targets", True) and (payload.get("source") == "user" or read(decision) == Said(SAVE))
-        from ..prompts.decision_same import about_another, by_amount, numbered
-        # "A second rim, intensity 1.2" is no value for the rim that is there.
-        guard = self._decided_settings(decision, str(payload.get("work") or "")) if look and not about_another(decision) else None
-        how_much = by_amount(decision)                      # "the key drops 2 stops": 2 isn't where it is then
-        if guard is not None and any(isinstance(t.get("value"), (int, float)) and abs(t["value"]) in how_much for t in guard.targets):
-            guard = None
-        which = {n.rsplit(" ", 1)[1] for n in numbered(decision)}
-        if guard is not None and which and not all(any(n in t["node"].rsplit("/", 1)[-1] for n in which) for t in guard.targets):
-            guard = None                                    # "key 2 stays at 3", and the scene has one key
+        guard = self.settings_said(decision, str(payload.get("work") or "")) if look else None
         from ..memory.store import NotOnDiskYet
         replaces = payload.get("replaces")
         replaces = [replaces] if isinstance(replaces, str) else [i for i in replaces or () if isinstance(i, str)]
@@ -616,6 +608,9 @@ class SynapseBridge:
         tags = [t for t in tags if isinstance(t, str) and not t.startswith(MAY_REPLACE)]
         if not payload.get("settled"):
             tags += self._open_from(replaces) if replaces else self._may_replace(decision, scope, tags, guard)
+            if payload.get("picked"):                       # which setting it is about is known only now
+                tags += [t for t in self._may_replace(decision, scope, tags, guard, from_edits)
+                         if t not in tags and t[len(MAY_REPLACE):] not in replaces]
         try:
             memory = self._synapse.decision(
                 decision=decision,
@@ -702,6 +697,8 @@ class SynapseBridge:
                                     "so nothing is held because of it.")
             if guard is not None and guard.why:
                 result["not_guarded"] = guard.why
+                if guard.could_be and payload.get("source") == "user":
+                    result["could_be"] = list(guard.could_be)       # the panel asks which one is meant
         # Read from the words, so the artist can hear them back and correct them.
         if memory.decided_by:
             result["decided_by"] = memory.decided_by
@@ -736,7 +733,7 @@ class SynapseBridge:
             logger.warning("Could not look for the same decision by the artist", exc_info=True)
             return None
 
-    def _may_replace(self, decision: str, scope: str, tags: List[str], guard) -> List[str]:
+    def _may_replace(self, decision: str, scope: str, tags: List[str], guard, targets=()) -> List[str]:
         """A tag for each standing decision that this one may replace, in words that code can't be sure of
         (prompts/decision_same.py)."""
         from ..memory.decision_links import MAY_REPLACE, WITHDRAWN, _decision_text, _numbers, _places
@@ -744,7 +741,7 @@ class SynapseBridge:
         if WITHDRAWN in tags:
             return []
         try:
-            new = list(guard.targets) if guard is not None else []
+            new = list(guard.targets) if guard is not None else list(targets or ())
             here = _places(decision)
             older = [Said(m.id, _decision_text(m), tuple(m.targets or ())) for m in self._synapse.standing_decisions()
                      if not (scope == "project" and m.tier != MemoryTier.SHOW)
@@ -829,6 +826,43 @@ class SynapseBridge:
             "tags": [t for t in new.tags or () if t != "ai_decision" and not t.startswith(MAY_REPLACE)],
             "targets": targets, "find_targets": False, "mirror": False, "settled": True})
         return {**saved, "ended": [_decision_text(standing[i]) for i in ended]}
+
+    def handle_decision_setting(self, payload: Dict) -> Dict:
+        """The artist said which setting the decision with ``id`` is about: ``targets``. It is saved once more, in the
+        same words, with that setting to guard."""
+        if not self._synapse:
+            return {"error": "Memory not available", "recorded": False}
+        from ..memory.decision_links import _decision_text
+        from ..memory.store import _read_on_main
+        old = next((m for m in self._synapse.standing_decisions() if m.id == payload.get("id")), None)
+        if old is None:
+            return {"error": "That decision no longer stands", "recorded": False}
+        targets = list(payload.get("targets") or ())
+
+        def there():
+            nodes = [(hou.node(t["node"]), t["parm"]) for t in targets]
+            return bool(nodes) and all(n is not None and n.parm(p) is not None for n, p in nodes)
+        if not HOU_AVAILABLE or not _read_on_main(there, label="memory:decision_settings"):
+            return {"error": "that setting isn't in the scene any more", "recorded": False}
+        return self.handle_memory_decide({
+            "decision": _decision_text(old), "reasoning": old.reasoning or "", "alternatives": list(old.alternatives or ()),
+            "scope": "project" if old.tier == MemoryTier.SHOW else "scene", "replaces": old.id, "source": "user",
+            "targets": targets, "find_targets": False, "mirror": False, "picked": True})
+
+    def settings_said(self, decision: str, work: str = ""):
+        """:meth:`_decided_settings`, unless the words are about something that this scene doesn't have, or say by how much."""
+        from ..prompts.decision_same import about_another, by_amount, numbered
+        # "A second rim, intensity 1.2" is no value for the rim that is there.
+        guard = self._decided_settings(decision, work) if not about_another(decision) else None
+        if guard is None:
+            return None
+        told = [*guard.targets, *(t for row in guard.could_be for t in row["targets"])]
+        how_much = by_amount(decision)                      # "the key drops 2 stops": 2 isn't where it is then
+        which = {n.rsplit(" ", 1)[1] for n in numbered(decision)}       # "key 2 stays at 3", and the scene has one key
+        if any(isinstance(t.get("value"), (int, float)) and abs(t["value"]) in how_much for t in told) or (
+                which and not all(any(n in t["node"].rsplit("/", 1)[-1] for n in which) for t in told)):
+            return None
+        return guard
 
     def _decided_settings(self, decision: str, work: str = ""):
         """The settings of the open scene that these words are about (server/decision_guard.py),

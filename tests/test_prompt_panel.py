@@ -360,7 +360,7 @@ def test_every_action_is_wired(panel):
                  "cloth_make", "cloth_check", "cloth_explain", "smoke_make", "smoke_step", "smoke_check", "smoke_explain",
                  "fire_make", "fire_step", "fire_check", "fire_explain",
                  "dive_trace", "dive_why", "dive_reach", "dive_model", "dive_cook", "dive_learn", "dive_build",
-                 "decisions_along", "decisions_merged", "decision_apply", "decision_replaces",
+                 "decisions_along", "decisions_merged", "decision_apply", "decision_replaces", "decision_setting",
                  "shot_check", "shot_mark", "shot_compare", "shot_cook", "shot_replace", "shot_offer", "decision_save",
                  "dive_who",
                  "take_back", "records_strip", "usd_history", "usd_history_off", "own_layer", "own_layer_on", "own_layer_off"}

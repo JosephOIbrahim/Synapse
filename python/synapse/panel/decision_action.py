@@ -19,7 +19,7 @@ from synapse.panel import decision_used, prompt_drive
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.prompts import reader, reply, scene_file, there_already
-from synapse.prompts.conversation import Question
+from synapse.prompts.conversation import Question, bare_answer
 from synapse.prompts.world import World
 
 logger = logging.getLogger(__name__)
@@ -102,6 +102,16 @@ def take(panel, line: str):
         if reply.read(line, asked, World(read=False)).kind == reply.CONFIRM:
             prompt_drive._heard(panel, line)
             prompt_drive.ask_again(panel, asked)        # "ok" can be said to anything, and the yes is for good
+            return True
+    if asked is not None and asked.action == "decision_setting" and panel._prompt_hip == prompt_drive._hip():
+        picked = _picked(line, asked)
+        if picked is not None:
+            prompt_drive._heard(panel, line)
+            prompt_drive.talk(panel).drop()
+            return set_setting(panel, asked.values, picked)
+        if bare_answer(line):
+            prompt_drive._heard(panel, line)
+            prompt_drive.ask_again(panel, asked)        # "ok" names none of them
             return True
     if scene_file.read(line):
         decision_used.heard(panel, line)        # "save the scene, the client killed the approved level"
@@ -245,14 +255,17 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
     def store(bridge):
         standing = bridge.handle_decisions_standing({})
         same = next((d for d in standing.get("decisions") or () if d["scope"] == scope and _fold(d["decision"]) == _fold(decision)), None)
-        now = bridge._decided_settings(decision) if same is not None and not (same["guards"] and same["typed"]) and not work else None
+        now = bridge.settings_said(decision) if same is not None and not (same["guards"] and same["typed"]) and not work else None
         if now is not None and now.targets:         # said again, and now there is a setting to guard, or it was a model's
             return bridge.handle_memory_decide({"decision": decision, "reasoning": reason or same["reasoning"], "scope": scope,
                                                 "source": "user", "replaces": same["id"], "mirror": False})
         if same is not None:
-            return {"recorded": True, "already": same, "guards": same["guards"], "storage_dir": standing.get("storage_dir")}
-        return bridge.handle_memory_decide({"decision": decision, "reasoning": reason, "scope": scope, "source": "user",
-                                            **({"work": "before"} if work else {})})
+            could_be = list(now.could_be) if now is not None and not same["guards"] else []
+            return {"recorded": True, "already": same, "guards": same["guards"], "storage_dir": standing.get("storage_dir"),
+                    **({"not_guarded": now.why, "could_be": could_be} if could_be else {})}
+        note = next((d for d in standing.get("decisions") or () if d["scope"] == scope and d["typed"] and not d["guards"] and _same_but(decision, d["decision"])), None)
+        return bridge.handle_memory_decide({"decision": decision, "reasoning": reason or (note or {}).get("reasoning") or "", "scope": scope, "source": "user",
+                                            **({"replaces": note["id"], "picked": True} if note else {}), **({"work": "before"} if work else {})})
     saved = _asked(store)
     ok = saved.get("recorded") is True
     if ok:
@@ -278,8 +291,82 @@ def save(panel, line: str, *, heard: bool = False, work: bool = False) -> bool:
         panel._decision_card = text
     else:
         _show(panel, line, text, heard=not heard)
-        if ok and may:
+        if ok and saved.get("could_be") and not saved.get("guards"):
+            ask_setting(panel, panel._last_decision, decision, saved["could_be"], line)     # what it replaces is asked after that
+        elif ok and may:
             ask_replaces(panel, panel._last_decision, line)
+    return True
+
+
+# -- which setting is it about? --------------------------------------------------------------
+
+def ask_setting(panel, decision_id, decision: str, could_be, line: str = "") -> None:
+    """"The key stays at 5.5", and no setting of the key is at 5.5 now: ask which one is meant."""
+    waiting = prompt_drive.talk(panel).waiting
+    if waiting is not None and waiting.action != "decision_setting":
+        return                                  # it never takes the place of another question
+    prompt_drive.went_on(panel)                 # the same question about an earlier decision is said to be left open
+    prompt_drive.ask(panel, Question("decision_setting", {"id": decision_id, "decision": decision, "rows": tuple(could_be)}, asks="which",
+                                     options=tuple(r["name"] for r in could_be), line=line))
+
+
+_FILLS = frozenset("""yes yeah no nope the a its it is s i im mean meant what that this one ones setting settings value use guard take please pls thanks thank you
+    on of for about light lights just only as sorry actually""".split())
+_NAMED = {"temperature": "color temperature", "kelvin": "color temperature"}
+
+
+def _picked(line: str, asked):
+    """The row that the artist means, False for none of them, or None: this line is no answer."""
+    rows, said = asked.values["rows"], _fold(line.lower()).split()
+    if "?" in line:
+        return None                             # "is it the exposure?" picks nothing
+    if _NONE_OF.fullmatch(line) or _NO_SETTING_OF.fullmatch(line) or "note" in said and not set(said) - _FILLS - {"note", "keep", "leave"}:
+        return False
+    # "The exposure", "I mean the key's exposure", "the key exposure stays at 5.5": a name, and no other light or number.
+    left = set(said) - _FILLS - set(_fold(asked.values["decision"].lower()).split())
+    named = [r for r in rows if set(r["name"].split()) & set(said) or any(r["name"] == full and word in said for word, full in _NAMED.items())]
+    if named:
+        return named[0] if len(named) == 1 and not left - set(named[0]["name"].split()) - set(_NAMED) else None
+    if len(rows) == 1 and (_A_YES.fullmatch(line.strip(" .!")) or _IT_DOES.fullmatch(line)):
+        return rows[0]
+    number, nth = _ONE_NUMBER.fullmatch(line), _NTH_OF.fullmatch(line)
+    if number or nth:
+        at = int(number.group(1)) - 1 if number else ("first", "second", "third", "fourth", "fifth").index(nth.group(1).lower())
+        return rows[at] if 0 <= at < len(rows) else None
+    if len(rows) == 2 and re.fullmatch(r"\W*(?:the )?(?:former|latter)\W*", line, re.I):
+        return rows["latter" in line.lower()]
+    which = reply.read(line, asked, World(read=False))          # "the last one"
+    return next((r for r in rows if r["name"] == which.values.get("which")), None) if which.kind == reply.ANSWER else None
+
+
+_NO_SETTING_OF = re.compile(r"\W*(?:leave it|something else|not a setting|cancel|skip(?: it)?)\W*", re.I)
+_ONE_NUMBER = re.compile(r"\W*(?:(?:yes|number|no\.|option)\W*)?(\d)\W*", re.I)
+_SETTING_NAMES = ("exposure", "intensity", "color temperature")
+
+
+def _same_but(line: str, decision: str) -> bool:
+    """The same decision, now with the setting's name: "the key exposure stays at 5.5" after "the key stays at 5.5"."""
+    told = lambda text: [w for w in _fold(_parts(text)[0].lower()).split() if w not in ("the", "s", "on", "of", "its")]  # noqa: E731
+    new, old = told(line), told(decision)
+    return any([w for w in new if w not in name.split()] == old and new != old for name in _SETTING_NAMES)
+
+
+def set_setting(panel, values: dict, row) -> bool:
+    if not row:
+        text = "It stays a note, and nothing is guarded."
+    else:
+        done = _asked(lambda bridge: bridge.handle_decision_setting({"id": values["id"], "targets": row["targets"]}))
+        if done.get("recorded") is not True:
+            prompt_drive.say(panel, "Nothing is guarded: %s. The decision stays saved as a note." % str(done.get("error") or "the decision store gave no answer").rstrip("."))
+            return True
+        panel._last_decision = done.get("id")
+        text = guard_line(done["guards"])
+    panel._chat.append_synapse_message(text, signed=_SIGNED)
+    if callable(getattr(panel, "_keep_panel_line", None)):
+        panel._keep_panel_line(text)
+    if callable(getattr(panel, "_count_decisions", None)):
+        panel._count_decisions()
+    ask_replaces(panel, panel._last_decision if row else values["id"])
     return True
 
 
@@ -293,6 +380,12 @@ def _older(decision_id) -> tuple:
 
 
 def still_open(q) -> bool:
+    row, older = _older(q.values["id"])
+    return bool(older) if q.action == "decision_replaces" else row is not None
+
+
+def may_end(q) -> bool:
+    """This decision may also replace an older one, and nobody was asked yet."""
     return bool(_older(q.values["id"])[1])
 
 
@@ -310,6 +403,12 @@ def ask_replaces(panel, decision_id, line: str = "") -> None:
 
 
 def question(q) -> str:
+    if q.action == "decision_setting":
+        from synapse.memory.decision_links import in_words
+        rows = q.values["rows"]
+        return "\n\n".join(["**Which setting does \u201c%s\u201d mean?**" % spoken(q.values["decision"]),
+                            "\n".join("%d. %s: %s%s" % (i, r["name"], in_words(r["targets"][0]), "" if r["now"] is None else " (%g now)" % r["now"]) for i, r in enumerate(rows, 1)),
+                            "Type its number or its name, or \u201cnone\u201d to keep the decision as a note. Until you answer, nothing is guarded."])
     if q.action != "decision_replaces":
         return ""
     rows, new = q.values["rows"], spoken(q.values["decision"])
@@ -434,6 +533,8 @@ def _guard_words(saved: dict, work: bool) -> str:
         return guard_line(guards)
     if work:
         return "No setting is guarded yet. SYNAPSE looks again when the work is done."
+    if saved.get("could_be"):
+        return "Nothing is guarded yet: your words name no setting, and none is at that value now."
     return "It's only a note: %s. SYNAPSE won't stop a change because of it." % _WHY_NOT.get(saved.get("not_guarded"), _NOTE)
 
 

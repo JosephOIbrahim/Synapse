@@ -10,6 +10,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 - **Back to it:** `set the key back to the approved level` gets the value you decided. If it doesn't arrive in the scene, SYNAPSE asks whether to set it.
 - **Does this replace …?** When a new decision may end an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
+- **Which setting?** `the key stays at 5.5` names no setting. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and guards that one.
 - **In other words:** ask about the main light, and SYNAPSE can find what you said about the key.
 - **Two Houdinis on one folder:** both keep what they save. Decisions that one lost to the other before come back.
 
@@ -27,7 +28,7 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 **Take it back.** `undo that` takes back all SYNAPSE did for your last request, and typed again, the one before. If an edit of yours came after it, nothing changes and it names that edit.
 
-**Decisions.** `the key stays at 5.5` is saved as you type it, and SYNAPSE asks before it goes against it. `what have we decided so far?` lists them all.
+**Decisions.** `the key stays at 5.5` is saved as you type it. SYNAPSE asks before it goes against a decision that it can guard, and the card says whether it can. `what have we decided so far?` lists them all.
 
 **Setups that need no model.**
 
