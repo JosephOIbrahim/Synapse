@@ -392,7 +392,7 @@ def _still(used: dict) -> list:
     """The handed values that the decisions standing now would still give: none that was
     replaced or taken back since."""
     now, _ = _pick(used["line"], _standing(), used["facts"])
-    return [u for u in used["uses"] if any((u.node, u.parm, u.want, u.new) == (n.node, n.parm, n.want, n.new) for n in now if not n.row.get("unsettled"))]
+    return [u for u in used["uses"] if any((u.node, u.parm, u.want) == (n.node, n.parm, n.want) for n in now if not n.row.get("unsettled"))]
 
 
 def _offer(panel, sets: list, line: str) -> None:
@@ -459,14 +459,11 @@ def ended(panel, worker) -> None:
         stopped = _decided_all_the_same(panel, others, used["line"])
         if others and not stopped:
             return []
-        hou, before = prompt_drive._hou(), set(used["at"].values())
-        made = [n for n in _nodes() if _id(n) not in before]
+        hou = prompt_drive._hou()
 
         def there(use):
-            if use.node:
-                node = hou.node(use.node)
-                return [node] if node is not None and _id(node) == used["at"].get(use.node) else []
-            return [n for n in made if use.new and re.search(U._TYPE[use.new], G._types(n))]
+            node = hou.node(use.node) if use.node else None
+            return [node] if node is not None and _id(node) == used["at"].get(use.node) else []
         missing = _missing(_still(used), there) if used["uses"] else []
         have = {(s["node"], s["parm"]) for s in missing}
         return missing + [s for s in stopped if (s["node"], s["parm"]) not in have]
@@ -497,34 +494,6 @@ def _came_from(panel, uses: list, let_through: set) -> None:
     for row in rows.values():
         prompt_drive.say(panel, "This order was given \u201c%s\u201d, decided for the whole project in `%s`. If this scene "
                                 "belongs to another project, set that one's folder with File > Set Project." % (" ".join(row["decision"].split())[:240], made_in(row)))
-
-
-#: What the panel builds that a show decision can cover, and the settings its typed values fill.
-_BUILDS = {"camera": "camera", "karma_settings": "render"}
-_FILLS = {"focal_length": ("focallength",), "resolution": ("resolutionx", "resolutiony"), "engine": ("engine",)}
-
-
-def built(panel, recipe: str, given, paths) -> None:
-    """The panel made a camera or a render setup itself. What the show decided for every one is
-    offered, except for a setting that the artist typed."""
-    kind = _BUILDS.get(recipe)
-    if not kind or prompt_drive.talk(panel).waiting:
-        return
-    typed = {name for slot in given for name in _FILLS.get(slot, ())}
-
-    def look():
-        hou, rows = prompt_drive._hou(), _standing()
-        if not rows:
-            return []
-        made = [n for n in map(hou.node, paths or ()) if n is not None and re.search(U._TYPE[kind], G._types(n))]
-        uses = [u for u in U.for_made(kind, rows, _facts([])) if G._plain(u.parm) not in typed and not u.row.get("unsettled")] if made else []
-        return _missing(uses, lambda use: made)
-    try:
-        sets = _main(look, "memory:decision_built")
-    except Exception:  # noqa: BLE001 -- only the offer is left out
-        logger.warning("what was built was not looked at", exc_info=True)
-        return
-    _offer(panel, sets, getattr(panel, "_last_request_text", ""))
 
 
 def words(sets: list) -> str:

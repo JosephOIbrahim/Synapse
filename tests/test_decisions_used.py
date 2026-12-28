@@ -33,7 +33,8 @@ def picked(scene, line):
 #: Orders with a word that nothing accounts for. They need a decision, and are handed none.
 STRICT = {"drop in another camera looking back at the door", "the delivery size on karma please",
           "dress the skin shader so it reads better", "we need one more cam for the profile",
-          "create a cache for the mist sim", "switch the render over for the final frames", "add a dome to lift the shadows"}
+          "create a cache for the mist sim", "switch the render over for the final frames", "add a dome to lift the shadows",
+          "prep the render for delivery"}      # its decision guards nothing
 
 
 @pytest.mark.parametrize("scene,line,label", [u for u in USES if u[1] not in STRICT])
@@ -51,8 +52,7 @@ def test_the_facts_name_the_node_the_setting_and_the_decision():
     assert U.facts(picked("garage", "moon back where the director had it")) == (
         "use these values for this order: /stage/moon exposure = 2.2 "
         "(\u201cmoon exposure sits at 2.2, director's call, locked\u201d)")
-    new = U.facts(picked("forest", "add a new camera"))
-    assert "new camera: focalLength = 27" in new
+    assert picked("forest", "add a new camera") == []       # it isn't there yet, so nothing guards it
     words = U.facts(picked("garage", "tint the moonlight for me"))
     assert words == "use these values for this order: \u201cnothing orange on the moon, ever\u201d"
 
@@ -75,13 +75,20 @@ def _rows(*said, scope="project", **guards):
     return [{"id": str(i), "decision": d, "scope": scope, "guards": guards.get("g%d" % i, [])} for i, d in enumerate(said)]
 
 
+def _saved(rows, nodes):
+    """The rows with the guards that saving them sets."""
+    there = [Node(n.path, n.type, **{{"exposure": EXPOSURE, "intensity": INTENSITY}.get(p, p): 0.0 for p in n.parms}) for n in nodes]
+    plain = {EXPOSURE: "exposure", INTENSITY: "intensity"}
+    return [{**r, "guards": [{**t, "parm": plain.get(t["parm"], t["parm"])} for t in decision_guard.find(there, r["decision"]).targets if t.get("parm")]} for r in rows]
+
+
 def _lights(*names, type="light"):
     return [U.Node("/stage/" + n, type, ("exposure", "intensity")) for n in names]
 
 
 def test_a_side_or_a_number_is_part_of_the_name():
     nodes = _lights("key_L", "key_R")
-    rows = _rows("key_L stays at exposure 4.5")
+    rows = _saved(_rows("key_L stays at exposure 4.5"), nodes)
     assert U.pick("key_R back to the usual level", rows, nodes) == []
     assert [u.node for u in U.pick("key_L back to the usual level", rows, nodes)] == ["/stage/key_L"]
 
@@ -277,11 +284,11 @@ def test_a_length_that_needs_a_unit_gives_no_value(words):
     assert not [u for u in U.pick("cam_A focus distance back to the approved value", _rows(words), cam) if u.want]
 
 
-@pytest.mark.parametrize("order,value", [("cam_A back to the approved f-stop", 2.8), ("cam_A back to the approved lens", 40)])
-def test_two_values_in_one_decision_each_go_with_their_own_setting(order, value):
+@pytest.mark.parametrize("order,value", [("cam_A back to the approved f-stop", 2.8), ("cam_A back to the approved lens", None)])
+def test_of_two_values_in_one_decision_only_the_guarded_one_goes_along(order, value):
     cam = [U.Node("/stage/cam_A", "camera", ("focalLength", "fStop"))]
-    (use,) = U.pick(order, _rows("cam_A stays on a 40mm lens at f/2.8"), cam)
-    assert use.want == {"value": value}
+    uses = U.pick(order, _saved(_rows("cam_A stays on a 40mm lens at f/2.8"), cam), cam)
+    assert [u.want for u in uses] == ([{"value": value}] if value else [])
 
 
 @pytest.mark.parametrize("words", ["the f/8 rule is gone, pick whatever stop suits the shot", "for the whole show the standard stop is now 2.8", "every camera on this show is free to be set per shot"])
@@ -293,19 +300,24 @@ def test_a_new_thing_does_not_get_a_rule_that_was_replaced(words):
 @pytest.mark.parametrize("words", ["the fill stays at exposure 2", "no blue in the key light, ever", "no gradients on the logo, ever", "final renders go at 256 samples",
                                    "brass roughness is locked at 0.3", "the key color temperature stays at 4500"])
 def test_a_newer_decision_about_something_else_leaves_it(words):
-    (use,) = U.pick("key back to the approved level", _rows(words, "the key stays at exposure 5.5"), _lights("key", "fill"))
+    nodes = _lights("key", "fill")
+    (use,) = U.pick("key back to the approved level", _saved(_rows(words, "the key stays at exposure 5.5"), nodes), nodes)
     assert use.want == {"value": 5.5}
 
 
-def test_a_value_is_read_when_only_the_name_is_put_another_way():
-    (use,) = U.pick("render at the deliverable width, as agreed", _rows("title cards render at 4096 wide for the deliverable"),
-                    [U.Node("/stage/render", "karmarendersettings", ("resolutionx", "resolutiony"))])
-    assert use.want == {"value": 4096.0}
+def test_a_value_that_nothing_guards_is_not_handed():
+    nodes, line = _lights("key", "fill"), "key back to the approved level"
+    for said in ("the key never goes above exposure 3", "the lights exposure is 2 and 3", "the key stays at exposure 5.5"):
+        assert not any(u.want for u in U.pick(line, _rows(said), nodes)), said
+        older = _rows(said, "the key stays at exposure 4", g1=[{"node": KEY, "parm": "exposure", "value": 4.0}])
+        assert not any(u.want for u in U.pick(line, older, nodes)), said        # nor the older one
+    assert U.pick("render at the deliverable width, as agreed", _rows("title cards render at 4096 wide for the deliverable"),
+                  [U.Node("/stage/render", "karmarendersettings", ("resolutionx", "resolutiony"))]) == []
     assert U.pick("sky fill back to the approved level", _rows("sky fill exposure is 0.6 at frame 10"), _lights("skyfill")) == []
 
 
 def test_a_newer_decision_for_the_show_and_an_older_one_for_the_scene_give_nothing():
-    newer, older = _rows("every light on this show stays at exposure 2") + _rows("the key stays at exposure 5.5", scope="scene")
+    newer, older = _saved(_rows("every light on this show stays at exposure 2") + _rows("the key stays at exposure 5.5", scope="scene"), _lights("key", "fill"))
     assert U.pick("key back to the approved level", [newer, older], _lights("key", "fill")) == []
     assert U.pick("key back to the approved level", [older, newer], _lights("key", "fill"))[0].want == {"value": 5.5}
 
@@ -322,7 +334,8 @@ def test_back_to_the_approved_exposure_is_not_leave_the_exposure(studio):    # n
 
 
 def test_a_light_named_back_is_not_what_back_to_means():
-    (use,) = U.pick("fill back to the final level", _rows("the fill stays at exposure 5"), _lights("back", "fill"))
+    nodes = _lights("back", "fill")
+    (use,) = U.pick("fill back to the final level", _saved(_rows("the fill stays at exposure 5"), nodes), nodes)
     assert use.node.endswith("/fill")
 
 
@@ -343,7 +356,8 @@ def test_a_decision_that_came_from_another_shot_does_not_open_the_hold(ordered):
 
 
 def test_a_question_or_a_statement_gets_no_value():
-    rows, nodes = _rows("the key stays at exposure 5.5"), _lights("key", "fill")
+    nodes = _lights("key", "fill")
+    rows = _saved(_rows("the key stays at exposure 5.5"), nodes)
     assert U.pick("key back to the usual", rows, nodes)
     for line in ("what did we agree for the key", "show me the approved key", "put a usual key in", "both lights back to the usual"):
         assert U.pick(line, rows, _lights("key", "fill", "rim")) == [], line
@@ -424,19 +438,6 @@ def test_what_the_panel_builds_it_still_builds(studio, line):    # noqa: F811
     studio.built[:], studio.said[:] = [], []
     studio._send(line)
     assert studio.built and NO_MODEL not in studio.said
-
-
-def test_a_built_camera_is_offered_the_show_lens(studio):    # noqa: F811
-    studio._send("every camera on this show is a 35mm")
-    prompt_drive.start_over(studio)
-    studio.scene.nodes["/stage/cam_new"] = Node("/stage/cam_new", "camera", focalLength=50.0)
-    studio.said[:] = []
-    decision_used.built(studio, "camera", {}, ["/stage/cam_new"])
-    assert "cam_new focalLength is 50, not 35" in studio.said[-1]
-    prompt_drive.start_over(studio)
-    studio.said[:] = []
-    decision_used.built(studio, "camera", {"focal_length": 50.0}, ["/stage/cam_new"])
-    assert studio.said == []
 
 
 # -- a decision made in another folder's scene -----------------------------------------------
@@ -705,7 +706,7 @@ BACK = "set the key back to the approved level"
 @pytest.mark.parametrize("guarded", [True, False])
 def test_a_decided_number_is_handed_with_its_sign(said, value, guarded):
     rows = _rows(said, scope="scene", g0=[{"node": KEY, "parm": "exposure", "value": value}] if guarded else [])
-    assert [u.want for u in U.pick(BACK, rows, _lights("key", "fill"))] == [{"value": value}]
+    assert [u.want for u in U.pick(BACK, rows, _lights("key", "fill"))] == ([{"value": value}] if guarded else [])
 
 
 @pytest.mark.parametrize("said", ["the key exposure was 2, now -2", "the key exposure is 2 and -2 on the fill"])
@@ -745,10 +746,6 @@ def test_no_value_is_given_for_one_node_when_the_list_of_nodes_was_cut(studio, m
     studio._send(ORDER)
     assert decision_used.handed(studio) == []
     studio._send("every camera on this show is a 35mm")
-    camera = Node("/stage/cam_new", "camera", focalLength=50.0)
-    studio.scene.nodes[camera.path()] = camera
-    decision_used.built(studio, "camera", {}, [camera.path()])
-    assert "focalLength is 50, not 35" in studio.said[-1]           # what was just made is known
     prompt_drive.start_over(studio)
     studio._send(ORDER)
     assert not any("use these values" in told for told in decision_action.context(studio))
@@ -836,7 +833,7 @@ def test_the_digits_of_a_name_are_no_value(said, value):
     ("camera1 focal length stays at 35", "set camera1 back to the approved lens", "focalLength", 35.0),
     ("camera2 f-stop stays at 5.6", "set camera2 back to the approved f-stop", "fStop", 5.6),
     ("shotcam12 focal length stays at 12", "set shotcam12 back to the approved lens", "focalLength", 12.0),
-    ("camera2 stays on a 35mm at f/2.8", "set camera2 back to the approved lens", "focalLength", 35.0)])
+    ("camera2 stays on a 35mm at f/2.8", "set camera2 back to the approved f-stop", "fStop", 2.8)])
 def test_nor_are_the_digits_of_a_cameras_name(said, line, parm, value):
     there = [Node("/stage/" + n, "camera", focalLength=50.0, fStop=4.0) for n in ("camera1", "camera2", "shotcam12")]
     held = decision_guard.find(there, said).targets

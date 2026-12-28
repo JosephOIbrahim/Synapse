@@ -4869,9 +4869,6 @@ class SynapsePanel(QtWidgets.QWidget):
             self._last_edits = []               # a light edited before this is not "it" any more
             worked_on.built(self, recipe_id, recipe_action.library.RECIPES[recipe_id].title, given,
                             (result or {}).get("receipt") or {})
-            if prompted and built:
-                from synapse.panel import decision_used
-                decision_used.built(self, recipe_id, given, ((result or {}).get("receipt") or {}).get("made"))
             if recipe_id == "one_light":
                 from synapse.panel import exposure_offer
                 exposure_offer.light_made(self, ((result or {}).get("receipt") or {}).get("made") or ())

@@ -14,7 +14,6 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from itertools import islice
-from types import SimpleNamespace
 from typing import Any, Dict, Iterable, List, NamedTuple, Optional
 
 from synapse.prompts import decision_notes as notes
@@ -23,8 +22,8 @@ from synapse.server import decision_guard as guard
 MOST = 2
 MANY = 20           # an order about more nodes than this is handed nothing
 
-#: ``node`` is None for a thing that the order makes, and for a decision that is only words.
-Use = NamedTuple("Use", [("row", dict), ("node", Optional[str]), ("parm", str), ("want", dict), ("new", str)])
+#: ``node`` is None for a decision that is only words.
+Use = NamedTuple("Use", [("row", dict), ("node", Optional[str]), ("parm", str), ("want", dict)])
 
 
 class Node(NamedTuple):
@@ -99,9 +98,6 @@ _HOME = {"camera": {"focal length", "f-stop", "focus distance", "sensor width"},
 _HOME["dome"] = _HOME["sun"] = _HOME["light"]
 #: Parameter names for a setting, where the guard's own list doesn't say them.
 _PARMS = {"width": ("resolutionx", "resx", "res1"), "height": ("resolutiony", "resy", "res2")}
-_PLAIN = {"focal length": "focalLength", "f-stop": "fStop", "exposure": "exposure", "intensity": "intensity", "samples": "samplesperpixel",
-          "width": "resolutionx", "height": "resolutiony", "start frame": "f1", "end frame": "f2", "engine": "engine",
-          "color temperature": "colorTemperature"}
 #: Settings whose value can be a word.
 _CHOICES = frozenset(("engine", "motion blur", "denoiser"))
 #: A part of a node's name that can be left out when it is said.
@@ -581,45 +577,17 @@ def pick(line: str, rows: Iterable[dict], nodes: Iterable[Node]) -> List[Use]:
         return []
     scene = _Scene(nodes)
     read = Line(tokens, scene.names)
-    if read.unknown and any(_canon(w) not in spoken and not (read.makes and _canon(w) in scene.parts) for w in read.unknown):
+    if read.unknown and any(_canon(w) not in spoken for w in read.unknown):
         return []
-    if read.making and read.makes in ("", "render"):
-        return []                               # it makes something no decision here is about, or renders
-    if read.makes:
-        found = _for_new(read, held, scene)
-    else:
-        found = _for_work(read, held, scene)
+    if read.making or read.makes:
+        return []                               # what isn't there yet has no guard
+    found = _for_work(read, held, scene)
     covered = [group for group in read.keys if any(group & keys for keys, _u in found)]
     if len(covered) != len(read.keys):
         return []                               # a setting that no decision here is about
     return _most(found)
 
 
-class _Blank:
-    """A node that only has a type and parameter names, for the guard to read a decision against."""
-
-    def __init__(self, kind: str = "", node: Optional[Node] = None):
-        names = node.parms if node else [_PLAIN[key] for key in _HOME.get(kind, ()) if key in _PLAIN]
-        self._name, self._type = (node.path.rsplit("/", 1)[-1], node.type) if node else (kind, _BLANK.get(kind, kind))
-        self._path, self._parms = node.path if node else "/stage/" + kind, [_BlankParm(self, n) for n in names]
-
-    def name(self): return self._name
-    def path(self): return self._path
-    def type(self): return SimpleNamespace(name=lambda: self._type)
-    def parms(self): return self._parms
-    def parm(self, name): return next((p for p in self._parms if p.name() == name), None)
-    def parmTuple(self, name): return None
-    def inputs(self): return ()
-
-
-class _BlankParm:
-    def __init__(self, node, name): self._node, self._name = node, name
-    def name(self): return self._name
-    def node(self): return self._node
-    def eval(self): return "" if self._name == "engine" else 0.0
-
-
-_BLANK = {"dome": "domelight", "sun": "distantlight", "render": "karmarendersettings", "cache": "filecache"}
 _LENGTH = re.compile(r"\d ?(?:(?:cm|mm|m|km|(?:centi|milli|kilo)?met(?:er|re)s?|ft|feet|foot|in|inch(?:es)?|yards?)\b|['\"’”])")
 
 
@@ -634,36 +602,12 @@ def _unclear(held: _Held, key: str) -> bool:
     return bool(_UNCLEAR.search(held.low) or key not in guard._NEVER_NEGATIVE and _SIGN_UNCLEAR.search(held.low))
 
 
-def _value_on(held: _Held, node, key: str) -> Dict[str, Any]:
-    """The value the decision gives for a setting of this node, as the guard reads it. It gives none
-    for one that holds only for a shot, a time or a case, and none that needs a unit worked out."""
-    if held.muddled or _BY_AMOUNT.search(held.low) or _unclear(held, key):
-        return {}
-    said = re.sub(r"\b(go(?:es)?) out\b", r"\1", _GONE.sub("", held.row.get("decision") or ""), flags=re.I)     # delivered, not turned down
-    said = re.sub(r" after (?:the|our|this|that|today's) (?:review|dailies|call|meeting|notes?)\b", "", said, flags=re.I)     # when it was said
-    found = guard.find([node], said)
-    if found.today:                             # "no more than 4k": what the scene has now, not what was said
-        return {}
-    want = next(({k: t[k] for k in ("value", "low", "high") if k in t} for t in found.targets if t.get("parm") and _key_of(t["parm"]) == key), {})
-    if not want and found.why == "subject" and len(set(_said_numbers(held.bare))) == 1:     # "title cards render at 4096 wide": the caller knows which node that is
-        want = held.says(key)
-    if key == "color temperature" and any(n < 100 for n in _numbers(want)):
-        return {}
-    if want:
-        want = _of_guard(held, key, want)
-    elif key in held.keys:
-        said = _labelled(held.bare, key)         # "a 40mm lens at f/2.8"
-        want = {"value": said} if said is not None and (said >= 0 or key not in guard._NEVER_NEGATIVE) and not _LIMIT.search(held.low) and not _GOES_ON.search(held.low) else {}
-    return want if not _numbers(want) & held.out else {}
-
-
 def _of_guard(held: _Held, key: str, want: Dict[str, Any]) -> Dict[str, Any]:
-    """The value of the decision's own guard. The guard read the words with the scene in sight, so they aren't read a
-    second time for another one: where they don't bear its value out, there is none."""
+    """The value of the decision's own guard, the only one that is handed on: the words aren't read a second time for
+    another. Where they don't bear it out, there is none."""
     return want if _certain(held, key, want) and not _unclear(held, key) else {}
 
 
-_LIMIT = re.compile(r"\b(?:no|not|never|max\w*|min\w*|cap\w*|under|below|above|least|most|over|between|within|if|unless|until|when|frame|shot|take|only)\b|\bto \d")
 _LABEL = {"focal length": r"\d ?mm\b|\blens\b|\bfocal\b|\bprime\b", "f-stop": r"\bf ?/? ?\d|\bfstop|\bf[- ]?stop|\baperture\b|\bt ?\d", "samples": r"\bsampl\w+|\bspp\b",
           "color temperature": r"\d ?k\b|\bkelvin\b|\btemp", "exposure": r"\bexposure\b|\bstop\b", "intensity": r"\bintensity\b|\bbrightness\b",
           "roughness": r"\brough|\bfinish\b|\bgloss", "metalness": r"\bmetal"}
@@ -713,37 +657,6 @@ def _labelled(low: str, key: str) -> "float | None":
     return float(mine[0].group()) if len(mine) == 1 else None
 
 
-def _for_new(read: Line, decisions: List[_Held], scene: _Scene) -> list:
-    """``[(settings, (rank, use))]`` for a thing that the order makes."""
-    kind = read.makes
-    if kind not in _HOME:
-        return []
-    said = {_canon(w) for w in read.unknown}
-    out, shut = [], set()                       # settings that a newer decision speaks of in a way that isn't read here
-    for age, held in enumerate(decisions):
-        if not held.kinds and not held.keys and _NUMBER.search(held.bare):
-            shut |= _HOME[kind]                 # "the whole show on anamorphic 40s": of what?
-        if not held.wide and held.valueish and not held.which and not _written(held, scene) and not (held.words & scene.parts) - set(_KIND) - said \
-                and (not held.kinds or kind in held.kinds):
-            shut |= held.keys & _HOME[kind]     # "the f/8 rule is gone"
-        if not held.wide or held.roles or held.which or _written(held, scene) or (held.words & scene.parts) - set(_KIND) - said:
-            continue
-        if held.kinds and not (kind in held.kinds or kind in ("dome", "sun") and "light" in held.kinds):
-            continue
-        if not held.keys & _HOME[kind] and not held.sharp and held.valueish:
-            shut |= _HOME[kind]                 # "lights are free to be set per shot"
-        for key in sorted(held.keys & _HOME[kind]):
-            if read.keys and not any(key in group for group in read.keys):
-                continue
-            want = {} if key in shut else _value_on(held, _Blank(kind), key)
-            if not want:
-                shut.add(key)
-            else:
-                parm = next((p for p in (_has(t.node, _names_for(key)) for t in scene.of(kind)[:1]) if p), _PLAIN.get(key, key))
-                out.append(({key}, ((held.row.get("scope") == "project", age), Use(held.row, None, parm, want, kind))))
-    return out
-
-
 def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
     """``[(settings, (rank, use))]`` for work on things that are there."""
     meant = _meant(read, scene)
@@ -773,7 +686,7 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
                 continue
             if not held.valued:                 # a decision in words: the thing and the aspect it speaks about
                 if asked & held.keys:
-                    out.append((asked & held.keys, (rank, Use(held.row, None, "", {}, ""))))
+                    out.append((asked & held.keys, (rank, Use(held.row, None, "", {}))))
                 continue
             if not (read.points or read.prepares):
                 continue
@@ -784,9 +697,9 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
                 if not parm:
                     continue
                 mine = [w for node, p, w in held.wants if node == thing.node.path and guard._plain(p) == guard._plain(parm)]
-                want = _of_guard(held, key, mine[0]) if mine else _value_on(held, thing.node.ident or _Blank(node=thing.node), key)
+                want = _of_guard(held, key, mine[0]) if mine else {}
                 if want:
-                    out.append(({key}, (rank, Use(held.row, thing.node.path, parm, want, ""))))
+                    out.append(({key}, (rank, Use(held.row, thing.node.path, parm, want))))
     values: Dict[tuple, list] = {}
     for _keys, ((show, age), use) in out:       # the show's value came later than this scene's: which one holds?
         values.setdefault((use.node, use.parm), []).append((age, show, use.want))
@@ -825,8 +738,8 @@ def _puts_out(held: _Held, thing: _Thing, scene: _Scene) -> Iterable[str]:
         keys = set()                            # "the cache stops at 1175"
     if not _about(held, thing, _written(held, scene), scene):
         return keys or _ANY
-    node = thing.node.ident or _Blank(node=thing.node)
-    read = {key for key in held.keys if _value_on(held, node, key)} if _is_its_number(held, thing, scene) else set()
+    guarded = {_key_of(parm): want for node, parm, want in held.wants if node == thing.node.path}
+    read = {key for key, want in guarded.items() if _of_guard(held, key, want)} if _is_its_number(held, thing, scene) else set()
     if read & _BRIGHT:                          # "exposure 3" leaves the intensity as it was
         read |= _BRIGHT - held.keys
     return (keys or set(_ANY)) - read
@@ -913,7 +826,7 @@ def _most(found: list) -> List[Use]:
     """One use per setting of a node: the one for this scene beats the show's, else the newest."""
     best: Dict[tuple, tuple] = {}
     for _keys, (rank, use) in found:
-        slot = (use.node, use.new, guard._plain(use.parm) if use.parm else use.row["id"])
+        slot = (use.node, guard._plain(use.parm) if use.parm else use.row["id"])
         if slot not in best or rank < best[slot][0]:
             best[slot] = (rank, use)
     if len({use.node for _rank, use in best.values()}) > 1 and len({use.row["id"] for _rank, use in best.values()}) > MOST:
@@ -926,11 +839,6 @@ def _most(found: list) -> List[Use]:
             rows.append(use.row["id"])
         picked.append(use)
     return picked
-
-
-def for_made(kind: str, rows: Iterable[dict], nodes: Iterable[Node]) -> List[Use]:
-    """What the show has decided for every new ``kind``: "camera" or "render"."""
-    return _most(_for_new(Line(["new", kind]), _still_standing([_Held(r) for r in rows]), _Scene(nodes)))
 
 
 # -- what the model is told -----------------------------------------------------------------
@@ -978,8 +886,8 @@ def facts(uses: List[Use]) -> str:
         where: Dict[str, list] = {}
         for u in those:
             if u.parm and u.want:
-                where.setdefault(u.node or ("new %s" % u.new if u.new else ""), []).append("%s = %s" % (shown(u.parm), value(u.want)))
-        parts = ["%s %s" % (w if not w.startswith("new ") else w + ":", ", ".join(dict.fromkeys(v))) if w else ", ".join(v) for w, v in where.items()]
+                where.setdefault(u.node or "", []).append("%s = %s" % (shown(u.parm), value(u.want)))
+        parts = ["%s %s" % (w, ", ".join(dict.fromkeys(v))) if w else ", ".join(v) for w, v in where.items()]
         said = "\u201c%s\u201d" % " ".join((those[0].row.get("decision") or "").split())[:240]
         out.append("%s (%s)" % ("; ".join(parts), said) if parts else said)
     return "use these values for this order: " + "; ".join(out) if out else ""

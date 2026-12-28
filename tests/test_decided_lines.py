@@ -2,7 +2,8 @@
 
 ``decided_lines/lines.json``: the line, an order that asks for its value, node names it needs, the numbers that are right
 for that order (null where nobody judged it), and 5.115.0's guard. A guard may be the same as 5.115.0's, or missing, or one
-of ``decided_lines/repaired.json``, a list made by hand. A value handed on is a right one, or there is none.
+of ``decided_lines/repaired.json``, a list made by hand. A value handed on is a right one and stands in the guard, or there
+is none.
 """
 import json
 from pathlib import Path
@@ -50,20 +51,21 @@ def test_every_guard_is_the_published_one_or_none_or_a_listed_repair():
     assert not wrong
 
 
-@pytest.mark.parametrize("guarded", [True, False])
-def test_a_value_handed_on_is_right_or_there_is_none(guarded):
+def test_a_value_handed_on_is_a_right_one_from_the_guard():
     wrong, given = [], 0
     for said, order, extra, right, _published in LINES:
-        if right is None:
-            continue
         there = _scene(extra)
-        row = {"id": "0", "decision": said, "scope": "scene", "typed": True, "guards": list(decision_guard.find(there, said).targets) if guarded else []}
-        for use in U.pick(order, [row], [U.Node(n.path(), n.kind.split("::")[0], tuple(n.values)) for n in there]):
+        nodes = [U.Node(n.path(), n.kind.split("::")[0], tuple(n.values)) for n in there]
+        row = {"id": "0", "decision": said, "scope": "scene", "typed": True, "guards": list(decision_guard.find(there, said).targets)}
+        held = {(t["node"], t.get("parm")): _amounts(t) for t in row["guards"]}
+        for use in U.pick(order, [row], nodes):
             given += bool(use.want)
-            if any(v not in right for v in use.want.values()):
+            if use.want and (use.want != held.get((use.node, use.parm)) or right is not None and any(v not in right for v in use.want.values())):
                 wrong.append((said, order, use.node, use.want))
+        if any(use.want for use in U.pick(order, [{**row, "guards": []}], nodes)):
+            wrong.append((said, order, "without a guard"))
     assert not wrong
-    assert given > (600 if guarded else 200)
+    assert given > 600
 
 
 @pytest.mark.parametrize("newest,older,node,value", [
