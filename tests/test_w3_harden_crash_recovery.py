@@ -12,6 +12,9 @@ The mechanism under test (VERIFIED live, not asserted from docs):
     (moneta/durability.py:108-116)
   * ``MonetaBackedStore.add()`` snapshots synchronously on EVERY deposit, so the
     "last durable state" is the last completed deposit (moneta_store.py:445-456).
+  * A deposit whose snapshot was refused is in ``memory.jsonl`` and is noted as
+    owed, and the next open brings it back (``MonetaBackedStore._recover``). One
+    that died with the process before that line was written is gone.
   * On reopen, ``MonetaBackedStore._quarantine_if_corrupt`` runs BEFORE Moneta's
     bare ``json.load`` hydrate, so even a somehow-torn root is renamed aside and
     the store opens fresh rather than crashing (moneta_store.py:319-350).
@@ -62,12 +65,18 @@ def _reopen_ids(storage_dir) -> list:
 # durable root intact and readable.
 # ---------------------------------------------------------------------------
 
-def test_interrupted_replace_leaves_prior_durable_state_readable(tmp_path, monkeypatch):
+@pytest.mark.parametrize("backend", ["moneta", ""])
+def test_interrupted_replace_leaves_the_prior_root_whole_and_owes_the_rest(tmp_path, monkeypatch, backend):
+    """With Moneta as the memory, every record has a line in memory.jsonl too. Opened on its
+    own there is no such file here, and the refused deposit is gone."""
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", backend)
     import moneta.durability as _dur
 
     store = MonetaBackedStore.from_storage_dir(tmp_path)
     store.add(_mem("mem_A", "durable first deposit"))  # save() completes -> A durable
     assert store.count() == 1
+    snap = tmp_path / ".moneta" / "snapshot.json"
+    root = snap.read_bytes()
 
     # Now interrupt the NEXT snapshot exactly at the atomic replace, as a hard
     # crash would. save() swallows the failure (a failed persist must not crash
@@ -80,14 +89,22 @@ def test_interrupted_replace_leaves_prior_durable_state_readable(tmp_path, monke
 
     monkeypatch.setattr(_dur.os, "replace", boom_replace)
     store.add(_mem("mem_B", "deposit whose persist is interrupted"))
-    store.close()  # close()'s own save() also fails (caught); B never persists
+    # What the artist is told rests on this: kept, not on disk yet, and tried again.
+    assert "tried again" in store.health()["unsaved"]
+    store.close()  # close()'s own save() also fails (caught); no snapshot ever holds B
 
-    # Reopen: the root parses, the last DURABLE deposit (A) is readable, and no
-    # corruption (B's interrupted write never replaced the good root).
-    snap = tmp_path / ".moneta" / "snapshot.json"
-    assert snap.exists(), "the prior good root must still be on disk"
-    json.loads(snap.read_text(encoding="utf-8"))  # parses -> not torn
-    assert _reopen_ids(tmp_path) == ["mem_A"]
+    # The good root is untouched, byte for byte, and holds A alone.
+    assert snap.read_bytes() == root
+    assert "mem_A" in root.decode("utf-8") and "mem_B" not in root.decode("utf-8")
+    json.loads(root)                                  # parses -> not torn
+
+    # B's line is in memory.jsonl, and the refused save noted that it is owed. So the
+    # next open brings it back, once, beside A.
+    monkeypatch.undo()
+    monkeypatch.setenv("SYNAPSE_MEMORY_BACKEND", backend)
+    expected = ["mem_A", "mem_B"] if backend else ["mem_A"]
+    assert _reopen_ids(tmp_path) == expected
+    assert _reopen_ids(tmp_path) == expected
 
 
 # ---------------------------------------------------------------------------
