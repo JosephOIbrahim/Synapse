@@ -181,6 +181,8 @@ ASKS_ITSELF = ("SYNAPSE itself asks the artist about this decided brightness whe
 
 
 _LEAVES = re.compile(r"\b(?:leav(?:e|ing)|left|keep\w*|kept|touch\w*|untouched|alone|unchanged|chang(?:e|ing)|stays?|not|never|without|as (?:it )?is)\b|n.t\b", re.I)
+#: The order sets the light aside in other words, or has moved on from what was decided. An offer would go against it.
+_SETS_ASIDE = re.compile(r"\b(?:except|besides|apart from|other than|hands off|off|skip\w*|ignor\w*|forget\w*|drop\w*|no|only|same|fine|good|right|wrong|changed)\b", re.I)
 
 
 def _held_back(panel, used: dict) -> tuple:
@@ -341,7 +343,7 @@ def _missing(uses: list, there) -> list:
                     continue
                 if not stands(use.want, now):
                     out.append({"node": node.path(), "parm": name, "value": value, "now": now, "decision": use.row["decision"],
-                                "file": made_in(use.row)})
+                                "file": made_in(use.row), "typed": use.row.get("typed") is True})
     return out
 
 
@@ -370,13 +372,16 @@ def beside(panel, line: str) -> None:
     panel._order_used = {"uses": [], "line": line, "facts": [], "at": {}, "hip": prompt_drive._hip(), "asks": set()}
 
 
-def _decided_all_the_same(panel, calls: list) -> list:
+def _decided_all_the_same(panel, calls: list, line: str) -> list:
     """What to offer when the hold on unstated exposure stopped the model from setting brightnesses that the artist did
-    decide, and nothing else was stopped. Without it the artist is told to type a value that is saved already."""
+    decide, and nothing else was stopped. Without it the artist is told to type a value that is saved already.
+    Nothing is offered when the order leaves a light alone, nor a value that the model saved by itself."""
     from synapse.memory.decision_links import stands
     from synapse.panel.decision_action import made_in
     from synapse.panel.decision_hold import edits
-    rows = [d for d in _standing() if not d.get("unsettled") and not _in_doubt(panel, d, off=True)] if calls else []
+    if not calls or _LEAVES.search(line) or _SETS_ASIDE.search(line):
+        return []
+    rows = [d for d in _standing() if d.get("typed") is True and not d.get("unsettled") and not _in_doubt(panel, d, off=True)]
     scene, hou, out = G._Scene([]), prompt_drive._hou(), []
     for call in calls:
         given = call.get("input")
@@ -393,7 +398,7 @@ def _decided_all_the_same(panel, calls: list) -> list:
                 return []
             now, value = node.parm(real[0]).eval(), next(t["value"] for t in row["guards"] if t.get("node") == e["node"] and G._plain(t.get("parm") or "") == name)
             if not stands({"value": value}, now):
-                out.append({"node": node.path(), "parm": real[0], "value": value, "now": now, "decision": row["decision"], "file": made_in(row)})
+                out.append({"node": node.path(), "parm": real[0], "value": value, "now": now, "decision": row["decision"], "file": made_in(row), "typed": True})
     return list({(s["node"], s["parm"]): s for s in out}.values())
 
 
@@ -414,7 +419,7 @@ def ended(panel, worker) -> None:
     def look():
         if _undone():
             return []
-        stopped = _decided_all_the_same(panel, others)
+        stopped = _decided_all_the_same(panel, others, used["line"])
         if others and not stopped:
             return []
         hou, before = prompt_drive._hou(), set(used["at"].values())
@@ -491,8 +496,9 @@ def words(sets: list) -> str:
     for decision in dict.fromkeys(s["decision"] for s in sets):
         off = ["%s %s is %s, not %s" % (s["node"], U.shown(s["parm"]), said(s["now"]), said(s["value"])) for s in sets if s["decision"] == decision]
         file = next((s["file"] for s in sets if s["decision"] == decision and s.get("file")), "")
-        out.append("Your decision \u201c%s\u201d%s is not in the scene: %s." % (
-            " ".join(decision.split())[:240], " for the whole project, made in `%s`," % file if file else "", " and ".join(off)))
+        whose = "Your decision" if all(s.get("typed", True) for s in sets if s["decision"] == decision) else "The decision that the chat model saved,"
+        out.append("%s \u201c%s\u201d%s is not in the scene: %s." % (
+            whose, " ".join(decision.split())[:240], " for the whole project, made in `%s`," % file if file else "", " and ".join(off)))
     return "\n".join(out + ["Set it?"])
 
 

@@ -171,6 +171,21 @@ def test_beside_work_it_is_asked_when_the_work_is_done(at_work):        # noqa: 
     assert words(at_work) == [NEW]
 
 
+def test_a_clear_new_value_from_the_model_still_asks(studio):      # noqa: F811
+    """Typed by the artist it ends the older one. In a model's own words it doesn't, until the artist says so."""
+    studio._send("the key stays at exposure 5.5")
+    saved = studio.bridge.handle_memory_decide({"decision": "the key stays at exposure 6.5", "reasoning": "late afternoon"})
+    assert len(standing(studio)) == 2 and all(d.get("unsettled") for d in standing(studio)) and saved["may_replace"]
+    studio.bridge.handle_decision_settle({"id": saved["id"], "replaces": []})
+    assert len(standing(studio)) == 2
+
+
+def test_a_model_ends_what_a_model_saved(studio):      # noqa: F811
+    for value in (5.5, 6.5):
+        studio.bridge.handle_memory_decide({"decision": "the key stays at exposure %s" % value, "reasoning": "late afternoon"})
+    assert [d["decision"] for d in standing(studio)] == ["the key stays at exposure 6.5"]
+
+
 def test_what_the_model_saved_is_open_too(studio):      # noqa: F811
     studio._send(OLD)
     saved = studio.bridge.handle_memory_decide({"decision": "Chrome shine changed to 0.45 now", "reasoning": "artist said so"})

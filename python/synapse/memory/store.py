@@ -2582,6 +2582,8 @@ class SynapseMemory:
             sure = old is not None and ends(decision, _decision_text(old), called([*(targets or ()), *(old.targets or ())]))
             if old is not None and (sure is None and left_for(decision, old) or set_now and _same_places(old, targets)):
                 sure = True                             # "from teal to sand" says it, and so does the very setting set anew
+            if sure and source != "user" and old.source == "user" and not set_now:
+                sure = None                             # a model's own wording doesn't end what the artist typed
             if sure is None and all(MAY_REPLACE + old.id != t for t in tags or ()):
                 tags = [*(tags or ["decision"]), MAY_REPLACE + old.id]          # "384 samples" beside "never above 256": the artist is asked
             if sure:

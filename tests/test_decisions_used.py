@@ -575,6 +575,27 @@ def test_any_other_value_that_was_stopped_is_not(listed, given):
     assert done(listed, _messages=_held_back_call(**{"node": KEY, "parm": "exposure", **given})) == []
 
 
+@pytest.mark.parametrize("line", ["leave the key alone and make the fill warmer", "warm up everything except the key", "make it moodier but not the key",
+                                  "make it feel like late afternoon, hands off the key", "ignore the approved level and make the key feel like late afternoon",
+                                  "make the key feel like late afternoon, we're off the signed level now", "make the fill warmer without touching the key"])
+def test_nor_is_one_when_the_order_leaves_the_light_alone(ordered, line):
+    ordered._send(line)
+    assert ordered._order_used is not None
+    assert done(ordered, _messages=_held_back_call(node=KEY, parm="exposure", value=5.5)) == []
+
+
+def test_nor_is_a_value_that_the_model_saved_itself(listed):
+    from synapse.session.tracker import get_bridge
+    get_bridge().handle_memory_decide({"decision": "the key stays at exposure 6.5", "reasoning": "late afternoon", "scope": "scene", "mirror": False})
+    assert [d["typed"] for d in standing(listed) if "6.5" in d["decision"]] == [False]
+    assert done(listed, _messages=_held_back_call(node=KEY, parm="exposure", value=6.5)) == []
+
+
+def test_the_question_says_whose_decision_it_is():
+    asked = decision_used.words([{"node": KEY, "parm": EXPOSURE, "value": 6.5, "now": 4.0, "decision": "the key stays at 6.5", "file": "", "typed": False}])
+    assert "The decision that the chat model saved," in asked and "Your decision" not in asked
+
+
 def test_a_list_alone_offers_nothing(listed):
     assert done(listed) == []
 
