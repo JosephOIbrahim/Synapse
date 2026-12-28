@@ -309,17 +309,18 @@ def test_partial_deposit_does_not_fallback_and_duplicate(adapter, store, record,
     assert adapter.recall(ex.TASK, record["environment"], requested=True)["status"] == "UNAVAILABLE"
 
 
-def test_retry_repairs_real_jsonl_mirror_without_duplicate_lines(adapter, store, record, tmp_path, monkeypatch):
+def test_refused_snapshot_keeps_the_record_in_the_mirror_without_duplicate_lines(adapter, store, record, tmp_path, monkeypatch):
     from synapse.memory.store import MemoryStore
     net = MemoryStore(tmp_path / "mirror")
     store._jsonl_net = net
     try:
         def fail(_ecs):
-            raise OSError("snapshot failed before mirror write")
+            raise OSError("snapshot failed")
         with monkeypatch.context() as patch:
             patch.setattr(store._handle.durability, "snapshot_ecs", fail)
             assert adapter.record(record)["status"] == "UNAVAILABLE"
-        assert net.get(record["record_id"]) is None
+        # Refused by the snapshot, and still not lost: its line is written before the failure goes on.
+        assert net.get(record["record_id"]).content == ex._json(record)
         assert adapter.record(record)["status"] == "DUPLICATE"
         assert adapter.record(record)["status"] == "DUPLICATE"
         assert net.get(record["record_id"]).content == ex._json(record)
