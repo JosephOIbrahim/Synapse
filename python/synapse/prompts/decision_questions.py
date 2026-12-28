@@ -335,6 +335,45 @@ def takes_the_list(line: str, share: float) -> bool:
     return share > 0 or not _SCENE_ONLY.search(low)
 
 
+_CLAUSES = re.compile(r"[?.!;,:]+(?: |$)| - |\b(?:and|or|but|so|then|if not|if (?:it|they|thats?|its|this) ?(?:isnt|arent|is not|are not|not))\b")
+#: "Can you tell me", "do you remember": asks, though it is put like a request.
+_TELL = re.compile(r"^(?:(?:ok|okay|hey|hi|so|and|also|now|wait|sorry|um|please|pls|just|quickly|again) )*(?:(?:can|could|would|will) (?:you|u) (?:please |just |quickly )*)?"
+                   r"(?:(?:tell|remind) me\b(?! to\b)|do you (?:still |happen to |even )?(?:remember|recall|know)\b(?! (?:how )?to\b)|"
+                   r"(?:check|confirm|show me|look up|find|find out|see|say) (?:what|which|who|whose|when|where|why|whether|if)\b)")
+_ASIDE = re.compile(r"^(?:again|please|pls|thanks|thank you|cheers|right|yeah|yes|no|not|correct|exactly|roughly|remember|anyone|(?:i|ive|im) (?:just )?(?:forgot\w*|forget|cant remember|dont remember|cannot remember|not sure)|"
+                    r"(?:the )?\w+ (?:is|was|are|were|keeps?) (?:asking|wondering)|(?:did|has|is|was) (?:it|that))\b[\w ]*$")
+#: Something is to be done with "it", "that", "there": "use that", "i want it there".
+_WITH_IT = re.compile(r"(?<!\bwe )(?<!\bthey )(?<!\byou )(?<!\bto )\b(?:set|put|make|use|apply|fix|do|restore|reset|match|give|go with|bring|take|dial|turn|change|move|correct|adjust|get|want|need) "
+                      r"(?:it|that|them|those|this|these|there|same)\b|(?<!\bdid )(?<!\bdo )(?<!\bwhat )\b(?:i|we|id|wed) (?:want|need|like|would like|have to|gotta)\b(?! to (?:know|check|see|be sure|make sure))")
+
+
+_NO_THING = re.compile(r"\b(?:go|it|that|there|same|ditto|likewise|back|now|up|down|too|also)\b")
+_STARTS = re.compile(_OPENS + _A_QUESTION)
+_BACK_TO = re.compile(r"\bback\b|^(?!the )\w+ (?:the|my|our|all|it)\b")        # "return the lights to what we agreed" names nothing
+
+
+def only_asks(line: str) -> bool:
+    """The whole line is a question about what was decided. "What did we approve for the key, use that" is an order too, and
+    so is "is it where we agreed? if not fix it". What isn't clearly a question counts as an order."""
+    low = fold(line).strip()
+    parts = [p.strip() for p in _CLAUSES.split(low) if p.strip()]
+    if not parts or _WITH_IT.search(low):
+        return False
+    if leans(line) and not any(_TELL.match(p) or _STARTS.match(p) for p in parts):
+        return False                                # "return the lights to what we agreed"
+    asked = False
+    for part in parts:
+        if _TELL.match(part) or _DOES.match(part + "?"):
+            asked = True
+        elif _ORDER.match(part) and (" " in part or not asked) or _ASKS_WORK.search(part):    # "the key, fill and rim" names lights
+            return False
+        elif _QUESTION.search(part) or _NAMES_IT.match(part) and not _BACK_TO.search(part):
+            asked = True
+        elif asked and not _ASIDE.match(part) and (len(part.split()) > 4 or _NO_THING.search(part)):
+            return False
+    return asked or bool(_QUESTION.search(low))
+
+
 # -- a reply that says there are none ------------------------------------------------------
 
 _KEPT = r"(?:saved|recorded|stored|logged|previous|prior|earlier|existing|standing|past|project|scene)"

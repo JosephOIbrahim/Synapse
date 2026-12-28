@@ -861,8 +861,8 @@ def about(panel, line: str):
     only when it has every word of the question. None: the model gets the line, with the saved
     decisions if it asks."""
     asked = Q.read(line)
-    if NEARBY == "0" and (asked is None or asked.how == Q.OPEN and (Q.leans(line) or decision_used.U.points_back(line))):
-        return None                     # an order, with or without "what we agreed" in it: it gets no decision
+    if asked is None and NEARBY == "0":
+        return None
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
     if rows and (asked is None or decision_used.U.points_back(line)):
@@ -883,6 +883,8 @@ def about(panel, line: str):
         fit, good = Q.Match([clear], 1.0, 1), True
     sure = asked.how == Q.SURE and not (Q.why(line) and not good)
     if not sure and (not good or asked.how == Q.OPEN):      # a word that no decision has: the model judges, not code
+        if NEARBY == "0" and not Q.only_asks(line):         # "set the key to what we agreed", also behind a question
+            return None
         if rows and not Q.why(line):                        # a why has its own look (saved_reasons.py)
             if Q.takes_the_list(line, fit.share):
                 panel._decision_hint = _the_list(near)
