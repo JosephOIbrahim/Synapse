@@ -106,5 +106,6 @@
 "the shotcam stop stays at 4": {"shotcam.fStop": {"value": 4.0}},
 "the shotcam stop never goes below 2": {"shotcam.fStop": {"low": 2.0}},
 "karma goes out 2048 wide": {"karma.resolutionx": {"value": 2048}},
-"karma is never more than 2048 wide": {"karma.resolutionx": {"high": 2048}}
+"karma is never more than 2048 wide": {"karma.resolutionx": {"high": 2048}},
+"the key exposure stays at - 1": {"key.exposure": {"value": -1.0}}
 }

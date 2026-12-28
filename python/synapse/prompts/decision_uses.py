@@ -625,7 +625,7 @@ _LENGTH = re.compile(r"\d ?(?:(?:cm|mm|m|km|(?:centi|milli|kilo)?met(?:er|re)s?|
 
 #: Words beside which no value is handed on: a comparison with another light, a decision that no longer holds.
 _UNCLEAR = re.compile(r"\b(?:below|under|above|over|than|past|beyond) (?:the |our |its )?(?:key|fill|rim|back|kicker|sun|dome|sky|other|rest|ambient|practical|light|lamp|cam)\w*|"
-                      r"\bno longer\b|\bnot (?:locked|final|approved|decided)\b")
+                      r"\b(?:except|apart from|other than|besides|excluding|(?:the|all) others?)\b|\bno longer\b|\bratio\b|\bnot (?:locked|final|approved|decided)\b")
 #: A dash before a number that isn't read as its sign: "exposure - 2" can be 2 or -2.
 _SIGN_UNCLEAR = re.compile(r"(?<!\S)- \.?\d|[\u2013\u2014] ?\.?\d")
 
@@ -767,11 +767,8 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
         rank = (held.row.get("scope") == "project", age)
         several = len(set(_said_numbers(held.bare))) > 1
         for thing in on:
-            if not several and held.valued and not _has_the_number(held, thing, scene):
-                continue                        # "the key stays at 3, the fill is free": the number isn't the fill's
-            if several and (any(word not in scene.parts for word in loose)
-                            or len({t.node.path for t in scene.things if _names(held, t, held.words, scene, exact=True)}) > 1):
-                continue                        # "the glass IOR", in a decision that also gives a roughness; "key 3, fill 2"
+            if held.valued and not _is_its_number(held, thing, scene) or several and any(word not in scene.parts for word in loose):
+                continue                        # "the glass IOR", in a decision that also gives a roughness
             if len(things) > 1 and (read.every or read.plural) and not held.wide and not any(thing in scene.names[n] for n in written):
                 continue
             if not held.valued:                 # a decision in words: the thing and the aspect it speaks about
@@ -829,7 +826,7 @@ def _puts_out(held: _Held, thing: _Thing, scene: _Scene) -> Iterable[str]:
     if not _about(held, thing, _written(held, scene), scene):
         return keys or _ANY
     node = thing.node.ident or _Blank(node=thing.node)
-    read = {key for key in held.keys if _value_on(held, node, key)}
+    read = {key for key in held.keys if _value_on(held, node, key)} if _is_its_number(held, thing, scene) else set()
     if read & _BRIGHT:                          # "exposure 3" leaves the intensity as it was
         read |= _BRIGHT - held.keys
     return (keys or set(_ANY)) - read
@@ -842,23 +839,45 @@ def _names(held: _Held, thing: _Thing, words: set, scene: _Scene, exact: bool = 
     return bool(parts) and parts <= words and _fits(held, thing, scene)
 
 
-def _has_the_number(held: _Held, thing: _Thing, scene: _Scene) -> bool:
-    """In a decision that names several nodes and gives one number: the number follows this one's name, or a list
-    with it in."""
-    own = [t.replace("_", "") == thing.name for t in held.tokens]      # "key_light", with a light "key" beside it
-    said = [{_canon(w) for w in [t, *t.split("_")]} for t in held.tokens]
-    words = set().union(*(w for w, mine in zip(said, own) if not mine)) & held.words
-    others = [t for t in scene.things if t is not thing and _names(held, t, words, scene, exact=True)]
-    if not others:
+def _named_at(held: _Held, scene: _Scene) -> Dict[str, set]:
+    """Where a decision names which nodes, by path. The words of "key_light" don't name a light "key" as well."""
+    found, taken, tokens = {}, set(), held.tokens
+    for size in (4, 3, 2, 1):
+        for i in range(len(tokens) - size + 1):
+            name, at = "".join(tokens[i:i + size]).replace("_", ""), set(range(i, i + size))
+            if name in _KIND or at & taken:
+                continue
+            for t in scene.names.get(name, ()):
+                if t.name == name:
+                    found.setdefault(t.node.path, set()).update(at)
+                    taken |= at
+    said = {i: {_canon(w) for w in [t, *t.split("_")]} & held.words for i, t in enumerate(tokens) if i not in taken}
+    words = set().union(*said.values())
+    for t in scene.things:
+        if t.parts & words and _names(held, t, words, scene, exact=True):
+            found.setdefault(t.node.path, set()).update(i for i, w in said.items() if w & t.parts)
+    return found
+
+
+def _is_its_number(held: _Held, thing: _Thing, scene: _Scene) -> bool:
+    """A decision that names several nodes gives this one a number only where they stand in one plain list, "the key,
+    fill and rim", or where its guard holds this one. "The key, not the fill, stays at 3" is no list."""
+    named = scene.kept(("named at", id(held)), lambda: _named_at(held, scene))
+    several = len(set(_said_numbers(held.bare))) > 1
+    if several and held.wide and "light" in held.kinds and held.kinds & {"dome", "sun"}:
+        return False                                    # "every light at 2 and the dome at 0"
+    if not set(named) - {thing.node.path}:
         return True
-    number = next((i for i, t in enumerate(held.tokens) if t[0].isdigit()), 0)
-    mine = max((i for i in range(number) if own[i] or said[i] & thing.parts), default=-1)
-    theirs = max((i for i in range(number) for t in others if not own[i] and said[i] & t.parts), default=-1)
-    between = held.tokens[mine + 1:theirs]
-    return mine > theirs or mine >= 0 and "and" in between and set(between) <= _LISTED
+    if several:
+        return len(named) < 2 and not held.wide         # "key 3, fill 2"
+    if held.guarded & set(named) == {thing.node.path}:
+        number = next((i for i, t in enumerate(held.tokens) if t[0].isdigit()), 0)
+        return min(named[thing.node.path]) < number and not _LOOSE.search(held.low)     # "the key stays at 3 and the fill is free"
+    at = set().union(*named.values())
+    return thing.node.path in named and set(held.tokens[min(at):max(at)]) <= _LISTED | {held.tokens[i] for i in at}
 
 
-_LISTED = _words("and the our light lights lamp lamps") | {","}
+_LISTED = _words("and the our light lights lamp lamps , + &")
 
 
 def _fits(held: _Held, thing: _Thing, scene: _Scene) -> bool:
