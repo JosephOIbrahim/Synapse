@@ -365,6 +365,38 @@ def _offer(panel, sets: list, line: str) -> None:
     prompt_drive.ask(panel, question, words(sets))
 
 
+def beside(panel, line: str) -> None:
+    """The model got a list of saved decisions with this order, and no value to set."""
+    panel._order_used = {"uses": [], "line": line, "facts": [], "at": {}, "hip": prompt_drive._hip(), "asks": set()}
+
+
+def _decided_all_the_same(panel, calls: list) -> list:
+    """What to offer when the hold on unstated exposure stopped the model from setting brightnesses that the artist did
+    decide, and nothing else was stopped. Without it the artist is told to type a value that is saved already."""
+    from synapse.memory.decision_links import stands
+    from synapse.panel.decision_action import made_in
+    from synapse.panel.decision_hold import edits
+    rows = [d for d in _standing() if not d.get("unsettled") and not _in_doubt(panel, d, off=True)] if calls else []
+    scene, hou, out = G._Scene([]), prompt_drive._hou(), []
+    for call in calls:
+        given = call.get("input")
+        tried = edits("houdini_set_parm", given) if call.get("name") == "houdini_set_parm" and isinstance(given, dict) else []
+        if not tried or call["result"].get("reason") != "exposure_value_not_stated":
+            return []
+        for e in tried:
+            name = G._plain(e.get("parm") or "")
+            row = next((d for d in rows for t in d.get("guards") or () if name.endswith(_BRIGHT) and t.get("node") == e.get("node")
+                        and G._plain(t.get("parm") or "") == name and "value" in t and stands({"value": t["value"]}, e.get("value"))), None)
+            node = hou.node(e["node"]) if row and e.get("node") else None
+            real = scene.setting(node, (name,))[:1] if node is not None else ()
+            if not real or not _free(node.parm(real[0])):
+                return []
+            now, value = node.parm(real[0]).eval(), next(t["value"] for t in row["guards"] if t.get("node") == e["node"] and G._plain(t.get("parm") or "") == name)
+            if not stands({"value": value}, now):
+                out.append({"node": node.path(), "parm": real[0], "value": value, "now": now, "decision": row["decision"], "file": made_in(row)})
+    return list({(s["node"], s["parm"]): s for s in out}.values())
+
+
 def ended(panel, worker) -> None:
     """The turn is over. Nothing is offered for an order that was refused, held, stopped or undone,
     or when the model asked something back: a yes would be for that. A brightness that the model
@@ -375,11 +407,15 @@ def ended(panel, worker) -> None:
             or getattr(worker, "_save_offer", "") or prompt_drive.talk(panel).waiting:
         return
     refused, asks = _refusals(worker), used.get("asks") or set()
-    if not all(_asks_about(c, asks) for c in refused) or prompt_drive.model_asked(panel) and not refused:
+    others = [c for c in refused if not _asks_about(c, asks)]
+    if prompt_drive.model_asked(panel) and not refused:
         return
 
     def look():
         if _undone():
+            return []
+        stopped = _decided_all_the_same(panel, others)
+        if others and not stopped:
             return []
         hou, before = prompt_drive._hou(), set(used["at"].values())
         made = [n for n in _nodes() if _id(n) not in before]
@@ -389,7 +425,9 @@ def ended(panel, worker) -> None:
                 node = hou.node(use.node)
                 return [node] if node is not None and _id(node) == used["at"].get(use.node) else []
             return [n for n in made if use.new and re.search(U._TYPE[use.new], G._types(n))]
-        return _missing(_still(used), there)
+        missing = _missing(_still(used), there) if used["uses"] else []
+        have = {(s["node"], s["parm"]) for s in missing}
+        return missing + [s for s in stopped if (s["node"], s["parm"]) not in have]
     try:
         sets = _main(look, "memory:decision_used")
     except Exception:  # noqa: BLE001 -- only the offer is left out

@@ -3,6 +3,7 @@
 The picking is read from words and node facts alone. The turn itself runs on the panel and the
 decision store of test_decisions_said.py, with a stand-in for the scene and for the model.
 """
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -468,8 +469,13 @@ def test_the_decisions_that_share_a_thing_with_an_order():
     assert U.touches("which key is on?", rows) == [] and U.touches("key to 3", rows) == []
 
 
+def test_they_go_along_unless_that_is_switched_off():
+    assert decision_action.NEARBY == "all"
+
+
 @pytest.mark.parametrize("mode", ["1", "all"])
 def test_they_are_handed_over_only_when_that_is_switched_on(studio, monkeypatch, mode):    # noqa: F811
+    monkeypatch.setattr(decision_action, "NEARBY", "0")
     studio._send("the key stays at exposure 5.5, client signed it off")
     prompt_drive.start_over(studio)
     line = "make the key feel like late afternoon"
@@ -538,3 +544,43 @@ def test_it_does_not_come_back_with_values_that_are_gone(ordered):
     ordered.scene.node(KEY).values[EXPOSURE] = 5.5
     ordered._send("list the decisions")
     assert "not in the scene" not in ordered.said[-1] and prompt_drive.talk(ordered).waiting is None
+
+
+HELD_BACK = {"outcome": "refused", "reason": "exposure_value_not_stated", "error": "no"}
+
+
+def _held_back_call(reason=None, **given):
+    content = json.dumps({**HELD_BACK, **({"reason": reason} if reason else {})})
+    return [{"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": "houdini_set_parm", "input": given}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "1", "is_error": True, "content": content}]}]
+
+
+@pytest.fixture
+def listed(ordered):
+    """The model got the list of decisions with this order, not a value."""
+    ordered._send("make the key feel like late afternoon")
+    assert not ordered._order_used["uses"]
+    return ordered
+
+
+def test_a_decided_value_from_the_list_that_was_stopped_is_offered(listed):
+    (asked,) = done(listed, _messages=_held_back_call(node=KEY, parm="exposure", value=5.5))
+    assert "%s exposure is 4, not 5.5" % KEY in asked and DECIDED in asked
+    listed._send("yes")
+    assert listed.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
+
+
+@pytest.mark.parametrize("given", [{"value": 6.5}, {"node": "/stage/fill", "value": 5.5}, {"parm": INTENSITY, "value": 5.5}, {"reason": "exposure_left_alone", "value": 5.5}])
+def test_any_other_value_that_was_stopped_is_not(listed, given):
+    assert done(listed, _messages=_held_back_call(**{"node": KEY, "parm": "exposure", **given})) == []
+
+
+def test_a_list_alone_offers_nothing(listed):
+    assert done(listed) == []
+
+
+@pytest.mark.parametrize("line", ["Decided: we render with Karma XPU.", "the fill stays at exposure 2 as well"])
+def test_a_new_decision_is_saved_with_the_list_on(ordered, line):
+    before = len(standing(ordered))
+    ordered._send(line)
+    assert len(standing(ordered)) == before + 1 and not ordered._decision_hint

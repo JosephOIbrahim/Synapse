@@ -860,6 +860,7 @@ def _show(panel, q: Question) -> bool:
         from synapse.panel import decision_used
         if decision_used.moved_since(q.values):         # it names values that aren't there any more
             talk(panel).drop()
+            say(panel, "The scene changed since I asked about the decided value, so that question is closed.")
             return True
         plan = decision_used.words(q.values["sets"])
     elif q.action == "decisions_along":

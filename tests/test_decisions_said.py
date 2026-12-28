@@ -717,7 +717,8 @@ def test_a_question_with_no_question_mark_is_never_saved(at_work, line):
     assert len(standing(at_work)) == 1
 
 
-def test_a_question_the_scene_can_answer_too_goes_to_the_model_with_the_decision(studio):
+def test_a_question_the_scene_can_answer_too_goes_to_the_model_with_the_decision(studio, monkeypatch):
+    monkeypatch.setattr(decision_action, "NEARBY", "0")            # with it on, every order gets the list
     studio._send("The key stays at 5.5 because the client signed it off")
     assert decision_action.take(studio, "how hot is the key?") is None
     (told,) = decision_action.context(studio)
@@ -920,7 +921,8 @@ def test_these_are_not_saved(studio, line):
 @pytest.mark.parametrize("line", [
     "make the main light stronger", "can you make the main light brighter?", "please warm up the fill, ok?",
     "how about a softer fill?", "which nodes are under /stage?"])
-def test_orders_and_scene_questions_get_no_list(studio, line):
+def test_orders_and_scene_questions_get_no_list(studio, monkeypatch, line):
+    monkeypatch.setattr(decision_action, "NEARBY", "0")            # with it on, every order gets the list
     studio._send("The key stays at 5.5")
     decision_action.take(studio, line)
     assert decision_action.context(studio) == []

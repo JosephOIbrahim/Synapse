@@ -32,7 +32,7 @@ LIST = ("%s: %s. If the line asks what was decided, give the one that is meant i
         "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
 #: Off until a run with the model shows that it helps. "1": decisions that share a thing or a setting go
 #: with an order. "all": every standing one does, up to ALL_OF_THEM, so that a newer one in other words is there too.
-NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "0")
+NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "all")
 ALL_OF_THEM = 12
 NEAR = "what the artist decided earlier for this scene, newest first: %s"
 _NO_ONE = "say that no saved decision covers it"
@@ -136,8 +136,9 @@ def take(panel, line: str):
         if said.kind not in (D.SAVE, D.BOTH):
             return None
     if said.kind in (D.SAVE, D.BOTH) and decision_used.points_back(line):   # "back to the signed level" states nothing new
-        if _looked(panel, about(panel, line)) is None and panel._order_used:
+        if _looked(panel, about(panel, line)) is None and (panel._order_used or {}).get("uses"):
             return None
+        panel._order_used = panel._decision_hint = None     # it may be a new decision: the older ones don't go along with it
     if said.kind == D.SAVE and decision_used.U.only_points_back(line):      # "the fill as agreed": nothing new to save
         return None
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
@@ -322,7 +323,7 @@ def question(q) -> str:
 
 _NONE_OF = re.compile(r"\W*(?:no,? )?(?:no|nope|nah|none|neither|no thanks|keep (?:both|them all|all of them)|both (?:stand|stay|hold))(?: of (?:them|these|those))?\W*", re.I)
 _ALL_OF = re.compile(r"\W*(?:yes,? )?(?:all|both|every one)(?: of (?:them|these|those))?\W*", re.I)
-_SOME_OF = re.compile(r"\W*(?:(?:yes|number|no\.|#)\W*)?(\d)(?:(?:\s*(?:,|and|&|\+)\s*)+(\d))*\W*", re.I)
+_SOME_OF = re.compile(r"\W*(?:(?:yes|number|no\.|#)\W*)?(\d)(?:(?:\s*(?:,|and|&|\+))+\s*(\d))*\W*", re.I)
 
 _A_YES = re.compile(r"\b(?:y|yes|yeah|yep|yup|yea|sure|correct|right|exactly|confirm(?:ed)?|absolutely|definitely|replaces?|it does)\b", re.I)
 _IT_DOES = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|sure)\W+)?(?:it|that) (?:does|replaces (?:it|that|this))\W*", re.I)
@@ -774,6 +775,7 @@ def about(panel, line: str):
         near = beside(line, rows)
         if near:
             panel._decision_hint = near
+            decision_used.beside(panel, line)
             return None
     if asked is None:
         return None

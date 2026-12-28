@@ -375,9 +375,10 @@ _AMOUNT = re.compile(
 
 
 def by_amount(text: str) -> set:
-    """The numbers of a line that says by how much, so that none of them is a value to guard. Empty for any other line."""
+    """The numbers that say by how much in a line, so that none of them is a value to guard. A value beside
+    them still is one: "the key stays at 5.5, the client pushed it 1 stop"."""
     low = _digits(notes._plain_words(text))
-    return {abs(float(n)) for n in _NUMBER.findall(low)} if _AMOUNT.search(low) else set()
+    return {abs(float(n)) for hit in _AMOUNT.finditer(low) for n in _NUMBER.findall(hit.group())}
 
 
 _NUMBERED = re.compile(r"\b([a-z]+) (?:number |no |#)?([2-9]|two|three)(?= (?:stays?|is|gets?|goes|sits?|holds?|has|takes?|runs?|lives?|material|light|lamp|at)\b.*\d| (?:%s).*\d)"

@@ -334,3 +334,19 @@ def test_an_ok_is_no_yes(two, line):
 def test_a_yes_is_one(two, line):
     two._send(line)
     assert words(two) == [NEW]
+
+
+@pytest.mark.parametrize("line", ["the key stays at exposure 5.5, client pushed it 1 stop yesterday", "keep the key at exposure 5.5, we lost 1 day on this",
+                                  "the key stays at exposure 5.5 after 3 more rounds of notes"])
+def test_an_amount_in_the_reason_leaves_the_value_guarded(line):
+    from synapse.prompts.decision_same import by_amount
+    assert 5.5 not in by_amount(line) and by_amount(line)
+
+
+def test_a_pasted_row_of_separators_is_read_at_once():
+    import time
+    from synapse.panel.decision_action import _SOME_OF
+    start = time.perf_counter()
+    assert not _SOME_OF.fullmatch("1" + ", " * 2000 + "x")
+    assert time.perf_counter() - start < 2
+    assert [m and m.group(0) for m in map(_SOME_OF.fullmatch, ("1 and 3", "1, and 2", "no. 2", "1 , , 2"))] == ["1 and 3", "1, and 2", "no. 2", "1 , , 2"]
