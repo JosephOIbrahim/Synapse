@@ -856,6 +856,12 @@ def _show(panel, q: Question) -> bool:
     elif q.action == "decision_save":
         from synapse.panel import decision_action
         plan = decision_action.QUESTION % decision_action.spoken(q.line)
+    elif q.action == "decision_apply":
+        from synapse.panel import decision_used
+        if decision_used.moved_since(q.values):         # it names values that aren't there any more
+            talk(panel).drop()
+            return True
+        plan = decision_used.words(q.values["sets"])
     elif q.action == "decisions_along":
         from synapse.panel import decision_action
         plan = decision_action.along(q.values)

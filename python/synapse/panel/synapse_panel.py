@@ -5142,7 +5142,8 @@ class SynapsePanel(QtWidgets.QWidget):
         self._offer_after, thinks = None, not asks_why and opinion.asks(text)
         answer_first = thinks and not opinion.both_ways(text)
         from synapse.panel import decision_used
-        decided = decision_used.with_values(self)       # the order came with a decided value: the model sets it
+        # The order came with a decided value: the model sets it, or the panel asks about it afterwards.
+        decided = decision_used.with_values(self) or decision_used.asks_after(self)
         held_back = not asks_why and not its_look and not thinks and not decided and exposure_hold.refuse_request(self, text)
         if answer_first and not its_look and not to_model and not prompt_drive.waits(self):
             exposure_offer.keep_for_after(self, text, "exposure" in text.lower())

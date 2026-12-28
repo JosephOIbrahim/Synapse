@@ -479,3 +479,62 @@ def test_they_are_handed_over_only_when_that_is_switched_on(studio, monkeypatch,
     prompt_drive.start_over(studio)
     studio._send(line)
     assert "exposure 5.5" in " ".join(decision_action.context(studio)).lower()
+
+
+# -- a decided brightness that the hold on unstated exposure would stop ------------------------
+
+@pytest.mark.parametrize("line", ["bring the key back to the approved level for this shot", "put the approved level back on the key", "the usual key",
+                                  "restore the key to the approved exposure for this shot"])
+def test_a_value_the_model_may_not_set_is_asked_about_and_not_handed_out(ordered, line):
+    ordered._send(line)
+    (told,) = decision_action.context(ordered)
+    assert "use these values" not in told and "asks the artist" in told and "Don't set it" in told
+    (asked,) = done(ordered)
+    assert "%s exposure is 4, not 5.5" % KEY in asked
+    ordered._send("yes")
+    assert ordered.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
+
+
+def _refused_call(**given):
+    return [{"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": "houdini_set_parm", "input": given}]}, REFUSED[1]]
+
+
+def test_a_model_that_tries_all_the_same_still_leaves_the_question(ordered):
+    ordered._send("put the approved level back on the key")
+    assert len(done(ordered, _messages=_refused_call(node=KEY, parm=EXPOSURE, value=5.5))) == 1
+
+
+@pytest.mark.parametrize("given", [{"node": KEY, "parm": INTENSITY, "value": 9}, {"node": "/stage/fill", "parm": EXPOSURE, "value": 5.5}, {}])
+def test_another_refused_edit_still_ends_it(ordered, given):
+    ordered._send("put the approved level back on the key")
+    assert done(ordered, _messages=_refused_call(**given)) == []
+
+
+def test_a_decision_for_the_whole_show_is_asked_about_and_no_other_amount_is_offered(ordered):
+    ordered._order_used["uses"] = []
+    ordered._send("for the whole show the key stays at exposure 5.5")
+    ordered._send("yes")
+    prompt_drive.start_over(ordered)
+    ordered.said[:] = []
+    ordered._send("set the key exposure back to the signed-off value")
+    assert ordered.said == [NO_MODEL] and decision_used.asks_after(ordered)
+    assert "not 5.5" in done(ordered)[0]
+
+
+def test_an_order_that_leaves_the_exposure_is_not_asked_about(ordered):
+    ordered._send("key as approved but leave the exposure alone")
+    assert done(ordered) == []
+
+
+@pytest.mark.parametrize("line", ["what did we decide about the key?", "list the decisions"])
+def test_the_open_question_comes_back_after_a_look(ordered, line):
+    (asked,) = done(ordered)
+    ordered._send(line)
+    assert ordered.said[-1] == asked and prompt_drive.talk(ordered).waiting.action == "decision_apply"
+
+
+def test_it_does_not_come_back_with_values_that_are_gone(ordered):
+    done(ordered)
+    ordered.scene.node(KEY).values[EXPOSURE] = 5.5
+    ordered._send("list the decisions")
+    assert "not in the scene" not in ordered.said[-1] and prompt_drive.talk(ordered).waiting is None

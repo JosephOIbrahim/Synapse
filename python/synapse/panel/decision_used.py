@@ -164,10 +164,41 @@ def hint(panel, line: str, rows: list) -> str:
         logger.warning("saved decisions were not picked for this order", exc_info=True)
         return ""
     panel._order_used = used
-    return U.facts(used["uses"]) if used else ""
+    if not used:
+        return ""
+    held, left = _held_back(panel, used)
+    used["uses"] = [u for u in used["uses"] if u not in left]
+    used["asks"] = {(u.node, G._plain(u.parm)) for u in held}
+    told = [U.facts([u for u in used["uses"] if u not in held])]
+    if held:
+        told.append(ASKS_ITSELF % "; ".join("%s %s = %s" % (u.node, U.shown(u.parm), U.value(u.want)) for u in held))
+    return "\n".join(filter(None, told))
 
 
 _BRIGHT = ("exposure", "intensity")
+ASKS_ITSELF = ("SYNAPSE itself asks the artist about this decided brightness when you are done: %s. "
+               "Don't set it and don't ask about it. Do the rest of the order.")
+
+
+_LEAVES = re.compile(r"\b(?:leav(?:e|ing)|left|keep\w*|kept|touch\w*|untouched|alone|unchanged|chang(?:e|ing)|stays?|not|never|without|as (?:it )?is)\b|n.t\b", re.I)
+
+
+def _held_back(panel, used: dict) -> tuple:
+    """The decided brightnesses that the hold on unstated exposure would stop in this turn, so the model isn't
+    told to set them: those the panel asks about itself, and those it leaves, as the order says to."""
+    from types import SimpleNamespace
+    from synapse.panel import exposure_hold
+    free = {(node, parm) for node, parm, _value, _row, _node in handed(panel)}
+    held, left = [], []
+    for u in used["uses"]:
+        if not u.node or "value" not in u.want or not G._plain(u.parm).endswith(_BRIGHT) or (u.node, G._plain(u.parm)) in free:
+            continue
+        alone = SimpleNamespace()
+        exposure_hold.bind(alone, used["line"], panel)
+        if exposure_hold.blocks(alone, "houdini_set_parm", {"node": u.node, "parm": u.parm, "value": u.want["value"]}):
+            # "Restore the key to the approved exposure" reads as leaving it there too, and says nothing of the kind.
+            (left if alone._exposure_kept and _LEAVES.search(used["line"]) else held).append(u)
+    return held, left
 
 
 def _open(row: dict) -> bool:
@@ -197,6 +228,11 @@ def with_values(panel) -> bool:
     free = {(node, parm) for node, parm, _value, _row, _node in handed(panel)}
     wanted = [(u.node, G._plain(u.parm)) for u in used["uses"] if u.want]
     return bool(wanted) and all(w in free or not w[1].endswith(_BRIGHT) for w in wanted)
+
+
+def asks_after(panel) -> bool:
+    """The panel asks about this order's decided brightness itself, so no other amount is offered for it."""
+    return bool((getattr(panel, "_order_used", None) or {}).get("asks"))
 
 
 def only_handed(worker, tool: str, given) -> bool:
@@ -264,10 +300,20 @@ def _undone() -> bool:
     return bool(last and last.steps) and last not in undo_record.requests(undos)
 
 
-def _refused(worker) -> bool:
+def _refusals(worker) -> list:
     from synapse.panel.claim_check import request_calls
-    return any(c.get("is_error") and isinstance(c.get("result"), dict) and c["result"].get("outcome") in ("refused", "held", "denied")
-               for c in request_calls(getattr(worker, "_messages", None)))
+    return [c for c in request_calls(getattr(worker, "_messages", None))
+            if c.get("is_error") and isinstance(c.get("result"), dict) and c["result"].get("outcome") in ("refused", "held", "denied")]
+
+
+def _asks_about(call: dict, asks: set) -> bool:
+    """The model tried to set nothing but a brightness that the panel asks about itself."""
+    from synapse.panel.decision_hold import edits
+    given = call.get("input")
+    if call.get("name") != "houdini_set_parm" or not isinstance(given, dict) or call["result"].get("outcome") != "refused":
+        return False
+    tried = edits("houdini_set_parm", given)
+    return bool(tried) and all((e.get("node"), G._plain(e.get("parm") or "")) in asks for e in tried)
 
 
 def _free(parm) -> bool:
@@ -321,11 +367,15 @@ def _offer(panel, sets: list, line: str) -> None:
 
 def ended(panel, worker) -> None:
     """The turn is over. Nothing is offered for an order that was refused, held, stopped or undone,
-    or when the model asked something back: a yes would be for that."""
+    or when the model asked something back: a yes would be for that. A brightness that the model
+    was stopped from setting is asked about here, and nowhere else."""
     tell(panel, worker)
     used, panel._order_used = getattr(panel, "_order_used", None), None
     if not used or used["hip"] != prompt_drive._hip() or getattr(worker, "_abort", False) or getattr(worker, "_held_call", None) \
-            or getattr(worker, "_save_offer", "") or prompt_drive.talk(panel).waiting or _refused(worker) or prompt_drive.model_asked(panel):
+            or getattr(worker, "_save_offer", "") or prompt_drive.talk(panel).waiting:
+        return
+    refused, asks = _refusals(worker), used.get("asks") or set()
+    if not all(_asks_about(c, asks) for c in refused) or prompt_drive.model_asked(panel) and not refused:
         return
 
     def look():
@@ -408,9 +458,8 @@ def words(sets: list) -> str:
     return "\n".join(out + ["Set it?"])
 
 
-def apply(panel, values: dict) -> bool:
-    """The yes: exactly the values the question showed, if nothing has moved since."""
-    from synapse.panel.decision_hold import edits
+def moved_since(values: dict) -> bool:
+    """The scene isn't as the question said, or the request it was about was undone."""
     sets = values["sets"]
 
     def moved() -> bool:
@@ -422,7 +471,14 @@ def apply(panel, values: dict) -> bool:
             parm = None if node is None else node.parm(s["parm"])
             return parm is None or not _free(parm) or parm.eval() != s["now"]
         return bool(undone) or any(map(gone, sets))
-    if _main(moved, "memory:decision_apply"):
+    return bool(_main(moved, "memory:decision_apply"))
+
+
+def apply(panel, values: dict) -> bool:
+    """The yes: exactly the values the question showed, if nothing has moved since."""
+    from synapse.panel.decision_hold import edits
+    sets = values["sets"]
+    if moved_since(values):
         prompt_drive.say(panel, "The scene changed since that question, so nothing was set.")
         return True
     calls: dict = {}
