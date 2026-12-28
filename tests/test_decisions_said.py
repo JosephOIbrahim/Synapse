@@ -1159,3 +1159,13 @@ def test_a_light_that_the_scene_lacks_is_not_asked_about_the_second_time(moved):
     for _ in range(2):
         moved._send("the second key stays at 3")
         assert _waits(moved) is None and "Which setting" not in moved.said[-1]
+
+
+@pytest.mark.parametrize("line", ["the key stays at 6, client signed it off Dec 27", "the key stays at 6, client signed it off on the 2nd", "the key stays at 6 - signed off 12/27",
+                                  "Dec 27: the key stays at 6", "the key stays at 6, signed off 2026-12-27", "the key stays at 6, approved on 27 December", "the key stays at 6 dec 27",
+                                  "the key stays at 6. Client signed it off", "the key stays at 6, signed off 27.12.2026", "the key stays at 6, approved on the 5th of May"])
+def test_the_date_of_a_sign_off_is_no_value(moved, line):
+    moved._send(line)
+    assert _waits(moved) == "decision_setting" and "1. exposure: 6.0 (4 now)" in moved.said[-1]
+    moved._send("exposure")
+    assert _guards(moved) == [("/stage/key", EXPOSURE, 6.0)]

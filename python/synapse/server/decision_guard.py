@@ -705,16 +705,20 @@ _USUAL = ((re.compile(_LIGHTS), (("exposure", "light_exposure"), 0.0), (("intens
           (re.compile(_CAMERAS), (("focallength", "focal"), None)))
 
 
-#: "45 degrees", "2 meters", "frame 1001", "12/27", "layer 2": a number of something else than a light's brightness or color.
-_OF_ITS_OWN = re.compile(r"%s ?(?:[%%°'\"/]|(?:degrees?|deg|percent|meters?|m|cm|mm|feet|ft|inch(?:es)?|units?|frames?|fps|seconds?|hours?|am|pm|px|x|times)\b)|"
-                         r"\d-\d|\d(?:st|nd|rd|th)\b|\b(?:frames?|layers?|passe?s?|groups?|takes?|numbers?|january|february|march|april|may|june|july|august|september|october|november|december|"
-                         r"jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec) (?:\w+ )?%s" % (_NUM, _NUM))
+_MONTHS = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+#: "Dec 27", "12/27", "the 2nd", "45 degrees", "frame 1001", "layer 2": a number of something else than a light's brightness or color.
+_OF_ITS_OWN = re.compile(r"\b%s\.? \d+(?:st|nd|rd|th)?\b|\b\d+(?:(?:st|nd|rd|th)? of|st|nd|rd|th)? (?!may\b)%s\b(?! \d\d?\b)|\b\d+(?:st|nd|rd|th|(?:st|nd|rd|th)? of) may\b|\b\d+[/-]\d+(?:[/-]\d+)?\b|\b\d+[.]\d+[.]\d+|\b\d+(?:st|nd|rd|th)\b|"
+                         r"\b(?:frames?|layers?|passe?s?|groups?|takes?|numbers?) (?:\w+ )??%s|"
+                         r"%s ?(?:[%%°'\"]|(?:degrees?|deg|percent|meters?|m|cm|mm|feet|ft|inch(?:es)?|units?|frames?|fps|seconds?|hours?|am|pm|px|x|times)\b)"
+                         % (_MONTHS, _MONTHS, _NUM, _NUM))
 
 
-def _could_be(scene: _Scene, found: list, amount: Dict[str, Any], low: str) -> Tuple[Dict[str, Any], ...]:
+def _could_be(scene: _Scene, found: list, low: str) -> Tuple[Dict[str, Any], ...]:
     """What a bare number said of a light can mean, for the artist to choose from: "the key stays at 5.5",
     and neither its exposure nor its intensity is 5.5 now."""
-    if not found or not amount or _OF_ITS_OWN.search(low) or _NO_SETTING.search(low) or not all(re.search(_LIGHTS, _types(n)) for n in found):
+    rest = _OF_ITS_OWN.sub(" ", low)
+    amount = _amount(rest, "") if re.search(_NUM, rest) else {}         # "stays on layer 2" is no "on"
+    if not found or not amount or _NO_SETTING.search(low) or not all(re.search(_LIGHTS, _types(n)) for n in found):
         return ()
     names = [("exposure", ("exposure", "light_exposure")), ("intensity", ("intensity", "light_intensity"))]
     if max(amount.values()) >= 1000:
@@ -781,10 +785,10 @@ def _by_value(scene: _Scene, low: str) -> Guard:
     for fits in unclear:                        # "no light above 6": the setting the other lights use
         same = [f for f in fits if meant == {_plain(f[1])}]
         if len(same) != 1:
-            return Guard(why="value", could_be=_could_be(scene, found, amount, low))
+            return Guard(why="value", could_be=_could_be(scene, found, low))
         node = next(n for n, f in zip([n for n in found if n.path() not in {t["node"] for t in out}], unclear) if f is fits)
         out.append(_entry(node, same[0][1], same[0][2], same[0][3]))
-    return Guard(targets=out[:MANY]) if out else Guard(why="value", could_be=_could_be(scene, found, amount, low))
+    return Guard(targets=out[:MANY]) if out else Guard(why="value", could_be=_could_be(scene, found, low))
 
 
 # -- for a decision that is only words -------------------------------------------------------

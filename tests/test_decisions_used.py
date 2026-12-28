@@ -605,3 +605,90 @@ def test_a_new_decision_is_saved_with_the_list_on(ordered, line):
     before = len(standing(ordered))
     ordered._send(line)
     assert len(standing(ordered)) == before + 1 and not ordered._decision_hint
+
+
+# -- a decision whose own words make its number unsure ---------------------------------------------
+
+@pytest.fixture
+def pushed(ordered):
+    """The number stands beside an amount, so the decision is picked as words. Its guard has the value."""
+    ordered._send("forget that decision")
+    ordered._send("the key stays at exposure 5.5, the client pushed it 1 stop yesterday")
+    assert [t["value"] for d in standing(ordered) for t in d["guards"]] == [5.5]
+    prompt_drive.start_over(ordered)
+    ordered._send("put the approved level back on the key")
+    return ordered
+
+
+@pytest.mark.parametrize("tried", [6.5, 5.5, 4.5, None])
+def test_the_decided_value_is_offered_whatever_the_model_tried(pushed, tried):
+    (told,) = decision_action.context(pushed)
+    assert "asks the artist" in told and "Don't set it" in told
+    (asked,) = done(pushed, _messages=[] if tried is None else _held_back_call(node=KEY, parm=EXPOSURE, value=tried))
+    assert "%s exposure is 4, not 5.5" % KEY in asked
+    assert pushed.scene.node(KEY).values[EXPOSURE] == 4.0 and not pushed.calls
+    pushed._send("yes")
+    assert pushed.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
+
+
+@pytest.mark.parametrize("tried", [6.5, None])
+def test_a_yes_is_for_our_question_and_not_for_the_models(pushed, monkeypatch, tried):
+    monkeypatch.setattr(prompt_drive, "_model_asked", lambda p: True)       # "Would you like me to set it to 6.5?"
+    (asked,) = done(pushed, _messages=[] if tried is None else _held_back_call(node=KEY, parm=EXPOSURE, value=tried))
+    assert "not 5.5" in asked
+    pushed._send("yes")
+    assert pushed.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
+
+
+@pytest.mark.parametrize("model_asked", [True, False])
+@pytest.mark.parametrize("line", ["set the key exposure back to the approved value", "reset the key to what we decided", ORDER])
+def test_nor_does_another_value_hide_one_that_the_model_was_given(ordered, monkeypatch, line, model_asked):
+    ordered._send(line)
+    assert decision_used.handed(ordered)
+    monkeypatch.setattr(prompt_drive, "_model_asked", lambda p: model_asked)
+    (asked,) = done(ordered, _messages=_held_back_call(node=KEY, parm=EXPOSURE, value=6.5))
+    assert "%s exposure is 4, not 5.5" % KEY in asked
+    ordered._send("yes")
+    assert ordered.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
+
+
+@pytest.mark.parametrize("line", ["bring the key back to where the client approved it", "reset the key to what we decided"])
+def test_other_words_for_it_get_that_question_too(pushed, line):
+    pushed._send(line)
+    assert decision_used.handed(pushed) == [] and "not 5.5" in done(pushed)[0]
+
+
+@pytest.mark.parametrize("said", ["the key stays at exposure 5.5 unless the dp says otherwise, they pushed it 1 stop", "the key stays at exposure 5.5 for now, pushed 1 stop",
+                                  "the key stays at exposure 5.5 from the old setup, we are on 4 now", "the key stays at exposure 5.5 was the old one, 4 is the new one",
+                                  "the key stays at exposure 5.5, that is 1 stop too hot", "the key stays at exposure 5.5 was the old one, the client pushed it 1 stop"])
+def test_a_decision_that_speaks_against_its_value_gives_no_such_question(ordered, said):
+    ordered._send("forget that decision")
+    ordered._send(said)
+    ordered._send("put the approved level back on the key")
+    assert done(ordered) == []
+
+
+def test_another_value_goes_against_that_decision(pushed):
+    found = pushed.bridge.handle_decision_check({"edits": [{"op": "set_parm", "node": KEY, "parm": EXPOSURE, "value": 6.5}], "line": "yes"})
+    assert len(found["conflicts"]) == 1
+
+
+def test_that_value_is_never_written_without_a_yes(pushed):
+    pushed._send("set the key back to the approved level")
+    assert decision_used.handed(pushed) == [] and "not 5.5" in done(pushed)[0]
+
+
+@pytest.mark.parametrize("line", ["put the approved color back on the key", "rotate the key back to the agreed angle", "put the approved level back on the fill",
+                                  "put the approved level back on everything but not the key", "add a new key as approved", "make the key feel like late afternoon"])
+def test_another_order_gets_no_such_question(pushed, line):
+    pushed._send(line)
+    assert done(pushed) == []
+
+
+@pytest.mark.parametrize("said", ["the client pushed it 1 stop yesterday", "they bumped the key a stop", "we took it 1 stop"])
+def test_how_the_value_came_about_says_nothing_against_it(ordered, said):
+    ordered._send("forget that decision")
+    ordered._send("the key stays at exposure 5.5, " + said)
+    prompt_drive.start_over(ordered)
+    ordered._send("put the approved level back on the key")
+    assert "not 5.5" in done(ordered, _messages=_held_back_call(node=KEY, parm=EXPOSURE, value=6.5))[0]

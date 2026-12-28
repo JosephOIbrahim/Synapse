@@ -144,6 +144,30 @@ def _in_doubt(panel, row: dict, off: bool = False) -> bool:
     return mark is not None and (mark or not off)
 
 
+#: "The client pushed it 1 stop yesterday": how the value came about. It says nothing against the value.
+_HOW_IT_CAME = re.compile(r"(?:^|[,;:.(]|\band|\bafter|\bsince|\bbecause)\s*(?:(?:the|our|my|their) )?(?:client|dp|director|sup|supe|supervisor|agency|studio|we|they|he|she|i) "
+                          r"(?:just |already )?(?:pushed|took|brought|raised|lowered|bumped|dropped|opened|moved|nudged) (?:it|her|him|that|this|the \w+)(?: up| down)?(?: by)?"
+                          r" (?:(?:a|one|two|three|half an?|\d+(?:\.\d+)?|\.\d+)(?: and a half| half)?) ?stops?(?: up| down)?"
+                          r"(?: (?:yesterday|today|tonight|earlier|last (?:night|week)|this (?:morning|afternoon|week)|(?:in|at|on) \w+))?(?=\s*(?:$|[,;.)]))", re.I)
+
+
+def _by_its_guard(row: dict) -> dict:
+    """"The key stays at exposure 5.5, the client pushed it 1 stop": that clause makes the number unsure. Without it the
+    decision is read again. Any other word stays, so "5.5 was the old one" still gives no value."""
+    guards = row.get("guards") or ()
+    if row.get("typed") is not True or len(guards) != 1 or "value" not in guards[0] or not G._plain(guards[0].get("parm") or "").endswith(_BRIGHT) or _open(row):
+        return row
+    said = _HOW_IT_CAME.sub("", row["decision"])
+    return row if said == row["decision"] else {**row, "decision": said, "of": row}
+
+
+def _pick(line: str, rows: list, facts) -> tuple:
+    """``(uses, the decisions whose value comes from their guard)``. The model isn't given such a value: the artist is asked."""
+    uses = U.pick(line, [_by_its_guard(r) for r in rows], facts)
+    asked = {u.row["id"] for u in uses if "of" in u.row and u.node and u.want}
+    return [u._replace(row=u.row["of"], want={"value": u.row["guards"][0]["value"]} if u.want else {}) if "of" in u.row else u for u in uses], asked
+
+
 def hint(panel, line: str, rows: list) -> str:
     """What the model is told with this order, or "". Kept for the look after the turn."""
     if not U.might(line):
@@ -151,11 +175,12 @@ def hint(panel, line: str, rows: list) -> str:
 
     def look():
         facts: list = []
-        uses = U.pick(line, rows, _facts(facts))
+        uses, asked = _pick(line, rows, _facts(facts))
         if not uses:
             return None
+        facts = facts or list(_facts([]))       # picked by its words alone, without a look at the scene
         at = {f.path: _id(f.ident) for f in facts}
-        return {"uses": uses, "line": line, "facts": facts, "at": at, "hip": prompt_drive._hip()}
+        return {"uses": uses, "asked": asked, "line": line, "facts": facts, "at": at, "hip": prompt_drive._hip()}
     try:
         used = _main(look, "memory:decision_uses")
         if used and any(u.row.get("unsettled") or _in_doubt(panel, u.row, off=True) for u in used["uses"]):
@@ -193,6 +218,9 @@ def _held_back(panel, used: dict) -> tuple:
     free = {(node, parm) for node, parm, _value, _row, _node in handed(panel)}
     held, left = [], []
     for u in used["uses"]:
+        if u.row["id"] in used["asked"]:
+            (left if _LEAVES.search(used["line"]) or _SETS_ASIDE.search(used["line"]) else held).append(u)
+            continue
         if not u.node or "value" not in u.want or not G._plain(u.parm).endswith(_BRIGHT) or (u.node, G._plain(u.parm)) in free:
             continue
         alone = SimpleNamespace()
@@ -218,7 +246,7 @@ def handed(panel) -> list:
     if not light:
         return []
     return [(u.node, G._plain(u.parm), u.want["value"], u.row["id"], used["at"].get(u.node)) for u in used["uses"]
-            if u.node and light <= set(re.split(r"[_\W]+", u.node.rsplit("/", 1)[-1].lower())) and "value" in u.want
+            if u.node and u.row["id"] not in used.get("asked", ()) and light <= set(re.split(r"[_\W]+", u.node.rsplit("/", 1)[-1].lower())) and "value" in u.want
             and u.row.get("typed") is True and not _in_doubt(panel, u.row) and u.row.get("scope") == "scene" and not _WIDER.search(u.row["decision"]) and not _open(u.row) and not u.row.get("came")]
 
 
@@ -355,7 +383,7 @@ def _standing() -> list:
 def _still(used: dict) -> list:
     """The handed values that the decisions standing now would still give: none that was
     replaced or taken back since."""
-    now = U.pick(used["line"], _standing(), used["facts"])
+    now, _ = _pick(used["line"], _standing(), used["facts"])
     return [u for u in used["uses"] if any((u.node, u.parm, u.want, u.new) == (n.node, n.parm, n.want, n.new) for n in now if not n.row.get("unsettled"))]
 
 
@@ -412,9 +440,10 @@ def ended(panel, worker) -> None:
             or getattr(worker, "_save_offer", "") or prompt_drive.talk(panel).waiting:
         return
     refused, asks = _refusals(worker), used.get("asks") or set()
-    others = [c for c in refused if not _asks_about(c, asks)]
-    if prompt_drive.model_asked(panel) and not refused:
-        return
+    given = {(u.node, G._plain(u.parm)) for u in used["uses"] if u.node and "value" in u.want and G._plain(u.parm).endswith(_BRIGHT)}
+    others = [c for c in refused if not _asks_about(c, asks) and not (c["result"].get("reason") == "exposure_value_not_stated" and _asks_about(c, given))]
+    if prompt_drive.model_asked(panel) and not refused and not asks and not given:
+        return                                  # with a decided brightness left to ask about, that question comes last, and a yes is for it
 
     def look():
         if _undone():

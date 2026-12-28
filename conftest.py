@@ -80,6 +80,16 @@ def _line(ident: dict) -> str:
             f"at {ident['executable']} | {deps}")
 
 
+def _peak_memory() -> str:
+    """The most memory this process held, "" where Python can't say (Windows)."""
+    try:
+        import resource
+    except ImportError:
+        return ""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss       # bytes on a Mac, else kilobytes
+    return f" | peak memory {peak / (1024 ** 3 if sys.platform == 'darwin' else 1024 ** 2):.1f} GB"
+
+
 def pytest_configure(config):
     config._synapse_identity = identity()
 
@@ -92,4 +102,4 @@ def pytest_report_header(config):
 def pytest_terminal_summary(terminalreporter):
     """One closing line, so a log ends with the verdict rather than the last test."""
     ident = getattr(terminalreporter.config, "_synapse_identity", None) or identity()
-    terminalreporter.write_line(_line(ident))
+    terminalreporter.write_line(_line(ident) + _peak_memory())
