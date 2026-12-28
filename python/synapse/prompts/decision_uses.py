@@ -324,6 +324,15 @@ def _key_of(parm: str) -> str:
 _SAID = re.compile(r"(?:(?<![\w.)])-)?(?:\d+(?:\.\d+)?|\.\d+)")
 
 
+#: Digits that are part of a name: "light1", "area_light_03", "domelight12", "light 1". In "f2.8" they are the value.
+_IN_A_NAME = re.compile(r"\b(?!ev\d)(?:[a-z]\w*_[a-z]*|[a-z]{2,}-?|[a-egh-su-z])\d\w*\b(?!\.\d)|\b(?:light|lamp|camera|cam) \d+\b(?!\.\d)")
+
+
+def _no_names(low: str) -> str:
+    """The words with the digits of names blanked, at the same places."""
+    return _IN_A_NAME.sub(lambda m: re.sub(r"\d", "#", m.group()), low)
+
+
 def _said_numbers(low: str) -> list:
     return [float(n) for n in _SAID.findall(low)]
 
@@ -342,7 +351,8 @@ class _Held:
 
     def __init__(self, row: dict):
         said = guard._fold(row.get("decision") or "")
-        self.row, self.out, self.low = row, _out(said), _GONE.sub("", said)
+        self.row, self.out, self.low = row, _out(_no_names(said)), _GONE.sub("", said)
+        self.bare = _no_names(self.low)                     # for reading numbers: in "light1" there is none
         self.tokens = _tokens(self.low)
         read = Line(self.tokens)
         self.words = {_canon(w) for t in self.tokens for w in [t, *t.split("_")] if w not in notes._WORK}
@@ -355,10 +365,10 @@ class _Held:
         self.guarded = {t["node"] for t in guards}
         wants = [(t["node"], t["parm"], {k: t[k] for k in ("value", "low", "high") if k in t}) for t in guards]
         wants = [w for w in wants if not _numbers(w[2]) & self.out]
-        if not re.search(r"\d", self.low):                  # no number was said: only a choice can be a value
+        if not re.search(r"\d", self.bare):                 # no number was said: only a choice can be a value
             wants = [w for w in wants if _key_of(w[1]) in _CHOICES]
         #: Two numbers, and one of them is put out in words that aren't read here.
-        self.muddled = bool(len(set(_said_numbers(self.low))) > 1 and _PUT_OUT.search(self.low))
+        self.muddled = bool(len(set(_said_numbers(self.bare))) > 1 and _PUT_OUT.search(self.low))
         if {"intensity"} & {_key_of(w[1]) for w in wants} and not re.search(r"exposure|intensity|bright|strength|level", self.low):
             self.muddled = True                             # "the sun at 1": exposure or intensity?
         self.over = bool(OVER.search(self.low))
@@ -375,7 +385,7 @@ class _Held:
                               (r"\b\d{3,5} ?(?:x|by) ?\d{3,5}\b", {"width", "height"})):
             if re.search(said_as, self.low):
                 self.keys |= keys
-        if not self.keys and self.words & {"key", "fill", "rim", "sun", "sky", "lamp"} and len(_said_numbers(self.low)) == 1:
+        if not self.keys and self.words & {"key", "fill", "rim", "sun", "sky", "lamp"} and len(_said_numbers(self.bare)) == 1:
             self.keys = {"exposure"}                        # "the fill goes to 2.5"
         self.keys &= set().union(*(keys for _p, keys in _SETTING))
         #: What it is about stands before its verb; what follows a comma can be a remark: "it reads better on camera".
@@ -385,12 +395,12 @@ class _Held:
         self.subject_kinds, self.main_kinds = set(about.kinds), set(about.kinds or whole.kinds)
         self.main_words = {t.rstrip("s") for t in _tokens(self.main)}
         clear = set().union(*whole.keys) or set().union(*read.keys)
-        self.valueish = bool(self.over or _NUMBER.search(self.low) or _LOOSE.search(self.low))
+        self.valueish = bool(self.over or _NUMBER.search(self.bare) or _LOOSE.search(self.low))
         #: The settings it can have changed. "Metallic" or "flat" beside a number don't say which, and 5600 is no exposure.
-        numbers = _said_numbers(self.low)
-        guessed = _NUMBER.search(self.low) and (self.keys & {"color", "roughness"} or self.keys & _BRIGHT and any(n > 30 for n in numbers))
+        numbers = _said_numbers(self.bare)
+        guessed = _NUMBER.search(self.bare) and (self.keys & {"color", "roughness"} or self.keys & _BRIGHT and any(n > 30 for n in numbers))
         self.sharp = self.keys if clear or not guessed else set()
-        if len(clear or self.keys) < 2 and len(set(numbers)) > 1 and re.search(r"\d\D*[,;:] .*\d", self.low):
+        if len(clear or self.keys) < 2 and len(set(numbers)) > 1 and re.search(r"\d\D*[,;:] .*\d", self.bare):
             self.muddled, self.wants = True, []     # "roughness approved: 0.35 looked plasticky, 0.6 is the one"
         said_stop = " ".join(self.tokens)
         if re.search(r"\bstops?\b", said_stop) and not re.search(r"\b(?:exposure|fstop)\b", said_stop):
@@ -405,7 +415,7 @@ class _Held:
 
     def says(self, key: str) -> Dict[str, Any]:
         """The value its words give for a setting."""
-        if self.muddled or not (re.search(r"\d", self.low) or key in _CHOICES):
+        if self.muddled or not (re.search(r"\d", self.bare) or key in _CHOICES):
             return {}
         low = re.sub(r"\b(go(?:es)?) out\b", r"\1", self.low)     # delivered, not turned down
         if key in ("width", "height"):
@@ -622,14 +632,22 @@ def _value_on(held: _Held, node, key: str) -> Dict[str, Any]:
     said = re.sub(r" after (?:the|our|this|that|today's) (?:review|dailies|call|meeting|notes?)\b", "", said, flags=re.I)     # when it was said
     found = guard.find([node], said)
     want = next(({k: t[k] for k in ("value", "low", "high") if k in t} for t in found.targets if t.get("parm") and _key_of(t["parm"]) == key), {})
-    if not want and found.why == "subject" and len(set(_said_numbers(held.low))) == 1:     # "title cards render at 4096 wide": the caller knows which node that is
+    if not want and found.why == "subject" and len(set(_said_numbers(held.bare))) == 1:     # "title cards render at 4096 wide": the caller knows which node that is
         want = held.says(key)
     if key == "color temperature" and any(n < 100 for n in _numbers(want)):
         return {}
-    if want and not _certain(held, key, want) or not want and key in held.keys:
-        said = _labelled(held.low, key)         # "a 40mm lens at f/2.8"
+    if want:
+        want = _of_guard(held, key, want)
+    elif key in held.keys:
+        said = _labelled(held.bare, key)         # "a 40mm lens at f/2.8"
         want = {"value": said} if said is not None and not _LIMIT.search(held.low) and not _GOES_ON.search(held.low) else {}
     return want if not _numbers(want) & held.out else {}
+
+
+def _of_guard(held: _Held, key: str, want: Dict[str, Any]) -> Dict[str, Any]:
+    """The value of the decision's own guard. The guard read the words with the scene in sight, so they aren't read a
+    second time for another one: where they don't bear its value out, there is none."""
+    return want if _certain(held, key, want) and not guard._THAN_ANOTHER.search(held.low) else {}
 
 
 _LIMIT = re.compile(r"\b(?:no|not|never|max\w*|min\w*|cap\w*|under|below|above|least|most|over|between|within|if|unless|until|when|frame|shot|take|only)\b|\bto \d")
@@ -642,7 +660,7 @@ def _certain(held: _Held, key: str, want: Dict[str, Any]) -> bool:
     """The value is a number that stands in the decision for this setting, and all of it."""
     if key in _CHOICES or not _numbers(want):
         return True
-    low = held.low
+    low = held.bare
     if key == "focus distance" and _LENGTH.search(held.row.get("decision") or ""):
         return False
     if _GOES_ON.search(low):                    # "point six", "8 percent", "85" said as eighty five
@@ -690,7 +708,7 @@ def _for_new(read: Line, decisions: List[_Held], scene: _Scene) -> list:
     said = {_canon(w) for w in read.unknown}
     out, shut = [], set()                       # settings that a newer decision speaks of in a way that isn't read here
     for age, held in enumerate(decisions):
-        if not held.kinds and not held.keys and _NUMBER.search(held.low):
+        if not held.kinds and not held.keys and _NUMBER.search(held.bare):
             shut |= _HOME[kind]                 # "the whole show on anamorphic 40s": of what?
         if not held.wide and held.valueish and not held.which and not _written(held, scene) and not (held.words & scene.parts) - set(_KIND) - said \
                 and (not held.kinds or kind in held.kinds):
@@ -734,7 +752,7 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
             on = list(islice((t for t in among if _about(held, t, written, scene)), 2))
             on = on if len(on) == 1 else []
         rank = (held.row.get("scope") == "project", age)
-        several = len(set(_said_numbers(held.low))) > 1
+        several = len(set(_said_numbers(held.bare))) > 1
         for thing in on:
             if several and (any(word not in scene.parts for word in loose)
                             or len({t.node.path for t in scene.things if _names(held, t, held.words, scene, exact=True)}) > 1):
@@ -754,7 +772,7 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
                 if not parm:
                     continue
                 mine = [w for node, p, w in held.wants if node == thing.node.path and guard._plain(p) == guard._plain(parm)]
-                want = mine[0] if mine and _certain(held, key, mine[0]) else _value_on(held, thing.node.ident or _Blank(node=thing.node), key)
+                want = _of_guard(held, key, mine[0]) if mine else _value_on(held, thing.node.ident or _Blank(node=thing.node), key)
                 if want:
                     out.append(({key}, (rank, Use(held.row, thing.node.path, parm, want, ""))))
     values: Dict[tuple, list] = {}

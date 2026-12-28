@@ -166,7 +166,7 @@ _OUTPUT = re.compile(r"\b(?:render(?:s|ed|ing)?|finals|frames?|plates?|deliver\w
 _NOT_OUTPUT = re.compile(r"\b(?:textures?|hdris?|(?:the|our) set|slap|prox(?:y|ies)|playblasts?|viewport)\b")
 _SIZES = {"1080p": (1920, 1080), "uhd": (3840, 2160)}
 #: Numbers that name something, and values that were left behind.
-_NOT_VALUES = re.compile(r"\b(?:seq(?:uence)?|sc(?:ene)?|sh(?:ot)?|ep(?:isode)?|take|act|reel|camera|cam|light|frame range|v|ver|version|houdini|day|week|round|take) ?#?\d+\w*|\bv\d+\b|\bsh_?\d+\w*|\b\d{1,2}(?::\d\d)? ?(?:am|pm)\b|"
+_NOT_VALUES = re.compile(r"\b(?:seq(?:uence)?|sc(?:ene)?|sh(?:ot)?|ep(?:isode)?|take|act|reel|frame range|v|ver|version|houdini|day|week|round|take) ?#?\d+\w*|\b(?:camera|cam|light) ?#?\d+(?![\d.]*\.\d)\w*|\bv\d+\b|\bsh_?\d+\w*|\b\d{1,2}(?::\d\d)? ?(?:am|pm)\b|"
                          r"\b(?:not|from|instead of|rather than|tested|tried|was|were|used to be|previously|no longer|down from|up from|than the old|over the old) (?:the )?%s(?: ?(?:mm|and %s))?(?! (?:is|to)\b)" % (_NUM, _NUM))
 _VERB = re.compile(r"\b(?:stays?|is|are|was|remains?|keeps?|holds?|sits?|lives?|goes|go|never|always|must|gets?|has to|have to|will|should|at|under|over|above|below|between|maxes|tops|caps?|exceeds?|starts?|ends?|needs?|uses?|renders?|runs?)\b")
 
@@ -345,6 +345,10 @@ _RELATIVE = re.compile(
     r"\b(?:add|adding|take|taking|plus|minus|another|extra) (?:another |an? )?{n}|"
     r"{n} ?(?:{by}) (?:up|down|more|less|brighter|darker|dimmer|hotter|cooler|warmer|lower|higher|over|under|above|below|wider|tighter|off)\b|"
     r"\b(?:bump|raise|lower|drop|push|pull|bring|cut|increase|decrease|reduce|dim|brighten|darken|open|close|stop)\b(?:(?! (?:to|at|under|below|above|over|and)\b)[^.;,\d])*? {n} ?(?:stops?|ev|%|percent)\b".format(n=_NUM, by=_BY))
+#: "2 below the fill". In "at 2 over the fill" it is the value.
+_THAN_ANOTHER = re.compile(
+    r"(?<!at )(?<!at -)(?<![\w.-])%s ?(?:%s)? ?(?:below|under|above|over|(?:less|more|brighter|dimmer|darker|hotter|lower|higher|warmer|cooler) than) (?:the |our |its )?"
+    r"(?:key|fill|rim|back|kicker|sun|dome|sky|other|rest|ambient|background|practicals?|lights?|cam\w*)\d*\b" % (_NUM, _BY))
 #: A clause that turns its number down: "never 9", "hates it at 5.5", "9 is banned".
 _REFUSED = re.compile(r"\b(?:never|not|no|dont|do not|cant|cannot|wont|nobody|no one|nothing|off|avoid|without|hates?|hated|banned|ban|forbid\w*|forbidden|rejected|rejects|refus\w+|killed|vetoed|too (?:hot|much|bright|high|low|wide|dark|dim|strong|weak|rough|shiny|tight|long|short)|again|off limits|wrong|out)\b")
 #: Said with a "no" and still the value: "nothing but 35", "never touch the key at 5.5".
@@ -376,7 +380,7 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
         elif not said and re.search(r"\bgpu\b", low):
             said = ["xpu"]
         return {"value": said[0]} if len(set(said)) == 1 else {}
-    if _RELATIVE.search(low):
+    if _RELATIVE.search(low) or _THAN_ANOTHER.search(low):
         return {}
     went = _WENT.search(low)
     if went:
@@ -386,7 +390,7 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
     bare = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", low) if key != "count" else low)
     bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
     if key == "f-stop":
-        bare = re.sub(r"\bf ?[/-]? ?(?=\d)", " ", re.sub(r"\b\d+(?:[.]\d+)? ?mm\b", " ", bare))     # "a 35mm at f/2.8": 35 is the lens
+        bare = re.sub(r"\bf ?[/-]? ?(?=\d)", " ", re.sub(r"\b\d+(?:[.]\d+)?(?: ?(?:mm)? ?(?:-|\u2013|to) ?\d+(?:[.]\d+)?)? ?mm\b", " ", bare))     # "a 35mm at f/2.8", "24-70mm f/2.8": that is the lens
     if key == "color temperature":
         bare = re.sub(r"(?<=\d) ?k\b", "", bare)
     bare = re.sub(r"(?<=\d) ?(?:mm|spp|fps|deg|cm|m|stops?|samples|x)\b", " ", bare)

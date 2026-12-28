@@ -694,6 +694,7 @@ def starting_note(text, calls, made, new=None):
 def _numbers_in(text):
     """The numbers a line states, with their sign: "-2" and "minus 2" are not 2."""
     text = re.sub(r"\b(?:minus|negative) (?=\.?\d)", " -", text.replace("\u2212", "-"))
+    text = re.sub(r"\b(?!ev\d)(?:[a-z]\w*_[a-z]*|[a-z]{2,})\d\w*\b(?!\.\d)", " ", text, flags=re.I)        # "light1" states no 1
     return frozenset(round(float(n), 4) for n in re.findall(r"(?<![\w.)])-(?:\d+(?:\.\d+)?|\.\d+)|(?<!-)(?:\d+(?:\.\d+)?|\.\d+)|(?<=[\w)]-)\d+(?:\.\d+)?", text))
 
 

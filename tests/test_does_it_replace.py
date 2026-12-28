@@ -437,3 +437,8 @@ def test_an_open_question_stays_open_when_the_new_one_is_saved_again_with_a_sett
 def test_two_numbers_and_an_or_give_no_guard():
     guard = {"node": "/stage/mats/robot", "parm": "specular_roughness", "value": 0.1}
     assert value_for("the bot is 0.1 or 0.5 now", STANDING["robot"], [guard]) == []
+
+
+def test_the_digit_of_a_name_moves_no_guard():
+    guard = {"node": "/stage/light1", "parm": "exposure", "value": 2.0}
+    assert value_for("light1 goes to -3 now", "light1 exposure stays at 2", [guard]) in ([], [{**guard, "value": -3.0}])

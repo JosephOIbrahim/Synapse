@@ -802,3 +802,109 @@ def test_a_model_that_saves_a_decision_again_hears_that_it_is_open(studio):     
     again = studio.bridge.handle_memory_decide({"decision": "Key exposure set to 5.5", "scope": "project" if first.tier.value == "show" else "scene",
                                                 "targets": [target], "find_targets": False})
     assert again.get("already") is True and "Not settled" in again["note"] and "it stands" not in again["note"]
+
+
+# -- names with a number: Houdini's default names ----------------------------------------------
+
+NUMBERED = [
+    ("light1 exposure stays at 2", 2.0), ("light1 exposure stays at -1", -1.0), ("the exposure on light2 is locked at -2", -2.0),
+    ("light2 exposure is locked at 5.5", 5.5), ("key2 exposure stays at 3", 3.0), ("key2 exposure stays at 2", 2.0),
+    ("domelight1 exposure stays at 0.5", 0.5), ("light12 exposure stays at 1.5", 1.5), ("light12 exposure stays at -12", -12.0),
+    ("key_12 exposure stays at 4", 4.0), ("area_light_03 exposure stays at -0.5", -0.5), ("light1 stays at exposure 2", 2.0),
+    ("light12 exposure is -2 and intensity is 0.5", -2.0)]
+
+
+def _name(said):
+    return next(w for w in said.split() if any(c.isdigit() for c in w) and w[0].isalpha())
+
+
+@pytest.mark.parametrize("said,value", NUMBERED)
+def test_the_digits_of_a_name_are_no_value(said, value):
+    name = _name(said)
+    there = [Node("/stage/" + n, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0}) for n in dict.fromkeys((name, "light1", "light2", "key"))]
+    held = [t for t in decision_guard.find(there, said).targets if t["parm"] == EXPOSURE]
+    assert held == [{"node": "/stage/" + name, "parm": EXPOSURE, "value": value}]
+    rows = _rows(said, scope="scene", g0=held)
+    nodes = [U.Node(n.path(), "light", (EXPOSURE, INTENSITY)) for n in there]
+    for line in ("set %s back to the approved level", "put %s back to the approved exposure"):
+        assert [u.want for u in U.pick(line % name, rows, nodes) if u.parm == EXPOSURE] == [{"value": value}]
+    unguarded = [u.want for u in U.pick("set %s back to the approved level" % name, _rows(said, scope="scene"), nodes) if u.parm == EXPOSURE]
+    assert unguarded in ([], [{"value": value}])
+
+
+@pytest.mark.parametrize("said,line,parm,value", [
+    ("camera1 focal length stays at 35", "set camera1 back to the approved lens", "focalLength", 35.0),
+    ("camera2 f-stop stays at 5.6", "set camera2 back to the approved f-stop", "fStop", 5.6),
+    ("shotcam12 focal length stays at 12", "set shotcam12 back to the approved lens", "focalLength", 12.0),
+    ("camera2 stays on a 35mm at f/2.8", "set camera2 back to the approved lens", "focalLength", 35.0)])
+def test_nor_are_the_digits_of_a_cameras_name(said, line, parm, value):
+    there = [Node("/stage/" + n, "camera", focalLength=50.0, fStop=4.0) for n in ("camera1", "camera2", "shotcam12")]
+    held = decision_guard.find(there, said).targets
+    got = U.pick(line, _rows(said, scope="scene", g0=held), [U.Node(n.path(), "camera", ("focalLength", "fStop")) for n in there])
+    assert [(u.parm, u.want) for u in got if u.parm == parm] == [(parm, {"value": value})]
+
+
+@pytest.mark.parametrize("name,number", [("light1", -1.0), ("light1", 2.0), ("key2", 3.0), ("light12", 0.5), ("domelight1", -2.0)])
+def test_a_numbered_light_from_saving_to_the_yes(studio, name, number):     # noqa: F811
+    path = "/stage/" + name
+    studio.scene.nodes[path] = Node(path, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0})
+    studio._send("%s exposure stays at %g, client signed it off" % (name, number))
+    (row,) = standing(studio)
+    assert [(t["node"], t["value"]) for t in row["guards"]] == [(path, number)]
+    prompt_drive.start_over(studio)
+    studio.scene.nodes[path].values[EXPOSURE] = 7.0
+    studio.calls = []
+    studio._held_tool_call = lambda tool, given: studio.calls.append((tool, given)) or ({"ok": True}, None)
+    studio._spatial_launch, studio._spatial_run_on_main = (lambda work: work()), (lambda fn: fn())
+    studio._show_turn_receipt = lambda *a, **k: None
+    studio._send("set %s back to the approved level" % name)
+    assert "%s exposure = %g (" % (path, number) in " ".join(decision_action.context(studio))
+    assert {v[2] for v in decision_used.handed(studio)} == {number}
+    (asked,) = done(studio)
+    assert "%s exposure is 7, not %g" % (path, number) in asked
+    studio._send("yes")
+    assert studio.calls == [("houdini_set_parm", {"node": path, "parms": {EXPOSURE: number}})]
+
+
+@pytest.mark.parametrize("said,guarded", [
+    ("light1 exposure stays at 2", 3.0),                         # the guard moved on, the words didn't
+    ("the key stays 2 below the fill", 2.0), ("key exposure stays 2 stops above light1", 2.0)])
+def test_words_that_dont_bear_the_guard_out_give_no_value(said, guarded):
+    name = "light1" if said.startswith("light1") else "key"
+    rows = _rows(said, scope="scene", g0=[{"node": "/stage/" + name, "parm": "exposure", "value": guarded}])
+    assert not any(u.want for u in U.pick("set %s back to the approved level" % name, rows, _lights("key", "fill", "light1")))
+
+
+@pytest.mark.parametrize("words,held", [
+    ("the key exposure is \u20142", -2.0), ("the key exposure is now \u2013 3", -3.0), ("the key exposure = - 2", -2.0), ("the key exposure is now 3", 3.0), ("the key exposure stays at 2", 2.0)])
+def test_a_long_dash_before_a_number_is_a_sign(words, held):
+    assert _guarded(words, Node(KEY, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0})) == [{"parm": EXPOSURE, "value": held}]
+
+
+def test_an_amount_beside_another_light_guards_nothing():
+    there = [Node("/stage/" + n, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0}) for n in ("key", "fill")]
+    assert decision_guard.find(there, "the key exposure stays 2 below the fill").targets == []
+
+
+def test_a_zooms_two_ends_are_no_stop():
+    assert _guarded("the shotcam stays at 24-70mm f/2.8", Node("/stage/shotcam", "camera", focalLength=50.0, fStop=4.0)) == [{"parm": "fStop", "value": 2.8}]
+
+
+@pytest.mark.parametrize("line,stated", [("set light1 exposure to 2", {2.0}), ("light_12 exposure -1", {-1.0}), ("key exposure to 5.5", {5.5}), ("f2.8 and exposure 1", {2.8, 1.0}), ("key to ev2", {2.0}),
+                                         ("area_light_03 exposure to -4", {-4.0})])
+def test_an_order_states_no_number_with_a_name(line, stated):
+    from synapse.panel.exposure_hold import _numbers_in
+    assert _numbers_in(line) == stated
+
+
+@pytest.mark.parametrize("a,b", [("light1", "light2"), ("key1", "key2"), ("domelight1", "domelight2"), ("light1", "light12"), ("spot_01", "spot_02")])
+def test_numbered_lights_keep_their_own_decisions(studio, a, b):     # noqa: F811
+    for name in (a, b):
+        studio.scene.nodes["/stage/" + name] = Node("/stage/" + name, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0})
+    for said in ("%s exposure stays at 2" % a, "%s exposure stays at -2" % b, "%s exposure stays at 3 from now on" % a):
+        studio._send(said)
+        prompt_drive.start_over(studio)
+    now = {r["guards"][0]["node"]: r["guards"][0]["value"] for r in standing(studio)}
+    assert len(standing(studio)) == 2 and now == {"/stage/" + a: 3.0, "/stage/" + b: -2.0}
+    studio._send("set %s back to the approved level" % b)
+    assert not {v[2] for v in decision_used.handed(studio)} - {-2.0}
