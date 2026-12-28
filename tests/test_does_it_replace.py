@@ -180,6 +180,33 @@ def test_a_clear_new_value_from_the_model_still_asks(studio):      # noqa: F811
     assert len(standing(studio)) == 2
 
 
+def test_after_a_yes_the_model_cannot_end_it_either(studio):      # noqa: F811
+    studio._send("the key stays at exposure 5.5")
+    saved = studio.bridge.handle_memory_decide({"decision": "the key stays at exposure 6.5", "reasoning": "late afternoon"})
+    studio.bridge.handle_decision_settle({"id": saved["id"], "replaces": [saved["may_replace"][0]["id"]]})
+    assert [d["typed"] for d in standing(studio)] == [True]
+    assert studio.bridge.handle_memory_decide({"decision": "the key stays at exposure 7.5", "reasoning": "dusk"})["may_replace"]
+
+
+@pytest.mark.parametrize("again", ["the key stays at exposure 5.5", "Key light exposure stays at 5.5"])
+def test_a_model_that_says_the_artists_decision_again_adds_nothing(studio, again):      # noqa: F811
+    studio._send("the key stays at exposure 5.5")
+    before = standing(studio)
+    saved = studio.bridge.handle_memory_decide({"decision": again, "reasoning": "the artist said so"})
+    assert saved["recorded"] and saved["already"] is True and saved["id"] == before[0]["id"]
+    assert standing(studio) == before
+
+
+def test_what_the_model_just_set_ends_only_a_decision_about_that(studio):      # noqa: F811
+    studio._send("the key stays at exposure 5.5")
+    (guard,) = standing(studio)[0]["guards"]
+    other = {**guard, "parm": "xn__inputsintensity_i0a", "value": 2.0}
+    studio.bridge.handle_memory_decide({"decision": "the key stays at exposure 6.5", "reasoning": "dusk", "targets": [other]})
+    assert "the key stays at exposure 5.5" in [w.lower() for w in words(studio)]
+    studio.bridge.handle_memory_decide({"decision": "the key goes to exposure 7", "reasoning": "dusk", "targets": [{**guard, "value": 7.0}]})
+    assert "the key goes to exposure 7" in [w.lower() for w in words(studio)]
+
+
 def test_a_model_ends_what_a_model_saved(studio):      # noqa: F811
     for value in (5.5, 6.5):
         studio.bridge.handle_memory_decide({"decision": "the key stays at exposure %s" % value, "reasoning": "late afternoon"})
@@ -191,7 +218,7 @@ def test_what_the_model_saved_is_open_too(studio):      # noqa: F811
     saved = studio.bridge.handle_memory_decide({"decision": "Chrome shine changed to 0.45 now", "reasoning": "artist said so"})
     assert [d["decision"].lower() for d in saved["may_replace"]] == [OLD] and "use neither" in saved["not_settled"]
     studio.bridge.handle_decision_settle({"id": saved["id"], "replaces": [saved["may_replace"][0]["id"]]})
-    assert [d["typed"] for d in standing(studio)] == [False]            # a model's own stays a model's
+    assert [d["typed"] for d in standing(studio)] == [True]             # the artist said yes to its words
 
 
 def test_the_question_survives_a_restart(two):

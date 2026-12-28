@@ -2542,7 +2542,7 @@ class SynapseMemory:
         targets: List[Dict[str, Any]] = None,
         source: str = "ai",
         replaces: Union[str, List[str], None] = None,
-        set_now: bool = False,
+        set_now: List[Dict[str, Any]] = None,
     ) -> Memory:
         """
         Record a decision with reasoning. Who made it and which earlier
@@ -2557,7 +2557,7 @@ class SynapseMemory:
             targets: The edits it is about, [{"node", "parm", "value"}]
             source: "user" when the artist typed it to the panel, "ai" for a model's own
             replaces: Id of the decision it takes the place of, or several, when that is known
-            set_now: ``targets`` are settings that were just set, not read from the words
+            set_now: The ones of ``targets`` that were just set, not read from the words
         """
         from .decision_links import MAY_REPLACE, _decision_text, _same_places, clean_targets, left_for, open_with, replaced_by, who_decided
 
@@ -2582,7 +2582,7 @@ class SynapseMemory:
             sure = old is not None and ends(decision, _decision_text(old), called([*(targets or ()), *(old.targets or ())]))
             if old is not None and (sure is None and left_for(decision, old) or set_now and _same_places(old, targets)):
                 sure = True                             # "from teal to sand" says it, and so does the very setting set anew
-            if sure and source != "user" and old.source == "user" and not set_now:
+            if sure and source != "user" and old.source == "user" and not _same_places(old, clean_targets(set_now)):
                 sure = None                             # a model's own wording doesn't end what the artist typed
             if sure is None and all(MAY_REPLACE + old.id != t for t in tags or ()):
                 tags = [*(tags or ["decision"]), MAY_REPLACE + old.id]          # "384 samples" beside "never above 256": the artist is asked

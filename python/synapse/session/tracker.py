@@ -608,6 +608,10 @@ class SynapseBridge:
         from ..memory.store import NotOnDiskYet
         replaces = payload.get("replaces")
         replaces = [replaces] if isinstance(replaces, str) else [i for i in replaces or () if isinstance(i, str)]
+        same = None if payload.get("source") == "user" or replaces else self._saved_already(_settings_of(from_edits, guard), scope)
+        if same is not None:
+            return {"recorded": True, "already": True, "id": same.id, "summary": same.summary, "scope": scope, "guards": list(same.targets),
+                    "storage_dir": str(self._synapse.storage_dir), "note": "This is saved already, and it stands."}
         from ..memory.decision_links import MAY_REPLACE
         tags = [t for t in tags if isinstance(t, str) and not t.startswith(MAY_REPLACE)]
         if not payload.get("settled"):
@@ -621,7 +625,7 @@ class SynapseBridge:
                 tier=_scope_tier(scope),
                 targets=_settings_of(from_edits, guard),
                 source=payload.get("source", "ai"),
-                set_now=bool(from_edits),
+                set_now=from_edits,
                 **({"replaces": replaces} if replaces else {}),
             )
         except NotOnDiskYet as exc:
@@ -717,6 +721,21 @@ class SynapseBridge:
             result["warnings"] = warnings
         return result
 
+    def _saved_already(self, targets, scope: str):
+        """The standing decision for these very settings and values, or None. A model that says it again adds nothing,
+        and must not make the artist choose between two of the same."""
+        from ..memory.decision_links import clean_targets
+        told = lambda found: sorted(repr(sorted(t.items())) for t in found)  # noqa: E731
+        wanted = clean_targets(targets)
+        if not wanted:
+            return None
+        try:
+            return next((m for m in self._synapse.standing_decisions() if m.tier == _scope_tier(scope)
+                         and told(m.targets or ()) == told(wanted)), None)
+        except Exception:  # noqa: BLE001 -- the decision itself must still be saved
+            logger.warning("Could not look for the same decision by the artist", exc_info=True)
+            return None
+
     def _may_replace(self, decision: str, scope: str, tags: List[str], guard) -> List[str]:
         """A tag for each standing decision that this one may replace, in words that code can't be sure of
         (prompts/decision_same.py)."""
@@ -805,7 +824,8 @@ class SynapseBridge:
                                               if len(ended) == 1 else [])
         saved = self.handle_memory_decide({
             "decision": _decision_text(new), "reasoning": new.reasoning or "", "alternatives": list(new.alternatives or ()),
-            "scope": "project" if new.tier == MemoryTier.SHOW else "scene", "source": new.source, "replaces": [*ended, new.id],
+            "scope": "project" if new.tier == MemoryTier.SHOW else "scene", "replaces": [*ended, new.id],
+            "source": "user" if ended else new.source,         # a yes to its words makes a model's decision the artist's own
             "tags": [t for t in new.tags or () if t != "ai_decision" and not t.startswith(MAY_REPLACE)],
             "targets": targets, "find_targets": False, "mirror": False, "settled": True})
         return {**saved, "ended": [_decision_text(standing[i]) for i in ended]}
