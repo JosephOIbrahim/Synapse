@@ -707,16 +707,18 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
                     out.append(({key}, (rank, Use(held.row, thing.node.path, parm, want))))
                 else:
                     unread.add((thing.node.path, parm, held.row.get("scope") == "project"))
+    meant_by = {use.node for _keys, (_rank, use) in out} | {node for node, _p, _s in unread}
     values: Dict[tuple, list] = {}
     for _keys, ((show, age), use) in out:       # the show's value came later than this scene's: which one holds?
         values.setdefault((use.node, use.parm), []).append((age, show, use.want))
     unclear = {slot for slot, said in values.items() if slot[1] and min(said, key=lambda v: v[0])[1]
                and ((*slot, False) in unread or any(not show and want != min(said, key=lambda v: v[0])[2] for _age, show, want in said))}
     out = [(keys, (rank, use)) for keys, (rank, use) in out if (use.node, use.parm) not in unclear]
-    # A newer decision guards the same setting at another value, and doesn't answer to the order's words.
-    out = [(keys, ((show, age), use)) for keys, ((show, age), use) in out
-           for newest in [latest.get((use.node, guard._plain(use.parm)), (age, use.want))] if newest[0] >= age or newest[1] == use.want]
-    return out if things or len({use.node for _k, (_r, use) in out} | {node for node, _p, _s in unread}) < 2 else []
+    # A newer decision guards the same setting. It has the word, also where it doesn't answer to the order's.
+    given = {(use.node, guard._plain(use.parm), age) for _keys, ((_show, age), use) in out}
+    out = [(keys, ((show, age), use)) for keys, ((show, age), use) in out for slot in [(use.node, guard._plain(use.parm))]
+           if slot not in latest or age <= latest[slot][0] or (*slot, latest[slot][0]) in given and use.want == latest[slot][1]]
+    return out if things or len(meant_by) < 2 else []
 
 
 def still_holds(row: dict, rows: Iterable[dict], node: str, parm: str, nodes: Iterable[Node]) -> bool:

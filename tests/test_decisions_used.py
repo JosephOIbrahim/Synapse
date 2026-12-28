@@ -342,9 +342,25 @@ def test_a_newer_guard_on_the_same_setting_puts_an_older_value_out(newer, older,
     assert [u.want for u in U.pick(order, rows[1:], _lights("key", "fill"))] and not any(u.want for u in U.pick(order, rows, _lights("key", "fill")))
 
 
+def test_nor_does_it_let_a_still_older_one_through():
+    rows = [r for said, scope, value in (("the key stays at exposure 5", "scene", 5.0), ("the hero key stays at exposure 3", "scene", 3.0),
+                                         ("the hero key stays at exposure 5", "project", 5.0))
+            for r in _rows(said, scope=scope, g0=[{"node": KEY, "parm": "exposure", "value": value}])]
+    rows = [{**r, "id": str(i)} for i, r in enumerate(rows)]
+    order = "set the hero key back to the approved level"
+    assert [u.want for u in U.pick(order, rows[1:], _lights("key", "fill"))] == [{"value": 3.0}]
+    assert not any(u.want for u in U.pick(order, rows, _lights("key", "fill")))
+
+
 def test_one_setting_and_two_lights_it_can_be_give_nothing_when_one_guards_nothing():
     rows = _rows("the fill stays at exposure 6", "the key stays at exposure 4", scope="scene", g1=[{"node": KEY, "parm": "exposure", "value": 4.0}])
     assert not any(u.want for u in U.pick("put the exposure back to the approved level", rows, _lights("key", "fill")))
+
+
+def test_a_light_that_fell_out_still_counts_as_one_it_can_be():
+    nodes = [*_lights("key_light", "key", "fill")]
+    rows = _saved(_rows("key_light stays at exposure 2", "all lights stay at exposure 4", "fill exposure is 4, client approved", scope="scene"), nodes)
+    assert not any(u.want for u in U.pick("put the exposure back to the approved level", rows, nodes))
 
 
 def test_back_to_the_approved_exposure_is_not_leave_the_exposure(studio):    # noqa: F811
@@ -597,13 +613,14 @@ def test_a_decided_value_from_the_list_that_was_stopped_is_offered(listed):
     assert listed.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
 
 
+@pytest.mark.parametrize("more", [{}, {"unsettled": ["x"]}, {"typed": False}])
 @pytest.mark.parametrize("newer", ["every light on this show is open for changes again", "the key goes up by 2, approved"])
-def test_nor_one_that_a_newer_decision_may_have_changed(listed, monkeypatch, newer):
+def test_nor_one_that_a_newer_decision_may_have_changed(listed, monkeypatch, newer, more):
     rows = standing(listed)
     assert done(listed, _messages=_held_back_call(node=KEY, parm="exposure", value=5.5))
     listed._send("no")
     listed._send("make the key feel like late afternoon")
-    monkeypatch.setattr(decision_used, "_standing", lambda: [{**rows[0], "id": "newer", "decision": newer, "guards": []}, *rows])
+    monkeypatch.setattr(decision_used, "_standing", lambda: [{**rows[0], "id": "newer", "decision": newer, "guards": [], **more}, *rows])
     assert done(listed, _messages=_held_back_call(node=KEY, parm="exposure", value=5.5)) == []
 
 

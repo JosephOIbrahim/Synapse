@@ -417,7 +417,8 @@ def _decided_all_the_same(panel, calls: list, line: str) -> list:
     from synapse.panel.decision_hold import edits
     if not calls or _LEAVES.search(line) or _SETS_ASIDE.search(line):
         return []
-    rows = [d for d in _standing() if d.get("typed") is True and not d.get("unsettled") and not _in_doubt(panel, d, off=True)]
+    standing = _standing()
+    rows = [d for d in standing if d.get("typed") is True and not d.get("unsettled") and not _in_doubt(panel, d, off=True)]
     scene, hou, out = G._Scene([]), prompt_drive._hou(), []
     for call in calls:
         given = call.get("input")
@@ -430,7 +431,7 @@ def _decided_all_the_same(panel, calls: list, line: str) -> list:
                         and G._plain(t.get("parm") or "") == name and "value" in t and stands({"value": t["value"]}, e.get("value"))), None)
             node = hou.node(e["node"]) if row and e.get("node") else None
             real = scene.setting(node, (name,))[:1] if node is not None else ()
-            if not real or not _free(node.parm(real[0])) or not U.still_holds(row, rows, e["node"], real[0], _facts([])):
+            if not real or not _free(node.parm(real[0])) or not U.still_holds(row, standing, e["node"], real[0], _facts([])):
                 return []
             now, value = node.parm(real[0]).eval(), next(t["value"] for t in row["guards"] if t.get("node") == e["node"] and G._plain(t.get("parm") or "") == name)
             if not stands({"value": value}, now):
