@@ -430,7 +430,7 @@ def _decided_all_the_same(panel, calls: list, line: str) -> list:
                         and G._plain(t.get("parm") or "") == name and "value" in t and stands({"value": t["value"]}, e.get("value"))), None)
             node = hou.node(e["node"]) if row and e.get("node") else None
             real = scene.setting(node, (name,))[:1] if node is not None else ()
-            if not real or not _free(node.parm(real[0])):
+            if not real or not _free(node.parm(real[0])) or not U.still_holds(row, rows, e["node"], real[0], _facts([])):
                 return []
             now, value = node.parm(real[0]).eval(), next(t["value"] for t in row["guards"] if t.get("node") == e["node"] and G._plain(t.get("parm") or "") == name)
             if not stands({"value": value}, now):

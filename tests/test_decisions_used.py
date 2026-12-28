@@ -268,20 +268,24 @@ def test_a_value_that_was_replaced_in_any_words_is_not_handed(studio, words):   
                                    "the lead light is redone and approved at 5", "we're going with 3 on the main source now",
                                    "the key is signed off at five and a half, it reads better on camera", "the lead lamp was too hot, 3 for the hero camera angle"])
 def test_a_newer_decision_that_is_not_read_still_puts_the_old_value_out(words):
-    assert U.pick("key back to the usual", _rows(words, "the key stays at exposure 5.5"), _lights("key", "fill")) == []
+    rows = _rows(words, "the key stays at exposure 5.5", g1=[{"node": "/stage/key", "parm": "exposure", "value": 5.5}])
+    assert U.pick("key back to the usual", rows, _lights("key", "fill")) == []
 
 
 @pytest.mark.parametrize("words", ["the key stays at exposure five point six", "the key stays at exposure 5 and a half", "the key exposure is locked, no standard value",
                                    "key exposure approved: 5.5 looked flat, 3 is the one",
                                    "the key stays at exposure point six", "the key exposure is locked at 80 percent", "key exposure is 5 and fill intensity is 3", "key exposure is 35, percent that is"])
 def test_a_number_that_is_not_read_for_certain_gives_no_value(words):
-    assert not [u for u in U.pick("key back to the usual", _rows(words), _lights("key", "fill")) if u.want]
+    nodes = _lights("key", "fill")
+    rows = _saved(_rows(words), nodes)
+    assert rows[0]["guards"] and not [u for u in U.pick("key back to the usual", rows, nodes) if u.want]
 
 
 @pytest.mark.parametrize("words", ["cam_A focus distance is locked at 250 centimeters", "cam_A focus distance is approved at 8'"])
 def test_a_length_that_needs_a_unit_gives_no_value(words):
     cam = [U.Node("/stage/cam_A", "camera", ("focusDistance",))]
-    assert not [u for u in U.pick("cam_A focus distance back to the approved value", _rows(words), cam) if u.want]
+    rows = _saved(_rows(words), cam)
+    assert rows[0]["guards"] and not [u for u in U.pick("cam_A focus distance back to the approved value", rows, cam) if u.want]
 
 
 @pytest.mark.parametrize("order,value", [("cam_A back to the approved f-stop", 2.8), ("cam_A back to the approved lens", None)])
@@ -320,6 +324,27 @@ def test_a_newer_decision_for_the_show_and_an_older_one_for_the_scene_give_nothi
     newer, older = _saved(_rows("every light on this show stays at exposure 2") + _rows("the key stays at exposure 5.5", scope="scene"), _lights("key", "fill"))
     assert U.pick("key back to the approved level", [newer, older], _lights("key", "fill")) == []
     assert U.pick("key back to the approved level", [older, newer], _lights("key", "fill"))[0].want == {"value": 5.5}
+
+
+def test_nor_where_the_older_one_for_the_scene_guards_nothing():
+    nodes = _lights("key", "fill")
+    newer, older = _saved(_rows("the key stays at exposure 2") + _rows("the lights stay at exposure 5.5", scope="scene"), nodes)
+    assert newer["guards"] and not older["guards"]
+    assert not any(u.want for u in U.pick(BACK, [newer, older], nodes))
+
+
+@pytest.mark.parametrize("newer,older,order", [
+    ("the key stays at exposure 6", "the hero key stays at exposure 4", "set the hero key back to the approved level"),
+    ("the key never goes above exposure 6", "the hero key stays at exposure 7", "set the hero key back to the approved level")])
+def test_a_newer_guard_on_the_same_setting_puts_an_older_value_out(newer, older, order):
+    guard = lambda **v: [{"node": KEY, "parm": "exposure", **v}]    # noqa: E731
+    rows = _rows(newer, older, scope="scene", g0=guard(value=6.0) if "stays" in newer else guard(high=6.0), g1=guard(value=4.0 if "4" in older else 7.0))
+    assert [u.want for u in U.pick(order, rows[1:], _lights("key", "fill"))] and not any(u.want for u in U.pick(order, rows, _lights("key", "fill")))
+
+
+def test_one_setting_and_two_lights_it_can_be_give_nothing_when_one_guards_nothing():
+    rows = _rows("the fill stays at exposure 6", "the key stays at exposure 4", scope="scene", g1=[{"node": KEY, "parm": "exposure", "value": 4.0}])
+    assert not any(u.want for u in U.pick("put the exposure back to the approved level", rows, _lights("key", "fill")))
 
 
 def test_back_to_the_approved_exposure_is_not_leave_the_exposure(studio):    # noqa: F811
@@ -365,7 +390,8 @@ def test_a_question_or_a_statement_gets_no_value():
 
 @pytest.mark.parametrize("words", ["on shot 10 the key stays at exposure 5.5", "the key exposure is 5.5 in closeups only", "we lost 2 stops on the key, that's locked"])
 def test_a_value_with_a_condition_or_an_amount_is_not_handed(words):
-    assert U.pick("key back to the usual", _rows(words), _lights("key", "fill")) == []
+    nodes = _lights("key", "fill")
+    assert not [u for u in U.pick("key back to the usual", _saved(_rows(words), nodes), nodes) if u.want]
 
 
 @pytest.mark.parametrize("words", ["final renders use xpu as usual", "we turn motion blur off on every render, as discussed", "the client wants the fill as usual"])
@@ -571,6 +597,16 @@ def test_a_decided_value_from_the_list_that_was_stopped_is_offered(listed):
     assert listed.calls == [("houdini_set_parm", {"node": KEY, "parms": {EXPOSURE: 5.5}})]
 
 
+@pytest.mark.parametrize("newer", ["every light on this show is open for changes again", "the key goes up by 2, approved"])
+def test_nor_one_that_a_newer_decision_may_have_changed(listed, monkeypatch, newer):
+    rows = standing(listed)
+    assert done(listed, _messages=_held_back_call(node=KEY, parm="exposure", value=5.5))
+    listed._send("no")
+    listed._send("make the key feel like late afternoon")
+    monkeypatch.setattr(decision_used, "_standing", lambda: [{**rows[0], "id": "newer", "decision": newer, "guards": []}, *rows])
+    assert done(listed, _messages=_held_back_call(node=KEY, parm="exposure", value=5.5)) == []
+
+
 @pytest.mark.parametrize("given", [{"value": 6.5}, {"node": "/stage/fill", "value": 5.5}, {"parm": INTENSITY, "value": 5.5}, {"reason": "exposure_left_alone", "value": 5.5}])
 def test_any_other_value_that_was_stopped_is_not(listed, given):
     assert done(listed, _messages=_held_back_call(**{"node": KEY, "parm": "exposure", **given})) == []
@@ -711,7 +747,9 @@ def test_a_decided_number_is_handed_with_its_sign(said, value, guarded):
 
 @pytest.mark.parametrize("said", ["the key exposure was 2, now -2", "the key exposure is 2 and -2 on the fill"])
 def test_two_numbers_that_differ_only_in_sign_are_two(said):
-    assert not any(u.want for u in U.pick(BACK, _rows(said), _lights("key", "fill")))
+    nodes = _lights("key", "fill")
+    rows = _saved(_rows(said), nodes)
+    assert rows[0]["guards"] and not any(u.want for u in U.pick(BACK, rows, nodes))
 
 
 def test_the_number_that_is_out_is_out_with_its_sign():

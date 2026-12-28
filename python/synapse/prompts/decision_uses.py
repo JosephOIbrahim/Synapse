@@ -359,6 +359,7 @@ class _Held:
         self.which = {_canon(w) for w in re.findall(r"\b([a-z]+) (?:lights?|lamps?|cam(?:era)?s?)\b", self.low)} - _WHICH - set(_KIND)
         guards = [t for t in row.get("guards") or () if t.get("parm") and not t["parm"].startswith("input ")]
         self.guarded = {t["node"] for t in guards}
+        self.slots = [((t["node"], guard._plain(t["parm"])), {k: t[k] for k in ("value", "low", "high") if k in t}) for t in guards]
         wants = [(t["node"], t["parm"], {k: t[k] for k in ("value", "low", "high") if k in t}) for t in guards]
         wants = [w for w in wants if not _numbers(w[2]) & self.out]
         if not re.search(r"\d", self.bare):                 # no number was said: only a choice can be a value
@@ -664,9 +665,13 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
         return []
     things, loose = meant
     asked = set().union(*read.keys)
-    out, shut = [], {}
+    out, shut, unread, latest = [], {}, set(), {}
     for age, held in enumerate(decisions):
         for thing in things or scene.things:
+            if thing.node.path in held.guarded and _about(held, thing, _written(held, scene), scene):
+                for slot, want in held.slots:
+                    if slot[0] == thing.node.path:
+                        latest.setdefault(slot, (age, want))
             for key in _puts_out(held, thing, scene):
                 shut.setdefault((thing.node.path, key), age)
         if any(word not in held.names for word in loose):
@@ -700,13 +705,30 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
                 want = _of_guard(held, key, mine[0]) if mine else {}
                 if want:
                     out.append(({key}, (rank, Use(held.row, thing.node.path, parm, want))))
+                else:
+                    unread.add((thing.node.path, parm, held.row.get("scope") == "project"))
     values: Dict[tuple, list] = {}
     for _keys, ((show, age), use) in out:       # the show's value came later than this scene's: which one holds?
         values.setdefault((use.node, use.parm), []).append((age, show, use.want))
     unclear = {slot for slot, said in values.items() if slot[1] and min(said, key=lambda v: v[0])[1]
-               and any(not show and want != min(said, key=lambda v: v[0])[2] for _age, show, want in said)}
+               and ((*slot, False) in unread or any(not show and want != min(said, key=lambda v: v[0])[2] for _age, show, want in said))}
     out = [(keys, (rank, use)) for keys, (rank, use) in out if (use.node, use.parm) not in unclear]
-    return out if things or len({use.node for _k, (_r, use) in out}) < 2 else []
+    # A newer decision guards the same setting at another value, and doesn't answer to the order's words.
+    out = [(keys, ((show, age), use)) for keys, ((show, age), use) in out
+           for newest in [latest.get((use.node, guard._plain(use.parm)), (age, use.want))] if newest[0] >= age or newest[1] == use.want]
+    return out if things or len({use.node for _k, (_r, use) in out} | {node for node, _p, _s in unread}) < 2 else []
+
+
+def still_holds(row: dict, rows: Iterable[dict], node: str, parm: str, nodes: Iterable[Node]) -> bool:
+    """No newer decision (``rows``, newest first) may have changed this setting since."""
+    scene = _Scene(nodes)
+    thing = next((t for t in scene.things if t.node.path == node), None)
+    for held in map(_Held, rows):
+        if held.row is row:
+            return thing is not None
+        if thing is None or (node, guard._plain(parm)) in dict(held.slots) or {_key_of(parm), "*"} & set(_puts_out(held, thing, scene)):
+            return False
+    return False
 
 
 def _puts_out(held: _Held, thing: _Thing, scene: _Scene) -> Iterable[str]:
