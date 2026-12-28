@@ -43,8 +43,9 @@ def signed(low: str) -> str:
     """"minus 2", "negative 2" and "is - 2" as "-2". Between two numbers it is no sign: "5 minus 2", "1 \u2013 3"."""
     low = low.replace("\u2212", "-")
     low = re.sub(r"(?<!\d )\b(?:minus|negative) (?=\.?\d)", "-", low)
-    low = re.sub(r"(\b(?:is|at|to|stays?)|=)( now| still| currently)? [-\u2013\u2014] ?(?=\.?\d)", r"\1\2 -", low)
-    return re.sub(r"(?<![\d.] )(?<=\s)[\u2013\u2014](?=\.?\d)", "-", low)
+    # A long dash with a space after it parts two halves of a line, and "stays —35mm" is no minus.
+    low = re.sub(r"(\b(?:is|at|to|stays?)|=)( now| still| currently)? (?:[-\u2013] ?|\u2014)(?=\.?\d)(?!\.?\d[\d.]* ?(?:mm|k|kelvin|samples|spp|fps)\b)", r"\1\2 -", low)
+    return re.sub(r"(?<=\bexposure )\u2013(?=\.?\d)", "-", low)
 
 
 def _any(*parts: str) -> "re.Pattern[str]":

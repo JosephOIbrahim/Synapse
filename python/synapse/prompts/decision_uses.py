@@ -350,7 +350,7 @@ class _Held:
     """One decision: what it speaks of."""
 
     def __init__(self, row: dict):
-        said = guard._fold(row.get("decision") or "")
+        said = guard.without_comparison(guard._fold(row.get("decision") or ""))
         self.row, self.out, self.low = row, _out(_no_names(said)), _GONE.sub("", said)
         self.bare = _no_names(self.low)                     # for reading numbers: in "light1" there is none
         self.tokens = _tokens(self.low)
@@ -636,11 +636,11 @@ def _value_on(held: _Held, node, key: str) -> Dict[str, Any]:
         want = held.says(key)
     if key == "color temperature" and any(n < 100 for n in _numbers(want)):
         return {}
-    if want:
-        want = _of_guard(held, key, want)
-    elif key in held.keys:
+    if guard._THAN_ANOTHER.search(held.low):
+        return {}
+    if not want and key in held.keys or want and not _certain(held, key, want):
         said = _labelled(held.bare, key)         # "a 40mm lens at f/2.8"
-        want = {"value": said} if said is not None and not _LIMIT.search(held.low) and not _GOES_ON.search(held.low) else {}
+        want = {"value": said} if said is not None and (said >= 0 or key not in guard._NEVER_NEGATIVE) and not _LIMIT.search(held.low) and not _GOES_ON.search(held.low) else {}
     return want if not _numbers(want) & held.out else {}
 
 

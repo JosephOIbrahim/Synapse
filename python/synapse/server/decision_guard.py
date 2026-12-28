@@ -345,10 +345,18 @@ _RELATIVE = re.compile(
     r"\b(?:add|adding|take|taking|plus|minus|another|extra) (?:another |an? )?{n}|"
     r"{n} ?(?:{by}) (?:up|down|more|less|brighter|darker|dimmer|hotter|cooler|warmer|lower|higher|over|under|above|below|wider|tighter|off)\b|"
     r"\b(?:bump|raise|lower|drop|push|pull|bring|cut|increase|decrease|reduce|dim|brighten|darken|open|close|stop)\b(?:(?! (?:to|at|under|below|above|over|and)\b)[^.;,\d])*? {n} ?(?:stops?|ev|%|percent)\b".format(n=_NUM, by=_BY))
-#: "2 below the fill". In "at 2 over the fill" it is the value.
+#: "2 below the fill". In "at 2 over the fill" and "light 1 above the key" it isn't by how much, and "the back wall" is no light.
 _THAN_ANOTHER = re.compile(
-    r"(?<!at )(?<!at -)(?<![\w.-])%s ?(?:%s)? ?(?:below|under|above|over|(?:less|more|brighter|dimmer|darker|hotter|lower|higher|warmer|cooler) than) (?:the |our |its )?"
-    r"(?:key|fill|rim|back|kicker|sun|dome|sky|other|rest|ambient|background|practicals?|lights?|cam\w*)\d*\b" % (_NUM, _BY))
+    r"(?<!at )(?<!at -)(?<!at exposure )(?<!at intensity )(?<!light )(?<!lamp )(?<!cam )(?<!camera )(?<![\w.-])%s ?(?:%s)? ?(?:below|under|above|over|(?:less|more|brighter|dimmer|darker|hotter|lower|higher|warmer|cooler) than) "
+    r"(?:the |our |its )?(?:key|fill|rim|back|kicker|sun|dome|sky|ambient|practicals?|(?:other )?lights?|cam\w*)(?:_\w+|\d+\w*)?(?: ?(?:lights?|lamps?|side))?(?=$| ?[,.;:!)]| - | (?:now|for|and|but|on|in|at|as|until|throughout)\b)" % (_NUM, _BY))
+
+
+def without_comparison(low: str) -> str:
+    """"The key stays at 3, 2 above the fill" without its remark. Where that is the only number, nothing is taken out."""
+    rest = _THAN_ANOTHER.sub(" ", low)
+    return rest if rest != low and re.search(r"(?<![\w.])%s" % _NUM, _NOT_VALUES.sub(" ", rest)) else low
+
+
 #: A clause that turns its number down: "never 9", "hates it at 5.5", "9 is banned".
 _REFUSED = re.compile(r"\b(?:never|not|no|dont|do not|cant|cannot|wont|nobody|no one|nothing|off|avoid|without|hates?|hated|banned|ban|forbid\w*|forbidden|rejected|rejects|refus\w+|killed|vetoed|too (?:hot|much|bright|high|low|wide|dark|dim|strong|weak|rough|shiny|tight|long|short)|again|off limits|wrong|out)\b")
 #: Said with a "no" and still the value: "nothing but 35", "never touch the key at 5.5".
@@ -365,6 +373,13 @@ def _clause(text: str, at: int) -> str:
     start = max((m.end() for m in re.finditer(r"[;.:](?!\d)|,(?!\d)|\bbut\b", text[:at])), default=0)
     end = re.search(r"[;.:](?!\d)|,(?!\d)|\bbut\b", text[at:])
     return text[start:at + end.start() if end else len(text)]
+
+
+_NEVER_NEGATIVE = ("f-stop", "focal length", "samples", "color temperature", "width", "height")
+
+#: The number that stands with the setting's own word: 128 in "4096 wide at 128 samples".
+_ITS_OWN = {"samples": re.compile(r"(?<![\w.])(%s) ?(?:samples|spp)\b" % _NUM), "exposure": re.compile(r"\bexposure (?:of |at |is |= ?)?(%s)(?![\w.]*\w)" % _NUM),
+            "intensity": re.compile(r"\bintensity (?:of |at |is |= ?)?(%s)(?![\w.]*\w)" % _NUM)}
 
 
 def _amount(low: str, key: str) -> Dict[str, Any]:
@@ -390,7 +405,7 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
     bare = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", low) if key != "count" else low)
     bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
     if key == "f-stop":
-        bare = re.sub(r"\bf ?[/-]? ?(?=\d)", " ", re.sub(r"\b\d+(?:[.]\d+)?(?: ?(?:mm)? ?(?:-|\u2013|to) ?\d+(?:[.]\d+)?)? ?mm\b", " ", bare))     # "a 35mm at f/2.8", "24-70mm f/2.8": that is the lens
+        bare = re.sub(r"\bf ?[/-]? ?(?=\d)", " ", re.sub(r"(?<![/.\d])(?<!f )(?<!f-)(?<!stop )\b\d{2,3} ?(?:mm)? ?(?:-|\u2013|to) ?\d{2,3} ?mm\b|\b\d+(?:[.]\d+)? ?mm\b", " ", bare))     # "a 35mm at f/2.8", "24-70mm f/2.8": that is the lens
     if key == "color temperature":
         bare = re.sub(r"(?<=\d) ?k\b", "", bare)
     bare = re.sub(r"(?<=\d) ?(?:mm|spp|fps|deg|cm|m|stops?|samples|x)\b", " ", bare)
@@ -404,9 +419,14 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
         hit = form.search(bare)
         if hit:
             out[name] = float(next(g for g in hit.groups() if g is not None))
+    if key in _NEVER_NEGATIVE and re.search(r"(?<![\w.)])-\.?\d", bare):
+        return {}
     if out:
         return out if len(out) == 1 or out["low"] < out["high"] else {}
     plus = re.search(r"(?<!\w)(?<![a-z]-)(%s)(?![\w.]*\d)(?!\w)" % _NUM, bare)
+    own = set(_ITS_OWN[key].findall(low)) if key in _ITS_OWN else ()
+    if plus and len(own) == 1:
+        plus = re.search(r"(?<![\w.-])(%s)(?![\w.])" % re.escape(*own), bare) or plus
     if plus:
         told = _clause(bare, plus.start(1))
         after = _clause(bare, plus.start(1)) != bare and re.search(r"\b(?:never|not|dont) again\b|\b(?:is|are|its|thats) (?:banned|forbidden|rejected|out)\b", bare[plus.end():])
@@ -457,7 +477,7 @@ def find(nodes: Iterable[Any], decision: str, work: str = "") -> Guard:
     work changes are read when it is done, or the guard would stop what was asked for."""
     if len(decision or "") > _LONGEST:
         return Guard(why="rule")
-    low = _fold(decision)
+    low = without_comparison(_fold(decision))
     guard = _find(_Scene(nodes), low)
     if work != _BEFORE or not guard.targets:
         if work == _BEFORE and _RELATIVE.search(low):

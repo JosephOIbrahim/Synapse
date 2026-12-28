@@ -908,3 +908,53 @@ def test_numbered_lights_keep_their_own_decisions(studio, a, b):     # noqa: F81
     assert len(standing(studio)) == 2 and now == {"/stage/" + a: 3.0, "/stage/" + b: -2.0}
     studio._send("set %s back to the approved level" % b)
     assert not {v[2] for v in decision_used.handed(studio)} - {-2.0}
+
+
+# -- what a reader of that repair found ------------------------------------------------------
+
+@pytest.mark.parametrize("words,held", [
+    ("cam1 stays at f/4 - 35mm", {"fStop": 4.0}), ("cam1 stays at f/2.8 \u2013 35mm", {"fStop": 2.8}), ("cam1 stays at f/11 - 24mm", {"fStop": 11.0}),
+    ("cam1 stays at f2.8 - 35mm", {"fStop": 2.8}), ("cam1 f-stop \u20142.8", {"fStop": 2.8}), ("cam1 stays \u201435mm", {"focalLength": 35.0}),
+    ("cam1 stays at 24-70mm f/2.8", {"fStop": 2.8})])
+def test_a_stop_beside_a_lens_is_no_lens(words, held):
+    got = {t["parm"]: t["value"] for t in _guarded(words, Node("/stage/cam1", "camera", focalLength=50.0, fStop=5.6)) if "value" in t}
+    assert {k: got.get(k) for k in held} == held and got.get("focalLength", 35.0) == 35.0
+
+
+@pytest.mark.parametrize("words", ["key exposure approved \u20142", "key exposure stays \u2014 2", "key exposure signed off \u2014 2"])
+def test_a_dash_between_two_halves_is_no_sign(words):
+    assert [t.get("value") for t in _guarded(words, Node(KEY, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0}))] in ([2.0], [])
+
+
+@pytest.mark.parametrize("words,samples", [
+    ("all renders are 4096 wide at 128 samples", 128), ("renders are 2048 wide with 256 samples", 256), ("renders use 9 bounces and 256 samples", 256)])
+@pytest.mark.parametrize("guarded", [True, False])
+def test_the_samples_are_the_number_that_says_so(words, samples, guarded):
+    karma = Node("/stage/karma1", "karmarendersettings", samplesperpixel=64, resolutionx=1920, resolutiony=1080)
+    held = decision_guard.find([karma], words).targets
+    assert [t["value"] for t in held if t["parm"] == "samplesperpixel"] == [samples]
+    got = U.pick("set karma1 back to the approved samples", _rows(words, g0=held if guarded else []),
+                 [U.Node(karma.path(), "karmarendersettings", ("samplesperpixel", "resolutionx", "resolutiony"), karma)])
+    assert [u.want for u in got] == [{"value": samples}]
+
+
+def test_intensity_and_exposure_each_get_their_own():
+    held = _guarded("key intensity 1 at exposure 2", Node(KEY, "light", **{EXPOSURE: 0.0, INTENSITY: 5.0}))
+    assert {t["parm"]: t["value"] for t in held} in ({EXPOSURE: 2.0}, {EXPOSURE: 2.0, INTENSITY: 1.0})
+
+
+@pytest.mark.parametrize("words", [
+    "key exposure 3 over the back wall", "key exposure 3 over the rest of the show", "key exposure 3 over the sun replacement", "key exposure stays 3 above the other options",
+    "key exposure locked at 3, 2 above the fill", "key exposure stays at 3, that is 1 over the fill"])
+def test_a_remark_about_another_light_takes_nothing_from_the_key(words):
+    there = [Node("/stage/" + n, "light", **{EXPOSURE: 0.0, INTENSITY: 1.0}) for n in ("key", "fill", "rim")]
+    held = decision_guard.find(there, words).targets
+    assert {"node": KEY, "parm": EXPOSURE, "value": 3.0} in held and all(t["value"] == 3.0 for t in held)
+    got = U.pick(BACK, _rows(words, g0=held), [U.Node(n.path(), "light", (EXPOSURE, INTENSITY)) for n in there])
+    assert {u.want["value"] for u in got if u.want} == {3.0}
+
+
+@pytest.mark.parametrize("line,stated", [("L1 to 3", {3.0}), ("light 1 to 3", {3.0}), ("set spot-2 to 3", {3.0}), ("exposure-2", {2.0}), ("key light 2", {2.0}), ("key to 1, 3 on the rim", {1.0, 3.0})])
+def test_an_order_states_no_number_with_a_short_name(line, stated):
+    from synapse.panel.exposure_hold import _numbers_in
+    assert _numbers_in(line) == stated
