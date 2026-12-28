@@ -11,9 +11,9 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 <br>
 
-<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.115.0/SYNAPSE-5.115.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
+<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
 
-<sub>v5.115.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.115.0 is Latest</sub>
+<sub>v5.116.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.116.0 is Latest</sub>
 
 <br>
 
@@ -44,15 +44,15 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 **1. Download and check**
 
-Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.115.0/SYNAPSE-5.115.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
+Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
 
 ```powershell
-Get-FileHash -LiteralPath ".\SYNAPSE-5.115.0-Setup.exe"
+Get-FileHash -LiteralPath ".\SYNAPSE-5.116.0-Setup.exe"
 ```
 
-If your browser saved it under another name, such as `SYNAPSE-5.115.0-Setup (1).exe`, use that name.
+If your browser saved it under another name, such as `SYNAPSE-5.116.0-Setup (1).exe`, use that name.
 
-Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.115.0/SHA256SUMS.txt). Stop if they don't match.
+Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SHA256SUMS.txt). Stop if they don't match.
 
 <br>
 
@@ -94,13 +94,13 @@ Follow [source installation](docs/getting-started/installation.md#source-install
 ```shell
 git clone https://github.com/JosephOIbrahim/Synapse
 cd Synapse
-git checkout v5.115.0
+git checkout v5.116.0
 ```
 
 To see which commit the tag points at:
 
 ```shell
-git rev-parse 'v5.115.0^{commit}'
+git rev-parse 'v5.116.0^{commit}'
 ```
 
 </details>
@@ -110,7 +110,7 @@ git rev-parse 'v5.115.0^{commit}'
 
 <br>
 
-**The panel.** Setup includes the panel as of v5.115.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
+**The panel.** Setup includes the panel as of v5.116.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
 
 **A key.** In the default local mode SYNAPSE listens on this machine only.
 
@@ -292,23 +292,19 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ## 05 Reference
 
-### New in 5.115.0
+### New in 5.116.0
 
-**You can ask the scene.** Type `where does Cd come from on OUT`, `why did nothing change on key` or `check this shot`. SYNAPSE reads the scene for these, without a model.
+**It uses what you decided.** Your chat model now gets your saved decisions with an order, also in a new chat. `set the key back to the approved level` gets the value you decided.
 
-**You can take it back.** `undo that` takes back all SYNAPSE did for your last request. `who touched this?` names what it set on a node.
+**It asks before a decision ends.** When a new decision may replace an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
 
-**It keeps what you decide.** `the key stays at 5.5` is saved as you type it. When SYNAPSE can guard a decision, it asks before it goes against it.
+**It finds a decision in other words.** Ask about the main light, and it can find what you said about the key.
 
-**New without a model:** one plain light, fur, a glass, bottle or bowl, a cut with a bevel, a mesh check, Vellum cloth, smoke and fire. `save the scene` saves it.
+**Two Houdinis can share a folder.** Both keep what they save.
 
-**It counts.** `how many points are left in the end?` is counted in the finished scene.
+**It helps, and it is far from sure.** With the local model, the decided value reached the scene in 24 of 40 orders at best, and in none without this. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
 
-**The panel is one box.** The offers, the buttons, Attach and Send sit in the prompt box.
-
-**The answers can be wrong,** and with a local model many requests still go wrong. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.115.0.md#limits).
-
-[What's new](docs/releases/v5.115.0.md) · [Earlier releases](docs/whats-new.md)
+[What's new](docs/releases/v5.116.0.md) · [Earlier releases](docs/whats-new.md)
 
 <br>
 
@@ -317,7 +313,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 | Page | What it holds |
 |:---|:---|
 | **[Current limits](docs/status.md)** | What works, what was tested and what wasn't |
-| **[Latest release notes](docs/releases/v5.115.0.md)** | Every change and limit in this version |
+| **[Latest release notes](docs/releases/v5.116.0.md)** | Every change and limit in this version |
 | **[Versions and tags](TAGS.md)** | Which build is which |
 | **[SideFX help library](docs/studio/SIDEFX_LIBRARY.md)** | Connect Houdini's own help |
 | **[Project memory](docs/architecture/overview.md#project-and-scene-memory)** | What SYNAPSE remembers, and what it doesn't |
@@ -330,7 +326,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **139 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
 
-CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.115.0.md) before relying on it.
+CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.116.0.md) before relying on it.
 
 [Architecture, checks and memory](docs/developers.md) · [MCP setup](docs/mcp/SETUP.md) · [Contributing](CONTRIBUTING.md) · [CI runs](https://github.com/JosephOIbrahim/Synapse/actions/workflows/ci.yml)
 

@@ -4,6 +4,19 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.116.0
+
+**It uses what you decided.** Your chat model gets your saved decisions with an order, also in a new chat.
+
+- **Back to it:** `set the key back to the approved level` gets the value you decided. If it doesn't arrive in the scene, SYNAPSE asks whether to set it.
+- **Does this replace …?** When a new decision may end an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
+- **In other words:** ask about the main light, and SYNAPSE can find what you said about the key.
+- **Two Houdinis on one folder:** both keep what they save. Decisions that one lost to the other before come back.
+
+**Limits.** With the local model in Houdini, the decided value reached the scene in 24 of 40 orders at best, and in none without this. An outdated value can still slip through. A request takes about a second longer. `SYNAPSE_DECISIONS_NEARBY` set to `0` switches the list off.
+
+[Full notes and limits](releases/v5.116.0.md).
+
 ## 5.115.0
 
 **Ask the scene.** SYNAPSE reads it and answers, with no model, and the answer changes nothing in the scene.

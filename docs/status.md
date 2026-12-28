@@ -2,19 +2,18 @@
 
 [Back to README](../README.md) · [Architecture](architecture/overview.md) · [Latest release](https://github.com/JosephOIbrahim/Synapse/releases/latest)
 
-**This page describes SYNAPSE v5.115.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.115.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
+**This page describes SYNAPSE v5.116.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.116.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
 
 ## What was tested
 
-These results are from the [v5.115.0 note](releases/v5.115.0.md#evidence), for that release.
+These results are from the [v5.116.0 note](releases/v5.116.0.md#evidence), for that release.
 
 | Where | What ran |
 |---|---|
-| Cloud, on stand-ins for Houdini | 37,963 tests passed and 18 failed. 17 of those also fail on the build this one started from, and one passes when run alone. Run as GitHub runs them, none failed. |
-| Houdini 22.0.508, without a window | All 13 checks passed. |
+| Cloud, on stand-ins for Houdini | 32,078 tests passed and 0 failed, run the way GitHub runs them, on the build before the last repairs. [Details](releases/v5.116.0.md#evidence). |
 | Windows | The full test suite ran after this page was written. Its result is in the verification file on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
-| An open Houdini 22.0.508 window | The new parts, on the builds before this one, with a local model. The faults it found were repaired. [Details](releases/v5.115.0.md#evidence). |
-| Houdini 22.0.429 | The parts that are new in this version weren't run there. |
+| Houdini 22.0.508, with a local model | How it uses saved decisions, on the build before this one. [Details](releases/v5.116.0.md#limits). |
+| Everything else in Houdini | Checked for 5.115.0, not again. [Details](releases/v5.115.0.md#evidence). |
 
 Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 
@@ -26,7 +25,8 @@ Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 - **"Undo that" takes back one request at a time, newest first, and only you can ask for it.** It stops when an edit of yours came after. The model's Undo and Redo tools always refuse. Ctrl+Z takes back one step. Neither undoes files written to disk, and a failed build can leave some nodes behind.
 - **The setups are starting points.** Fur suits short fur, the cloth isn't a measured fabric, and the checks for fur, meshes and shots name what they didn't look at.
 - **SYNAPSE can cancel a TOP cook, but not pause or resume it,** and it can't set up a frame range or several shots in TOPs from one request. Use the panel's Render window for a frame range.
-- **Don't work on one scene in two Houdinis at once.** One can overwrite what the other saved, decisions among it, and nothing tells you.
+- **Your model can still miss a decision, or use an outdated one.** SYNAPSE asks before it goes against a value it can guard.
+- **Two Houdinis on one folder both keep what they save.** An older version of SYNAPSE beside this one still overwrites notes.
 - **Stop ends the panel's current turn.** So does opening another scene, or File > New: the request adds nothing to the new scene. Stop does not end a cook or render already running. [Three ways to stop](../README.md#three-ways-to-stop).
 
 ## Who can do what
