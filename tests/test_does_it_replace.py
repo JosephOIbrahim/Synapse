@@ -409,14 +409,20 @@ def three(studio):      # noqa: F811
     return studio
 
 
-@pytest.mark.parametrize("line", ["use option 2", "take the second one", "the last one", OLD])
-def test_the_one_that_is_picked_is_the_one_that_a_yes_ends(three, line):
-    asked = prompt_drive.talk(three).waiting.values["rows"]
-    picked = OLD if line == OLD else asked[1]["decision"].lower()
+@pytest.mark.parametrize("line", ["2", "use option 2", "take the second one", "the last one", "number 2 please"])
+def test_the_one_that_is_picked_is_the_one_that_ends(three, line):
+    picked = prompt_drive.talk(three).waiting.values["rows"][1]["decision"].lower()
     three._send(line)
-    assert waits(three) == "decision_replaces" and picked in three.said[-1].lower() and len(words(three)) == 3
+    assert len(words(three)) == 2 and picked not in words(three) and NEW in words(three) and waits(three) is None
+
+
+@pytest.mark.parametrize("line", [OLD, OTHER, "go with 2"])
+def test_an_answer_that_could_mean_something_else_ends_nothing(three, line):
+    """An older decision's own words, typed again, can say that it holds."""
+    three._send(line)
+    assert waits(three) == "decision_replaces" and "2. " in three.said[-1]      # the whole question again
     three._send("yes")
-    assert len(words(three)) == 2 and picked not in words(three) and NEW in words(three)
+    assert len(words(three)) == 3
 
 
 def test_an_open_question_stays_open_when_the_new_one_is_saved_again_with_a_setting(studio):       # noqa: F811
@@ -425,7 +431,7 @@ def test_an_open_question_stays_open_when_the_new_one_is_saved_again_with_a_sett
     first = memory.decision(lamp, "", source="user")
     memory.decision("the witness lamp is 4 now", "", source="user", tags=["decision", "may_replace:" + first.id])
     memory.decision(lamp, "", source="user", replaces=first.id)
-    assert words(studio) == [lamp, "the witness lamp is 4 now"] and all(d.get("unsettled") for d in standing(studio))
+    assert set(words(studio)) == {lamp, "the witness lamp is 4 now"} and all(d.get("unsettled") for d in standing(studio))
 
 
 def test_two_numbers_and_an_or_give_no_guard():

@@ -47,17 +47,16 @@ class _Parms:
         return iter(self.names)
 
 
-class _TooBig(Exception):
-    """The scene has more nodes than are listed, so "the camera" could be one that isn't seen."""
-
-
 def _nodes() -> list:
-    from synapse.panel.prompt_world import MAX_NODES, _nodes as listed
+    from synapse.panel.prompt_world import _nodes as listed
     hou = prompt_drive._hou()
-    nodes = list(listed(hou)[0]) if hou is not None else []
-    if len(nodes) >= MAX_NODES:
-        raise _TooBig("%d nodes and more" % MAX_NODES)
-    return nodes
+    return list(listed(hou)[0]) if hou is not None else []
+
+
+def _cut(facts: list) -> bool:
+    """The scene has more nodes than are listed, so "the camera" could be one that isn't seen."""
+    from synapse.panel.prompt_world import MAX_NODES
+    return len(facts) >= MAX_NODES
 
 
 def _facts(kept: list):
@@ -183,6 +182,8 @@ def hint(panel, line: str, rows: list) -> str:
     def look():
         facts: list = []
         uses, asked = _pick(line, rows, _facts(facts))
+        if any(u.node for u in uses) and _cut(facts or list(_facts([]))):
+            uses = [u for u in uses if not u.node]
         if not uses:
             return None
         facts = facts or list(_facts([]))       # picked by its words alone, without a look at the scene

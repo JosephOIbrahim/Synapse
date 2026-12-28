@@ -39,6 +39,13 @@ def fold(line: str) -> str:
     return " ".join(re.sub(r"(?<=\w)'(?=\w)", "", low).split())
 
 
+def signed(low: str) -> str:
+    """"minus 2", "negative 2" and "is - 2" as "-2". Between two numbers it is no sign: "5 minus 2", "1 \u2013 3"."""
+    low = low.replace("\u2212", "-")
+    low = re.sub(r"(?<!\d )\b(?:minus|negative) (?=\.?\d)", "-", low)
+    return re.sub(r"(?<=\b(?:is|at|to) )[-\u2013] ?(?=\.?\d)", "-", low)
+
+
 def _any(*parts: str) -> "re.Pattern[str]":
     return re.compile("|".join(r"(?:%s)" % p for p in parts))
 

@@ -743,7 +743,15 @@ def test_no_value_is_given_for_one_node_when_the_list_of_nodes_was_cut(studio, m
     prompt_drive.start_over(studio)
     monkeypatch.setattr(prompt_world, "MAX_NODES", 2)
     studio._send(ORDER)
-    assert decision_used.handed(studio) == [] and not any("use these values" in told for told in decision_action.context(studio))
+    assert decision_used.handed(studio) == []
+    studio._send("every camera on this show is a 35mm")
+    camera = Node("/stage/cam_new", "camera", focalLength=50.0)
+    studio.scene.nodes[camera.path()] = camera
+    decision_used.built(studio, "camera", {}, [camera.path()])
+    assert "focalLength is 50, not 35" in studio.said[-1]           # what was just made is known
+    prompt_drive.start_over(studio)
+    studio._send(ORDER)
+    assert not any("use these values" in told for told in decision_action.context(studio))
 
 
 def test_a_shortened_list_still_says_what_is_not_settled():
@@ -767,6 +775,18 @@ def test_a_limit_for_all_lights_holds_each_of_them():
 def test_a_wide_back_is_the_cameras_and_no_picture_width():
     assert _guarded("the camera wide back stays at 36", Node("/stage/cam", "camera", horizontalAperture=36.0, focalLength=50.0)) == [
         {"parm": "horizontalAperture", "value": 36.0}]
+
+
+@pytest.mark.parametrize("words,held", [
+    ("the key exposure is negative 2", -2.0), ("the key exposure is minus 1.5", -1.5), ("the key exposure is \u22122", -2.0), ("the key exposure is - 2", -2.0),
+    ("the key exposure is minus two", -2.0), ("the key-2 exposure is 3", 3.0), ("the key exposure is 2", 2.0)])
+def test_a_sign_in_words_is_a_sign(words, held):
+    assert _guarded(words, Node(KEY, "light", exposure=0.0, intensity=1.0)) == [{"parm": "exposure", "value": held}]
+
+
+@pytest.mark.parametrize("words", ["every camera on this show is a 35mm at f/2.8", "f/2.8 on the 35mm"])
+def test_the_lens_is_no_stop(words):
+    assert _guarded(words, Node("/stage/cam", "camera", focalLength=50.0, fStop=4.0)) == [{"parm": "fStop", "value": 2.8}]
 
 
 @pytest.mark.parametrize("words,held", [

@@ -14,6 +14,7 @@ import re
 from typing import Iterable, List, NamedTuple
 
 from synapse.prompts import decision_notes as notes
+from synapse.prompts.decisions import signed
 
 
 class Said(NamedTuple):
@@ -152,7 +153,7 @@ class _Read:
         low = notes._plain_words(said.text)
         for name, plain in _CALLED:
             low = name.sub(plain, low)
-        low = _digits(_MAIN.sub("the key", low))
+        low = signed(_digits(_MAIN.sub("the key", low)))
         self.low, self.id = low, said.id
         words = _NO_VALUE.sub(" ", low)
         self.numbers = {float(n) for n in _NUMBER.findall(words)} or ({0.0} if _NONE_ON_IT.search(words) else set())

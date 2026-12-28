@@ -42,14 +42,14 @@ _NUM = r"-?(?:\d+(?:[.]\d+)?|[.]\d+)"
 
 
 def _fold(line: str) -> str:
-    from ..prompts.decisions import fold
+    from ..prompts.decisions import fold, signed
     low = fold(line).replace("colour", "color").replace("metre", "meter")
     low = re.sub(r"(?<=\d),(?=\d{3}\b)", "", low)
     low = re.sub(r"(?<=\d),(?=\d)", ".", low)
     low = re.sub(r"\b(?:at|is|to|are|be|than|of|and|above|below|over|under|past|exceed|exceeds|by|level|max|min|stay|stays|samples|substeps) (one)\b(?! (?:of|more|less|light|per)\b)",
                  lambda m: m.group(0)[:-3] + "1", low)
     low = re.sub(r"\b(%s)\b" % "|".join(w for w in _NUMBER_WORDS if w != "one"), lambda m: str(_NUMBER_WORDS[m.group(1)]), low)
-    return low
+    return signed(low)
 
 
 #: (key, words that say it, parameter names without their encoding, node types it belongs to
@@ -386,7 +386,7 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
     bare = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", low) if key != "count" else low)
     bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
     if key == "f-stop":
-        bare = re.sub(r"\bf ?/? ?(?=\d)", " ", bare)
+        bare = re.sub(r"\bf ?[/-]? ?(?=\d)", " ", re.sub(r"\b\d+(?:[.]\d+)? ?mm\b", " ", bare))     # "a 35mm at f/2.8": 35 is the lens
     if key == "color temperature":
         bare = re.sub(r"(?<=\d) ?k\b", "", bare)
     bare = re.sub(r"(?<=\d) ?(?:mm|spp|fps|deg|cm|m|stops?|samples|x)\b", " ", bare)
@@ -402,7 +402,7 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
             out[name] = float(next(g for g in hit.groups() if g is not None))
     if out:
         return out if len(out) == 1 or out["low"] < out["high"] else {}
-    plus = re.search(r"(?<!\w)(%s)(?![\w.]*\d)(?!\w)" % _NUM, bare)
+    plus = re.search(r"(?<!\w)(?<![a-z]-)(%s)(?![\w.]*\d)(?!\w)" % _NUM, bare)
     if plus:
         told = _clause(bare, plus.start(1))
         after = _clause(bare, plus.start(1)) != bare and re.search(r"\b(?:never|not|dont) again\b|\b(?:is|are|its|thats) (?:banned|forbidden|rejected|out)\b", bare[plus.end():])

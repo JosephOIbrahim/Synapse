@@ -100,18 +100,9 @@ def take(panel, line: str):
             prompt_drive.talk(panel).drop()
             return settle(panel, line, asked.values, ended)
         said = reply.read(line, asked, World(read=False))
-        if said.kind == reply.CONFIRM:
+        if said.kind in (reply.CONFIRM, reply.ANSWER):
             prompt_drive._heard(panel, line)
-            prompt_drive.ask_again(panel, asked)        # "ok" can be said to anything, and the yes is for good
-            return True
-        if said.kind == reply.ANSWER:                   # "use option 2": asked once more, about that one alone
-            prompt_drive._heard(panel, line)
-            meant = tuple(d for d in asked.values["rows"] if d["decision"] == said.values.get("which"))
-            if len(meant) == 1:
-                prompt_drive.talk(panel).drop()
-                prompt_drive.ask(panel, Question("decision_replaces", {**asked.values, "rows": meant}, line=asked.line))
-            else:
-                prompt_drive.ask_again(panel, asked)
+            prompt_drive.ask_again(panel, asked)        # "ok" can be said to anything, "go with 2" too, and the yes is for good
             return True
     if asked is not None and asked.action == "decision_setting" and panel._prompt_hip == prompt_drive._hip():
         picked = _picked(line, asked)
@@ -432,11 +423,11 @@ def question(q) -> str:
 
 _NONE_OF = re.compile(r"\W*(?:no,? )?(?:no|nope|nah|none|neither|no thanks|keep (?:both|them all|all of them)|both (?:stand|stay|hold))(?: of (?:them|these|those))?\W*", re.I)
 _ALL_OF = re.compile(r"\W*(?:yes,? )?(?:all|both|every one)(?: of (?:them|these|those))?\W*", re.I)
-_SOME_OF = re.compile(r"\W*(?:(?:yes|number|no\.|#)\W*)?(\d)(?:(?:\s*(?:,|and|&|\+))+\s*(\d))*\W*", re.I)
+_SOME_OF = re.compile(r"\W*(?:(?:yes|number|no\.|#|(?:(?:use|take|pick|i mean) )?(?:option|number))\W*)?(\d)(?:(?:\s*(?:,|and|&|\+))+\s*(\d))*(?:\W+please)?\W*", re.I)
 
 _A_YES = re.compile(r"\b(?:y|yes|yeah|yep|yup|yea|sure|correct|right|exactly|confirm(?:ed)?|absolutely|definitely|replaces?|it does)\b", re.I)
 _IT_DOES = re.compile(r"\W*(?:(?:yes|yeah|yep|yup|sure)\W+)?(?:it|that) (?:does|replaces (?:it|that|this))\W*", re.I)
-_NTH_OF = re.compile(r"\W*(?:yes,? )?(?:the )?(first|second|third|fourth|fifth)(?: one)?\W*", re.I)
+_NTH_OF = re.compile(r"\W*(?:yes,? )?(?:(?:use|take|pick|i mean) )?(?:the )?(first|second|third|fourth|fifth)(?: one)?\W*", re.I)
 
 
 def _which(line: str, asked):
@@ -456,6 +447,8 @@ def _which(line: str, asked):
         return [rows[n - 1]["id"] for n in sorted(picked)] if all(1 <= n <= len(rows) for n in picked) else None
     # Only by its place: an older decision's own words, typed again, say that it holds.
     nth = _NTH_OF.fullmatch(line)
+    if re.fullmatch(r"\W*(?:the )?last(?: one)?\W*", line, re.I):
+        return [rows[-1]["id"]]
     place = ("first", "second", "third", "fourth", "fifth").index(nth.group(1).lower()) if nth else len(rows)
     return [rows[place]["id"]] if place < len(rows) else None
 
