@@ -860,24 +860,39 @@ def _named_at(held: _Held, scene: _Scene) -> Dict[str, set]:
 
 
 def _is_its_number(held: _Held, thing: _Thing, scene: _Scene) -> bool:
-    """A decision that names several nodes gives this one a number only where they stand in one plain list, "the key,
-    fill and rim", or where its guard holds this one. "The key, not the fill, stays at 3" is no list."""
+    """A decision that names several nodes gives this one a number only as one plain list, "the key, fill and rim stay
+    at 3", with every other word known, or where its guard holds this one alone. "The key, not the fill, stays at 3" is
+    no list."""
     named = scene.kept(("named at", id(held)), lambda: _named_at(held, scene))
-    several = len(set(_said_numbers(held.bare))) > 1
-    if several and held.wide and "light" in held.kinds and held.kinds & {"dome", "sun"}:
-        return False                                    # "every light at 2 and the dome at 0"
-    if not set(named) - {thing.node.path}:
+    others = set(named) - {thing.node.path}
+    if named and _ALL_OF_THEM.search(held.low):
+        return False                                    # "all lights but the key", "every light at 2 and the dome at 0"
+    if len(set(_said_numbers(held.bare))) > 1:
+        if held.wide and "light" in held.kinds and held.kinds & {"dome", "sun"}:
+            return False
+        return not others and scene.kept(("alone", id(held)), lambda: 2 > len(      # "key 3, fill 2"; "the key light", with a light "key" too
+            {t.node.path for t in scene.things if _names(held, t, held.words, scene, exact=True)}))
+    if not others:
         return True
-    if several:
-        return len(named) < 2 and not held.wide         # "key 3, fill 2"
-    if held.guarded & set(named) == {thing.node.path}:
-        number = next((i for i, t in enumerate(held.tokens) if t[0].isdigit()), 0)
-        return min(named[thing.node.path]) < number and not _LOOSE.search(held.low)     # "the key stays at 3 and the fill is free"
+    if held.guarded & set(named) == {thing.node.path} and not _LOOSE.search(held.low) and not _ELSE.search(held.low):
+        return min(named[thing.node.path]) < next((i for i, t in enumerate(held.tokens) if t[0].isdigit()), 0)
     at = set().union(*named.values())
-    return thing.node.path in named and set(held.tokens[min(at):max(at)]) <= _LISTED | {held.tokens[i] for i in at}
+    if set(held.tokens[max(at):]) & _HOLDING and not any(t[0].isdigit() for t in held.tokens[max(at):]):
+        return False                                    # "exposure 3 on the key, the fill stays"
+    around = {t for i, t in enumerate(held.tokens) if i not in at and not re.match(r"[\d.]+(?:mm|k|ev)?$", t)}
+    return thing.node.path in named and set(held.tokens[min(at):max(at)]) <= _LISTED | {held.tokens[i] for i in at} \
+        and around <= _LISTED | _AROUND and ("off" not in around or "signed off" in held.low)
 
 
+_ALL_OF_THEM = re.compile(r"\b(?:all|every|each|any)(?: (?:the|our|of|other))* (?:lights?|lamps?|cam(?:era)?s?)\b")
 _LISTED = _words("and the our light lights lamp lamps , + &")
+_HOLDING = _words("is are be stay stays remain hold keep set")
+#: The other words of a decision that gives one number to a list of nodes.
+_AROUND = _words("""exposure intensity brightness level color temperature temp kelvin k ev stop stops lens lenses focal length mm f fstop aperture / = : . ! -
+    is are be stay stays remain hold keep lock locked set approved signed off final agreed decided decision remember note please ok so thanks
+    now both each all get at to on for a of camera cameras cam cams client director we""")
+#: Beside several nodes: one of them is told something else than the number.
+_ELSE = re.compile(r"(?<!signed )(?<!sign )\boff\b|\bas (?:is|it is)\b|\b(?:un(?:changed|touched)|leave\w*|left|follow\w*|later|remove\w*|kill\w*|skip\w*|hidden|hide|alone|retired|muted?|disabled?)\b")
 
 
 def _fits(held: _Held, thing: _Thing, scene: _Scene) -> bool:

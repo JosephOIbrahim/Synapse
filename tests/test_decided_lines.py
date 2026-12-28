@@ -1,4 +1,4 @@
-"""About 1,800 decided lines, held against the guard that 5.115.0 sets for them.
+"""About 2,700 decided lines, held against the guard that 5.115.0 sets for them.
 
 ``decided_lines/lines.json``: the line, an order that asks for its value, node names it needs, the numbers that are right
 for that order (null where nobody judged it), and 5.115.0's guard. A guard may be the same as 5.115.0's, or missing, or one
