@@ -5097,7 +5097,7 @@ class SynapsePanel(QtWidgets.QWidget):
         from synapse.panel import decision_action
         if to_model != decision_action.GO_ON:
             self._decision_told = self._decision_taken = False
-            if getattr(self, "_order_used", None):      # values handed with an earlier order go with no other
+            if getattr(self, "_order_used", None):      # the list for an earlier order goes with no other
                 self._order_used = self._decision_hint = None
         settled = None if to_model else decision_action.take(self, text)
         if settled == decision_action.GO_ON:
@@ -5138,13 +5138,10 @@ class SynapsePanel(QtWidgets.QWidget):
         # "Should the rim be brighter?" gets an answer first: the model's, which may change nothing then (read_first).
         self._offer_after, thinks = None, not asks_why and opinion.asks(text)
         answer_first = thinks and not opinion.both_ways(text)
-        from synapse.panel import decision_used
-        # The order came with a decided value: the model sets it, or the panel asks about it afterwards.
-        decided = decision_used.with_values(self) or decision_used.asks_after(self)
-        held_back = not asks_why and not its_look and not thinks and not decided and exposure_hold.refuse_request(self, text)
+        held_back = not asks_why and not its_look and not thinks and exposure_hold.refuse_request(self, text)
         if answer_first and not its_look and not to_model and not prompt_drive.waits(self):
             exposure_offer.keep_for_after(self, text, "exposure" in text.lower())
-        if not asks_why and not its_look and not answer_first and not to_model and not decided and exposure_offer.offer(self, text, held_back):
+        if not asks_why and not its_look and not answer_first and not to_model and exposure_offer.offer(self, text, held_back):
             return True
         if held_back:
             from synapse.panel import exposure_now
@@ -5171,7 +5168,7 @@ class SynapsePanel(QtWidgets.QWidget):
             return handled
         # A question about the scene that the reader couldn't place: the local model may sort it
         # first (panel/dive_ask, off unless SYNAPSE_DIVE_PICK=1). It sends the line on when it can't.
-        if not to_model and not decided:
+        if not to_model:
             from synapse.panel import dive_ask
             if dive_ask.start(self, text):
                 return True
@@ -6034,7 +6031,7 @@ class SynapsePanel(QtWidgets.QWidget):
         else:
             from synapse.panel import exposure_offer
             exposure_offer.after_answer(self, stopped=getattr(finished, "_abort", False) is True or not text)
-        if getattr(self, "_order_used", None):      # are the decided values that it was given in the scene?
+        if getattr(self, "_order_used", None):      # was the model stopped from setting a decided value?
             from synapse.panel import decision_used
             if not left:
                 decision_used.ended(self, finished)
@@ -6222,10 +6219,7 @@ class SynapsePanel(QtWidgets.QWidget):
         if getattr(self, "_decision_told", False) is True:
             from synapse.panel import decision_action
             decision_action.turn_ended(self, finished=False)
-        if getattr(self, "_order_used", None):  # nothing is offered for an order that failed
-            from synapse.panel import decision_used
-            decision_used.tell(self, worker)
-            self._order_used = None
+        self._order_used = None                 # nothing is offered for an order that failed
         # A start that failed before a worker existed has no new receipt.
         receipt = getattr(self, "_show_turn_end_receipt", None)
         if receipt is not None and worker is not None:

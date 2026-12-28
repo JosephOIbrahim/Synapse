@@ -317,6 +317,12 @@ def _within(new: _Read, old: _Read) -> bool:
     return False
 
 
+def _numbered_apart(new: Said, old: Said) -> bool:
+    """The two guard settings of nodes that only a number tells apart: key1 and key2, spot_01 and spot_02."""
+    one, other = ({t["node"] for t in said.guards if t.get("node")} for said in (new, old))
+    return bool(one and other) and not one & other and len({re.sub(r"_?\d+$", "", node) for node in one | other}) == 1
+
+
 def meant(new: Said, older: Iterable[Said], scene: Iterable[str] = ()) -> List[str]:
     """The ids of the ``older`` standing decisions that ``new`` may replace, in their order. Empty: none could be
     meant. ``scene``: what the scene's nodes are called, so that "the floor" isn't taken for the robot."""
@@ -331,7 +337,7 @@ def meant(new: Said, older: Iterable[Said], scene: Iterable[str] = ()) -> List[s
     sure, maybe = [], []
     for said in older:
         old = _Read(said, known)
-        if numbered(said.text) != which:
+        if numbered(said.text) != which or _numbered_apart(new, said):
             continue
         kinds = (line.named or line.looks) & (old.named or old.looks)
         # There is one lens and one sample count: "lens is 35" is about the one that was decided.

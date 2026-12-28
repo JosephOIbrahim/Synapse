@@ -61,7 +61,7 @@ def test_the_guard_moves_on_only_with_one_clear_number(new, value):
 # -- in the panel ---------------------------------------------------------------------------
 
 pytest.importorskip("PySide6")
-from synapse.panel import decision_action, decision_hold, decision_used, prompt_drive              # noqa: E402
+from synapse.panel import decision_action, decision_hold, prompt_drive              # noqa: E402
 from test_decisions_said import at_work, standing, studio                                          # noqa: E402,F401
 from test_prompt_panel import panel                                                                # noqa: E402,F401
 
@@ -110,7 +110,7 @@ def test_anything_else_keeps_both_and_gives_neither_to_the_model(two, monkeypatc
     assert len(rows) == 2 and all(d["unsettled"] for d in rows)
     monkeypatch.setattr(decision_action, "NEARBY", "all")
     assert "0.3" not in decision_action.beside("make the hero metal match", rows) and "0.45" not in decision_action.beside("make the hero metal match", rows)
-    assert decision_used.hint(two, "set the hero metal roughness back to what we agreed", rows) == ""
+    assert decision_action.beside("set the hero metal roughness back to what we agreed", rows) == ""
 
 
 def test_the_yes_counts_only_right_after_the_question(two):

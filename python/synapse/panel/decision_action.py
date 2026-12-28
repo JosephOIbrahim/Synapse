@@ -123,8 +123,7 @@ def take(panel, line: str):
     if _answers_a_question(panel, line):
         decision_used.heard(panel, line)
         return None
-    decision_used.heard(panel, line, unclear=said.kind == D.UNDO or said.kind == D.SAVE and not said.sure,
-                        saved=said.kind in (D.SAVE, D.BOTH) and said.sure)
+    decision_used.heard(panel, line, unclear=said.kind == D.UNDO or said.kind == D.SAVE and not said.sure)
     panel._decision_hint, panel._asks_own_edit = None, Q.own_edit(line) if edited else ""
     if panel._asks_own_edit == Q.SURE:
         return None                     # the chat has the answer, and no record does
@@ -146,12 +145,8 @@ def take(panel, line: str):
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
             return None
-    if said.kind in (D.SAVE, D.BOTH) and decision_used.points_back(line):   # "back to the signed level" states nothing new
-        if _looked(panel, about(panel, line)) is None and (panel._order_used or {}).get("uses"):
-            return None
-        panel._order_used = panel._decision_hint = None     # it may be a new decision: the older ones don't go along with it
     if said.kind == D.SAVE and decision_used.U.only_points_back(line):      # "the fill as agreed": nothing new to save
-        return None
+        return _looked(panel, about(panel, line))
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):
         open_question = getattr(getattr(panel, "_prompt_talk", None), "waiting", None)
@@ -690,7 +685,6 @@ def bind(panel, worker) -> None:
     worker._saved_by_panel = getattr(panel, "_decision_told", False) is True
     worker._asks_own_edit = getattr(panel, "_asks_own_edit", "")
     worker._order_typed = getattr(panel, "_last_request_text", "") or ""
-    worker._handed = decision_used.handed(panel)
     worker._notes_asked = prompt_drive.notes_asked(panel)
     worker._not_to_save = getattr(panel, "_not_to_save", None)      # no was the answer: not asked again
 
@@ -851,7 +845,7 @@ def _told_of(d: dict, dated: bool = True) -> str:
 
 
 def beside(line: str, rows: list) -> str:
-    """The decisions that go with an order whose values code couldn't work out, or ""."""
+    """The decisions that go along with an order, or ""."""
     rows = [d for d in rows if not d.get("unsettled")]      # which of the two holds isn't known: neither goes along
     near = [] if NEARBY == "0" else decision_used.U.touches(line, rows)
     if NEARBY == "all" and len(rows) <= ALL_OF_THEM and "?" not in line:
@@ -866,17 +860,11 @@ def about(panel, line: str):
     only when it has every word of the question. None: the model gets the line, with the saved
     decisions if it asks."""
     asked = Q.read(line)
-    order = decision_used.U.might(line)
-    if asked is None and not order and NEARBY == "0":
+    if asked is None and NEARBY == "0":
         return None
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
-    if order and rows:
-        needed = decision_used.hint(panel, line, rows)      # an order that needs a decided value
-        if needed:
-            panel._decision_hint = needed
-            return None
-    if asked is None and rows:
+    if rows and (asked is None or decision_used.U.points_back(line)):
         near = beside(line, rows)
         if near:
             panel._decision_hint = near
