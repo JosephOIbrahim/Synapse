@@ -1,4 +1,5 @@
-"""An order that needs a saved decision: the list the model gets with it, and the look after the turn.
+"""An order that needs a saved decision, with the trial on (``SYNAPSE_DECISIONS_NEARBY``): the list the model gets with
+it, and the look after the turn. What happens without the trial is in test_decisions_nearby_off.py.
 
 The turn itself runs on the panel and the decision store of test_decisions_said.py, with a stand-in for
 the scene and for the model.
@@ -13,6 +14,11 @@ from synapse.prompts import decision_uses as U
 from synapse.server import decision_guard
 from test_decisions_said import EXPOSURE, INTENSITY, NO_MODEL, Node, standing, studio  # noqa: F401 -- fixtures
 from test_prompt_panel import panel  # noqa: F401 -- fixture
+
+
+@pytest.fixture(autouse=True)
+def the_trial(monkeypatch):
+    monkeypatch.setattr(decision_action, "NEARBY", "all")
 
 
 def _rows(*said, scope="project", **guards):
@@ -138,11 +144,6 @@ def test_a_new_conversation_carries_nothing_over(ordered):
     assert decision_action.context(ordered) == [] and done(ordered) == []
 
 
-@pytest.mark.parametrize("words", ["final renders use xpu as usual", "we turn motion blur off on every render, as discussed", "the client wants the fill as usual"])
-def test_a_statement_that_ends_by_pointing_back_is_still_a_decision(words):
-    assert not U.only_points_back(words)
-
-
 def test_the_decision_stands_as_it_was(ordered):
     done(ordered)
     ordered._send("yes")
@@ -196,23 +197,11 @@ def test_a_change_against_another_scenes_decision_names_that_scene(monkeypatch):
         assert ("one/sh010.hip" in decision_hold.plan(found)) is named
 
 
-@pytest.mark.parametrize("line, order", [
-    ("tint on the backdrop as approved", True), ("karma motion blur like always", True), ("window lamp back to the agreed level", True), ("grain like the client wanted", True),
-    ("softbox to the usual", True), ("the director signed off the cold look", False), ("we keep the haze like before", False),
-    ("backdrop tint is as approved", False), ("the lamp stays at 4 as agreed", False), ("no haze, as agreed", False)])
-def test_an_order_for_what_was_settled_is_no_new_decision(line, order):
-    assert U.only_points_back(line) is order
-
-
 def test_the_decisions_that_share_a_thing_with_an_order():
     rows = _rows("no green anywhere on the title", "every camera on this show is a 40mm", "the key stays at exposure 5.5")
     assert [r["decision"] for r in U.touches("add a second camera for the reverse", rows)] == ["every camera on this show is a 40mm"]
     assert [r["decision"] for r in U.touches("set the key up for the wide", rows)][:1] == ["the key stays at exposure 5.5"]
     assert U.touches("which key is on?", rows) == [] and U.touches("key to 3", rows) == []
-
-
-def test_they_go_along_unless_that_is_switched_off():
-    assert decision_action.NEARBY == "all"
 
 
 @pytest.mark.parametrize("mode", ["1", "all"])

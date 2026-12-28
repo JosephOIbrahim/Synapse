@@ -7,8 +7,8 @@ The full version-by-version history and per-tool capability detail. The [README]
 Evidence and limits: [docs/releases/v5.116.0.md](docs/releases/v5.116.0.md).
 
 - **Two Houdinis.** Two processes on one folder keep each other's memories.
-- **Orders.** An order goes to the model with the scene's saved decisions, twelve at most (`SYNAPSE_DECISIONS_NEARBY`,
-  `all` by default). A decided brightness that the model tried and may not set is asked about by the panel.
+- **Trial, off.** `SYNAPSE_DECISIONS_NEARBY` set to `all` sends the scene's saved decisions along with an order, twelve at
+  most.
 - **Replacing.** "Does this replace ...?" before an older decision ends, unless the words leave no doubt.
 - **Finding.** Saved decisions are found when the question uses other words.
 - **Repaired.** "Back" or "approved" in an unrelated line no longer opens the hold on Exposure, and a value that the

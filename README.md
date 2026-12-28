@@ -296,15 +296,13 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **Two Houdinis can share a folder.** Both keep what they save. In a test, 5.115.0 lost 260 of 276 notes that way, and 5.116.0 lost none of 142.
 
-**Your decisions go along with an order.** Your chat model now gets them in your own words, also in a new chat. A decided light level is set only after your yes.
-
-**It asks before a decision ends.** When a new decision may replace an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
+**It asks before a decision ends.** When a new decision may replace an older one, SYNAPSE asks.
 
 **It asks which setting you mean.** `the key stays at 5.5` names none. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and then asks before it goes against that value.
 
 **It finds a decision in other words.** Ask about the main light, and it can find what you said about the key.
 
-**It helps, and it is far from sure.** The model can miss a decision, or take the wrong one. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
+**An order doesn't tell your chat model what you decided.** Asked for "the approved level", it can look a decision up and still set the wrong setting. Give the setting and the number, and look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
 
 [What's new](docs/releases/v5.116.0.md) · [Earlier releases](docs/whats-new.md)
 

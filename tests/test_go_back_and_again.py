@@ -95,7 +95,8 @@ def test_every_light_is_this_one_too(turn):
 
 
 @pytest.mark.parametrize("line", ["the client approved it, set the key back to that level", "client signed it off, bring the key back to the approved level"])
-def test_an_order_that_points_back_is_no_new_decision(studio, line):      # noqa: F811
+def test_an_order_that_points_back_is_no_new_decision(studio, monkeypatch, line):      # noqa: F811
+    monkeypatch.setattr(decision_action, "NEARBY", "all")
     studio._send("the key stays at exposure 5.5")
     studio._send(line)
     (row,) = standing(studio)

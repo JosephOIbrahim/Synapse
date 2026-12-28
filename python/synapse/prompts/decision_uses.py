@@ -150,29 +150,6 @@ def names_in(text: str) -> set:
 
 
 _SETTLED = r"(?:usual|normal|standard|agreed|approved|signed(?: |-)?off|signed|locked|settled|decided|chosen)"
-#: A line that ends by pointing back: "the sun's color as approved", "back to the agreed level".
-_ENDS_BACK = re.compile(r"\S (?:(?:as|like|how|where|what) (?:%s (?:had |have |always )?%s(?: it| on)?|before|last time|always|discussed|promised|%s)|"
-                        r"(?:back )?(?:to|on) (?:the |its |our )?(?:%s|show)(?: (?:one|level|value|look|color|setting|number|lens|exposure|intensity|brightness))?|"
-                        r"back to what was %s|back to (?:what|the (?:one|level|value|look|color|setting|number|lens|exposure|intensity|brightness)) %s (?:had |have )?%s(?: on)?)$"
-                        % (_WHO, _DID, _SETTLED, _SETTLED, _SETTLED, _WHO, _DID))
-_STATES = re.compile(r"\b(?:is|are|stays?|remains?|always|never|must|will)\b")
-#: It says what holds or what somebody does, or names a choice: that can be a new decision.
-_HOLDS = re.compile(r"\b(?:keep\w*|hold\w*|no|not|dont|from now on|leave|we|they|go|goes|runs?|uses?|gets?|renders? (?:on|at|in|with)|shoots?|delivers?|has|have|wants?|remember|cpu|gpu|xpu|off)\b|\bon$|\d")
-
-
-def _before_the_pointer(line: str) -> "tuple[str, bool]":
-    """The line without its "as approved" or "like always" at the end, and whether it had one."""
-    low = re.sub(r"(?:[ .!,]|\b(?:please|pls|now|again))+$", "", " ".join(_tokens(line)))
-    back = _ENDS_BACK.search(low)
-    return (low[:back.start() + 1] if back else low).strip(), bool(back)
-
-
-def only_points_back(line: str) -> bool:
-    """An order for what was settled earlier. It says nothing that could be saved."""
-    said, back = _before_the_pointer(line)
-    return back and not _STATES.search(said) and not _HOLDS.search(said)
-
-
 #: The whole line is "set the key back to the approved level", maybe after "the client approved it".
 _ORDERS_BACK = re.compile(r"(?:(?:the )?(?:client|director|dp|sup|supervisor) (?:approved|signed off|signed|agreed)(?: on)?(?: it| that)?(?: off)?(?: ,| and| so)? )?"
                           r"(?:please )?(?:set|put|bring|take|turn|dial) (?:the |my |our )?[\w/]+(?: light)?(?: (?:exposure|intensity|level|brightness))? back (?:up |down )?(?:to|on) "

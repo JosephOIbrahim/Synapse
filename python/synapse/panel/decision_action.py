@@ -30,9 +30,10 @@ HINT = ("saved decisions that this line may be about: %s. They say what was deci
         "If the line asks what was decided, answer from them; otherwise leave them out")
 LIST = ("%s: %s. If the line asks what was decided, give the one that is meant in its own words with its date, or %s, and never "
         "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
-#: Off until a run with the model shows that it helps. "1": decisions that share a thing or a setting go
-#: with an order. "all": every standing one does, up to ALL_OF_THEM, so that a newer one in other words is there too.
-NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "all")
+#: A trial, off by default. "0": no saved decision goes along with an order. "1": those that share a thing or a setting
+#: do. "all": every standing one, up to ALL_OF_THEM. Off because the model got the artist's sentence and not their answer
+#: to "Which setting?": with "the key stays at 5.5" meant as exposure, it set the intensity.
+NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "0")
 ALL_OF_THEM = 12
 NEAR = "what the artist decided earlier for this scene, newest first: %s"
 _NO_ONE = "say that no saved decision covers it"
@@ -145,8 +146,7 @@ def take(panel, line: str):
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
             return None
-    if said.kind == D.SAVE and decision_used.U.only_points_back(line) or said.kind in (D.SAVE, D.BOTH) and decision_used.U.orders_back(line):
-        # "the fill as agreed": nothing new to save
+    if said.kind in (D.SAVE, D.BOTH) and decision_used.U.orders_back(line):     # nothing new to save
         return _looked(panel, about(panel, line))
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):
@@ -861,8 +861,8 @@ def about(panel, line: str):
     only when it has every word of the question. None: the model gets the line, with the saved
     decisions if it asks."""
     asked = Q.read(line)
-    if asked is None and NEARBY == "0":
-        return None
+    if NEARBY == "0" and (asked is None or asked.how == Q.OPEN and (Q.leans(line) or decision_used.U.points_back(line))):
+        return None                     # an order, with or without "what we agreed" in it: it gets no decision
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
     if rows and (asked is None or decision_used.U.points_back(line)):
