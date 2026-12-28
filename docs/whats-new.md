@@ -6,15 +6,15 @@ Newest first. Each block is the short version. The linked note has the detail an
 
 ## 5.116.0
 
-**It uses what you decided.** Your chat model gets your saved decisions with an order, also in a new chat.
+**Two Houdinis, one memory.** Two Houdinis on one shot folder both keep what they save. In a test, 5.115.0 lost 260 of 276 notes that way, and this version none of 142. Decisions that one lost to the other before come back.
 
-- **Back to it:** `set the key back to the approved level` gets the value you decided. If it doesn't arrive in the scene, SYNAPSE asks whether to set it.
+- **Your decisions go along:** your chat model gets your saved decisions with an order, in your own words, also in a new chat. SYNAPSE picks no value for you.
+- **Back to it:** when the model tries the light level you decided, SYNAPSE shows the decision and asks "Set it?".
 - **Does this replace …?** When a new decision may end an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
 - **Which setting?** `the key stays at 5.5` names no setting. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and guards that one.
 - **In other words:** ask about the main light, and SYNAPSE can find what you said about the key.
-- **Two Houdinis on one folder:** both keep what they save. Decisions that one lost to the other before come back.
 
-**Limits.** With the local model in Houdini, the decided value reached the scene in 24 of 40 orders at best, and in none without this. An outdated value can still slip through. A request takes about a second longer. `SYNAPSE_DECISIONS_NEARBY` set to `0` switches the list off.
+**Limits.** The model can miss a decision, take the wrong one, or use an outdated one. A request takes about a second longer. `SYNAPSE_DECISIONS_NEARBY` set to `0` switches the list off.
 
 [Full notes and limits](releases/v5.116.0.md).
 

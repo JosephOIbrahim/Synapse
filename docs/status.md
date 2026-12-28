@@ -10,9 +10,9 @@ These results are from the [v5.116.0 note](releases/v5.116.0.md#evidence), for t
 
 | Where | What ran |
 |---|---|
-| Cloud, on stand-ins for Houdini | 32,078 tests passed and 0 failed, run the way GitHub runs them, on the build before the last repairs. [Details](releases/v5.116.0.md#evidence). |
+| Cloud, on stand-ins for Houdini | The full test suite. Its result is on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
 | Windows | The full test suite ran after this page was written. Its result is in the verification file on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
-| Houdini 22.0.508, with a local model | How it uses saved decisions, on the build before this one. [Details](releases/v5.116.0.md#limits). |
+| Houdini 22.0.508, 22.0.429 and 22.0.400 | Two Houdinis on one folder, on an earlier build of this version. [Details](releases/v5.116.0.md). |
 | Everything else in Houdini | Checked for 5.115.0, not again. [Details](releases/v5.115.0.md#evidence). |
 
 Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.

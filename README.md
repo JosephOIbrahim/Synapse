@@ -294,7 +294,9 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ### New in 5.116.0
 
-**It uses what you decided.** Your chat model now gets your saved decisions with an order, also in a new chat. `set the key back to the approved level` gets the value you decided.
+**Two Houdinis can share a folder.** Both keep what they save. In a test, 5.115.0 lost 260 of 276 notes that way, and 5.116.0 lost none of 142.
+
+**Your decisions go along with an order.** Your chat model now gets them in your own words, also in a new chat. A decided light level is set only after your yes.
 
 **It asks before a decision ends.** When a new decision may replace an older one, SYNAPSE asks. Until you answer, your chat model gets neither value.
 
@@ -302,9 +304,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **It finds a decision in other words.** Ask about the main light, and it can find what you said about the key.
 
-**Two Houdinis can share a folder.** Both keep what they save.
-
-**It helps, and it is far from sure.** With the local model, the decided value reached the scene in 24 of 40 orders at best, and in none without this. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
+**It helps, and it is far from sure.** The model can miss a decision, or take the wrong one. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
 
 [What's new](docs/releases/v5.116.0.md) · [Earlier releases](docs/whats-new.md)
 

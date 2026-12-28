@@ -2,16 +2,15 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
-## v5.116.0 - It uses what you decided
+## v5.116.0 - Two Houdinis, one memory
 
 Evidence and limits: [docs/releases/v5.116.0.md](docs/releases/v5.116.0.md).
 
-- **Orders.** A decided value goes to the model with the order that needs it. Other orders get the scene's decisions,
-  twelve at most (`SYNAPSE_DECISIONS_NEARBY`, `all` by default). A decided brightness that the model may not set is
-  asked about by the panel.
+- **Two Houdinis.** Two processes on one folder keep each other's memories.
+- **Orders.** An order goes to the model with the scene's saved decisions, twelve at most (`SYNAPSE_DECISIONS_NEARBY`,
+  `all` by default). A decided brightness that the model tried and may not set is asked about by the panel.
 - **Replacing.** "Does this replace ...?" before an older decision ends, unless the words leave no doubt.
 - **Finding.** Saved decisions are found when the question uses other words.
-- **Two Houdinis.** Two processes on one folder keep each other's memories.
 - **Repaired.** "Back" or "approved" in an unrelated line no longer opens the hold on Exposure, and a value that the
   model picked itself no longer counts as decided. A decision that the model saved doesn't end one that the artist typed.
 
