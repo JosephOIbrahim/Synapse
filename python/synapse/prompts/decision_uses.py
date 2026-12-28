@@ -350,7 +350,7 @@ class _Held:
     """One decision: what it speaks of."""
 
     def __init__(self, row: dict):
-        said = guard.without_comparison(guard._fold(row.get("decision") or ""))
+        said = guard._fold(row.get("decision") or "")
         self.row, self.out, self.low = row, _out(_no_names(said)), _GONE.sub("", said)
         self.bare = _no_names(self.low)                     # for reading numbers: in "light1" there is none
         self.tokens = _tokens(self.low)
@@ -623,22 +623,35 @@ _BLANK = {"dome": "domelight", "sun": "distantlight", "render": "karmarendersett
 _LENGTH = re.compile(r"\d ?(?:(?:cm|mm|m|km|(?:centi|milli|kilo)?met(?:er|re)s?|ft|feet|foot|in|inch(?:es)?|yards?)\b|['\"’”])")
 
 
+#: Words beside which no value is handed on: a comparison with another light, a decision that no longer holds.
+_UNCLEAR = re.compile(r"\b(?:below|under|above|over|than|past|beyond) (?:the |our |its )?(?:key|fill|rim|back|kicker|sun|dome|sky|other|rest|ambient|practical|light|lamp|cam)\w*|"
+                      r"\bno longer\b|\bnot (?:locked|final|approved|decided)\b")
+#: A dash before a number that isn't read as its sign: "exposure - 2" can be 2 or -2.
+_SIGN_UNCLEAR = re.compile(r"(?<!\S)- \.?\d|[\u2013\u2014] ?\.?\d")
+
+
+def _unclear(held: _Held, key: str) -> bool:
+    return bool(_UNCLEAR.search(held.low) or key not in guard._NEVER_NEGATIVE and _SIGN_UNCLEAR.search(held.low))
+
+
 def _value_on(held: _Held, node, key: str) -> Dict[str, Any]:
     """The value the decision gives for a setting of this node, as the guard reads it. It gives none
     for one that holds only for a shot, a time or a case, and none that needs a unit worked out."""
-    if held.muddled or _BY_AMOUNT.search(held.low):
+    if held.muddled or _BY_AMOUNT.search(held.low) or _unclear(held, key):
         return {}
     said = re.sub(r"\b(go(?:es)?) out\b", r"\1", _GONE.sub("", held.row.get("decision") or ""), flags=re.I)     # delivered, not turned down
     said = re.sub(r" after (?:the|our|this|that|today's) (?:review|dailies|call|meeting|notes?)\b", "", said, flags=re.I)     # when it was said
     found = guard.find([node], said)
+    if found.today:                             # "no more than 4k": what the scene has now, not what was said
+        return {}
     want = next(({k: t[k] for k in ("value", "low", "high") if k in t} for t in found.targets if t.get("parm") and _key_of(t["parm"]) == key), {})
     if not want and found.why == "subject" and len(set(_said_numbers(held.bare))) == 1:     # "title cards render at 4096 wide": the caller knows which node that is
         want = held.says(key)
     if key == "color temperature" and any(n < 100 for n in _numbers(want)):
         return {}
-    if guard._THAN_ANOTHER.search(held.low):
-        return {}
-    if not want and key in held.keys or want and not _certain(held, key, want):
+    if want:
+        want = _of_guard(held, key, want)
+    elif key in held.keys:
         said = _labelled(held.bare, key)         # "a 40mm lens at f/2.8"
         want = {"value": said} if said is not None and (said >= 0 or key not in guard._NEVER_NEGATIVE) and not _LIMIT.search(held.low) and not _GOES_ON.search(held.low) else {}
     return want if not _numbers(want) & held.out else {}
@@ -647,7 +660,7 @@ def _value_on(held: _Held, node, key: str) -> Dict[str, Any]:
 def _of_guard(held: _Held, key: str, want: Dict[str, Any]) -> Dict[str, Any]:
     """The value of the decision's own guard. The guard read the words with the scene in sight, so they aren't read a
     second time for another one: where they don't bear its value out, there is none."""
-    return want if _certain(held, key, want) and not guard._THAN_ANOTHER.search(held.low) else {}
+    return want if _certain(held, key, want) and not _unclear(held, key) else {}
 
 
 _LIMIT = re.compile(r"\b(?:no|not|never|max\w*|min\w*|cap\w*|under|below|above|least|most|over|between|within|if|unless|until|when|frame|shot|take|only)\b|\bto \d")
@@ -754,6 +767,8 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
         rank = (held.row.get("scope") == "project", age)
         several = len(set(_said_numbers(held.bare))) > 1
         for thing in on:
+            if not several and held.valued and not _has_the_number(held, thing, scene):
+                continue                        # "the key stays at 3, the fill is free": the number isn't the fill's
             if several and (any(word not in scene.parts for word in loose)
                             or len({t.node.path for t in scene.things if _names(held, t, held.words, scene, exact=True)}) > 1):
                 continue                        # "the glass IOR", in a decision that also gives a roughness; "key 3, fill 2"
@@ -825,6 +840,25 @@ def _names(held: _Held, thing: _Thing, words: set, scene: _Scene, exact: bool = 
     parts = {p.rstrip("s") for p in re.sub(r"(?<=[a-z])(?=[A-Z])", "_", thing.node.path.rsplit("/", 1)[-1]).lower().split("_")
              if p and p not in _LEFT_OUT} if exact else thing.parts
     return bool(parts) and parts <= words and _fits(held, thing, scene)
+
+
+def _has_the_number(held: _Held, thing: _Thing, scene: _Scene) -> bool:
+    """In a decision that names several nodes and gives one number: the number follows this one's name, or a list
+    with it in."""
+    own = [t.replace("_", "") == thing.name for t in held.tokens]      # "key_light", with a light "key" beside it
+    said = [{_canon(w) for w in [t, *t.split("_")]} for t in held.tokens]
+    words = set().union(*(w for w, mine in zip(said, own) if not mine)) & held.words
+    others = [t for t in scene.things if t is not thing and _names(held, t, words, scene, exact=True)]
+    if not others:
+        return True
+    number = next((i for i, t in enumerate(held.tokens) if t[0].isdigit()), 0)
+    mine = max((i for i in range(number) if own[i] or said[i] & thing.parts), default=-1)
+    theirs = max((i for i in range(number) for t in others if not own[i] and said[i] & t.parts), default=-1)
+    between = held.tokens[mine + 1:theirs]
+    return mine > theirs or mine >= 0 and "and" in between and set(between) <= _LISTED
+
+
+_LISTED = _words("and the our light lights lamp lamps") | {","}
 
 
 def _fits(held: _Held, thing: _Thing, scene: _Scene) -> bool:
