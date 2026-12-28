@@ -692,3 +692,93 @@ def test_how_the_value_came_about_says_nothing_against_it(ordered, said):
     prompt_drive.start_over(ordered)
     ordered._send("put the approved level back on the key")
     assert "not 5.5" in done(ordered, _messages=_held_back_call(node=KEY, parm=EXPOSURE, value=6.5))[0]
+
+
+# -- a number keeps its sign -----------------------------------------------------------------
+
+BACK = "set the key back to the approved level"
+
+
+@pytest.mark.parametrize("said,value", [
+    ("the key exposure is -2 and intensity is 0.5", -2.0), ("the key stays at exposure -1.5 and color temperature 5600", -1.5),
+    ("the key exposure is 2 and intensity is 0.5", 2.0), ("the key exposure stays at -2", -2.0), ("the key exposure stays at -.5", -0.5)])
+@pytest.mark.parametrize("guarded", [True, False])
+def test_a_decided_number_is_handed_with_its_sign(said, value, guarded):
+    rows = _rows(said, scope="scene", g0=[{"node": KEY, "parm": "exposure", "value": value}] if guarded else [])
+    assert [u.want for u in U.pick(BACK, rows, _lights("key", "fill"))] == [{"value": value}]
+
+
+@pytest.mark.parametrize("said", ["the key exposure was 2, now -2", "the key exposure is 2 and -2 on the fill"])
+def test_two_numbers_that_differ_only_in_sign_are_two(said):
+    assert not any(u.want for u in U.pick(BACK, _rows(said), _lights("key", "fill")))
+
+
+def test_the_number_that_is_out_is_out_with_its_sign():
+    rows = _rows("the key exposure goes to 2, -2 is out", g0=[{"node": KEY, "parm": "exposure", "value": 2.0}])
+    assert [u.want for u in U.pick(BACK, rows, _lights("key", "fill"))] == [{"value": 2.0}]
+
+
+def test_the_hold_opens_for_the_decided_sign_and_no_other(studio):     # noqa: F811
+    studio.scene.node(KEY).values[EXPOSURE], studio.scene.node(KEY).values[INTENSITY] = 0.0, 1.0
+    studio._send("the key exposure is locked at -2 and intensity is locked at 0.5")
+    prompt_drive.start_over(studio)
+    studio._send(BACK)
+    given = [v[2] for v in decision_used.handed(studio) if v[1] == "exposure"]
+    assert given == [-2.0]
+
+
+# -- what is given, and what a yes sets ------------------------------------------------------
+
+def test_a_yes_sets_nothing_when_the_decision_was_taken_back_meanwhile(ordered):
+    done(ordered)
+    (row,) = standing(ordered)
+    ordered.bridge.handle_memory_decide({"decision": "Taken back", "scope": "scene", "source": "user", "tags": ["withdrawn"], "replaces": row["id"]})
+    ordered._send("yes")
+    assert not ordered.calls and "no longer stands" in ordered.said[-1]
+
+
+def test_no_value_is_given_for_one_node_when_the_list_of_nodes_was_cut(studio, monkeypatch):      # noqa: F811
+    from synapse.panel import prompt_world
+    studio._send("the key stays at exposure 5.5, client signed it off")
+    prompt_drive.start_over(studio)
+    monkeypatch.setattr(prompt_world, "MAX_NODES", 2)
+    studio._send(ORDER)
+    assert decision_used.handed(studio) == [] and not any("use these values" in told for told in decision_action.context(studio))
+
+
+def test_a_shortened_list_still_says_what_is_not_settled():
+    row = {"decision": "the key stays at exposure 5.5", "reasoning": "r" * 3000, "date": "", "decided_by": "",
+           "unsettled": [{"decision": "the key is 4 now", "newer": True}]}
+    told = decision_action._the_list([row] + [{**row, "unsettled": ()}] * 11)
+    assert "why:" not in told and told.count("5.5\u201d") == 12 and told.count("5.5\u201d (not settled") == 1
+
+
+# -- which setting a decision holds ----------------------------------------------------------
+
+def _guarded(words, *nodes):
+    return [{k: v for k, v in t.items() if k != "node"} for t in decision_guard.find(list(nodes), words).targets]
+
+
+def test_a_limit_for_all_lights_holds_each_of_them():
+    lights = [Node("/stage/" + name, "light", exposure=now, intensity=1.0) for name, now in (("a", 0.25), ("b", 0.0), ("c", 0.0))]
+    assert _guarded("all lights never go above 0.5", *lights) == [{"parm": "exposure", "high": 0.5}] * 3
+
+
+def test_a_wide_back_is_the_cameras_and_no_picture_width():
+    assert _guarded("the camera wide back stays at 36", Node("/stage/cam", "camera", horizontalAperture=36.0, focalLength=50.0)) == [
+        {"parm": "horizontalAperture", "value": 36.0}]
+
+
+@pytest.mark.parametrize("words,held", [
+    ("renders never go above 60 fps at 2048 wide", []), ("renders never go above 2048 wide", [{"parm": "resolutionx", "high": 2048.0}])])
+def test_a_width_is_the_number_that_is_wide(words, held):
+    assert _guarded(words, Node("/stage/karma", "karmarendersettings", resolutionx=2048, resolutiony=1152)) == held
+
+
+def test_a_model_that_saves_a_decision_again_hears_that_it_is_open(studio):     # noqa: F811
+    memory, target = studio.bridge._synapse, {"node": KEY, "parm": EXPOSURE, "value": 5.5}
+    first = memory.decision("the key stays at exposure 5.5", "", source="user", targets=[target], set_now=[target])
+    memory.decision("the key is 4 now", "", source="user", tags=["decision", "may_replace:" + first.id])
+    again = studio.bridge.handle_memory_decide({"decision": "Key exposure set to 5.5", "scope": "project" if first.tier.value == "show" else "scene",
+                                                "targets": [target], "find_targets": False})
+    assert again.get("already") is True and "Not settled" in again["note"] and "it stands" not in again["note"]

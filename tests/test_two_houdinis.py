@@ -427,3 +427,15 @@ def test_pruned_records_stay_gone(start):
     b.quit()
     a.quit()
     assert reopened(start) == ["later"]
+
+
+@pytest.mark.usefixtures("moneta_only")
+def test_a_decision_refused_over_an_unread_snapshot_survives_a_crash(start):
+    a, b = start(), start()
+    b.ask("note", "theirs")
+    a.ask("hold", 60)
+    assert a.ask("decide", "Key stays 5.5") == "kept for now"
+    b.quit()
+    a.process.kill()            # and no later save of this one lands
+    a.process.wait()
+    assert start().ask("standing") == 1

@@ -525,7 +525,7 @@ def _one(scene: _Scene, low: str) -> Guard:
         said = words.search(low)
         if not said or (seen and key in ("scale", "version", "start frame", "end frame", "count", "color")):
             continue
-        if "wide" in said.group(0) and (_NOT_OUTPUT.search(low) or not (_OUTPUT.search(low) or any(
+        if key != "sensor width" and "wide" in said.group(0) and (_NOT_OUTPUT.search(low) or not (_OUTPUT.search(low) or any(
                 n.name().lower() in low for n in scene.nodes if _sizes(scene, n)))):
             continue
         holders = [n for n in scene.nodes if (key == "resolution" and _sizes(scene, n)) or scene.setting(n, names)]
@@ -600,7 +600,7 @@ def _setting(scene, low, key, words, names, home, holders) -> Guard:
     amount = _share(scene, share, names, found) if share else _amount(low, key)
     if share and not amount:
         return Guard(why="value")
-    if key == "width" and amount.get("value") not in (None, float(said.split()[0].rstrip("px"))):
+    if key == "width" and amount and set(amount.values()) != {float(re.match(r"\d+", said)[0])}:
         amount = {}                             # another number than the width: "at 24 fps"
     if key == "color" and "value" in amount and not isinstance(amount["value"], tuple):
         amount = {}                             # a color isn't one number
@@ -780,13 +780,12 @@ def _by_value(scene: _Scene, low: str) -> Guard:
         if len(used) == 1:
             out.append(_entry(node, used[0][1], used[0][2], used[0][3]))
         else:
-            unclear.append(fits)
+            unclear.append((node, fits))
     meant = {_plain(t["parm"]) for t in out}
-    for fits in unclear:                        # "no light above 6": the setting the other lights use
+    for node, fits in unclear:                      # "no light above 6": the setting the other lights use
         same = [f for f in fits if meant == {_plain(f[1])}]
         if len(same) != 1:
             return Guard(why="value", could_be=_could_be(scene, found, low))
-        node = next(n for n, f in zip([n for n in found if n.path() not in {t["node"] for t in out}], unclear) if f is fits)
         out.append(_entry(node, same[0][1], same[0][2], same[0][3]))
     return Guard(targets=out[:MANY]) if out else Guard(why="value", could_be=_could_be(scene, found, low))
 

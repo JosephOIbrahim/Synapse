@@ -602,8 +602,10 @@ class SynapseBridge:
         replaces = [replaces] if isinstance(replaces, str) else [i for i in replaces or () if isinstance(i, str)]
         same = None if payload.get("source") == "user" or replaces else self._saved_already(_settings_of(from_edits, guard), scope)
         if same is not None:
+            open_words = self._open_words([same.id])
             return {"recorded": True, "already": True, "id": same.id, "summary": same.summary, "scope": scope, "guards": list(same.targets),
-                    "storage_dir": str(self._synapse.storage_dir), "note": "This is saved already, and it stands."}
+                    "storage_dir": str(self._synapse.storage_dir),
+                    "note": "This is saved already. " + open_words if open_words else "This is saved already, and it stands."}
         from ..memory.decision_links import MAY_REPLACE
         tags = [t for t in tags if isinstance(t, str) and not t.startswith(MAY_REPLACE)]
         if not payload.get("settled"):
@@ -799,7 +801,8 @@ class SynapseBridge:
         standing = self._synapse.standing_decisions()
         if not any(t.startswith(MAY_REPLACE) for m in standing for t in m.tags or ()):
             return out
-        for newer, older in unsettled(standing):
+        # With the replaced ones: a decision saved again to guard a setting is found through its first record.
+        for newer, older in unsettled(self._synapse._decisions_in_reach()):
             out.setdefault(newer.id, []).append({"id": older.id, "decision": _decision_text(older), "newer": False})
             out.setdefault(older.id, []).append({"id": newer.id, "decision": _decision_text(newer), "newer": True})
         return out

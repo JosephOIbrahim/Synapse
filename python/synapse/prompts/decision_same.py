@@ -427,6 +427,10 @@ def ends(new: str, old: str, scene: Iterable[str] = ()) -> "bool | None":
     return None if odd else True
 
 
+#: "0.1 or 0.5": two numbers, and the artist hasn't said which.
+_EITHER = re.compile(r"\d ?(?:[a-z]+ )?or (?:[a-z]+ ){0,2}?-?\.?\d")
+
+
 def value_for(new: str, old: str, guards: Iterable[dict]) -> "list[dict]":
     """The setting that ``old`` guards with the number that ``new`` gives, once the artist said that it replaces
     it. Empty unless that is beyond doubt: one setting, one new number, and no amount like "by 2"."""
@@ -437,7 +441,7 @@ def value_for(new: str, old: str, guards: Iterable[dict]) -> "list[dict]":
     line, before = _Read(Said("", new)), _Read(Said("", old))
     left = line.numbers - before.numbers
     kind = next((k for k, v in _VALUES.items() if re.search(v.parms, _plain(guards[0]["parm"]))), None)
-    if len(left) != 1 or kind is None or not _VALUES[kind].low <= min(left) <= _VALUES[kind].high or _LIMIT.search(line.low) \
+    if len(left) != 1 or kind is None or _EITHER.search(line.low) or not _VALUES[kind].low <= min(left) <= _VALUES[kind].high or _LIMIT.search(line.low) \
             or by_amount(new) or re.search(r"\b(?:by|half|twice|double|percent)\b", line.low) or _BY_AMOUNT.search(re.sub(r"\b(?:to|at) -?[\d.]+|\blower (?=the |our |it )", "", line.low)):
         return []
     return [{"node": guards[0]["node"], "parm": guards[0]["parm"], "value": min(left)}]

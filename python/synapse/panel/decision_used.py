@@ -47,10 +47,17 @@ class _Parms:
         return iter(self.names)
 
 
+class _TooBig(Exception):
+    """The scene has more nodes than are listed, so "the camera" could be one that isn't seen."""
+
+
 def _nodes() -> list:
-    from synapse.panel.prompt_world import _nodes as listed
+    from synapse.panel.prompt_world import MAX_NODES, _nodes as listed
     hou = prompt_drive._hou()
-    return list(listed(hou)[0]) if hou is not None else []
+    nodes = list(listed(hou)[0]) if hou is not None else []
+    if len(nodes) >= MAX_NODES:
+        raise _TooBig("%d nodes and more" % MAX_NODES)
+    return nodes
 
 
 def _facts(kept: list):
@@ -553,6 +560,9 @@ def apply(panel, values: dict) -> bool:
     sets = values["sets"]
     if moved_since(values):
         prompt_drive.say(panel, "The scene changed since that question, so nothing was set.")
+        return True
+    if not {s["decision"] for s in sets} <= {d["decision"] for d in _standing() if not d.get("unsettled")}:     # taken back in another Houdini, say
+        prompt_drive.say(panel, "That decision no longer stands as it did, so nothing was set.")
         return True
     calls: dict = {}
     for s in sets:

@@ -99,9 +99,19 @@ def take(panel, line: str):
             prompt_drive._heard(panel, line)
             prompt_drive.talk(panel).drop()
             return settle(panel, line, asked.values, ended)
-        if reply.read(line, asked, World(read=False)).kind == reply.CONFIRM:
+        said = reply.read(line, asked, World(read=False))
+        if said.kind == reply.CONFIRM:
             prompt_drive._heard(panel, line)
             prompt_drive.ask_again(panel, asked)        # "ok" can be said to anything, and the yes is for good
+            return True
+        if said.kind == reply.ANSWER:                   # "use option 2": asked once more, about that one alone
+            prompt_drive._heard(panel, line)
+            meant = tuple(d for d in asked.values["rows"] if d["decision"] == said.values.get("which"))
+            if len(meant) == 1:
+                prompt_drive.talk(panel).drop()
+                prompt_drive.ask(panel, Question("decision_replaces", {**asked.values, "rows": meant}, line=asked.line))
+            else:
+                prompt_drive.ask_again(panel, asked)
             return True
     if asked is not None and asked.action == "decision_setting" and panel._prompt_hip == prompt_drive._hip():
         picked = _picked(line, asked)
@@ -827,7 +837,8 @@ def _the_list(near: list) -> str:
         for d in near:
             first = re.split(r"(?<=[.!?])\s", spoken(d["decision"]))[0]
             row = "\u201c%s\u201d%s" % (first if len(first) <= _FIRST else first[:_FIRST - 1].rstrip() + "\u2026",
-                                       " on %s" % d["date"] if d["date"] else "")
+                                       " (not settled: say so, and use no value of it)" if d.get("unsettled") else "")
+            row += " on %s" % d["date"] if d["date"] else ""
             used += len(row) + 2
             if used > _LIST_CHARS:
                 break

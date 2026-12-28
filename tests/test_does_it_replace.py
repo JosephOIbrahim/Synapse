@@ -392,3 +392,42 @@ def test_a_pasted_row_of_separators_is_read_at_once():
     assert not _SOME_OF.fullmatch("1" + ", " * 2000 + "x")
     assert time.perf_counter() - start < 2
     assert [m and m.group(0) for m in map(_SOME_OF.fullmatch, ("1 and 3", "1, and 2", "no. 2", "1 , , 2"))] == ["1 and 3", "1, and 2", "no. 2", "1 , , 2"]
+
+
+# -- which of several, in other words than its number -----------------------------------------
+
+OTHER = "the hero metal has a 0.6 rough finish for good"
+
+
+@pytest.fixture
+def three(studio):      # noqa: F811
+    studio._send(OLD)
+    studio._send(OTHER)
+    studio._send("no")          # both hold
+    studio._send(NEW)
+    assert waits(studio) == "decision_replaces" and "2. " in studio.said[-1]
+    return studio
+
+
+@pytest.mark.parametrize("line", ["use option 2", "take the second one", "the last one", OLD])
+def test_the_one_that_is_picked_is_the_one_that_a_yes_ends(three, line):
+    asked = prompt_drive.talk(three).waiting.values["rows"]
+    picked = OLD if line == OLD else asked[1]["decision"].lower()
+    three._send(line)
+    assert waits(three) == "decision_replaces" and picked in three.said[-1].lower() and len(words(three)) == 3
+    three._send("yes")
+    assert len(words(three)) == 2 and picked not in words(three) and NEW in words(three)
+
+
+def test_an_open_question_stays_open_when_the_new_one_is_saved_again_with_a_setting(studio):       # noqa: F811
+    """A decision saved once more, to guard a setting, is found through its first record."""
+    memory, lamp = studio.bridge._synapse, "the witness lamp stays at 5.5"
+    first = memory.decision(lamp, "", source="user")
+    memory.decision("the witness lamp is 4 now", "", source="user", tags=["decision", "may_replace:" + first.id])
+    memory.decision(lamp, "", source="user", replaces=first.id)
+    assert words(studio) == [lamp, "the witness lamp is 4 now"] and all(d.get("unsettled") for d in standing(studio))
+
+
+def test_two_numbers_and_an_or_give_no_guard():
+    guard = {"node": "/stage/mats/robot", "parm": "specular_roughness", "value": 0.1}
+    assert value_for("the bot is 0.1 or 0.5 now", STANDING["robot"], [guard]) == []

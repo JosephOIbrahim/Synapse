@@ -320,13 +320,21 @@ def _key_of(parm: str) -> str:
     return wide or next((key for key, _words, names, _home in guard._SETTINGS if plain in names), plain)
 
 
+#: A number with its sign. In "1.5-2" the dash is no sign.
+_SAID = re.compile(r"(?:(?<![\w.)])-)?(?:\d+(?:\.\d+)?|\.\d+)")
+
+
+def _said_numbers(low: str) -> list:
+    return [float(n) for n in _SAID.findall(low)]
+
+
 def _numbers(want: dict) -> set:
     return {float(v) for v in want.values() if isinstance(v, (int, float))}
 
 
 def _out(low: str) -> set:
     """The numbers that a decision says are out."""
-    return {float(n) for hit in _GONE.finditer(low) for n in re.findall(r"\d+(?:\.\d+)?", hit.group())}
+    return {n for hit in _GONE.finditer(low) for n in _said_numbers(hit.group())}
 
 
 class _Held:
@@ -350,7 +358,7 @@ class _Held:
         if not re.search(r"\d", self.low):                  # no number was said: only a choice can be a value
             wants = [w for w in wants if _key_of(w[1]) in _CHOICES]
         #: Two numbers, and one of them is put out in words that aren't read here.
-        self.muddled = bool(len(set(re.findall(r"\d+(?:\.\d+)?", self.low))) > 1 and _PUT_OUT.search(self.low))
+        self.muddled = bool(len(set(_said_numbers(self.low))) > 1 and _PUT_OUT.search(self.low))
         if {"intensity"} & {_key_of(w[1]) for w in wants} and not re.search(r"exposure|intensity|bright|strength|level", self.low):
             self.muddled = True                             # "the sun at 1": exposure or intensity?
         self.over = bool(OVER.search(self.low))
@@ -367,7 +375,7 @@ class _Held:
                               (r"\b\d{3,5} ?(?:x|by) ?\d{3,5}\b", {"width", "height"})):
             if re.search(said_as, self.low):
                 self.keys |= keys
-        if not self.keys and self.words & {"key", "fill", "rim", "sun", "sky", "lamp"} and len(re.findall(r"\d+(?:\.\d+)?", self.low)) == 1:
+        if not self.keys and self.words & {"key", "fill", "rim", "sun", "sky", "lamp"} and len(_said_numbers(self.low)) == 1:
             self.keys = {"exposure"}                        # "the fill goes to 2.5"
         self.keys &= set().union(*(keys for _p, keys in _SETTING))
         #: What it is about stands before its verb; what follows a comma can be a remark: "it reads better on camera".
@@ -379,7 +387,7 @@ class _Held:
         clear = set().union(*whole.keys) or set().union(*read.keys)
         self.valueish = bool(self.over or _NUMBER.search(self.low) or _LOOSE.search(self.low))
         #: The settings it can have changed. "Metallic" or "flat" beside a number don't say which, and 5600 is no exposure.
-        numbers = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", self.low)]
+        numbers = _said_numbers(self.low)
         guessed = _NUMBER.search(self.low) and (self.keys & {"color", "roughness"} or self.keys & _BRIGHT and any(n > 30 for n in numbers))
         self.sharp = self.keys if clear or not guessed else set()
         if len(clear or self.keys) < 2 and len(set(numbers)) > 1 and re.search(r"\d\D*[,;:] .*\d", self.low):
@@ -614,7 +622,7 @@ def _value_on(held: _Held, node, key: str) -> Dict[str, Any]:
     said = re.sub(r" after (?:the|our|this|that|today's) (?:review|dailies|call|meeting|notes?)\b", "", said, flags=re.I)     # when it was said
     found = guard.find([node], said)
     want = next(({k: t[k] for k in ("value", "low", "high") if k in t} for t in found.targets if t.get("parm") and _key_of(t["parm"]) == key), {})
-    if not want and found.why == "subject" and len(set(re.findall(r"\d+(?:\.\d+)?", held.low))) == 1:     # "title cards render at 4096 wide": the caller knows which node that is
+    if not want and found.why == "subject" and len(set(_said_numbers(held.low))) == 1:     # "title cards render at 4096 wide": the caller knows which node that is
         want = held.says(key)
     if key == "color temperature" and any(n < 100 for n in _numbers(want)):
         return {}
@@ -644,11 +652,11 @@ def _certain(held: _Held, key: str, want: Dict[str, Any]) -> bool:
         return True
     if sizes and key == "samples":              # 16 x 16
         return False
-    numbers = list(re.finditer(r"\d*\.?\d+", re.sub(r"\d+ ?(?:x|by) ?\d+", lambda m: "#" * len(m.group()), low)))
+    numbers = list(_SAID.finditer(re.sub(r"\d+ ?(?:x|by) ?\d+", lambda m: "#" * len(m.group()), low)))
     if key in ("start frame", "end frame") and len(numbers) == 2:
         return True
     if len({m.group() for m in numbers}) < 2:       # "1k samples" locks whatever is set today
-        return bool(numbers) and _numbers(want) <= {sign * float(numbers[0].group()) for sign in (1, -1)}
+        return bool(numbers) and _numbers(want) == {float(numbers[0].group())}
     said = _labelled(low, key)
     return said is not None and _numbers(want) == {said}
 
@@ -658,7 +666,7 @@ def _labelled(low: str, key: str) -> "float | None":
     Each number goes with the words up to the next "at", "and" or comma."""
     if re.search(r"\d ?(?:x|by) ?\d", low) or key not in _LABEL:
         return None
-    numbers = list(re.finditer(r"\d*\.?\d+", low))
+    numbers = list(_SAID.finditer(low))
     if len(numbers) < 2:
         return None
     parts, start = [], 0
@@ -726,7 +734,7 @@ def _for_work(read: Line, decisions: List[_Held], scene: _Scene) -> list:
             on = list(islice((t for t in among if _about(held, t, written, scene)), 2))
             on = on if len(on) == 1 else []
         rank = (held.row.get("scope") == "project", age)
-        several = len(set(re.findall(r"\d*\.?\d+", held.low))) > 1
+        several = len(set(_said_numbers(held.low))) > 1
         for thing in on:
             if several and (any(word not in scene.parts for word in loose)
                             or len({t.node.path for t in scene.things if _names(held, t, held.words, scene, exact=True)}) > 1):

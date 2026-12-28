@@ -1200,7 +1200,7 @@ class MonetaBackedStore:
                         memory.id, [m.to_json() for m in matches])
                 if self._busy:
                     self._dual_write_jsonl(memory, only_if_missing=True)
-                self.save(require_durable=True)
+                self._save_or_mirror([memory])
                 self._write_cortex(memory, memory.to_json())
                 self._dual_write_jsonl(memory, only_if_missing=True)
                 return False
@@ -1264,10 +1264,19 @@ class MonetaBackedStore:
             self._fresh.extend(memory.id for memory, _ in fresh)
             if self._busy:
                 self._dual_write_jsonl_items([memory for memory, _ in items], only_if_missing=True)
-            self.save(require_durable=True)
+            self._save_or_mirror([memory for memory, _ in items])
             self._write_cortex_items(items)
             self._dual_write_jsonl_items([memory for memory, _ in items], only_if_missing=True)
         return len(fresh)
+
+    def _save_or_mirror(self, memories) -> None:
+        """A checked save. When it fails, the records go to memory.jsonl before the failure goes on: ``owed.ids`` holds
+        only their ids, so without the lines a Houdini that dies now would lose them."""
+        try:
+            self.save(require_durable=True)
+        except Exception:
+            self._dual_write_jsonl_items(memories, only_if_missing=True)
+            raise
 
     def _require_durable(self) -> None:
         if getattr(self, "_closed", False):
@@ -1327,7 +1336,10 @@ class MonetaBackedStore:
                     # second deposit. Mirrors re-assert with only_if_missing.
                     if self._busy:
                         self._dual_write_jsonl(memory, only_if_missing=True)
-                    self.save(require_durable=require_durable)
+                    if require_durable:
+                        self._save_or_mirror([memory])
+                    else:
+                        self.save()
                     self._write_cortex(memory, payload)
                     self._dual_write_jsonl(memory, only_if_missing=True)
                     return memory.id
@@ -1372,7 +1384,7 @@ class MonetaBackedStore:
             # already named a per-deposit save as the durability fix, and for
             # USER MEMORY correctness outranks the write cost.
             if require_durable:
-                self.save(require_durable=True)
+                self._save_or_mirror([memory])
             else:
                 self.save()  # legacy best-effort acknowledgement
             # Opportunistic consolidation: every 100 adds, if the engine has
