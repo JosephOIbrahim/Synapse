@@ -158,7 +158,13 @@ _LOW = re.compile(
     r"(%s)(?: ?[a-z/%%]+)?(?: [a-z/%%]+){0,3} (?:is |as |are )?(?:the |our |a )?(?:hard |absolute |lower )?(?:min(?:imum)?|floor|least|lowest|or (?:more|above|higher|over)|at least)\b|"
     r"\b(?:anything|everything|all|whatever) (?:%s) (%s)\b.*\b(?:%s)\b" % (_NOT, _DOWN, _NUM, _NUM, _NUM, _DOWN, _NUM, _BANNED))
 _RANGE = re.compile(r"\b(?:between|from|anywhere from|somewhere from|somewhere between)? ?(%s) ?(?:mm|k|%%)? ?(?:and|to|-|–|through) ?(%s)(?![\w.]*\d)" % (_NUM, _NUM))
-_RANGE_OPENS = re.compile(r"\b(?:between|from|range|anywhere|somewhere|outside|within|inside|lives?|sits?|stays? (?=%s))\b" % _NUM)
+_RANGE_OPENS = re.compile(r"\b(?:between|from|range|anywhere|somewhere|outside|within|inside|lives?|sits?)\b|\bstays? (?=%s)" % _NUM)
+#: "from 35 to 50 mm", "from -10 all the way to 10": both numbers whole, each with its unit.
+_WHOLE_NUM = r"(%s)(?!\d|[.]\d) ?(%%|(?:mm|cm|m|k|ev|px|deg|spp|fps|x)\b|samples?\b|stops?\b|degrees?\b|meters?\b)?" % _NUM
+_FROM_TO = re.compile(r"\bfrom (?:(?:about|around|roughly|say) )?(?:f ?/ ?)?%s(?: ?(?:(?:(?:all the way|up|down) )*to|through|thru|until|till|\u2013|\u2014) ?|-| - )(?:(?:about|around|roughly|say) )?(?:f ?/ ?)?%s"
+                      % (_WHOLE_NUM, _WHOLE_NUM))
+#: "between 50 and 80%": the sign counts for both.
+_BOTH_PERCENT = re.compile(r"(\b(?:between|within|inside|outside|stays?) %s) (and|to) (?=%s ?%%)" % (_NUM, _NUM))
 _SHARE = re.compile(r"\b(half|a third|one third|third|a quarter|quarter|double|twice|triple|same as|equal to|matches|match)(?: of| as| the| that of| exposure| intensity)* (?:the |our )?([a-z]\w*)(?: (?:light|exposure|intensity))?")
 _TWO_SIZES = re.compile(r"\b(\d{3,5}) ?(?:x|by|\*|(?:px |pixels? )?wide by) ?(\d{3,5})\b")
 #: "2048 wide" is the render's width only when the line is about what gets rendered or delivered.
@@ -167,7 +173,8 @@ _NOT_OUTPUT = re.compile(r"\b(?:textures?|hdris?|(?:the|our) set|slap|prox(?:y|i
 _SIZES = {"1080p": (1920, 1080), "uhd": (3840, 2160)}
 #: Numbers that name something, and values that were left behind.
 _NOT_VALUES = re.compile(r"\b(?:seq(?:uence)?|sc(?:ene)?|sh(?:ot)?|ep(?:isode)?|take|act|reel|frame range|v|ver|version|houdini|day|week|round|take) ?#?\d+\w*|\b(?:camera|cam|light) ?#?\d+(?![\d.]*\.\d)\w*|\bv\d+\b|\bsh_?\d+\w*|\b\d{1,2}(?::\d\d)? ?(?:am|pm)\b|"
-                         r"\b(?:not|from|instead of|rather than|tested|tried|was|were|used to be|previously|no longer|down from|up from|than the old|over the old) (?:the )?%s(?: ?(?:mm|and %s))?(?! (?:is|to)\b)" % (_NUM, _NUM))
+                         r"\b(?:not|tested|tried|was|were|used to be|previously|no longer) (?:the )?%s ?(?:mm|k|%%)? to %s(?!\d|[.]\d)|"
+                         r"\b(?:not|from|instead of|rather than|tested|tried|was|were|used to be|previously|no longer|down from|up from|than the old|over the old) (?:the )?%s(?!\d|[.]\d)(?: ?(?:mm|and %s))?(?! (?:is|to)\b)" % (_NUM, _NUM, _NUM, _NUM))
 _VERB = re.compile(r"\b(?:stays?|is|are|was|remains?|keeps?|holds?|sits?|lives?|goes|go|never|always|must|gets?|has to|have to|will|should|at|under|over|above|below|between|maxes|tops|caps?|exceeds?|starts?|ends?|needs?|uses?|renders?|runs?)\b")
 
 
@@ -355,7 +362,7 @@ _REFUSED = re.compile(r"\b(?:never|not|no|dont|do not|cant|cannot|wont|nobody|no
 _HELD_ANYWAY = re.compile(r"\b(?:nothing|anything|none|no \w+|never|no one|nobody|not)(?: \w+){{0,3}} (?:but|except|other than|besides) (?:the |a )?{n}|"
                           r"\b(?:never|not|dont|do not|nobody|no one|cant|cannot|wont)\b(?: \w+){{0,3}}? (?:touch\w*|chang\w+|mov(?:e|es|ed|ing)|edit\w*|leaves?|deviates?|drifts?|stray|budge|adjust\w*|tweak\w*|mess\w*|alter\w*)\b|"
                           r"\b(?:not up for|no (?:debate|discussion|exceptions?|matter|more changes)|not (?:changing|moving|negotiable))\b|\bsign\w* (?:\w+ )?off\b|\b(?:locked|stays?|is|are|at|to) (?:\w+ )?{n},? (?:and )?(?:not|never|no)\b".format(n=_NUM))
-_WENT = re.compile(r"\b(?:move[sd]?|moving|went|goes|go|going|chang\w+|bring\w*|brought|rais\w+|lower\w*|drop\w*|bump\w*|came|up|down|switch\w*|took|push\w*|pull\w*)\b[^.;,]*? from {n} ?[a-z%]* to ({n})".format(n=_NUM))
+_WENT = re.compile(r"\b(?:move[sd]?|moving|went|goes|go|going|chang\w+|bring\w*|brought|rais\w+|lower\w*|drop\w*|bump\w*|came|up|down|switch\w*|took|push\w*|pull\w*)\b[^.;,]*? from (?:f ?/ ?)?{n} ?[a-z%]* to (?:f ?/ ?)?({n})( ?%)?".format(n=_NUM))
 #: How many there are, not what one is set to.
 _HOW_MANY = re.compile(r"(?<![\d.])\d+ (?:(?:key|fill|rim|area|dome|practical|extra|more|separate|different|motivated) )?(?:lights|lamps|cameras|cams|materials|shaders|textures|nodes|layers|passes|aovs|artists|people|takes|shots|sources|versions|renders|caches|sims|days|hours|weeks|minutes|gb|tb)\b")
 
@@ -370,8 +377,42 @@ def _clause(text: str, at: int) -> str:
 _NEVER_NEGATIVE = ("f-stop", "focal length", "samples", "color temperature", "width", "height")
 
 
+def _from_to(low: str, key: str) -> Optional[Dict[str, Any]]:
+    """The span of "from A to B", {} when it can't be told, None when the line has none."""
+    said = _FROM_TO.search(low)
+    if not said:
+        return None
+    a, unit_a, b, unit_b = said.groups()
+    a, b = sorted((float(a), float(b)))
+    units = {u.rstrip("s") for u in (unit_a, unit_b) if u}
+    told = _clause(low, said.start())
+    if a == b or len(units) > 1 or (_REFUSED.search(told) and not _HELD_ANYWAY.search(told)):
+        return {}
+    if units == {"k"} and (key != "color temperature" or a < 100):
+        return {}                               # "from 1k to 2k"
+    if units == {"%"}:
+        a, b = a / 100, b / 100
+    before, after = low[:said.start()], low[said.end():]
+    rest = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", before + " " + after))
+    times = re.match(r" ?(?:am|pm|frames?|days?|hours?|weeks?|minutes?|seconds?)\b", after)
+    if times or re.search(r"(?<![\w.-])%s(?![\w.]*\w)" % _NUM, rest):
+        # Two amounts. Only a span like "at 3 from 1001 to 1100" is known to be about something else.
+        if times or not before.strip() or re.search(r"(?<![\w./-])%s ?(?:mm|k|%%|ev|stops?)? $" % _NUM, before):
+            other = _amount(rest, key) if re.search(_NUM, rest) else {}
+            return other if "value" in other and (times or not a <= other["value"] <= b) else {}
+        return {}
+    return {"low": a, "high": b}
+
+
 def _amount(low: str, key: str) -> Dict[str, Any]:
     """{"value": x} or {"low"/"high": x}, or {} when the line gives none that a change can be compared with."""
+    amount = _amount_said(low, key)
+    if key in _NEVER_NEGATIVE and any(x < 0 for x in amount.values()):
+        return {}
+    return amount
+
+
+def _amount_said(low: str, key: str) -> Dict[str, Any]:
     if key == "resolution":
         size = _TWO_SIZES.search(low)
         pair = (int(size.group(1)), int(size.group(2))) if size else next((s for w, s in _SIZES.items() if re.search(r"\b%s\b" % w, low)), None)
@@ -387,13 +428,20 @@ def _amount(low: str, key: str) -> Dict[str, Any]:
         return {}
     went = _WENT.search(low)
     if went:
-        return {"value": float(went.group(1))}
+        if re.search(r"\b(?:never|not|dont|cant|cannot|wont|nobody|no one)(?: \w+){0,3} $", low[:went.start()]):
+            return {}                           # "never goes from 2 to 3"
+        return {"value": float(went.group(1)) / (100 if went.group(2) else 1)}
+    span = _from_to(low, key)
+    if span is not None:
+        return span
+    low = _BOTH_PERCENT.sub(r"\1% \2 ", low)
     if key == "width":
         low = re.sub(r"\b(go(?:es)?) out\b", r"\1", low)     # delivered, not turned down
     bare = _NOT_VALUES.sub(" ", _HOW_MANY.sub(" ", low) if key != "count" else low)
     bare = re.sub(r"(%s) ?%%" % _NUM, lambda m: "%g" % (float(m.group(1)) / 100), bare)
     if key == "f-stop":
         bare = re.sub(r"\bf ?[/-]? ?(?=\d)", " ", re.sub(r"(?<![/.\d])(?<!f )(?<!f-)(?<!stop )\b\d{2,3} ?(?:mm)? ?(?:-|\u2013|to) ?\d{2,3} ?mm\b|\b\d+(?:[.]\d+)? ?mm\b", " ", bare))     # "a 35mm at f/2.8", "24-70mm f/2.8": that is the lens
+        bare = re.sub(r" {2,}", " ", bare)      # "between f/4 and f/11"
     if key == "color temperature":
         bare = re.sub(r"(?<=\d) ?k\b", "", bare)
     bare = re.sub(r"(?<=\d) ?(?:mm|spp|fps|deg|cm|m|stops?|samples|x)\b", " ", bare)
