@@ -364,6 +364,53 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
     return out
 
 
+def kept_by(decisions: Iterable[Memory], edits: Any) -> List[str]:
+    """The decisions that ``edits`` set back to their value, in their own words. Every edit has to give the very
+    value that the newest decision about that parameter holds, or there are none. A limit holds no value.
+    Only what the artist typed counts, and only while nothing puts it in doubt (:func:`_doubted`)."""
+    decisions = list(decisions)
+    now = standing(decisions)
+    linked = [m for m in now if m.targets]
+    open_ = {m.id for pair in unsettled(decisions) for m in pair}
+    out: List[str] = []
+    for edit in edits if isinstance(edits, (list, tuple)) else ():
+        node = edit.get("node") if isinstance(edit, dict) and edit.get("op") == "set_parm" else None
+        if not isinstance(node, str) or not node or not edit.get("parm"):
+            return []
+        known = {n.rstrip("/") for n in edit.get("names") or () if isinstance(n, str)} | {node.rstrip("/")}
+        about = next(((m, t, asked) for m in linked for t in m.targets if t["node"] in known and t.get("parm")
+                      for asked in (_asked_value(t["parm"], edit),) if asked is not None), None)
+        if about is None:
+            return []
+        m, t, (part, value) = about
+        if part is not None or "value" not in t or "low" in t or "high" in t or not same_value(t["value"], value):
+            return []
+        if m.source != "user" or m.id in open_ or _doubted(m, now, t["node"]):
+            return []
+        out.append(_decision_text(m))
+    return out
+
+
+_ANY_LIGHT = re.compile(r"\b(?:lights?|lighting|everything|exposures?|brightness|levels?|stops?|brighter|darker|dimmer)\b", re.I)
+
+
+def _doubted(m: Memory, now: List[Memory], node: str) -> bool:
+    """A decision made since (``now``, newest first) guards nothing and can be about this light: it names it, or
+    speaks of lights or their level without a name. "The key drops 2 stops" says that its value is over, not where it is."""
+    from ..prompts.decision_uses import names_in
+    general = {"light", "exposure", "intensity", "level", "stop", "brightness", "everything"}
+    lamps = {"key", "fill", "rim", "back", "kicker", "bounce", "dome", "sun", "sky", "practical", "ambient"}
+    ours = (names_in(node.rstrip("/").rsplit("/", 1)[-1]) | names_in(_decision_text(m)) & lamps) - general
+    for later in now[:next(i for i, d in enumerate(now) if d.id == m.id)]:
+        if later.targets:
+            continue                            # what it guards is known, and it isn't this setting
+        text = _decision_text(later)
+        named = names_in(text)
+        if named & ours or (_ANY_LIGHT.search(text) and not named & lamps):
+            return True
+    return False
+
+
 def _origin(m: Memory) -> Dict[str, Any]:
     """Which scene it was made in, for a decision that holds in others too."""
     return {"scope": "project", "file": m.hip_file} if m.tier == MemoryTier.SHOW and m.hip_file else {}

@@ -69,7 +69,7 @@ def question(q: Question, plan: str = "") -> str:
     return "\n\n".join("\n".join(part.rstrip() for part in line.splitlines()) for line in lines if line)
 
 
-NOT_SETTLED = ("Left open: whether that decision replaces an earlier one. Both stay saved, and SYNAPSE gives neither to the model. "
+NOT_SETTLED = ("Left open: whether that decision replaces an earlier one. Both stay saved, and a model that gets them is told so. "
                "Say the new one again, and SYNAPSE asks again.")
 
 

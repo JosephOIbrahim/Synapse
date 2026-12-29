@@ -1,7 +1,7 @@
 """A newer decision in other words: "the chrome is too shiny, 0.45 now" may end "hero metal roughness stays at 0.3".
 
-SYNAPSE can't be sure, so it asks once. Until the artist answers, neither value goes to the model, and a change of that
-setting is asked about with both named. Found with Qwen: every outdated value it used had been handed to it.
+SYNAPSE can't be sure, so it asks once. Until the artist answers, a model that gets them is told that it isn't settled, and
+a change of that setting is asked about with both named. Found with Qwen: every outdated value it used had been handed to it.
 """
 import pytest
 
@@ -103,7 +103,7 @@ def test_no_keeps_both_and_it_is_not_asked_again(two):
 
 
 @pytest.mark.parametrize("line", ["hm, let me think", "yes, and the key stays at 4", "maybe", "not now", "no idea"])
-def test_anything_else_keeps_both_and_gives_neither_to_the_model(two, monkeypatch, line):
+def test_anything_else_keeps_both_and_the_trial_gives_neither_value_to_the_model(two, monkeypatch, line):
     monkeypatch.setattr(two, "_start_model", lambda *a, **k: True, raising=False)
     decision_action.take(two, line)
     rows = [d for d in standing(two) if d["decision"].lower() in (OLD, NEW)]

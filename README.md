@@ -300,7 +300,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **It asks which setting you mean.** `the key stays at 5.5` names none. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and then asks before it goes against that value.
 
-**SYNAPSE doesn't send your decisions along with an order.** It answers about half of the questions about decisions itself. For the rest, and for "the approved level" in an order, the model has to look, and it can set the wrong setting. Give the setting and the number, and look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
+**Your model can still get a decision wrong.** It doesn't get every decision along with your line, and for "the approved level" it can set the wrong setting. Give the setting and the number, and look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
 
 [What's new](docs/releases/v5.116.0.md) · [Earlier releases](docs/whats-new.md)
 

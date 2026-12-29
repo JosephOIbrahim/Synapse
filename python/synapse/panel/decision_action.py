@@ -16,6 +16,7 @@ from pathlib import Path
 
 from synapse.core import undo_record, undo_words
 from synapse.panel import decision_used, prompt_drive
+from synapse.prompts import decision_nearby as N
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.prompts import reader, reply, scene_file, there_already
@@ -30,8 +31,9 @@ HINT = ("saved decisions that this line may be about: %s. They say what was deci
         "If the line asks what was decided, answer from them; otherwise leave them out")
 LIST = ("%s: %s. If the line asks what was decided, give the one that is meant in its own words with its date, or %s, and never "
         "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
-#: A trial, off by default. "0": the chat model gets no saved decision along with a line, whatever it says. "1": those
-#: that share a thing or a setting. "all": every standing one, up to ALL_OF_THEM. Off because the model got the artist's
+#: A trial, off by default. "0": as in 5.115.0. SYNAPSE answers a question from the saved decisions, or the chat model gets
+#: up to three that share words with the line. "1": more ways to name a thing are known, and an order gets those that share
+#: a thing or a setting. "all": every standing one goes along, up to ALL_OF_THEM. Off because the model got the artist's
 #: sentence and not their answer to "Which setting?": with "the key stays at 5.5" meant as exposure, it set the intensity.
 NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "0")
 ALL_OF_THEM = 12
@@ -132,7 +134,7 @@ def take(panel, line: str):
         done = _take_back_that(panel, line, just_saved)
         if done is not None:
             return done
-    if not said.kind or (said.kind != D.LIST and (Q.asks(line) or Q.leans(line))):
+    if not said.kind or (said.kind != D.LIST and (Q.asks(line) or (Q if NEARBY == "0" else N).leans(line))):
         return _looked(panel, about(panel, line))       # a question states nothing and takes nothing back, however it is put
     if said.kind == D.LIST:
         return _looked(panel, listed(panel, line))
@@ -146,7 +148,7 @@ def take(panel, line: str):
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
             return None
-    if said.kind in (D.SAVE, D.BOTH) and decision_used.U.orders_back(line):     # nothing new to save
+    if NEARBY != "0" and said.kind in (D.SAVE, D.BOTH) and decision_used.U.orders_back(line):     # nothing new to save
         return _looked(panel, about(panel, line))
     asked = prompt_drive._model_asked(panel)        # "What lens?" "35mm, and it stays that way"
     if (said.kind == D.SAVE and not said.sure) or (said.kind in (D.SAVE, D.BOTH) and Q.may_ask(line)):
@@ -410,11 +412,11 @@ def question(q) -> str:
         return ""
     rows, new = q.values["rows"], spoken(q.values["decision"])
     if q.asks is None:
-        return "**Does \u201c%s\u201d replace this: \u201c%s\u201d?**\n\nYes ends the older one. No keeps both. Until you answer, SYNAPSE gives neither to the model." % (
+        return "**Does \u201c%s\u201d replace this: \u201c%s\u201d?**\n\nYes ends the older one. No keeps both. Until you answer, a model that gets them is told that it isn't settled." % (
             new, spoken(rows[0]["decision"]))
     return "\n\n".join(["**Does \u201c%s\u201d replace one of these?**" % new,
                         "\n".join("%d. \u201c%s\u201d" % (i, spoken(d["decision"])) for i, d in enumerate(rows, 1)),
-                        "Type its number, \u201call\u201d, or \u201cno\u201d to keep every one. Until you answer, SYNAPSE gives none of them to the model."])
+                        "Type its number, \u201call\u201d, or \u201cno\u201d to keep every one. Until you answer, a model that gets them is told that it isn't settled."])
 
 
 _NONE_OF = re.compile(r"\W*(?:no,? )?(?:no|nope|nah|none|neither|no thanks|keep (?:both|them all|all of them)|both (?:stand|stay|hold))(?: of (?:them|these|those))?\W*", re.I)
@@ -848,7 +850,7 @@ def _told_of(d: dict, dated: bool = True) -> str:
 def beside(line: str, rows: list) -> str:
     """The decisions that go along with an order, or ""."""
     rows = [d for d in rows if not d.get("unsettled")]      # which of the two holds isn't known: neither goes along
-    near = [] if NEARBY == "0" else decision_used.U.touches(line, rows)
+    near = decision_used.U.touches(line, rows)
     if NEARBY == "all" and len(rows) <= ALL_OF_THEM and "?" not in line:
         near = rows
     near = [d for d in rows if any(d is n for n in near)]
@@ -857,12 +859,40 @@ def beside(line: str, rows: list) -> str:
 
 def about(panel, line: str):
     """"What did we decide about the key?" Read from the saved decisions in code. A model that was
-    asked to look didn't always, and then said that there were none. A decision is given as the answer
-    only when it has every word of the question. None: the model gets the line, and the saved
-    decisions only with NEARBY on."""
+    asked to look didn't always, and then said that there were none. None: not such a question, or
+    one whose answer may be in the scene. Then the model gets the line, with the decisions it touches."""
+    if NEARBY != "0":
+        return _about_nearby(panel, line)
     asked = Q.read(line)
-    if asked is None and NEARBY == "0":
+    if asked is None:
         return None
+    found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
+    rows = found.get("decisions") or []
+    fit = Q.match(asked.words, [(" ".join([d["decision"], d["decided_by"], *(
+        "%s %s" % (node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"]))]), d) for d in rows])
+    good = fit.share == 1 or (fit.count >= 3 and fit.share >= 0.6)
+    if not (good and asked.how != Q.OPEN) and (asked.how != Q.SURE or Q.why(line)):
+        if not Q.why(line) and (fit.count >= 2 or fit.share >= 0.5):    # a why has its own look (saved_reasons.py)
+            panel._decision_hint = _hinted(fit.rows[:3])
+        return None
+    return _answer(panel, line, found, fit, good)
+
+
+def _hinted(rows: list) -> str:
+    """What the model is told, or "". It is 5.115.0's, and names the decisions of which it isn't settled which holds."""
+    if not rows:
+        return ""
+    told = HINT % "; ".join("\u201c%s\u201d" % (
+        spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
+        + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) for d in rows)
+    open_ = {d["id"] for d in rows if d.get("unsettled")}
+    return told + (". " + _asked(lambda bridge: {"words": bridge._open_words(open_)})["words"] if open_ else "")
+
+
+def _about_nearby(panel, line: str):
+    """:func:`about` for the trial. A decision is given as the answer only when it has every word of the question, and
+    an order takes the decisions near it along."""
+    asked = N.read(line)
     found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
     rows = found.get("decisions") or []
     if rows and (asked is None or decision_used.U.points_back(line)):
@@ -875,23 +905,27 @@ def about(panel, line: str):
         return None
     called = [(" ".join([d["decision"], d["decided_by"]]), d, [(node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"])])
               for d in rows]
-    fit = Q.match(asked.words, [(" ".join([text, *("%s %s" % g for g in guards)]), d) for text, d, guards in called])
-    near, clear = Q.rank(line, asked.words, called)
-    fit = fit._replace(rows=Q.with_property(line, fit.rows, called))
-    good = fit.share == 1 and Q.covers(line, asked.words, [(text, guards) for text, d, guards in called if d in fit.rows])
+    fit = N.match(asked.words, [(" ".join([text, *("%s %s" % g for g in guards)]), d) for text, d, guards in called])
+    near, clear = N.rank(line, asked.words, called)
+    fit = fit._replace(rows=N.with_property(line, fit.rows, called))
+    good = fit.share == 1 and N.covers(line, asked.words, [(text, guards) for text, d, guards in called if d in fit.rows])
     if clear and not good and not Q.why(line):
         fit, good = Q.Match([clear], 1.0, 1), True
     sure = asked.how == Q.SURE and not (Q.why(line) and not good)
     if not sure and (not good or asked.how == Q.OPEN):      # a word that no decision has: the model judges, not code
-        if NEARBY == "0":                                   # an order can stand in the same line: no decision goes along
-            return None
         if rows and not Q.why(line):                        # a why has its own look (saved_reasons.py)
-            if Q.takes_the_list(line, fit.share):
+            if N.takes_the_list(line, fit.share):
                 panel._decision_hint = _the_list(near)
-            elif Q.leans(line) and (fit.count >= 2 or fit.share >= 0.5):     # work after "what we agreed"
+            elif N.leans(line) and (fit.count >= 2 or fit.share >= 0.5):     # work after "what we agreed"
                 clear_ones = [d for d in fit.rows if not d.get("unsettled")][:3]
                 panel._decision_hint = HINT % "; ".join(_told_of(d, dated=False) for d in clear_ones) if clear_ones else None
         return None
+    return _answer(panel, line, found, fit, good)
+
+
+def _answer(panel, line: str, found: dict, fit, good: bool) -> bool:
+    """SYNAPSE's own answer to a question about the saved decisions."""
+    rows = found.get("decisions") or []
     if found.get("error"):
         text = "The saved decisions could not be read: %s" % found["error"]
     elif not rows:

@@ -939,7 +939,8 @@ class SynapseBridge:
         {"op": "delete" | "bypass", "node"} or
         {"op": "rewire", "node", "input", "source"}]}. Reads only, never
         blocks an edit and never raises: with no answer it reports no conflict
-        and says why under ``error``."""
+        and says why under ``error``. With ``back`` it also gives ``kept``: the
+        decisions whose values these edits bring back."""
         if not self._synapse:
             return {"conflicts": [], "error": "Memory not available"}
         try:
@@ -947,6 +948,8 @@ class SynapseBridge:
             if HOU_AVAILABLE:
                 from ..server.decided_nodes import resolve
                 edits = resolve(hou, edits)
+            if payload.get("back"):
+                return {"conflicts": [], "kept": self._synapse.decisions_kept(edits)}
             found = self._synapse.decision_conflicts(edits)
             if payload.get("line") and HOU_AVAILABLE:
                 found += self._notes_against(str(payload["line"]), edits, {row["id"] for row in found})
@@ -1070,8 +1073,6 @@ class SynapseBridge:
         ``fields`` key -- recall does not widen the contract.
         """
         from ..memory.kind_schema import resolve_kinds
-        from ..memory.recall_close import find
-        from ..prompts import decision_questions
 
         if not self._synapse:
             return {"error": "Memory not available", "found": False}
@@ -1155,13 +1156,9 @@ class SynapseBridge:
             close = None if raw_types or elsewhere or notes else self._synapse.recall_close(query, tier=tier)
             if close is not None and close.rows:
                 # Under its own key: found and matches are for decisions that answer every word.
-                near, _ = decision_questions.rank(query, query.split(), [
-                    (m.content, m, [(t["node"].rsplit("/", 1)[-1], t.get("parm") or "") for t in m.targets or ()]) for m in close.rows])
-                # What is said to be missing is missing from the one that is first now.
-                close = close._replace(missing=find(query, [(near[0].content, near[0])]).missing)
                 out["close_decisions"] = [
                     {"id": m.id, "content": m.content, "date": _recall_date(m),
-                     **({"decided_by": m.decided_by} if m.decided_by else {})} for m in near]
+                     **({"decided_by": m.decided_by} if m.decided_by else {})} for m in close.rows]
                 out["answer_rule"] = (
                     "%sclose_decisions holds the saved decision%s nearest to it. If one is about what "
                     "the artist means, it is the answer: give the decision with its reason, in its "

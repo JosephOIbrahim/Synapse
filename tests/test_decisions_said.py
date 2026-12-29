@@ -11,6 +11,7 @@ import pytest
 
 from synapse.memory import decision_links as links
 from synapse.panel import decision_action, decision_hold, prompt_drive, prompt_world
+from synapse.prompts import decision_nearby as N
 from synapse.prompts import decision_questions as Q
 from synapse.prompts import decisions as D
 from synapse.server import decided_nodes, decision_guard, main_thread
@@ -693,7 +694,6 @@ def test_other_questions_go_on_to_the_model(line):
     ("what brightness did we agree on for the key?", ["1 saved decision about that", "The key stays at 5.5"]),      # its guard names the setting
     ("did we agree on the key color?", ["No saved decision names all of that. The closest:", "The key stays at 5.5"]),
     ("what did we decide about the fog?", ["No saved decision names that", "The key stays at 5.5", "farm disk"]),
-    ("what did we set the key to?", ["1 saved decision about that"]),
     ("why did we decide on the key?", ["Why: the client signed it off"])])
 def test_a_new_conversation_finds_it_with_no_model(at_work, line, shown):
     at_work._send("The key stays at 5.5 because the client signed it off")
@@ -755,7 +755,7 @@ def test_a_polite_request_with_a_decision_is_no_question():
 def test_an_order_that_leans_on_a_decision_stays_an_order(studio, monkeypatch):
     studio._send("The key stays at 5.5")
     assert decision_action.take(studio, "set the key to what we agreed") is None
-    assert decision_action.context(studio) == []
+    assert "The key stays at 5.5" in decision_action.context(studio)[0]
     monkeypatch.setattr(decision_action, "NEARBY", "all")
     assert decision_action.take(studio, "set the key to what we agreed") is None
     assert "The key stays at 5.5" in decision_action.context(studio)[0]
@@ -799,7 +799,7 @@ def test_the_check_after_a_reply_names_what_stands(studio):
     "how hot should the window light hit the counter?", "how mirror-like should the window pane look?",
     "what do the rough previews look like in pixels?", "do the curbside bulbs cast their own occlusion?"])
 def test_a_plain_question_is_read(line):
-    assert Q.read(line) is not None
+    assert N.read(line) is not None
 
 
 @pytest.mark.parametrize("line", [
@@ -809,6 +809,7 @@ def test_advice_and_work_are_still_not(line):
     assert Q.read(line) is None
 
 
+@pytest.mark.usefixtures("with_the_trial")
 @pytest.mark.parametrize("line", ["how strong should the main light be?", "how punchy is the main light meant to be?"])
 def test_a_property_and_a_thing_find_it_in_code(at_work, line):
     at_work._send("The key stays at 5.5")
@@ -866,6 +867,7 @@ def test_a_word_left_over_is_not_answered_in_code(studio, line):
     assert decision_action.take(studio, line) is None
 
 
+@pytest.mark.usefixtures("with_the_trial")
 @pytest.mark.parametrize("line", ["what renderer did we agree on?", "what did we decide about the second key light?"])
 def test_a_sure_question_with_a_word_left_over_says_so(at_work, line):
     at_work._send("The key stays at 5.5")
@@ -874,6 +876,7 @@ def test_a_sure_question_with_a_word_left_over_says_so(at_work, line):
     assert "No saved decision names all of that" in at_work.said[-1] and "about that" not in at_work.said[-1]
 
 
+@pytest.mark.usefixtures("with_the_trial")
 @pytest.mark.parametrize("line, said", [
     ("how often did we say the smoke cache writes?", "the smoke cache writes every frame, that's settled"),
     ("skin roughness, where did that end up?", "from now on skin roughness stays at 0.35"),
@@ -887,6 +890,7 @@ def test_a_covered_question_in_plain_words_is_answered(at_work, line, said):
     assert "1 saved decision about that" in at_work.said[-1]
 
 
+@pytest.mark.usefixtures("with_the_trial")
 @pytest.mark.parametrize("line", [
     "may we have the key a little hotter?", "mind bumping the key to 7?", "is there any way to soften the key?",
     "is it possible to lift the key?", "any chance the key goes warmer?", "key could use another stop, ok?",
@@ -909,6 +913,7 @@ def test_a_plain_question_gets_the_list(studio, with_the_trial, line):
     assert "The key stays at 5.5" in told and "if it asks something else, leave them out" in told
 
 
+@pytest.mark.usefixtures("with_the_trial")
 @pytest.mark.parametrize("line", [
     "the sky dome sits at intensity 1.2 and does not move",
     "the rim exposure never goes above 4, the lead set that cap and it's settled"])
@@ -942,26 +947,10 @@ def test_with_nothing_saved_no_list_is_handed(studio):
 
 def test_two_that_fit_alike_are_not_picked_between():
     rows = [("lens is 35mm", "a", [("shot_cam", "focalLength")]), ("lens is 50mm", "b", [("wide_cam", "focalLength")])]
-    near, clear = Q.rank("what glass is on the camera?", [], rows)
+    near, clear = N.rank("what glass is on the camera?", [], rows)
     assert clear is None and len(near) == 2
-    assert Q.rank("what glass is on the camera?", [], rows[:1])[1] == "a"
-    assert Q.rank("what glass is on the witness camera?", [], rows[:1])[1] is None
-
-
-def test_the_words_said_to_be_missing_are_missing_from_the_first_row(studio, monkeypatch):
-    from synapse.session import tracker
-
-    studio._send("The key stays at 5.5")
-    studio._send("from now on the key light colour stays warm")
-    rank = Q.rank
-    for turned in (False, True):
-        monkeypatch.setattr(Q, "rank", lambda *a, turned=turned: (rank(*a)[0][::-1] if turned else rank(*a)[0], None))
-        bridge = tracker.get_bridge()
-        bridge.refresh_memory_owner()
-        out = bridge.handle_memory_recall({"query": "key colour flicker warm"})
-        first, rule = out["close_decisions"][0]["content"], out["answer_rule"].split("close_decisions")[0]
-        assert len(out["close_decisions"]) == 2 and '"flicker"' in rule
-        assert ("The key stays at 5.5" in first) is turned and ('"colour"' in rule) is turned
+    assert N.rank("what glass is on the camera?", [], rows[:1])[1] == "a"
+    assert N.rank("what glass is on the witness camera?", [], rows[:1])[1] is None
 
 
 @pytest.mark.parametrize("opener", ["Actually, ", "wait, ", "Hmm, ", "no, ", "On second thought, ", "ok actually "])
@@ -983,6 +972,7 @@ def test_an_opener_alone_takes_nothing_back(line):
     assert D.read(line).kind != D.UNDO
 
 
+@pytest.mark.usefixtures("with_the_trial")
 def test_a_named_property_leaves_out_the_decisions_without_it(studio):
     studio._send("We always render at 1920x1080.")
     studio._send("Decided: we render with Karma XPU.")
@@ -992,9 +982,9 @@ def test_a_named_property_leaves_out_the_decisions_without_it(studio):
 
 def test_without_that_property_or_with_two_things_no_row_is_left_out():
     called = [("key 5.5", "a", [("key", "exposure")]), ("fill warm", "b", [("fill", "color")])]
-    assert Q.with_property("which renderer did we pick?", ["a", "b"], called) == ["a", "b"]
-    assert Q.with_property("what did we set for the key and the fill colour?", ["a", "b"], called) == ["a", "b"]
-    assert Q.with_property("what colour did we pick?", ["a", "b"], called) == ["b"]
+    assert N.with_property("which renderer did we pick?", ["a", "b"], called) == ["a", "b"]
+    assert N.with_property("what did we set for the key and the fill colour?", ["a", "b"], called) == ["a", "b"]
+    assert N.with_property("what colour did we pick?", ["a", "b"], called) == ["b"]
 
 
 @pytest.mark.parametrize("line", ["No lens flares. Ever.", "no lens distortion on any shot, locked"])
@@ -1006,13 +996,13 @@ def test_a_lens_effect_is_no_focal_length(studio, line):
 @pytest.mark.parametrize("line", ["who can bring the key down?", "who's up for raising the key?",
                                   "who do I have to bribe to get a brighter key?"])
 def test_a_request_put_as_who_gets_no_list(line):
-    assert not Q.takes_the_list(line, 1.0)
+    assert not N.takes_the_list(line, 1.0)
 
 
 @pytest.mark.parametrize("line", ["who approved the key?", "who picked the lens?", "who signed off the fill?",
                                   "who would have approved that?"])
 def test_asking_who_did_it_still_gets_the_list(line):
-    assert Q.takes_the_list(line, 1.0)
+    assert N.takes_the_list(line, 1.0)
 
 
 # -- a light and a number, and no setting -------------------------------------------------------

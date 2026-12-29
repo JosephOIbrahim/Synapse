@@ -1639,7 +1639,9 @@ class ClaudeWorker(QThread):
         # Exposure is unavailable across profiles, including interactive calls.
         # The gateway re-enters here with its parsed inner arguments.
         from synapse.panel import decision_hold, exposure_hold
-        if exposure_hold.blocks(self, tool_name, tool_input):
+        # A decided value was stated when it was decided, so going back to it is no guess.
+        if not decision_hold.brings_back(tool_name, tool_input, getattr(self, "_order_typed", "")) and (
+                exposure_hold.blocks(self, tool_name, tool_input)):
             self.tool_status.emit(tool_name, "error", exposure_hold.refusal(self))
             return {"type": "tool_result", "tool_use_id": tool_use_id,
                     "is_error": True, "content": json.dumps({

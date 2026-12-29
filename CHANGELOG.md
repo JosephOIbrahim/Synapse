@@ -10,9 +10,8 @@ Evidence and limits: [docs/releases/v5.116.0.md](docs/releases/v5.116.0.md).
 - **Trial, off.** `SYNAPSE_DECISIONS_NEARBY` set to `all` sends the scene's saved decisions along with a line, twelve at
   most.
 - **Replacing.** "Does this replace ...?" before an older decision ends, unless the words leave no doubt.
-- **Changed.** A question about a decision that SYNAPSE can't answer itself goes to the model without the decision.
-- **Repaired.** "Back" or "approved" in an unrelated line no longer opens the hold on Exposure, and a value that the
-  model picked itself no longer counts as decided. A decision that the model saved doesn't end one that the artist typed.
+- **Repaired.** A value that the model picked itself no longer counts as decided. A decision that the model saved doesn't
+  end one that the artist typed. "Revert" in a new conversation takes back no decision from the one before.
 
 ## v5.115.0 - Ask the scene
 
