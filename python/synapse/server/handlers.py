@@ -1129,7 +1129,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=_with_near_node(failure_text(e)),
+                error=_with_near_node(failure_text(e), command.payload),
                 sequence=command.sequence,
             )
         except ValueError as e:
@@ -1143,7 +1143,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=_with_near_node(failure_text(e)),
+                error=_with_near_node(failure_text(e), command.payload),
                 sequence=command.sequence,
             )
         except SynapseServiceError as e:

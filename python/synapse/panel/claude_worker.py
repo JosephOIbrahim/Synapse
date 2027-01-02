@@ -1540,6 +1540,9 @@ class ClaudeWorker(QThread):
             if _receipt:
                 from synapse.scene_recipes.panel_turn import with_shot as _with_shot
                 _receipt = _with_shot(_receipt, _shot)
+                _say_it_changed = getattr(self, "_say_it_changed", None)
+                if callable(_say_it_changed):       # above the list that shows it
+                    _say_it_changed(recipe_watch, _emit_token)
                 _emit_token("\n\n" + _receipt)
                 ledger["scene_receipt"] = True
                 from synapse.panel.history_view import keep_turn_receipt
@@ -2195,6 +2198,23 @@ class ClaudeWorker(QThread):
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.warning("the reply's menu settings were not checked", exc_info=True)
             return ""
+
+    def _say_it_changed(self, watch, emit):
+        """The line for a reply that says nothing was changed when a call of this turn did
+        change the scene (panel/denied_change.py). Never raises."""
+        try:
+            from synapse.panel import denied_change
+            from synapse.panel.claim_check import _may_have_changed, _message_text, _receipt_call, request_calls
+            from synapse.panel.history_view import keep_line
+            last = self._messages[-1] if self._messages else {}
+            if last.get("role") != "assistant" or not any(_may_have_changed(_receipt_call(c)) for c in request_calls(self._messages)):
+                return          # what changed is the artist's own work then
+            line = denied_change.line(_message_text(last), getattr(watch, "changes", ()))
+            if line:
+                emit("\n\n" + line)
+                keep_line(self._messages, line)
+        except Exception:  # noqa: BLE001 -- the list of changes below is right without the line
+            logger.warning("the reply was not compared with what changed", exc_info=True)
 
     def _asked(self):
         """The artist's newest message, or ""."""

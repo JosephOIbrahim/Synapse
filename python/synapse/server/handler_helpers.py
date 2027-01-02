@@ -1046,10 +1046,52 @@ _MISSING_NODE = re.compile(r"Couldn't find (?:a node at '?(/[\w./-]*\w)'?|([\w.-
 _NAMES_SHOWN = 8
 
 
-def with_near_node(message: str) -> str:
+def _makers_of(prim: str) -> List[str]:
+    """The nodes in /stage whose own path setting names this prim. Nothing cooks: the settings are read as text."""
+    stage = hou.node("/stage")
+    out = []
+    for node in (stage.children() if stage is not None else ()):
+        parm = node.parm("primpath")
+        try:
+            text = parm.unexpandedString() if parm is not None else ""
+        except hou.OperationFailed:         # it holds an expression
+            continue
+        if isinstance(text, str) and text.replace("${OS}", node.name()).replace("$OS", node.name()).rstrip("/") == prim:
+            out.append(node.path())
+    return out
+
+
+def _prim_not_node(asked) -> str:
+    """For a path that is a prim on the stage and no node: the node to use instead, or ""."""
+    def look():
+        for path in asked:
+            if isinstance(path, str) and path.startswith("/") and len(path) > 1 and hou.node(path) is None:
+                made = _makers_of(path.rstrip("/"))
+                if made:
+                    return path, made
+        return None
+    try:
+        from .main_thread import run_on_main
+        found = run_on_main(look, timeout=2.0, record_stall=False, record_wait=False, label="errors:prim-not-node")
+    except Exception:  # noqa: BLE001 -- a hint is never worth a second error
+        logger.debug("the nodes behind a prim path were not read", exc_info=True)
+        return ""
+    if not found:
+        return ""
+    path, made = found
+    if len(made) == 1:
+        return "%s is a prim on the stage, not a node. The node that makes it is %s: use that path." % (path, made[0])
+    return "%s is a prim on the stage, not a node. These nodes write to it: %s." % (path, ", ".join(made[:3]))
+
+
+def with_near_node(message: str, payload=None) -> str:
     """A missing-node error, with the closest real paths beside it so one retry
     can fix it. Any trouble reading the network leaves the message as it was."""
     found = _MISSING_NODE.search(message)
+    if found and isinstance(payload, dict):
+        prim = _prim_not_node([payload.get(key) for key in ("node", "path", "node_path", "root", "source", "target", "parent")])
+        if prim:
+            return prim
     if not found or "did you mean" in message.lower() or "Children at that path" in message:
         return message
     if found.group(1):
