@@ -21,13 +21,14 @@ except ImportError:  # pragma: no cover
 
 from .designsystem import components as c, qss, rhythm, tokens as t
 from .render_presenter import (
-    ACTIVE_STATES, POLL_STATES, FarmResponseError, RenderWorkspaceModel,
+    ACTIVE_STATES, POLL_STATES, SHOW_THE_SETTINGS, FarmResponseError, RenderWorkspaceModel,
     decode_response, expected_frames, failure_text, forward_slashes, inspection_frame_text, job_presentation,
-    perform_farm_call, prepared_summary, read_failure, verified_output_paths,
+    perform_farm_call, prepared_summary, progress_text, read_failure, start_values, too_many_frames, verified_output_paths,
 )
 
 
 _ACTIVE_FARM_CALLS = set()
+_FROM_SCENE = ("width", "height", "samples")
 
 
 class _RenderButton(c.Button):
@@ -179,6 +180,12 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._unsaved = True
         self._inspected_hip = None      # the scene file the last inspection read: "" for a scene never saved, None when it failed
         self._inspected_frames = ""     # and its frame range
+        self._inspected_range = ()      # the same as first, last, step
+        self._playhead = None           # and the frame it stands on
+        self._starts = {}               # source node -> the scene's own size and samples there
+        self._unknown = ()              # what the scene doesn't tell and nobody set: a final isn't prepared with it
+        self._by_hand = set()           # of width, height and samples: what the artist set in this window
+        self._start_note = ""
         self._scene_seen = None         # the open scene file this window last followed
         self._reading_scene = False     # another scene was opened and has not been read yet
         self._refused = None            # (title, why, render on screen) of a press that started nothing, until the artist acts
@@ -275,6 +282,15 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self.settings_page.setObjectName("DsRenderSettings")
         self.settings_page.setProperty("rhythm_role", "stack")
         settings = self._form_layout()
+        self.purpose = self._field("Render for", QtWidgets.QComboBox(), "RenderPurpose", settings)
+        self.purpose.addItem("Final · no stand-ins", "final")
+        self.purpose.addItem("Preview · stand-ins allowed", "preview")
+        self.time_limit = self._field("Stop after (minutes)", QtWidgets.QSpinBox(), "RenderTimeLimit", settings)
+        self.time_limit.setRange(1, 24 * 60)
+        self.time_limit.setValue(480)
+        self.disk_limit = self._field("Stop at (GB on disk)", QtWidgets.QSpinBox(), "RenderDiskLimit", settings)
+        self.disk_limit.setRange(1, 10_000)
+        self.disk_limit.setValue(50)
         self.image_width = self._field("Width", QtWidgets.QSpinBox(), "RenderWidth", settings)
         self.image_height = self._field("Height", QtWidgets.QSpinBox(), "RenderHeight", settings)
         self.samples = self._field("Samples", QtWidgets.QSpinBox(), "RenderSamples", settings)
@@ -350,7 +366,8 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             field.textChanged.connect(self._form_changed)
         self.source.currentTextChanged.connect(self._form_changed)
         self.profile.currentIndexChanged.connect(self._form_changed)
-        for field in (self.image_width, self.image_height, self.samples):
+        self.purpose.currentIndexChanged.connect(self._form_changed)
+        for field in (self.image_width, self.image_height, self.samples, self.time_limit, self.disk_limit):
             field.valueChanged.connect(self._form_changed)
         self.zoom.currentIndexChanged.connect(self._zoom_changed)
         self.recent.currentIndexChanged.connect(self._select_recent)
@@ -387,14 +404,36 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         return {"source_node": source or text,
                 "frames": self.frames.text().strip(), "output_root": forward_slashes(self.destination.text().strip().strip('"')),
                 "profile_id": self.profile.currentData() or "", "width": self.image_width.value(),
-                "height": self.image_height.value(), "samples": self.samples.value()}
+                "height": self.image_height.value(), "samples": self.samples.value(),
+                "purpose": self.purpose.currentData(), "time_limit_minutes": self.time_limit.value(),
+                "disk_limit_gb": self.disk_limit.value()}
 
     def _form_changed(self, *_):
         if self._updating_form:
             return
         self._refused = None
-        self._model.edit(self._form_values())
+        before, now = self._model.form, self._form_values()
+        self._by_hand |= {key for key in _FROM_SCENE if now[key] != before[key]}
+        self._model.edit(now)
+        self._start_from_scene()
         self._refresh_state()
+
+    def _start_from_scene(self):
+        """What nobody set by hand follows the scene: its own size and samples for a final, small for a preview."""
+        if self._model.job:
+            return
+        form = self._model.form
+        values, notes, missing = start_values(self._starts.get(form["source_node"]), form)
+        values = {key: value for key, value in values.items() if key not in self._by_hand}
+        self._unknown = tuple(what for what, fields in (("size", {"width", "height"}), ("number of samples", {"samples"}))
+                              if what in missing and not fields <= self._by_hand)
+        if self._unknown:
+            notes.append("The scene's own %s can't be read, so set %s here." % (
+                " and ".join(self._unknown), "them" if len(self._unknown) > 1 else "it"))
+        self._start_note = " ".join(notes)
+        if values:
+            self._model.edit(values)
+            self._write_form()
 
     def _write_form(self):
         self._updating_form = True
@@ -408,7 +447,9 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self.frames.setText(str(form["frames"]))
             self.destination.setText(str(form["output_root"]))
             self.profile.setCurrentIndex(self.profile.findData(form["profile_id"]))
-            for field, key in ((self.image_width, "width"), (self.image_height, "height"), (self.samples, "samples")):
+            self.purpose.setCurrentIndex(max(0, self.purpose.findData(form["purpose"])))
+            for field, key in ((self.image_width, "width"), (self.image_height, "height"), (self.samples, "samples"),
+                               (self.time_limit, "time_limit_minutes"), (self.disk_limit, "disk_limit_gb")):
                 value = form.get(key)
                 if isinstance(value, int) and not isinstance(value, bool):
                     field.setValue(value)
@@ -466,6 +507,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         model.observation_note = ""
         self._refused = None
         self._reading_scene = self._unsaved = True
+        self._by_hand = set()
         self._inspect(force=True)
         self._refresh_state()
         return True
@@ -589,9 +631,13 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self._unsaved = data.get("unsaved") is not False
         self._inspected_hip = str(data.get("source_hip") or "")
         self._inspected_frames = inspection_frame_text(data.get("frames"))
+        ends = data.get("frames")
+        self._inspected_range = tuple(ends) if isinstance(ends, list) and len(ends) == 3 and all(type(n) is int for n in ends) else ()
+        self._playhead = data.get("frame") if type(data.get("frame")) is int else None
         nodes = data.get("source_nodes") or []
         if not isinstance(nodes, list):
             raise FarmResponseError("The service did not return readable render sources.")
+        self._starts = {node["path"]: node.get("settings") for node in nodes if isinstance(node, dict) and isinstance(node.get("path"), str)}
         selected_source = self._model.form["source_node"]
         self._updating_form = True
         try:
@@ -619,6 +665,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self.source.addItem(selected_source, selected_source)
         self._reading_scene = False
         self._inspected_once = True
+        self._start_from_scene()
         self._write_form()
 
     def _apply_capabilities(self, data):
@@ -650,6 +697,11 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         if self._follow_scene():
             self._refuse("Another scene was opened",
                          "Nothing was started. Check the scene and the settings, then press the button again.")
+        elif self._unknown and not self._model.job:
+            self._refuse("Not prepared", "The scene's own %s can't be read, and a final isn't started with a guess. "
+                         "Set it under Settings, or %s, then press Check scene again." % (" and ".join(self._unknown), SHOW_THE_SETTINGS))
+        elif not self._model.job and too_many_frames(self._model.form["frames"]):
+            self._refuse("Not prepared", too_many_frames(self._model.form["frames"]))
         else:
             self._primary_action()
 
@@ -659,7 +711,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             profile = self._profiles.get(self._model.form["profile_id"], {})
             if profile.get("available") is not True:
                 raise ValueError(str(profile.get("reason") or "An available render profile is required."))
-            if self._model.can_submit:
+            if self._model.can_submit or self._model.can_continue:
                 payload = self._model.begin_submit()
                 self._call("submit", "synapse_farm_submit", payload)
             else:
@@ -689,6 +741,8 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         except ValueError:
             return
         self._refused = None
+        self._by_hand = set()                       # the next render doesn't take over this one's
+        self._start_from_scene()
         self._write_form()
         self._update_recent()
         self._inspect(force=True)
@@ -745,7 +799,7 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self.profile_note.setText(str(profile.get("reason") or self._capability_note or "This profile is unavailable.")
                                   if profile.get("available") is not True else "")
         self.status.setText(presentation["title"])
-        self.note.setText(presentation["note"] or (self._inspection_note if not job else ""))
+        self.note.setText(presentation["note"] or (" ".join(p for p in (self._inspection_note, self._start_note) if p) if not job else ""))
         can_prepare = not model.pending and (not job or state == "prepared" and not model.can_submit and not model.observation_note)
         can_prepare = (can_prepare and not self._unsaved and profile.get("available") is True and
                        all(str(model.form.get(key) or "").strip() for key in ("source_hip", "source_node", "frames", "output_root")))
@@ -755,6 +809,9 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
             self.primary.setText("Render %d frame%s%s" % (
                 total, "" if total == 1 else "s",
                 "" if self._is_open(source) else " of " + ntpath.basename(str(source))))
+        elif model.can_continue:
+            left = len(expected_frames(job)) - len(job.get("verified_frames") or [])
+            self.primary.setText("Render the %s" % ("missing frame" if left == 1 else "%d missing frames" % left))
         else:
             self.primary.setText("Prepare render")
             if job and state == "prepared" and not model.pending and not model.observation_note:
@@ -762,11 +819,11 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         if self._refused and self._refused[2] == (job or {}).get("request_id"):
             self.status.setText(self._refused[0])
             self.note.setText(self._refused[1])
-        self.primary.setEnabled(bool(model.can_submit and profile.get("available") is True or can_prepare))
+        self.primary.setEnabled(bool((model.can_submit or model.can_continue) and profile.get("available") is True or can_prepare))
         self.primary.setVisible(state != "complete")
         self.open_output.setVisible(state == "complete")
         self.open_output.setEnabled(presentation["can_open"] and not model.pending)
-        self.cancel.setVisible(bool(job) and state not in ("complete", "failed", "cancelled"))
+        self.cancel.setVisible(bool(job) and state not in ("complete", "incomplete", "failed", "cancelled"))
         self.cancel.setEnabled(presentation["can_cancel"] and not model.pending)
         self.new_render.setVisible(bool(job))
         self.new_render.setEnabled(not model.pending)
@@ -774,21 +831,25 @@ class RenderWorkspaceDialog(QtWidgets.QDialog):
         self.refresh_button.setEnabled(not model.pending)
         self.recheck.setEnabled(not model.pending and not job)
         locked = bool(model.pending or job and state != "prepared")
-        for field in (self.source, self.frames, self.destination, self.profile, self.image_width, self.image_height, self.samples):
+        for field in (self.source, self.frames, self.destination, self.profile, self.purpose, self.time_limit, self.disk_limit,
+                      self.image_width, self.image_height, self.samples):
             field.setEnabled(not locked)
         count, total = presentation["verified"], presentation["total"]
         show_progress = bool(job) and state != "prepared"
         self.progress.setVisible(show_progress)
         self.progress_label.setVisible(show_progress)
-        if count is not None and total:
+        under_way = progress_text(job)
+        if under_way:
+            count = job["metadata"]["progress"]["written"]
+        if count is not None and total and (under_way or state not in POLL_STATES):
             self.progress.setRange(0, total)
             self.progress.setValue(count)
-            self.progress_label.setText("%d of %d frames verified" % (count, total))
+            self.progress_label.setText(under_way or "%d of %d frames verified" % (count, total))
             self.progress.setAccessibleDescription(self.progress_label.text())
         else:
             self.progress.setRange(0, 1 if t.reduced_motion() or state not in ACTIVE_STATES else 0)
             self.progress.setValue(0)
-            self.progress_label.setText("Verified frame count is not available yet.")
+            self.progress_label.setText("The frame count is not available yet.")
         # Right beside the button: which scene it is about, also while nothing is prepared.
         source = (job.get("plan") or {}).get("source_hip") if job else "" if self._reading_scene else model.form["source_hip"]
         lines = []

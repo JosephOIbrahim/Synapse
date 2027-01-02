@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -16,8 +17,12 @@ import traceback
 
 if __package__:
     from . import package as pkg
+    from . import caches, report, stand_ins
 else:
+    import caches
     import package as pkg
+    import report
+    import stand_ins
 
 
 class ProcessTree:
@@ -225,6 +230,58 @@ def _cancelled(operation, config):
     return cancel.get("token") == config["token"] and cancel.get("plan_digest") == config["plan"]["digest"]
 
 
+class _Limits:
+    """The job's own limits, read from outside the render process every few seconds."""
+
+    def __init__(self, config):
+        self.root = Path(config["job_dir"])
+        self.end = time.monotonic() + config["timeout_seconds"]
+        # Room for one more picture is held back, so the last one can't cross the limit.
+        self.disk = config["plan"]["disk_limit_gb"] * 1024 ** 3 - pkg.largest_frame(config["plan"])
+        self.lowest_memory, self.short, self.next = None, 0, 0
+
+    def reached(self):
+        now = time.monotonic()
+        if now > self.end:
+            return "time"
+        if now < self.next:
+            return None
+        self.next = now + 3
+        reading = pkg.memory()
+        if reading:
+            free, total = reading
+            self.lowest_memory = free if self.lowest_memory is None else min(free, self.lowest_memory)
+            # Two readings in a row, so one short spike doesn't end a night's work.
+            self.short = self.short + 1 if free < pkg.memory_floor(total) else 0
+            if self.short >= 2:
+                return "memory"
+        if shutil.disk_usage(str(self.root)).free < pkg.DRIVE_RESERVE_BYTES:
+            return "drive_full"
+        return "disk" if pkg.folder_bytes(self.root) >= self.disk else None
+
+
+def _stay_awake():
+    """Keep Windows from sleeping while this process runs. The screen may still turn off."""
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+
+
+def _render_result(operation, config, reason, note, **run):
+    """What the render left on disk, whichever way it ended."""
+    plan = config["plan"]
+    manifest = pkg.verify_manifest(config["job_dir"], plan, config["manifest_digest"])
+    stop = reason or ("worker" if note else "finished")
+    result = report.result(config["job_dir"], plan, manifest, stop, note, **run)
+    if reason == "cancelled":
+        return {"state": "cancelled", "metadata": result["metadata"],
+                "note": "The owned render processes have stopped. {} finished frames stay in the folder.".format(
+                    len(result["verified_frames"]))}
+    if not result["verified_frames"] and not (operation / "render-started.json").exists():
+        return {"state": "failed", "note": note or "The render stopped before its first frame: {}.".format(report.STOPS[stop])}
+    return result
+
+
 def supervise(config_path):
     config_path = Path(config_path).resolve()
     operation = config_path.parent
@@ -257,16 +314,17 @@ def supervise(config_path):
             # The worker waits for this gate before loading a scene or doing work.
             tree = ProcessTree(process)
             pkg.atomic_json(operation / "admitted.json", {"token": config["token"]})
-            started = time.monotonic()
-            reason = None
+            started, began = time.monotonic(), time.time()
+            reason, limits = None, _Limits(config)
+            _stay_awake()
             while process.poll() is None:
                 tree.remember_processes()
                 if _cancelled(operation, config):
                     reason = "cancelled"
                     tree.stop()
                     break
-                if time.monotonic() - started > config["timeout_seconds"]:
-                    reason = "timeout"
+                reason = limits.reached()
+                if reason:
                     tree.stop()
                     break
                 time.sleep(0.2)
@@ -275,19 +333,24 @@ def supervise(config_path):
             tree.close()
             verified_process_count = tree.verified_process_count
             tree = None
-        if reason == "cancelled" or _cancelled(operation, config):
-            result = {"state": "cancelled", "note": "The owned preparation/render processes have stopped."}
-        elif reason == "timeout":
-            result = {"state": "failed", "note": "The owned job exceeded its runtime limit and its processes were stopped."}
-        elif process.returncode != 0:
-            result = {"state": "failed", "note": "The native worker failed. See the request's worker logs."}
-            if (operation / "worker-result.json").is_file():
-                worker = pkg.read_json(operation / "worker-result.json")
-                result["note"] = worker.get("note", result["note"])
+        if _cancelled(operation, config):
+            reason = "cancelled"
+        worker = (pkg.read_json(operation / "worker-result.json")
+                  if (operation / "worker-result.json").is_file() else {})
+        note = ""
+        if reason is None and process.returncode != 0:
+            note = worker.get("note") or "The native worker failed. See the request's worker logs."
+        elif reason is None and worker.get("state") not in ("prepared", "rendered"):
+            raise ValueError("The worker exited without a valid terminal result.")
+        if config["phase"] == "render":
+            result = _render_result(operation, config, reason, note, started=began, ended=time.time(),
+                                    lowest_memory=limits.lowest_memory)
+        elif reason == "cancelled":
+            result = {"state": "cancelled", "note": "The owned preparation processes have stopped."}
+        elif reason:
+            result = {"state": "failed", "note": "Preparation was stopped: {}.".format(report.STOPS[reason])}
         else:
-            result = pkg.read_json(operation / "worker-result.json")
-            if result.get("state") not in ("prepared", "complete"):
-                raise ValueError("The worker exited without a valid terminal result.")
+            result = {"state": "failed", "note": note} if note else worker
         result.setdefault("metadata", {}).update({"native_returncode": process.returncode,
                                                   "worker_pid": process.pid,
                                                   "owned_processes_stopped": True,
@@ -393,6 +456,10 @@ def _localize_usd(usd_path, package_root, output_path, plan):
         attr.Clear()
         if not attr.Set(plan["samples"]) or attr.GetTimeSamples():
             raise ValueError("The reviewed sample budget could not be applied to every frame.")
+    if plan.get("purpose") == "final":
+        attr = settings.CreateAttribute("includedPurposes", Sdf.ValueTypeNames.TokenArray, False, Sdf.VariabilityUniform)
+        attr.Clear()
+        attr.Set(["default", "render"])
     settings.CreateAttribute("karma:global:abortmissingtexture", Sdf.ValueTypeNames.Bool).Set(True)
     for attr, timecode, values in list(_asset_values(stage)):
         changed, updated = False, []
@@ -478,12 +545,17 @@ def _admit_graph(output_node, render_nodes, expected):
 
 def prepare_native(config):
     import hou
+    from pxr import Usd
     plan = config["plan"]
     root = Path(config["job_dir"])
     package_root = root / "package"
     package_root.mkdir(exist_ok=False)
     source = Path(plan["source_hip"])
-    frozen = package_root / ("source" + source.suffix.lower())
+    # Under its own name: a cache path is built from $HIPNAME unless the artist changed it.
+    frozen = package_root / "scene" / source.name
+    if os.name == "nt" and len(str(frozen)) > 250:
+        raise ValueError("The scene's name and the destination folder are too long together for Windows. "
+                         "Choose a shorter destination folder.")
     pkg.frozen_copy(source, frozen, plan["source_sha256"])
     load_warnings = _load_scene(hou, frozen)
     # Preserve relative input-path semantics while preparing the frozen copy.
@@ -496,6 +568,7 @@ def prepare_native(config):
                        "savefilesfromdisk": 0, "trange": "normal"}.items():
         _set(rop, key, value)
     dependencies, outputs, frame_sources = {}, [], []
+    final, held, played = plan["purpose"] == "final", {}, []
     camera_info = None
     for frame in plan["frames"]:
         hou.setFrame(frame)
@@ -507,17 +580,28 @@ def prepare_native(config):
             if key in dependencies and dependencies[key] != value:
                 raise ValueError("A source dependency changed during preparation.")
         dependencies.update(current)
+        found = stand_ins.left_out(stage, frame)
         usd_path = package_root / ("frame_{:07d}.usda".format(frame))
-        output_relative = "outputs/beauty.{:07d}.exr".format(frame)
+        output_relative = "outputs/{}.{:07d}.exr".format("beauty" if final else "PREVIEW", frame)
         output_path = pkg.owned_path(root, output_relative)
         _set(rop, "lopoutput", str(usd_path).replace("\\", "/"))
         rop.render(frame_range=(frame, frame))
         if rop.errors():
             raise ValueError("Native USD export failed: " + " ".join(rop.errors()))
+        if frame in (plan["frames"][0], plan["frames"][-1]):
+            # After the first frame to say no early; after the last for what came in later, or was
+            # written again while this ran.
+            played = caches.read(hou, plan["frames"])
+            if final and any(cache["refused"] for cache in played):
+                raise ValueError(caches.refusal(played))
         info = _localize_usd(usd_path, package_root, output_path, plan)
         if camera_info is not None and camera_info != info:
             raise ValueError("The camera or render product changes between requested frames.")
         camera_info = info
+        found += stand_ins.drawn(Usd.Stage.Open(str(usd_path)), frame)
+        if found and final:
+            raise ValueError(stand_ins.refusal(found, frame))
+        held.update({(f["path"], f["why"]): f for f in found})
         frame_sources.append({"frame": frame, "usd": str(usd_path.relative_to(root)).replace("\\", "/")})
         outputs.append({"frame": frame, "path": output_relative})
     for name, expected in dependencies.items():
@@ -531,7 +615,7 @@ def prepare_native(config):
     for key, value in {"maxprocsmenu": "1", "maxprocs": 1,
                        "local_usehoudinimaxthreads": 1 if profile["threads"] else 0,
                        "local_houdinimaxthreads": profile["threads"] or 2,
-                       "local_enabletimeout": 1, "local_maxtime": 60,
+                       "local_enabletimeout": 1, "local_maxtime": pkg.FRAME_LIMIT_SECONDS,
                        "local_handletimeout": 0, "local_echandleby": 0,
                        "local_maximumretries": 0, "local_requireswindow": 0,
                        "tempdirmenu": 0,
@@ -546,9 +630,12 @@ def prepare_native(config):
                   "outputsource": 0, "outputpath": str(root / output["path"]).replace("\\", "/"),
                   "resolution": 2, "resolutionspecificx": plan["width"], "resolutionspecificy": plan["height"],
                   "renderer": profile["renderer"], "usecamera": 1, "camera": camera_info["camera"]}
+        if final:
+            values["purpose"] = "geometry,render"
         for key, value in values.items():
             _set(node, key, value)
-        node.setComment("Prepared frame {}. Immutable USD input; {}; 60 second limit.".format(frame, profile["renderer_name"]))
+        node.setComment("{} frame {}. Immutable USD input; {}; one hour limit.".format(
+            "Final" if final else "PREVIEW", frame, profile["renderer_name"]))
         render_nodes.append(node)
     output_node = net.createNode("waitforall", "all_frames")
     for index, node in enumerate(render_nodes):
@@ -562,7 +649,7 @@ def prepare_native(config):
                 "plan_digest": plan["digest"], "frames": plan["frames"],
                 "graph": str(graph.relative_to(root)).replace("\\", "/"),
                 "output_top": output_node.path(), "render_nodes": [n.path() for n in render_nodes],
-                "outputs": outputs, "frame_sources": frame_sources, "admission": admission,
+                "outputs": outputs, "stand_ins": list(held.values())[:200], "caches": played[:200], "frame_sources": frame_sources, "admission": admission,
                 "source_dependencies": dependencies, "source_sha256": plan["source_sha256"],
                 "camera": camera_info["camera"], "render_settings": camera_info["settings"],
                 "license_observed": str(hou.licenseCategory()),
@@ -573,7 +660,9 @@ def prepare_native(config):
                          "output_top": manifest["output_top"], "package_manifest": str(root / "package.json"),
                          "output_directory": str(root / "outputs"),
                          "camera": manifest["camera"], "license_observed": manifest["license_observed"],
-                         "load_warnings": load_warnings}}
+                         "load_warnings": load_warnings, "purpose": plan["purpose"],
+                         "stand_ins": manifest["stand_ins"][:20], "caches": manifest["caches"][:20],
+                         "cache_text": "\n".join(caches.lines(manifest["caches"]))}}
 
 
 def _verify_image(path, frame, plan):
@@ -606,35 +695,80 @@ def _verify_image(path, frame, plan):
             "width": plan["width"], "height": plan["height"], "verified": True}
 
 
-def render_native(config):
+def _set_aside(root, path, token):
+    """Move a picture nobody vouches for out of the way. Nothing is deleted."""
+    if path.exists():
+        folder = root / "set_aside" / token
+        folder.mkdir(parents=True, exist_ok=True)
+        os.replace(str(path), str(folder / path.name))
+
+
+class _CookStuck(Exception):
+    """Houdini never closed a cook. Starting another one could hang it, so the worker ends."""
+
+
+def _cook_frame(topcook, node, frame):
+    """Cook one frame's node alone and wait until Houdini has closed that cook.
+
+    Houdini reports the last item done up to 0.8 s before the cook closes, and starting
+    more graph work inside that gap can hang it for good.
+    """
+    failed, cooked = topcook.cookTopNode(node.path(), verbosity=2, print_logs=True)
+    context = cooked.getPDGGraphContext()
+    context.waitAllEvents()
+    end = time.monotonic() + 60
+    while context.cooking:
+        if time.monotonic() > end:
+            raise _CookStuck("Houdini did not close the cook of frame {}.".format(frame))
+        time.sleep(0.05)
+    states = [(int(item.frame), str(item.state)) for item in node.getPDGNode().workItems]
+    if failed or states != [(frame, "workItemState.CookedSuccess")]:
+        raise ValueError("Karma did not finish this frame ({}).".format(
+            ", ".join(state.rsplit(".", 1)[-1] for _, state in states) or "no task"))
+
+
+def render_native(config, operation):
     import hou
     from pdgjob import topcook
     plan, root = config["plan"], Path(config["job_dir"])
     manifest = pkg.verify_manifest(root, plan, config["manifest_digest"])
-    for output in manifest["outputs"]:
-        if pkg.owned_path(root, output["path"]).exists():
+    paths = {entry["frame"]: pkg.owned_path(root, entry["path"]) for entry in manifest["outputs"]}
+    if config.get("attempt", 1) == 1:
+        if any(path.exists() for path in paths.values()):
             raise ValueError("An output exists before rendering. This attempt cannot accept stale files.")
+        wanted = plan["frames"]
+    else:
+        kept = report.survey(root, plan, manifest)
+        wanted = [frame for frame in plan["frames"] if kept[frame]["state"] != "done"]
     _load_scene(hou, pkg.owned_path(root, manifest["graph"]))
     output_node = hou.node(manifest["output_top"])
     render_nodes = [hou.node(path) for path in manifest["render_nodes"]]
     if output_node is None or any(node is None for node in render_nodes):
         raise ValueError("The frozen graph is missing a required native node.")
     admission = _admit_graph(output_node, render_nodes, plan["frames"])
-    failed, cooked = topcook.cookTopNode(manifest["output_top"], verbosity=2, print_logs=True)
-    cooked.getPDGGraphContext().waitAllEvents()
-    states = [{"node": node.path(), "frame": int(item.frame), "state": str(item.state)}
-              for node in render_nodes for item in node.getPDGNode().workItems]
-    pkg.atomic_json(root / "native-work-items.json", {"admission": admission, "states": states})
-    if (failed or len(states) != len(plan["frames"]) or
-            any(item["state"] != "workItemState.CookedSuccess" for item in states)):
-        raise ValueError("Native TOP execution did not prove success for every required frame.")
-    outputs = [_verify_image(pkg.owned_path(root, entry["path"]), entry["frame"], plan)
-               for entry in manifest["outputs"]]
-    # Recheck the frozen inputs as well as images before accepting their relationship.
-    pkg.verify_manifest(root, plan, config["manifest_digest"])
-    return {"state": "complete", "note": "Every requested frame passed native execution and full RGBA EXR verification.",
-            "verified_frames": plan["frames"], "outputs": outputs,
-            "verification": {"verified": True, "frames": plan["frames"], "decoder": "OpenImageIO full decode"}}
+    nodes = {entry["frame"]: hou.node(entry["node"]) for entry in admission}
+    pkg.atomic_json(operation / "render-started.json", {"token": config["token"], "frames": wanted,
+                                                        "admission": admission})
+    for frame in wanted:
+        # An existing file could be taken for a finished frame by the TOP node itself.
+        _set_aside(root, paths[frame], config["token"])
+        began = time.monotonic()
+        try:
+            _cook_frame(topcook, nodes[frame], frame)
+            seconds = time.monotonic() - began
+            picture = _verify_image(paths[frame], frame, plan)
+        except _CookStuck:
+            raise
+        except Exception as exc:
+            # One bad frame doesn't cost the rest of the night.
+            traceback.print_exc()
+            _set_aside(root, paths[frame], config["token"])
+            report.write_frame(operation, plan, frame, state="failed", note=str(exc),
+                               seconds=time.monotonic() - began)
+            continue
+        report.write_frame(operation, plan, frame, state="done", seconds=seconds,
+                           sha256=picture["sha256"], size=picture["size"])
+    return {"state": "rendered"}
 
 
 def worker(config_path):
@@ -655,7 +789,7 @@ def worker(config_path):
         import hou
         if hou.isUIAvailable() or hou.applicationVersionString() != pkg.QUALIFIED_BUILD:
             raise ValueError("This worker requires a headless Houdini " + pkg.QUALIFIED_BUILD + " process.")
-        result = prepare_native(config) if config["phase"] == "prepare" else render_native(config)
+        result = prepare_native(config) if config["phase"] == "prepare" else render_native(config, operation)
         pkg.atomic_json(operation / "worker-result.json", result)
         return 0
     except Exception as exc:

@@ -36,7 +36,7 @@ def test_capabilities_list_workstation_last_with_local_limits(tmp_path):
 
 def test_validate_accepts_workstation_and_names_the_profile_in_errors():
     package.validate_local_plan(_plan())
-    with pytest.raises(ValueError, match="The workstation profile accepts 1.120 distinct"):
+    with pytest.raises(ValueError, match="That is 121 frames, and SYNAPSE renders up to 120 at a time"):
         package.validate_local_plan(_plan(frames=range(1, 122)))
     with pytest.raises(ValueError, match="The local profile is limited to 2048 by 2048 pixels."):
         package.validate_local_plan(_plan(profile="local", width=4096))

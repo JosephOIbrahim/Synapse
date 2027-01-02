@@ -118,3 +118,50 @@ def test_the_model_gets_both_before_its_first_answer(stage, monkeypatch):
     both_halves.prepare(worker)
     scene_block = worker._system.split("More.")[0]
     assert both_halves.HELD in scene_block and "1600 x 900" in scene_block and "/cameras/main" in scene_block
+
+
+# -- what a render of the scene starts from (server/farm_scene.py) ----------------------------
+
+def starts(scene, path="/stage/settings"):
+    from synapse.server import farm_scene
+    with scene.read_only():
+        return farm_scene.starts_from(scene.hou.node(path))
+
+
+def test_a_render_starts_from_the_scenes_own_size_and_samples(stage):
+    """The samples are those that Karma counts: XPU path traces, and CPU counts primary ones unless told to path trace."""
+    stage.hou.node("/stage/settings").parm("samplesperpixel").set(9)
+    assert starts(stage) == {"width": 1600, "height": 900, "samples": {"workstation": 64, "local": 9}}
+    stage.hou.node("/stage/settings").parm("convergence_mode").set("pathtraced")
+    assert starts(stage)["samples"]["local"] == 64
+
+
+def test_a_height_that_follows_the_camera_is_not_made_up(stage):
+    stage.hou.node("/stage/settings").parm("res_mode").set("autoheight")
+    assert "width" not in starts(stage) and "height" not in starts(stage) and starts(stage)["samples"]
+
+
+def test_a_stage_that_houdini_holds_has_the_last_word(stage, monkeypatch):
+    from synapse.server import farm_scene
+    stage.hou.node("/stage/settings").parm("res_mode").set("autoheight")
+    monkeypatch.setattr(farm_scene.walk, "cooked", lambda _node: True)
+    monkeypatch.setattr(farm_scene, "_held", lambda _node: {"width": 1920, "height": 804, "path_traced": 256})
+    assert (starts(stage)["width"], starts(stage)["height"], starts(stage)["samples"]["workstation"]) == (1920, 804, 256)
+
+
+def test_the_held_stage_is_read_as_usd(monkeypatch):
+    pytest.importorskip("pxr")
+    from pxr import Gf, Sdf, Usd, UsdRender
+    from synapse.server import farm_scene
+    held = Usd.Stage.CreateInMemory()
+    made = UsdRender.Settings.Define(held, "/Render/settings")
+    made.CreateResolutionAttr(Gf.Vec2i(1920, 804))
+    made.GetPrim().CreateAttribute("karma:global:pathtracedsamples", Sdf.ValueTypeNames.Int).Set(256)
+    monkeypatch.setattr(farm_scene.walk, "ask", lambda _node, _what: held)
+    made.GetPrim().CreateAttribute("karma:global:convergence_mode", Sdf.ValueTypeNames.Token).Set("pathtraced")
+    assert farm_scene._held(None) == {"width": 1920, "height": 804, "path_traced": 256, "convergence": "pathtraced"}
+
+
+def test_a_scene_without_settings_says_nothing(scene):
+    scene.node("/stage", "camera", "main", primpath="/cameras/main")
+    assert starts(scene, "/stage/main") == {}

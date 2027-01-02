@@ -14,6 +14,11 @@ QUALIFIED_BUILD = "22.0.508"
 MAX_LOCAL_FRAMES = 120
 MAX_LOCAL_DIMENSION = 2048
 MAX_LOCAL_SAMPLES = 128
+# One frame may take this long; the job's own time limit bounds the rest.
+FRAME_LIMIT_SECONDS = 3600
+# Kept free on the output drive, whatever the job's own disk limit says.
+DRIVE_RESERVE_BYTES = 10 * 1024 ** 3
+PURPOSES = ("final", "preview")
 
 
 def canonical(value):
@@ -26,11 +31,15 @@ def digest(value):
 
 
 def atomic_json(path, value):
+    atomic_text(path, canonical(value))
+
+
+def atomic_text(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
     with temporary.open("x", encoding="utf-8") as stream:
-        stream.write(canonical(value))
+        stream.write(value)
         stream.flush()
         os.fsync(stream.fileno())
     os.replace(str(temporary), str(path))
@@ -135,17 +144,79 @@ def profile_settings(profile_id):
     return dict(PROFILES[profile_id])
 
 
+def folder_bytes(root):
+    """Bytes of the regular files under a job folder. Files that vanish meanwhile don't count."""
+    total = 0
+    for folder, _, names in os.walk(str(root)):
+        for name in names:
+            try:
+                total += os.lstat(os.path.join(folder, name)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def memory():
+    """``(free, total)`` bytes of this computer's memory, or None when it can't be read."""
+    if os.name == "nt":
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_uint32), ("dwMemoryLoad", ctypes.c_uint32)] + [
+                (name, ctypes.c_uint64) for name in ("ullTotalPhys", "ullAvailPhys", "ullTotalPageFile",
+                                                     "ullAvailPageFile", "ullTotalVirtual", "ullAvailVirtual",
+                                                     "ullAvailExtendedVirtual")]
+        status = Status()
+        status.dwLength = ctypes.sizeof(status)
+        if not ctypes.WinDLL("kernel32").GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
+        return int(status.ullAvailPhys), int(status.ullTotalPhys)
+    try:
+        lines = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+        return tuple(int(lines[key].split()[0]) * 1024 for key in ("MemAvailable", "MemTotal"))
+    except (OSError, KeyError, ValueError):
+        return None
+
+
+def booted_at():
+    """When this computer last started, or None. Windows only."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    tick = ctypes.WinDLL("kernel32").GetTickCount64
+    tick.restype = ctypes.c_uint64
+    return time.time() - tick() / 1000
+
+
+def memory_floor(total):
+    """A render stops below this much free memory: 15% of the computer, 20 GB at most.
+
+    The local model server stops itself under 16 GB free; on a 128 GB computer this keeps 19 GB.
+    """
+    return min(20 * 1024 ** 3, int(total * 0.15))
+
+
+def largest_frame(plan):
+    """Upper bound for one RGBA picture: four uncompressed 32-bit floats a pixel, plus headers."""
+    return plan["width"] * plan["height"] * 16 + 1024 ** 2
+
+
 def validate_local_plan(plan):
     name = profile_settings(plan.get("profile_id"))["label"]
     frames = plan.get("frames", [])
-    if (not frames or len(frames) > MAX_LOCAL_FRAMES or
+    if len(frames) > MAX_LOCAL_FRAMES:
+        raise ValueError("That is {} frames, and SYNAPSE renders up to {} at a time. Choose fewer, and the rest after it.".format(
+            len(frames), MAX_LOCAL_FRAMES))
+    if (not frames or
             any(type(f) is not int for f in frames) or sorted(set(frames)) != frames):
-        raise ValueError("The {} profile accepts 1–120 distinct ordered integer frames.".format(name))
+        raise ValueError("The {} profile needs whole frame numbers in rising order, each once.".format(name))
     if any(type(plan.get(k)) is not int or not 1 <= plan[k] <= MAX_LOCAL_DIMENSION
            for k in ("width", "height")):
         raise ValueError("The {} profile is limited to 2048 by 2048 pixels.".format(name))
     if type(plan.get("samples")) is not int or not 1 <= plan["samples"] <= MAX_LOCAL_SAMPLES:
         raise ValueError("The {} profile accepts 1–128 samples.".format(name))
+    if "purpose" in plan and plan["purpose"] not in PURPOSES:
+        raise ValueError("A render is either final or a preview.")
     expected = digest({k: v for k, v in plan.items() if k != "digest"})
     if plan.get("digest") != expected:
         raise ValueError("The reviewed plan's digest does not match its contents.")

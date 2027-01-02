@@ -598,6 +598,8 @@ _NEW_WORK = frozenset((*reader._BUILDS, "render", "cache_start"))
 
 def _no_setup_for(panel, line: str, world: World) -> bool:
     """The line names a setup, but it corrects the last edit or states a decision. The model reads it."""
+    if reader.orders_a_render(line):
+        return False                                # "at most 20 gb" there limits that one render
     edited = getattr(panel, "_after_an_edit", False)
     if not decisions.no_new_setup(line, edited, unused=True):
         return False                                # whatever the reading leaves out
@@ -689,8 +691,14 @@ def take(panel, line: str) -> "bool | None":
             return True
         if no is not None and step.text == DROPPED and ACTIONS[no.action].recipe:
             panel._prompt_no_setup = (no.line.strip().lower(), _hip())
+        if no is not None and no.action == "render_start" and step.text == DROPPED:
+            _render(panel).said_no(no.values)
         say(panel, step.text)
         return True
+    prepared = _prepared_render(panel, step.question) if step.kind == SHOW else None
+    if prepared is not None:                        # takes the place of a question that was never on screen
+        conversation.waiting = prepared
+        step = replace(step, question=prepared)
     if step.dropped is not None and step.dropped.action != (step.action or step.question.action):
         _say_aside(panel, step.dropped)
     if step.kind == SHOW:
@@ -791,6 +799,15 @@ OTHER_RENDER = ("Another render is selected now, so that question is gone and no
                 "Ask for the render again.")
 
 
+def _prepared_render(panel, q: Question) -> "Question | None":
+    """"Start the render" means the prepared one, where there is one. That is a copy of the scene from then, so
+    only its own name offers it."""
+    if q.action != "render" or q.values or not re.search(r"\bstart the render\b", q.line, re.I):
+        return None
+    ready = _render(panel).ready_question()
+    return None if ready is None else ready[0]
+
+
 def _show(panel, q: Question) -> bool:
     """Show a question. Some know their own plan, and some turn out not to need asking."""
     plan = ""
@@ -875,11 +892,6 @@ def _show(panel, q: Question) -> bool:
         from synapse.panel import decision_action
         plan = decision_action.merged(q.values)
     elif q.action == "render":
-        ready = _render(panel).ready_question()
-        # What is prepared is a copy of the scene from then, so only its own name offers it.
-        if ready is not None and not q.values and re.search(r"\bstart the render\b", q.line, re.I):
-            ask(panel, *ready)
-            return True
         plan = _render(panel).plan(q.values)
     elif q.action == "render_start":
         ready = _render(panel).ready_question(q.values)

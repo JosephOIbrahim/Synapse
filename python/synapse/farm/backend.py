@@ -4,11 +4,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import time
 import uuid
 
-from .package import (QUALIFIED_BUILD, atomic_json, isolated_environment,
+from . import package as pkg
+from . import report
+from .models import FarmError
+from .package import (FRAME_LIMIT_SECONDS, QUALIFIED_BUILD, atomic_json, isolated_environment,
                       owned_path, process_identity, profile_settings, read_json, scene_refusal,
                       validate_local_plan)
 
@@ -80,10 +84,10 @@ class NativeTopsBackend:
         available = _WINDOWS and not missing and installed == QUALIFIED_BUILD
         local_reason = ("Houdini {} files found. Preparation checks the runtime, license, "
                         "and portable scene. Karma CPU; per job: 2 threads, 1 task at a time; "
-                        "120 frames, 2048 pixels, 128 samples maximum; 60 seconds per frame.").format(QUALIFIED_BUILD)
+                        "120 frames, 2048 pixels, 128 samples maximum; one hour per frame.").format(QUALIFIED_BUILD)
         workstation_reason = ("Houdini {} files found. Karma XPU on this workstation's GPU (Karma uses its CPU device "
                               "when no GPU is available); per job: all CPU threads, 1 task at a time; 120 frames, "
-                              "2048 pixels, 128 samples maximum; 60 seconds per frame.").format(QUALIFIED_BUILD)
+                              "2048 pixels, 128 samples maximum; one hour per frame.").format(QUALIFIED_BUILD)
         if not available:
             local_reason = "This local profile needs the qualified Windows Houdini {} installation.".format(QUALIFIED_BUILD)
             workstation_reason = "The workstation profile needs the qualified Windows Houdini {} installation.".format(QUALIFIED_BUILD)
@@ -95,14 +99,14 @@ class NativeTopsBackend:
             {"id": "local", "label": "This computer", "available": available,
              "reason": local_reason, "missing": missing, "qualification": "bounded_preview",
              "limits": {"max_frames": 120, "max_width": 2048, "max_height": 2048,
-                        "max_samples": 128, "frame_timeout_seconds": 60,
+                        "max_samples": 128, "frame_timeout_seconds": FRAME_LIMIT_SECONDS,
                         "threads": 2, "concurrent_tasks": 1}},
             {"id": "hqueue", "label": "Render farm", "available": False,
              "reason": "HQueue server, workers, shared storage and license concurrency have not been configured and qualified. No farm submission is available."},
             {"id": "workstation", "label": "This workstation (GPU)", "available": available,
              "reason": workstation_reason, "missing": missing, "qualification": "workstation",
              "limits": {"max_frames": 120, "max_width": 2048, "max_height": 2048,
-                        "max_samples": 128, "frame_timeout_seconds": 60,
+                        "max_samples": 128, "frame_timeout_seconds": FRAME_LIMIT_SECONDS,
                         "threads": "all", "concurrent_tasks": 1, "renderer": "Karma XPU"}}],
             "license_entitlement": "checked when a detached process starts; farm concurrency unknown"}
 
@@ -144,11 +148,13 @@ class NativeTopsBackend:
         token = uuid.uuid4().hex
         operation = root / "native" / token
         operation.mkdir(parents=True, exist_ok=False)
-        phase_timeout = min(3600, 90 + len(plan["frames"]) * (12 if phase == "prepare" else 65))
+        limit = plan.get("time_limit_minutes", 60) * 60
+        phase_timeout = min(limit, 7200) if phase == "prepare" else limit
         prior = (record or {}).get("metadata", {})
         config = {"phase": phase, "plan": plan, "token": token,
                   "job_dir": str(root), "hfs": str(self.hfs),
                   "timeout_seconds": phase_timeout,
+                  "attempt": (record or {}).get("attempt", 1),
                   "manifest_digest": prior.get("package_digest")}
         atomic_json(operation / "config.json", config)
         settings = profile_settings(plan["profile_id"])
@@ -190,12 +196,102 @@ class NativeTopsBackend:
         if not record.get("metadata", {}).get("package_digest"):
             return {"state": "failed", "note": "The frozen package is not ready for submission.",
                     "verified_frames": [], "outputs": []}
-        return self._launch("render", plan, job_dir, record)
+        result = self._launch("render", plan, job_dir, record)
+        if result["state"] == "failed" and record.get("attempt", 1) > 1:
+            # Finished frames of an earlier run outlive a run that could not start.
+            return self._on_disk(plan, job_dir, record["metadata"], "worker", result["note"])
+        return dict(result, metadata=self._with_progress(plan, job_dir, result["metadata"])) if result["state"] == "rendering" else result
+
+    @staticmethod
+    def _with_progress(plan, job_dir, meta):
+        """With the frames that are written and checked by now. A count that can't be read is left out, not zero."""
+        meta = {key: value for key, value in meta.items() if key != "progress"}
+        try:
+            meta["progress"] = report.progress(job_dir, plan, read_json(Path(job_dir) / "package.json"))
+        except (OSError, ValueError, KeyError, TypeError):
+            meta["progress"] = None
+        return meta
+
+    def preflight(self, plan, job_dir):
+        """Why this render can't start right now, or None. Nothing is started or changed."""
+        if "purpose" not in plan:
+            return ("It was prepared before final renders were checked for stand-ins. Prepare it again.")
+        reading = pkg.memory()
+        if reading:
+            free, needed = reading[0], int(pkg.memory_floor(reading[1]) * 1.25)
+            if free < needed:
+                return "Only {} of memory is free and a render needs {}. Close something and try again.".format(
+                    report.size(free), report.size(needed))
+        free = shutil.disk_usage(str(job_dir)).free
+        if free < pkg.DRIVE_RESERVE_BYTES + pkg.largest_frame(plan):
+            return "The drive has {} free and a render leaves at least {} free.".format(
+                report.size(free), report.size(pkg.DRIVE_RESERVE_BYTES))
+        used = pkg.folder_bytes(job_dir)
+        if used + pkg.largest_frame(plan) >= plan["disk_limit_gb"] * 1024 ** 3:
+            return "Its folder already holds {} and its disk limit is {} GB. Prepare it again with a higher limit.".format(
+                report.size(used), plan["disk_limit_gb"])
+        return None
+
+    def running(self, plan, job_dir):
+        """True while a render of this request has a live controller, or was launched seconds ago."""
+        for path in (Path(job_dir) / "native").glob("*/config.json"):
+            try:
+                config = read_json(path)
+                if config.get("phase") != "render" or (path.parent / "status.json").is_file():
+                    continue
+                if not (path.parent / "supervisor.json").is_file():
+                    if time.time() - path.stat().st_mtime < 120:
+                        return True
+                    continue
+                if self._alive(read_json(path.parent / "supervisor.json").get("identity") or {}) is not False:
+                    return True
+            except (OSError, ValueError):
+                continue
+        return False
+
+    @staticmethod
+    def _alive(owner, started=None):
+        """True or False when this computer can prove it, else None."""
+        current = process_identity(owner.get("pid", -1))
+        if current is None:
+            booted = pkg.booted_at()
+            return False if started and booted and started < booted else None
+        return bool(current.get("alive") and current.get("birth") == owner.get("birth"))
+
+    def _on_disk(self, plan, job_dir, metadata, stop=None, note=None, **run):
+        """The render's outcome worked out again from its files as they are now."""
+        manifest = pkg.verify_manifest(job_dir, plan, metadata.get("package_digest"))
+        told = metadata.get("report") or {}
+        facts = {"started": told.get("started"), "ended": told.get("ended"),
+                 "lowest_memory": told.get("lowest_free_memory"), **run}
+        result = report.result(job_dir, plan, manifest, stop or told.get("stop", "worker"),
+                               told.get("stop_note", "") if note is None else note, **facts)
+        result["metadata"] = {**metadata, **result["metadata"]}
+        return result
+
+    def survey(self, plan, job_dir, record):
+        """Look at an ended render's pictures again. Never starts work."""
+        return self._on_disk(plan, job_dir, record["metadata"])
+
+    def _interrupted(self, plan, job_dir, meta, operation):
+        """A power cut or a killed controller: what it finished, or None if that can't be proved.
+
+        Windows closes the render's process group with its controller, so a dead controller
+        means nothing is still rendering. Elsewhere that isn't certain.
+        """
+        if not _WINDOWS or meta.get("native_phase") != "render":
+            return None
+        if self._cancel_requested(plan, job_dir):
+            return {"state": "cancelled", "note": "The render stopped with its controller and this request is cancelled.",
+                    "verified_frames": [], "outputs": [], "metadata": meta}
+        times = [path.stat().st_mtime for path in (operation / "frames").glob("*.json")]
+        return self._on_disk(plan, job_dir, meta, "interrupted", "", started=meta.get("started_at"),
+                             ended=max(times) if times else None, lowest_memory=None)
 
     def _recover_metadata(self, plan, job_dir, record):
         meta = dict(record.get("metadata", {}))
         rendering = record.get("submission_attempted") or record.get("state") in (
-            "rendering", "verifying", "submitting", "submission_uncertain", "complete")
+            "rendering", "verifying", "submitting", "submission_uncertain", "complete", "incomplete")
         if record.get("state") in ("cancel_requested", "status_unavailable", "cancelled", "failed"):
             rendering = rendering or meta.get("native_phase") == "render"
         phase = "render" if rendering else "prepare"
@@ -205,6 +301,7 @@ class NativeTopsBackend:
             if (saved.get("request_id") != plan["request_id"] or
                     saved.get("digest") != plan["digest"] or config.get("phase") != phase or
                     config.get("token") != operation.name or
+                    config.get("attempt", 1) != record.get("attempt", 1) or
                     Path(config["job_dir"]).resolve() != Path(job_dir).resolve()):
                 return False
             validate_local_plan(saved)
@@ -270,12 +367,14 @@ class NativeTopsBackend:
         except ValueError as exc:
             return {"state": "status_unavailable", "note": str(exc), "verified_frames": []}
         status_path = operation / "status.json"
+        alive = None if status_path.is_file() else self._alive(meta.get("supervisor", {}), meta.get("started_at"))
+        # Read after the process check: a controller writes its last receipt and then exits.
         if status_path.is_file():
             status = read_json(status_path)
             if (status.get("token") != meta["native_token"] or
                     status.get("plan_digest") != plan["digest"]):
                 raise ValueError("The native receipt belongs to another request.")
-            if status.get("state") in ("prepared", "complete", "failed", "cancelled", "status_unavailable"):
+            if status.get("state") in ("prepared", "complete", "incomplete", "failed", "cancelled", "status_unavailable"):
                 meta.update(status.get("metadata", {}))
                 result = {k: status[k] for k in ("state", "note", "verified_frames", "outputs", "verification") if k in status}
                 if (status.get("state") != "status_unavailable" and
@@ -286,15 +385,21 @@ class NativeTopsBackend:
                     # completion that raced the core's cancellation fence.
                     result = {"state": "cancelled", "note": "The owned processes have stopped and this request is cancelled.",
                               "verified_frames": [], "outputs": []}
+                if result["state"] in ("complete", "incomplete") and meta.get("report"):
+                    # Hours may have passed since that receipt; report the files as they are now.
+                    result = self._on_disk(plan, job_dir, meta)
+                    meta = result["metadata"]
                 result["metadata"] = meta
                 result["backend_id"] = "local:{}:{}".format(meta.get("supervisor", {}).get("pid"), meta["native_token"])
                 return result
-        supervisor = meta.get("supervisor", {})
-        current = process_identity(supervisor.get("pid", -1))
-        same = current and current.get("alive") and current.get("birth") == supervisor.get("birth")
-        if not same:
+        ended = self._interrupted(plan, job_dir, meta, operation) if alive is False else None
+        if ended:
+            return ended
+        if not alive:
             return {"state": "status_unavailable", "note": "The detached controller is unavailable without a final receipt. Outputs remain unverified; this request will not be resubmitted automatically.",
                     "verified_frames": [], "metadata": meta}
+        if meta["native_phase"] == "render":
+            meta = self._with_progress(plan, job_dir, meta)
         state = "cancel_requested" if (operation / "cancel.json").exists() else (
             "preparing" if meta["native_phase"] == "prepare" else "rendering")
         return {"state": state, "note": "Cancellation requested; waiting for the owned processes to stop." if state == "cancel_requested" else (

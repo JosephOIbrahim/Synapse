@@ -62,19 +62,13 @@ def _inspect_saved_source():
         return {"status": "needs_attention", "source_hip": "", "source_node": "",
                 "source_nodes": [], "frames": [1, 1, 1], "unsaved": False,
                 "note": "Open Houdini and save the scene to choose its Solaris output."}
+    from . import farm_scene
     from .main_thread import run_on_main
 
     def inspect():
         path = hou.hipFile.path()
         unsaved = bool(hou.hipFile.hasUnsavedChanges())
-        candidates = []
-        for node in hou.selectedNodes():
-            if node.type().category() == hou.lopNodeTypeCategory():
-                candidates.append(node)
-        stage = hou.node("/stage")
-        display = stage.displayNode() if stage is not None else None
-        if display is not None and all(n.path() != display.path() for n in candidates):
-            candidates.append(display)
+        candidates = farm_scene.sources(hou)
         start, end = hou.playbar.frameRange()
         saved = bool(path and Path(path).is_file())
         note = ("Save the scene before preparing this render." if unsaved or not saved
@@ -84,8 +78,9 @@ def _inspect_saved_source():
                 "status": "ready" if saved and not unsaved and candidates else "needs_attention",
                 "source_hip": path if saved else "", "unsaved": unsaved,
                 "source_node": candidates[0].path() if candidates else "",
-                "source_nodes": [{"path": n.path(), "label": n.path()} for n in candidates],
-                "frames": [int(start), int(end), 1], "note": note}
+                "source_nodes": [{"path": n.path(), "label": n.path(), "settings": farm_scene.starts_from(n)}
+                                 for n in candidates],
+                "frames": [int(start), int(end), 1], "frame": int(hou.frame()), "note": note}
     return run_on_main(inspect, timeout=5.0, label="farm_inspect")
 
 
@@ -120,11 +115,16 @@ class FarmHandlerMixin:
             refusal = scene_refusal(source, inspection.get("houdini_build"))
             if refusal:
                 raise ValueError(refusal)
+        absent = [name for name in ("width", "height", "samples") if payload.get(name) is None]
+        if absent and payload.get("purpose", "final") == "final":
+            raise ValueError("Not prepared: a final needs its %s. synapse_farm_inspect gives the scene's own under settings; "
+                             "where it doesn't, ask the artist. Don't guess." % ", ".join(absent))
         return _service().prepare(dict(payload))
 
     def _handle_farm_submit(self, payload):
         _require_local_deployment()
-        return _service().submit(payload.get("request_id", ""), payload.get("digest", ""))
+        return _service().submit(payload.get("request_id", ""), payload.get("digest", ""),
+                                 payload.get("attempt"))
 
     def _handle_farm_jobs(self, payload):
         _require_local_deployment()

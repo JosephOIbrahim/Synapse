@@ -1,0 +1,336 @@
+{
+ "order": [
+  "render the shot",
+  "render frame 1042",
+  "can you render this please",
+  "render 1001-1100",
+  "hit render",
+  "do a test render",
+  "quick preview of frame 12, half res",
+  "render it at 1080p",
+  "give me a 2k still of the current frame pls",
+  "rnder the sequence",
+  "kick off the final",
+  "one frame. 720p. go",
+  "render cam2",
+  "lets see a render",
+  "render overnight",
+  "could you render frames 1 to 48 for me? thanks",
+  "final render of the shot, 2k, 256 samples, stop after 3 hours",
+  "preveiw render 1001-1024 half res 16 samples",
+  "render this through /cameras/hero_cam at 1280x720, 64spp, no longer than 90 min",
+  "ok i need frames 101-180 at 1080p, at most 5 gb on disk, final quality. thank you!",
+  "pls render f1050, 2k, 512 samples, it's the one for dailies so make it clean",
+  "test render, frame 24, 640x360, 8 samples, cap it at 10 minutes",
+  "overnight render of the shot: 1001-1240, full 2k, 128 samples, stop after 8 hours, keep it under 40 gb",
+  "render shotcam 1-96 1080p 96spp",
+  "hey can you render the turntable, frames 1-120, half res, preview only, under 30 min?",
+  "final. 1001 to 1088. 2048x1152. 200 samples. camera render_cam. go",
+  "render frame 1 from camA at 4k with 1024 samples, time limit 2 hrs",
+  "need a preview of the shot asap, 720p, low samples, no more than 15 mins",
+  "render 1010-1020 only, 1080p, 64 samples, the flicker bit",
+  "rendr frames 55-60 @ half res, 32 samps, camera cam1, quick look",
+  "could you please do one final render of frame 1001 at 2048x858 with 384 samples? no rush, it's for a print",
+  "render the whole range overnight, 1080p, 128spp, max 25gb, thanks",
+  "go render: cam_wide, 1001-1150, 1920x1080, test quality",
+  "single frame 87, 1k square, 100 samples, stop if it goes past 20 min",
+  "1001-1048 final 1080p 150 samples through cam_close, under 3 gb, stop after 2h",
+  "half res preview of the whole shot through the persp camera before lunch, max 45 minutes",
+  "Render frames 200 to 260 at 2K, 256 samples, final. Disk is tight so at most 8 GB.",
+  "i want to see frame 1075 with the new lights, 720p is fine, 16 samples, preview",
+  "render the shot overnight, final, 2k, make sure it stops by 7 hours in case something goes wrong",
+  "can u render 1-24 at 640x480 test, super fast, like 5 min tops",
+  "please render camera_main, frame range 1001-1200, 1080p, 64 samples, no longer than 4 hours, under 15 gb",
+  "one preview frame from the low angle cam, half res, ta",
+  "render this frame. 4k. 800 samples. take as long as you need",
+  "kick a render of 1100-1112, 2k, 96 spp, cap 1hr, this is just to check the noise",
+  "do the final for the shot tonight, 1001-1096, 3840x2160, 192 samples, at most 60gb and stop after 10 hours",
+  "need f34 at 1080 asap!! preview",
+  "render /cameras/cam3, 1-72, half res, 24 samples, stop after 25 min, its a wedge check",
+  "Final render please: frame 1033, 2048x1080, 512 samples, camera beauty_cam.",
+  "render evry 1st frame of the shot, so just 1001, 1080p, 32 samples",
+  "gimme a playblast-level render of 1001-1100, tiny res, 4 samples, under 10 min",
+  "let's render it. 2k, final, 1001-1060, the closeup cam",
+  "render frames 12-36, 1280x720, 48 samples, no more than 2 gigs, preview",
+  "overnight job: frames 1 through 300, 1080p final, 128 samples, camera shotcam, stop after 9 hrs, max 50 GB. thanks so much",
+  "shot render, 2k, 256spp, 1hr limit",
+  "could we get a render of the current frame at full res? curious how the fur looks",
+  "render 1005 at 1920x804, 300 samples, final, hero camera, keep under 1 gb",
+  "test of frames 1001,  just one, quarter res, 8 samples, right now",
+  "render cam_top frame 150 2k",
+  "run a render for 90-120, half res, stop after forty minutes, the smoke looks weird there so i wanna see it",
+  "pls final render the shot @ 1080p w/ 220 samples, no longer than 5h, disk cap 20 gb, cam = main",
+  "render me a still. 3000x3000, 640 samples, from the product cam, its for the deck",
+  "1080p preview, frames 1001-1030, 32 samples, go go",
+  "ok render now, 2k, frame 1018, 128 samples, stop after 30 mins, preview is fine",
+  "render the sequence 1001-1180 at 1280x720, 64 samples, cam2, under 6gb, finish within 2 hours please",
+  "final of frames 40 to 41 at 4k, 900 samples. only those two",
+  "render shot, half res, from the camera im looking through",
+  "need the beauty for 1001-1024, 2048x1152, 256 samples, no more than 3 hrs, client review at 9... well, internal review really",
+  "quick one - frame 5, 720p, 16spp",
+  "render 1001-1050 overnight at 2k, leave it going no longer than 6 hours, preview samples are fine",
+  "render the closeup, 1080p, frames 300-348, 144 samples, at most 12 GB, stop after 150 minutes, this is the final",
+  "Please render frame 1066 through cam_reverse at 1920x1080 with 128 samples. It should take under 20 minutes.",
+  "make me a render of this, 2k",
+  "rendering time: frames 1-10, 540p, 12 samples, cam1, test",
+  "i'd love a final render of the shot before i go, 1080p 256s, don't let it run more than 2.5 hrs",
+  "render 1120-1140 final 2k 320spp cam_side max 10gb",
+  "proxy res render of the whole shot now, 20 samples, 30 min limit, just for timing",
+  "render it!! frame 1001, 1k, 50 samples",
+  "render frames 1001 thru 1012, 4096x2160, 400 samples, stop after 4h, up to 30 gb, final, hero cam. cheers",
+  "can you set off a render of frame 77 at 1280 by 720, preview, kill it if it takes over 5 min",
+  "overnight: final shot, 2k, camera render_cam, 1001-1144, 180 samples",
+  "render a single test frame from the middle of the range, half res, 24 samples, the reflections are bugging me",
+  "just render 1001-1008, 1080p, 64, under 500 mb",
+  "render this view 1600x900 32 samples pls",
+  "fire off frames 60-90 preview 720p cam_dolly stop after 1 hour thx",
+  "render the last frame of the shot at 2k, final, 512 samples, no longer than 45 min",
+  "re-render frame 1044, 1080p, 256 samples, it had fireflies",
+  "render 1001-1032, 1280x720, 48 spp, cam_high, preview, stop after 35 min pls",
+  "Can you do the final of frame 1090 at 2k, 640 samples, no longer than an hour? Thank you.",
+  "tonight: render the shot, 1920x1080, final, 160 samples, no more than 30 gb, quit by 8 hrs",
+  "test render now... frames 15-18, half res, 12 samps, camera b, under 200mb"
+ ],
+ "other": [
+  {
+   "line": "final renders use at most 128 samples",
+   "kind": "decision"
+  },
+  {
+   "line": "always render previews at half res from now on",
+   "kind": "decision"
+  },
+  {
+   "line": "from now on every final goes out at 2048x1152, keep it that way",
+   "kind": "decision"
+  },
+  {
+   "line": "never let a render run longer than 6 hours on this show",
+   "kind": "decision"
+  },
+  {
+   "line": "we render everything through shotcam. remember that",
+   "kind": "decision"
+  },
+  {
+   "line": "rule: preview renders are 16 samples max",
+   "kind": "decision"
+  },
+  {
+   "line": "overnight renders should always stop by 7am, going forward",
+   "kind": "decision"
+  },
+  {
+   "line": "keep renders under 20 gb per shot, always",
+   "kind": "decision"
+  },
+  {
+   "line": "for this project finals are 1080p. save that",
+   "kind": "decision"
+  },
+  {
+   "line": "whenever you render a test use 720p",
+   "kind": "decision"
+  },
+  {
+   "line": "don't ever render finals without denoising, thats the policy",
+   "kind": "decision"
+  },
+  {
+   "line": "we've decided renders start at frame 1001 on all shots",
+   "kind": "decision"
+  },
+  {
+   "line": "our standard is 256 spp for final render, stick to it",
+   "kind": "decision"
+  },
+  {
+   "line": "from today no rendering 4k unless i say so",
+   "kind": "decision"
+  },
+  {
+   "line": "remember: render the hero camera, not persp, every time",
+   "kind": "decision"
+  },
+  {
+   "line": "all test renders get a 15 minute cap. keep that",
+   "kind": "decision"
+  },
+  {
+   "line": "lets make it permanent, renders go to exr not jpg",
+   "kind": "decision"
+  },
+  {
+   "line": "default render res is 2k from now on pls",
+   "kind": "decision"
+  },
+  {
+   "line": "note this down, final renders never use motion blur below 2 segments",
+   "kind": "decision"
+  },
+  {
+   "line": "every render after this one should use the XPU engine, keep it that way",
+   "kind": "decision"
+  },
+  {
+   "line": "we always render a single check frame before a full range",
+   "kind": "decision"
+  },
+  {
+   "line": "final render disk budget is 50gb, hold to that for the rest of the job",
+   "kind": "decision"
+  },
+  {
+   "line": "no daytime final renders. ever. only overnight",
+   "kind": "decision"
+  },
+  {
+   "line": "going forward preview = quarter res and 8 samples",
+   "kind": "decision"
+  },
+  {
+   "line": "the supe signed off on 192 samples for renders, lock that in",
+   "kind": "decision"
+  },
+  {
+   "line": "how long will the render take?",
+   "kind": "question"
+  },
+  {
+   "line": "did the overnight render finish",
+   "kind": "question"
+  },
+  {
+   "line": "why is my render so noisy",
+   "kind": "question"
+  },
+  {
+   "line": "what samples are we rendering at right now?",
+   "kind": "question"
+  },
+  {
+   "line": "is there enough disk for a 2k render of 1001-1200?",
+   "kind": "question"
+  },
+  {
+   "line": "which camera is the render using",
+   "kind": "question"
+  },
+  {
+   "line": "can this scene even render on the gpu?",
+   "kind": "question"
+  },
+  {
+   "line": "whats the difference between preview and final render here",
+   "kind": "question"
+  },
+  {
+   "line": "how many frames are left in the render",
+   "kind": "question"
+  },
+  {
+   "line": "would rendering at half res speed it up much?",
+   "kind": "question"
+  },
+  {
+   "line": "where did the last render get saved",
+   "kind": "question"
+  },
+  {
+   "line": "why did frame 1033 render black??",
+   "kind": "question"
+  },
+  {
+   "line": "do we have a render limit set",
+   "kind": "question"
+  },
+  {
+   "line": "should i render this as exr or png",
+   "kind": "question"
+  },
+  {
+   "line": "is it rendering",
+   "kind": "question"
+  },
+  {
+   "line": "set the render node to 128 samples",
+   "kind": "edit"
+  },
+  {
+   "line": "change the render resolution to 1280x720 on the karma settings, don't render yet",
+   "kind": "edit"
+  },
+  {
+   "line": "point the render camera at cam2",
+   "kind": "edit"
+  },
+  {
+   "line": "turn on motion blur in the render settings",
+   "kind": "edit"
+  },
+  {
+   "line": "update the output path on the usd render rop to $HIP/render",
+   "kind": "edit"
+  },
+  {
+   "line": "bump the diffuse bounces on the render node to 4",
+   "kind": "edit"
+  },
+  {
+   "line": "add a render settings node after the lights",
+   "kind": "edit"
+  },
+  {
+   "line": "set frame range on the rop to 1001-1100 but dont start it",
+   "kind": "edit"
+  },
+  {
+   "line": "disable the denoiser in my render setup",
+   "kind": "edit"
+  },
+  {
+   "line": "rename the render product to beauty_v002",
+   "kind": "edit"
+  },
+  {
+   "line": "i'll render this tomorrow",
+   "kind": "remark"
+  },
+  {
+   "line": "that last render looked great",
+   "kind": "remark"
+  },
+  {
+   "line": "we'll need to render the whole thing again next week",
+   "kind": "remark"
+  },
+  {
+   "line": "render times are killing me today",
+   "kind": "remark"
+  },
+  {
+   "line": "gonna tweak the lights first then render later",
+   "kind": "remark"
+  },
+  {
+   "line": "the render finally came through, nice",
+   "kind": "remark"
+  },
+  {
+   "line": "maybe we do a 4k render at the end of the month",
+   "kind": "remark"
+  },
+  {
+   "line": "after lunch i might want a preview render",
+   "kind": "remark"
+  },
+  {
+   "line": "my old workstation took forever to render this kind of thing",
+   "kind": "remark"
+  },
+  {
+   "line": "hold off on rendering for now, still fixing the sim",
+   "kind": "remark"
+  }
+ ]
+}

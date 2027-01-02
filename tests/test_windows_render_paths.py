@@ -48,7 +48,7 @@ class Rig:
 
     def inspection(self):
         return {"status": "ready" if self.scene else "needs_attention", "source_hip": self.scene,
-                "unsaved": False, "source_node": "/stage/OUT", "source_nodes": [{"path": "/stage/OUT"}],
+                "unsaved": False, "source_node": "/stage/OUT", "source_nodes": [{"path": "/stage/OUT", "settings": {"width": 1280, "height": 720, "samples": {"local": 32}}}],
                 "frames": [1001, 1003, 1], "note": "" if self.scene else "Save the scene before preparing this render."}
 
     # the render backend
@@ -419,7 +419,7 @@ def test_the_guard_still_refuses(rig, field, value):
     ("output_root", "C:\\shots\\renders"), ("source_hip", DRIVE.replace("/", "\\"))])
 def test_a_whole_path_as_explorer_copies_it_arrives_with_forward_slashes(rig, field, value):
     given = {"request_id": "abc", "source_hip": DRIVE, "source_node": "/stage/OUT",
-             "frames": "1", "output_root": "C:/out", field: value}
+             "frames": "1", "width": 1280, "height": 720, "samples": 64, "output_root": "C:/out", field: value}
     with pytest.raises(ValueError, match="No command was sent"):    # the guard itself takes no backslash
         check_command("farm_prepare", given, frozenset())
     rig.client.call_tool("synapse_farm_prepare", given)
@@ -433,6 +433,8 @@ def test_what_the_artist_types_is_still_guarded(rig, field, value):
     rig.window.refresh()
     widget = getattr(rig.window, field)
     widget.setEditText(value) if field == "source" else widget.setText(value)
+    for box, number in ((rig.window.image_width, 640), (rig.window.image_height, 360), (rig.window.samples, 16)):
+        box.setValue(number)                        # a typed source has no size of its own to start from
     rig.window.primary.click()
     assert len(rig.calls("prepare")) == 1 and not rig.prepared
 

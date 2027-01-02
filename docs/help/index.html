@@ -890,8 +890,17 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
       <p>The first yes prepares the render and checks the scene. The second yes starts it.</p>
       <p>The second question comes only in the chat and scene that asked, and names the scene file. If you
       answered no, or went on to something else, type &ldquo;start the render&rdquo; to get it back.</p>
+      <p>The size and samples come from the scene's own render settings, up to 2048 pixels and 128 samples.
+      Type others to change them for this render. A preview is small unless you give it a size.</p>
+      <span class="well" data-does="render">render this overnight, stop after 6 hours, at most 80 gb</span>
+      <p>Each finished frame is checked and kept. If the night is cut short, ask how the render went, then
+      say yes to the missing frames. You find a report in the render's folder too.</p>
+      <p>A final isn't prepared while it holds boxes that stand in for real geometry, or a simulation cache
+      that no longer matches the scene. The answer names them. A preview may use both, and its files say
+      PREVIEW. SYNAPSE checks File Cache and Vellum I/O nodes, not files that other nodes read.</p>
       <dl class="terms">
-        <dt><code data-does="render_status">how is the render going?</code></dt><dd>Shows the progress.</dd>
+        <dt><code data-does="render_status">how is the render going?</code></dt><dd>Tells how many frames are
+        written and how many of them are checked.</dd>
         <dt><code data-does="render_cancel">cancel the render</code></dt><dd>Cancels it, with no question. If
         several are running, it asks which one.</dd>
       </dl>
@@ -1270,7 +1279,8 @@ kbd{font-family:var(--mono);font-size:.8125rem;color:var(--bright);padding:.0625
           <ol class="steps">
             <li><div><p>Save your scene. An unsaved scene cannot be prepared.</p></div></li>
             <li><div><p>Choose <b>Source</b>, <b>Frames</b> and <b>Render profile</b>.</p></div></li>
-            <li><div><p>Open <b>Settings</b> to set <b>Width</b>, <b>Height</b> and <b>Samples</b>.</p></div></li>
+            <li><div><p>Open <b>Settings</b> to change <b>Width</b>, <b>Height</b> and <b>Samples</b>. A final starts
+            from the scene's own.</p></div></li>
             <li><div><p>Click <b>Prepare render</b>. If you change a setting afterwards, prepare again.</p></div></li>
             <li><div><p>Click the render button. It names the frame count, such as <b>Render 24 frames</b>.</p></div></li>
           </ol>

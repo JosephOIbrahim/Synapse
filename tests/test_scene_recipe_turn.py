@@ -168,7 +168,7 @@ def test_the_stand_in_holds_what_the_shipped_catalogue_says():
 
 def test_the_receipt_says_nothing_else_changed(hou):
     for recipe in ("sop_import", "camera", "light_rig", "material"):
-        assert "Nothing else changed in /stage or /obj." in hou.call(recipe=recipe, recipe_values=CALLS[recipe])["receipt_text"]
+        assert "Nothing else changed in /stage, /obj or /out." in hou.call(recipe=recipe, recipe_values=CALLS[recipe])["receipt_text"]
 
 
 def test_a_change_outside_the_build_is_named(hou, monkeypatch):

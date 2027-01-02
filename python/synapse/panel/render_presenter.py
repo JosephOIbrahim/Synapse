@@ -16,15 +16,17 @@ import uuid
 
 STATES = frozenset((
     "preparing", "prepared", "submitting", "submission_uncertain", "rendering",
-    "verifying", "complete", "failed", "cancel_requested", "cancelled",
+    "verifying", "complete", "incomplete", "failed", "cancel_requested", "cancelled",
     "status_unavailable",
 ))
 ACTIVE_STATES = frozenset(("preparing", "submitting", "rendering", "verifying"))
 POLL_STATES = ACTIVE_STATES | {"submission_uncertain", "cancel_requested", "status_unavailable"}
-FORM_KEYS = ("source_hip", "source_node", "frames", "output_root", "profile_id", "width", "height", "samples")
+FORM_KEYS = ("source_hip", "source_node", "frames", "output_root", "profile_id", "width", "height", "samples",
+             "purpose", "time_limit_minutes", "disk_limit_gb")
 DEFAULT_FORM = {
     "source_hip": "", "source_node": "", "frames": "1", "output_root": "",
     "profile_id": "local", "width": 256, "height": 256, "samples": 8,
+    "purpose": "final", "time_limit_minutes": 480, "disk_limit_gb": 50,
 }
 _SHA256 = re.compile(r"^[a-fA-F0-9]{64}$")
 
@@ -33,6 +35,11 @@ _WINDOWS_PATH = re.compile(r"[A-Za-z]:[\\/]|\\\\")
 
 
 _FIELDS = {"output_root": "the destination folder", "source_hip": "the scene's path", "source_node": "the source"}
+
+
+NOT_REACHED = "The render service could not be reached. Check that SYNAPSE is connected."
+#: What makes Houdini work out a size that follows the camera.
+SHOW_THE_SETTINGS = "show the render settings node in the Solaris viewport"
 
 
 class FarmResponseError(RuntimeError):
@@ -94,7 +101,7 @@ def decode_response(value):
                 raise FarmResponseError("The render service returned an unreadable response.") from exc
             continue
         if value is None:
-            raise FarmNotReached("The render service could not be reached. Check that SYNAPSE is connected.")
+            raise FarmNotReached(NOT_REACHED)
         if not isinstance(value, dict):
             raise FarmResponseError("The render service could not be reached or did not return a record.")
         if value.get("isError") is True or value.get("success") is False or value.get("status") == "error":
@@ -216,6 +223,98 @@ def form_signature(form):
     return json.dumps({key: form.get(key) for key in FORM_KEYS}, sort_keys=True, separators=(",", ":"))
 
 
+#: The most that the farm renders: farm/package.py refuses more.
+MOST_PIXELS, MOST_SAMPLES, MOST_FRAMES, PREVIEW_PIXELS = 2048, 128, 120, 256
+
+
+def too_many_frames(text):
+    """What to do about a selection that is longer than one render, or "". The service judges any other fault in it."""
+    from synapse.farm.models import FarmError, parse_frames
+    try:
+        frames = parse_frames(text)
+    except FarmError:
+        return ""
+    if len(frames) <= MOST_FRAMES:
+        return ""
+    return "That is %d frames, and SYNAPSE renders up to %d at a time. Choose fewer, for example frames %s, and the rest after it." % (
+        len(frames), MOST_FRAMES, frame_text(frames[:MOST_FRAMES]))
+
+
+def start_values(settings, form, asked=None):
+    """``(values, notes, missing)``: the size and samples a render starts with.
+
+    A final starts from the scene's own render settings and a preview is small, in the scene's shape. What the
+    artist asked for wins. ``missing`` names what nobody said and the scene didn't tell; it is never made up."""
+    asked, settings = asked or {}, settings if isinstance(settings, dict) else {}
+    preview, notes = form.get("purpose") == "preview", []
+    own = (settings.get("width"), settings.get("height"))
+    own = own if all(_positive_int(v) for v in own) else None
+    size = asked.get("resolution")
+    if size and isinstance(size[0], str):               # "2k" is a width and "half res" a part: both need the scene's shape
+        kind, amount = size
+        by = (amount / own[0] if kind == "wide" else amount) if own else 0
+        size = tuple(max(1, round(side * by)) for side in own) if own else None
+    elif not size and preview:
+        by = PREVIEW_PIXELS / max(own) if own else 0
+        size = tuple(max(1, round(side * min(1, by))) for side in own) if own else (PREVIEW_PIXELS, PREVIEW_PIXELS)
+    elif not size:
+        size = own
+    per_profile = settings.get("samples") if isinstance(settings.get("samples"), dict) else {}
+    samples = asked.get("samples") or (DEFAULT_FORM["samples"] if preview else per_profile.get(form.get("profile_id")))
+    values = {}
+    if size:
+        if max(size) > MOST_PIXELS:
+            by = MOST_PIXELS / max(size)
+            smaller = tuple(max(1, round(side * by)) for side in size)
+            notes.append("%d by %d is more than SYNAPSE renders for now, which is %d pixels a side, so it would be %d by %d."
+                         % (*size, MOST_PIXELS, *smaller))
+            size = smaller
+        values["width"], values["height"] = (int(side) for side in size)
+    if _positive_int(samples):
+        if samples > MOST_SAMPLES:
+            notes.append("%d samples are more than SYNAPSE renders for now, so it would use %d." % (samples, MOST_SAMPLES))
+        values["samples"] = min(samples, MOST_SAMPLES)
+    missing = tuple(name for name, there in (("size", size), ("number of samples", samples)) if not there)
+    return values, notes, missing
+
+
+def time_text(minutes):
+    hours, rest = divmod(minutes, 60)
+    return " ".join(p for p in ("%d h" % hours if hours else "", "%d min" % rest if rest else "") if p)
+
+
+def kind_text(plan):
+    """What the pictures are for and when the render stops, from a plan or a form."""
+    lines = []
+    if plan.get("purpose") == "preview":
+        lines.append("PREVIEW, not a final. Stand-ins are allowed and the files are named PREVIEW.")
+    elif plan.get("purpose") == "final":
+        lines.append("FINAL. Nothing is prepared while stand-ins or an outdated cache are in it.")
+    if plan.get("time_limit_minutes") and plan.get("disk_limit_gb"):
+        lines.append("Stops after %s or at %s GB and keeps the finished frames." % (
+            time_text(plan["time_limit_minutes"]), plan["disk_limit_gb"]))
+    return "\n".join(lines)
+
+
+def progress_text(job):
+    """How far a render that has not ended is, in words, or ""."""
+    metadata, total = job.get("metadata") if isinstance(job, dict) else None, len(expected_frames(job) or ())
+    now = metadata.get("progress") if isinstance(metadata, dict) else None
+    if not total or job.get("state") not in ("rendering", "verifying", "cancel_requested", "status_unavailable"):
+        return ""
+    if not isinstance(now, dict) or any(type(now.get(k)) is not int for k in ("written", "checked")):
+        return ""
+    return "%d of %d frames are written. %d of them %s checked." % (now["written"], total, now["checked"], "is" if now["checked"] == 1 else "are") \
+        if now["written"] else "No frame is written yet, of %d." % total
+
+
+def ended_report(job):
+    """The render's own report, once it has ended."""
+    metadata = job.get("metadata") if isinstance(job, dict) else None
+    ended = job.get("state") in ("complete", "incomplete", "cancelled") if metadata else False
+    return str(metadata.get("report_text") or "") if ended and isinstance(metadata, dict) else ""
+
+
 def prepared_summary(job):
     frames = expected_frames(job)
     if not frames:
@@ -226,7 +325,10 @@ def prepared_summary(job):
     if not destination and job.get("job_dir"):
         paths = ntpath if ntpath.splitdrive(job["job_dir"])[0] or "\\" in job["job_dir"] else os.path
         destination = paths.join(job["job_dir"], "outputs")
-    return ("%d frame%s: %s\nSource: %s\nDestination: %s\n%s × %s · %s samples · %s" % (
+    if ended_report(job):
+        return ended_report(job)
+    kind = "\n".join(p for p in (kind_text(plan), str(metadata.get("cache_text") or "")) if p)
+    return (kind + "\n" if kind else "") + ("%d frame%s: %s\nSource: %s\nDestination: %s\n%s × %s · %s samples · %s" % (
         len(frames), "" if len(frames) == 1 else "s", frame_text(frames),
         plan.get("source_node", "Unknown"), forward_slashes(destination or plan.get("output_root", "Unknown")),
         plan.get("width", 0), plan.get("height", 0), plan.get("samples", "Unknown"),
@@ -250,11 +352,14 @@ def job_presentation(job, *, observation_note=""):
             all(isinstance(f, int) and not isinstance(f, bool) for f in verified) and
             len(verified) == len(set(verified)) and set(verified).issubset(set(expected))):
         count = len(verified)
+    preview = isinstance(job.get("plan"), dict) and job["plan"].get("purpose") == "preview"
     titles = {
         "preparing": "Preparing the scene and textures…", "prepared": "Prepared. Check the exact render below.",
         "submitting": "Sending this render…", "submission_uncertain": "The render may have started. Check its status.",
         "rendering": "Rendering…", "verifying": "Checking the rendered images…",
-        "complete": "All %s frames are ready." % total, "failed": "This render needs attention.",
+        "complete": "All %s %sframes are ready." % (total, "preview " if preview else ""),
+        "incomplete": "%s of %s %sframes are ready." % (count or 0, total, "preview " if preview else ""),
+        "failed": "This render needs attention.",
         "cancel_requested": "Cancellation requested. Waiting for the work to stop.",
         "cancelled": "Render cancelled.", "status_unavailable": "Status unavailable. The render may still be running.",
     }
@@ -267,6 +372,8 @@ def job_presentation(job, *, observation_note=""):
     output_recheck = (job.get("state") == "status_unavailable" and
                       job.get("output_recheck_pending") is True and
                       job.get("error_code") == "output_unavailable")
+    if job.get("not_started"):
+        title = "Not started yet."
     if observation_note:
         title = "Status unavailable. The render may still be running."
     if output_recheck:
@@ -308,6 +415,16 @@ class RenderWorkspaceModel:
                     expected_frames(self.job) and self._binding == (
                         self.job.get("request_id"), self.job.get("digest"), form_signature(self.form)))
 
+    @property
+    def can_continue(self):
+        """An ended render has frames left, and they can be asked for again."""
+        return bool(not self.pending and not self.observation_note and self.job and
+                    self.job.get("state") == "incomplete" and self.job.get("digest") and expected_frames(self.job))
+
+    @property
+    def next_attempt(self):
+        return self.job.get("attempt", 1) + 1 if self.job and self.job.get("state") == "incomplete" else 1
+
     def begin_prepare(self):
         if self.pending:
             raise ValueError("Wait for the current render request.")
@@ -327,9 +444,11 @@ class RenderWorkspaceModel:
         return payload
 
     def begin_submit(self):
-        if not self.can_submit:
+        if not (self.can_submit or self.can_continue):
             raise ValueError("Prepare the current settings before rendering.")
         payload = {"request_id": self.job["request_id"], "digest": self.job["digest"]}
+        if self.can_continue:
+            payload["attempt"] = self.next_attempt
         self.pending = "submit"
         self.job = dict(self.job, state="submitting")
         return payload

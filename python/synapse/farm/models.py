@@ -16,6 +16,10 @@ MAX_FRAME = 1_000_000
 MAX_DIMENSION = 16384
 MAX_SAMPLES = 65536
 MAX_LIST_JOBS = 200
+MAX_TIME_LIMIT_MINUTES = 24 * 60
+MAX_DISK_LIMIT_GB = 10_000
+DEFAULT_TIME_LIMIT_MINUTES = 8 * 60
+DEFAULT_DISK_LIMIT_GB = 50
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z", re.ASCII)
 _RANGE = re.compile(r"(-?\d+)(?:-(-?\d+)(?:[xX](\d+))?)?\Z", re.ASCII)
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *[f"COM{i}" for i in range(1, 10)],
@@ -34,7 +38,8 @@ def get_constants() -> dict:
     return {"schema_version": SCHEMA_VERSION, "max_frames": MAX_FRAMES,
             "min_frame": MIN_FRAME, "max_frame": MAX_FRAME,
             "max_dimension": MAX_DIMENSION, "max_samples": MAX_SAMPLES,
-            "max_list_jobs": MAX_LIST_JOBS}
+            "max_list_jobs": MAX_LIST_JOBS,
+            "max_time_limit_minutes": MAX_TIME_LIMIT_MINUTES, "max_disk_limit_gb": MAX_DISK_LIMIT_GB}
 
 
 def canonical_json(value: Any) -> str:
@@ -132,7 +137,8 @@ def canonical_plan(payload: dict) -> dict:
     if type(payload) is not dict:
         raise FarmError("invalid_plan", "A render plan must be an object.")
     allowed = {"request_id", "source_hip", "source_node", "frames", "output_root",
-               "profile_id", "width", "height", "samples"}
+               "profile_id", "width", "height", "samples", "purpose",
+               "time_limit_minutes", "disk_limit_gb"}
     if set(payload) - allowed:
         raise FarmError("invalid_plan", "The render plan contains unsupported fields.")
     request_id = validate_request_id(payload.get("request_id"))
@@ -152,6 +158,9 @@ def canonical_plan(payload: dict) -> dict:
     profile = payload.get("profile_id", "local")
     if type(profile) is not str or not _ID.fullmatch(profile):
         raise FarmError("invalid_profile", "Choose a named render profile.")
+    purpose = payload.get("purpose", "final")
+    if purpose not in ("final", "preview"):
+        raise FarmError("invalid_plan", "Purpose must be final or preview.")
     # Forward slashes: the panel sends these paths back for the next render, and the expansion
     # guard refuses a backslash. Windows takes both.
     plan = {"schema_version": SCHEMA_VERSION, "request_id": request_id,
@@ -161,6 +170,11 @@ def canonical_plan(payload: dict) -> dict:
             "profile_id": profile,
             "width": _integer(payload.get("width", 256), "Width", 1, MAX_DIMENSION),
             "height": _integer(payload.get("height", 256), "Height", 1, MAX_DIMENSION),
-            "samples": _integer(payload.get("samples", 8), "Samples", 1, MAX_SAMPLES)}
+            "samples": _integer(payload.get("samples", 8), "Samples", 1, MAX_SAMPLES),
+            "purpose": purpose,
+            "time_limit_minutes": _integer(payload.get("time_limit_minutes", DEFAULT_TIME_LIMIT_MINUTES),
+                                           "Time limit", 1, MAX_TIME_LIMIT_MINUTES),
+            "disk_limit_gb": _integer(payload.get("disk_limit_gb", DEFAULT_DISK_LIMIT_GB),
+                                      "Disk limit", 1, MAX_DISK_LIMIT_GB)}
     plan["digest"] = payload_digest(plan)
     return plan

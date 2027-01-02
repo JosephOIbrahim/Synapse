@@ -30,8 +30,8 @@ UNDO_UNSURE = ("Whether the clean-up finished could not be confirmed. Check the 
                "nodes before trying again.")
 UNDO_TURN = "Ctrl+Z steps back through these changes. It may take more than one."
 ROP_NOTE = "The render node was not run, so problems that only show at render time are not known"
-ELSEWHERE_NONE = "Nothing else changed in /stage or /obj."
-ELSEWHERE_UNREAD = "The rest of /stage and /obj was not read in full, so other changes there are not known."
+ELSEWHERE_NONE = "Nothing else changed in /stage, /obj or /out."
+ELSEWHERE_UNREAD = "The rest of /stage, /obj and /out was not read in full, so other changes there are not known."
 PART_ONLY = "Only part of the scene could be read, so there may be other changes"
 
 
@@ -85,12 +85,12 @@ def for_lost(title: str, parent: str) -> Receipt:
                    why="SYNAPSE lost track of the build in %s" % parent)
 
 
-def for_turn(changes, complete, roots=("/stage", "/obj")) -> Receipt:
+def for_turn(changes, complete, roots=("/stage", "/obj", "/out")) -> Receipt:
     """A turn without a recipe, from ``reader.diff``. ``complete`` is true only
     when both snapshots were; ``roots`` are the networks they covered."""
     changes = tuple(changes)
     return Receipt(outcome="changed" if changes else "unchanged",
-                   title="Changes this turn in " + " and ".join(roots), changes=changes,
+                   title="Changes this turn in " + ", ".join(roots[:-1]) + " and " * (len(roots) > 1) + roots[-1], changes=changes,
                    still_open=() if complete is True else (PART_ONLY,),
                    undo=UNDO_TURN if changes else "")
 

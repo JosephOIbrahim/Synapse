@@ -18,7 +18,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, rig_wish, saved, scene_file, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
+from . import cache_check, cloth, commands, dive, dive_plain, evidence, fire, first_cache, groom, leftover, loose, modeling, one_light, no_change, pages, records, render_order, rig_wish, saved, scene_file, seen, shot, simulation, smoke, subnet, there_already, untested, whole, words
 from .actions import ACTIONS, CONSENT, LOOK
 from .words import Text
 from .world import World
@@ -359,9 +359,17 @@ def _pick_model(text: Text, world: World) -> Reading | None:
     return Reading(ASK, "pick_model", {}, asks="model", options=near[:9]) if near else None
 
 
-_RENDER = re.compile(
-    r"\brender\b(?!er|ing)(?![- ]?(?:settings?|setup|workspace|wks?pa?ce?|window|node|rop|region|view|stats|farm settings|delegate|engine|pass|passes))")
-_FRAMES = re.compile(r"\bframes? (\d+)(?:\s*(?:-|to|through|thru|until)\s*(\d+))?\b|\b(\d+)\s*(?:-|to)\s*(\d+)\b(?!\s*mm)")
+_DID_IT_RENDER = re.compile(r"(?:did|has|is) (?:the |my |that |last night's |the last )?render(?:ing)? (?:finish(?:ed)?|done|complete[d]?)(?: yet| overnight| last night)?")
+#: Only a render counts its frames as done here: a cache is asked about by its name.
+_HOW_MANY_FRAMES = re.compile(r"how many frames (?:are|have been|got|did it|has it|are there) ?(?:done|finished|rendered|ready|complete[d]?|left|render|finish)(?: to render)?(?: (?:so far|yet|now|by now))?")
+
+
+def orders_a_render(line: str) -> "render_order.Order | None":
+    """The render that this line orders. What it says about that render is no decision, and no other setup."""
+    order = render_order.read(line)
+    if order is None or _RENDERERS.search(order.rest) or _EDITS.search(order.rest):
+        return None
+    return order
 
 
 def _render(text: Text, world: World) -> Reading | None:
@@ -370,32 +378,12 @@ def _render(text: Text, world: World) -> Reading | None:
     if re.search(r"\b(?:cancel|stop|kill|abort) (?:the |this |my |that )?(?:render|rendering)\b", low) and not is_question(low):
         return None if _NOT.search(re.sub(r"\bstop\b", "", low)) or _LATER.search(low) else Reading(ACT, "render_cancel")
     if re.search(r"\b(?:render|rendering)\b", low) and re.search(
-            r"\bhow (?:far|long|is|are)\b|\bhow's\b|\b(?:progress|status|percent|eta)\b|\b(?:is|has)\b.*\b(?:done|finished|running)\b", low) and \
+            r"\bhow (?:far|long|is|are)\b|\bhow's\b|\b(?:progress|status|percent|eta)\b|\b(?:is|has)\b.*\b(?:done|finished|running)\b|"
+            r"\bdid\b.*\bfinish\b|\brender report\b|\brender (?:the )?(?:missing|remaining) frames\b", low) and \
             not re.search(r"\bwould|\bwill\b|\bsettings\b|\btake\b", low):
         return Reading(ACT, "render_status")
-    if not _RENDER.search(low) or is_question(low) or _LATER.search(low) or _DONE.search(low) or _OPINION.search(low) or "instead" in low:
-        return None
-    if _NOT.search(low) or _RENDERERS.search(low) or _EDITS.search(low):
-        return None
-    asks = re.match(r"\W*(?:(?:hey|ok|okay|please|pls|now|and|so|let's|lets|go ahead and|can you|could you|can we|just|quick|i want to|"
-                    r"i'd like to|i need to|do|give me|start|kick off|launch|run|fire off|make|a|an|the|quick|test|draft|preview|final)[ ,]+)*render\b", low)
-    if not asks:
-        return None
-    values: dict[str, Any] = {}
-    size = words.size(text)
-    if size:
-        values["resolution"] = size
-    samples = text.take(r"\b(\d+) samples\b|\bsamples (?:at |of |to )?(\d+)\b")
-    if samples:
-        values["samples"] = int(samples.group(1) or samples.group(2))
-    span = _FRAMES.search(text.low)
-    if span:
-        text.mark(*span.span())
-        first, last = span.group(1) or span.group(3), span.group(2) or span.group(4)
-        values["frames"] = first if last is None else "%s-%s" % (first, last)
-    text.take_all(r"\b(?:render|current|frames?|karma|xpu|cpu|shot|scene|stage|this|start|kick|run|quick|test|draft|preview|final|cam|camera|from|through)\b")
-    left = text.left()
-    return None if len(left) > _MOST_LEFT else Reading(ASK, "render", values, left=left)
+    order = orders_a_render(text.said)
+    return Reading(ASK, "render", order.values, left=order.left) if order else None
 
 
 # -- the actions that change the scene -------------------------------------------------
@@ -972,6 +960,8 @@ def _read(line: str, world: World) -> Reading:
     model = _pick_model(Text(line), world)
     if model:
         return model
+    if _DID_IT_RENDER.fullmatch(commands.plain(line)) or _HOW_MANY_FRAMES.fullmatch(commands.plain(line)):
+        return Reading(ACT, "render_status")
     page = pages.read(line)
     if page and not _in_the_scene(page, line, world):
         return Reading(ACT, page)
@@ -1184,7 +1174,7 @@ def _found(line: str, world: World) -> Reading:
         return Reading(ASK, "sop_import", rest, "source", several, (), "one at a time")
     if got.route == ACT and got.action in _SETUPS and _only_mentions(words.norm(line).lower(), got):
         return Reading(ASK, got.action, got.values, None, (), (), "it was mentioned, not asked for")
-    if got.action in _NEEDS_AN_ORDER and not commands.match(line) and _no_order(words.norm(line).lower()):
+    if got.action in _NEEDS_AN_ORDER and not commands.match(line) and not (got.action == "render" and orders_a_render(line)) and _no_order(words.norm(line).lower()):
         return _pass("nobody asked for it")
     return got
 
@@ -1437,7 +1427,7 @@ def _reading(line: str, world: World) -> Reading:
 
 _MIGHT = re.compile(
     "|".join("(?:%s)" % part for part in (
-        *(cue for _, cue in _CUES), *(about for _, about, _ in _LOOKS), _CACHE, r"\brender", r"\bhda\b|\botl\b|\bdigital asset\b",
+        *(cue for _, cue in _CUES), *(about for _, about, _ in _LOOKS), _CACHE, r"\brender", r"\bhow many frames\b", r"\bhda\b|\botl\b|\bdigital asset\b",
         r"\blocal[- ]?(?:only|mode)\b|\b(?:machine|computer|workstation|pc|offline)\b", r"\b(?:fix|repair|correct|resolve|mend|patch)\b",
         r"\b(?:stage|lops?|solaris)\b", r"(?<![\w/])/(?:obj|stage|world)\b",
         r"\b\d+ (?:\w+ ){1,3}(?:on|onto|over|across|around)\b", r"\blight\b.*\brig\b")))
@@ -1448,7 +1438,7 @@ def might(line: str, asked: bool = True) -> bool:
     the artist's own words about a node or a value doesn't count: only the scene can answer it, no second call to a model."""
     low = words.norm(line or "").lower()
     return 0 < len(low) <= _LONGEST and bool(
-        _MIGHT.search(low) or saved.MIGHT.search(low) or scene_file.hears(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
+        _MIGHT.search(low) or render_order.read(line) or saved.MIGHT.search(low) or scene_file.hears(low) or subnet.MIGHT.search(low) or simulation.read(line) or groom.read(line) or modeling.read(line) or
         _HOW_IS_IT.fullmatch(commands.plain(line)) or seen.MIGHT.search(low) or records.might(line) or cache_check.MIGHT.search(low) or first_cache.asked(line) or one_light.hears(line) or asked and (cloth.hears(line) or fire.hears(line) or smoke.hears(line) or untested.read(line)) or shot.read(line) or (dive.might(line) if asked else dive.form(line) is not None) or _TO_MODEL.fullmatch(commands.plain(line)) or commands.match(line) or pages.read(line))
 
 

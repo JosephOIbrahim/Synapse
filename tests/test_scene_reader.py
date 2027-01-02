@@ -403,3 +403,20 @@ def test_a_new_node_between_two_others_says_so():
     assert said(grade=row(1), glow=row(3, "grade"), render=row(2, "grade")) == "light, fed by /stage/grade"
     assert said(grade=row(1), glow=row(3, "grade", "render"), render=row(2)) == "light, fed by /stage/grade, /stage/render"
     assert said(grade=row(1), glow=row(3), render=row(2, "glow")) == "light"
+
+
+def test_a_render_node_made_in_out_is_in_the_receipt():
+    """The receipt said "No change found" after a Karma node was made in /out."""
+    class Net:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def children(self):
+            return self.rows
+    hou = types.SimpleNamespace(node=lambda path: Net([]), hipFile=types.SimpleNamespace(path=lambda: "a.hip"))
+    before = reader.snapshot(hou)
+    row = reader.NodeRow("karma", "Driver", 7, (), None, {}, {})
+    after = reader.NetSnapshot({"/out/karma_render": row}, before.complete, before.scene)
+    text = receipt.render_text(receipt.for_turn(reader.diff(before, after), True))
+    assert reader.ROOTS == ("/stage", "/obj", "/out") and "Changes this turn in /stage, /obj and /out" in text
+    assert "/out/karma_render" in text and "No change found" not in text

@@ -139,10 +139,20 @@ def test_a_number_outside_the_list_picks_nothing():
     assert reply.read("7", q, World(caches=("/a", "/b"))).kind == reply.OTHER
 
 
+@pytest.mark.parametrize("line", ["render the missing frames", "did the render finish?", "show me the render report"])
+def test_the_morning_questions_ask_how_the_render_went(line):
+    got = reader.read(line, World())
+    assert (got.route, got.action) == (reader.ACT, "render_status")
+
+
 @pytest.mark.parametrize("line,action,values", [
     ("render frames 1001-1010 at 1920x1080 with 64 samples", "render",
      {"frames": "1001-1010", "resolution": (1920, 1080), "samples": 64}),
     ("render this", "render", {}),
+    ("render frames 1-120 overnight", "render", {"frames": "1-120"}),
+    ("draft render of frames 1-5", "render", {"frames": "1-5", "purpose": "preview"}),
+    ("render frames 1-9 and stop after 90 minutes", "render", {"frames": "1-9", "time_limit_minutes": 90}),
+    ("render frames 1-9, at most 30 gb", "render", {"frames": "1-9", "disk_limit_gb": 30}),
 ])
 def test_a_render_always_asks_first(line, action, values):
     got = reader.read(line, World())

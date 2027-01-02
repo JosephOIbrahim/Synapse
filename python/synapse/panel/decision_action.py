@@ -130,6 +130,8 @@ def take(panel, line: str):
     panel._decision_hint, panel._asks_own_edit = None, Q.own_edit(line) if edited else ""
     if panel._asks_own_edit == Q.SURE:
         return None                     # the chat has the answer, and no record does
+    if said.kind != D.LIST and reader.orders_a_render(line):
+        return None                     # "at most 20 gb" there limits that one render
     if just_saved:
         done = _take_back_that(panel, line, just_saved)
         if done is not None:
@@ -143,7 +145,10 @@ def take(panel, line: str):
         done = take_back(panel, line)
         if done is not None:
             if waited is not None and prompt_drive.talk(panel).waiting is waited:
-                prompt_drive.went_on(panel)             # what it was about may just have been taken back
+                if waited.action in _ABOUT_DECISIONS:
+                    prompt_drive.ask_again(panel, waited)       # it said to drop single ones this way, and the rest are still asked about
+                else:
+                    prompt_drive.went_on(panel)         # what it was about may just have been taken back
             return done
         said = D.read(line, taken_back=False, after_edit=edited)
         if said.kind not in (D.SAVE, D.BOTH):
@@ -161,6 +166,10 @@ def take(panel, line: str):
     prompt_drive.went_on(panel)         # a yes after it must not make the change it was typed against
     done = save(panel, line, heard=False, work=goes_on)
     return GO_ON if goes_on else done
+
+
+#: Questions about a list of decisions, from which one can go without answering for the others.
+_ABOUT_DECISIONS = ("decisions_along", "decisions_merged")
 
 
 def _looked(panel, done):

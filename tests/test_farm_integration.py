@@ -378,6 +378,20 @@ def test_unsaved_active_scene_is_refused_before_package_admission(monkeypatch, t
     service.prepare.assert_not_called()
 
 
+def test_a_final_without_a_size_is_refused_not_prepared_at_256(monkeypatch, tmp_path):
+    from synapse.server import handlers_farm as farm
+    service = Mock()
+    monkeypatch.setattr(farm, "_inspect_saved_source", lambda: {"source_hip": "", "unsaved": False})
+    monkeypatch.setattr(farm, "_service", lambda: service)
+    given = {"source_hip": str(tmp_path / "artist.hip"), "width": 640, "samples": 16}
+    with pytest.raises(ValueError, match="a final needs its height"):
+        farm.FarmHandlerMixin()._handle_farm_prepare(given)
+    service.prepare.assert_not_called()
+    farm.FarmHandlerMixin()._handle_farm_prepare({**given, "purpose": "preview"})
+    farm.FarmHandlerMixin()._handle_farm_prepare({**given, "height": 360})
+    assert service.prepare.call_count == 2
+
+
 @pytest.mark.parametrize("busy", [False, True])
 def test_render_command_opens_without_a_model_or_draft_change(busy):
     panel_file = Path(__file__).parents[1] / "python/synapse/panel/synapse_panel.py"

@@ -10,6 +10,16 @@ import stat
 from .models import FarmError, file_identity
 
 
+def verify_partial(plan: dict, job_dir: Path, result: dict) -> list[dict]:
+    """The finished frames of a render that ended early, held to the same evidence."""
+    frames = result.get("verified_frames")
+    if (type(frames) is not list or any(type(f) is not int for f in frames)
+            or frames != sorted(set(frames)) or not set(frames) < set(plan["frames"])):
+        raise FarmError("verification_failed", "The finished frames of this render are not readable.")
+    return verify_completion(dict(plan, frames=frames), job_dir,
+                             dict(result, verification={"verified": True, "frames": frames}))
+
+
 def verify_completion(plan: dict, job_dir: Path, result: dict) -> list[dict]:
     """Backend owns full image decoding. This boundary checks its complete receipt.
 

@@ -127,19 +127,27 @@ def _settings_node(node) -> Any:
     return None
 
 
-def _from_stage(node, one) -> Dict[str, str]:
-    from pxr import Usd, UsdLux, UsdRender
+def render_settings(stage, path: str = ""):
+    """The render settings prim a render of this stage uses: the named one, the stage's own, or the only one."""
+    from pxr import Usd, UsdRender
 
-    stage = walk.ask(node, "stage")
-    if not stage:
-        return {}
-    out: Dict[str, str] = {}
-    named = stage.GetPrimAtPath(one.settings) if one.settings.startswith("/") else None
+    named = stage.GetPrimAtPath(path) if path.startswith("/") else None
     made = UsdRender.Settings(named) if named else UsdRender.Settings.GetStageRenderSettings(stage)
     if not made:
         under = stage.GetPrimAtPath("/Render")
         there = [p for p in Usd.PrimRange(under) if p.IsA(UsdRender.Settings)] if under else []
         made = UsdRender.Settings(there[0]) if len(there) == 1 else None
+    return made
+
+
+def _from_stage(node, one) -> Dict[str, str]:
+    from pxr import UsdLux, UsdRender
+
+    stage = walk.ask(node, "stage")
+    if not stage:
+        return {}
+    out: Dict[str, str] = {}
+    made = render_settings(stage, one.settings)
     if made:
         products = [UsdRender.Product(p) for p in map(stage.GetPrimAtPath, made.GetProductsRel().GetForwardedTargets()) if p]
         for owner in products[:1] + [made]:             # a product has the last word

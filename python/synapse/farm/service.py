@@ -8,11 +8,12 @@ import uuid
 
 from .models import (FarmError, canonical_json, canonical_plan, get_constants,
                      validate_request_id)
-from .store import FarmStore, now
-from .verification import verify_completion
+from .store import FarmStore, now, seconds_since
+from .verification import verify_completion, verify_partial
 
-_TERMINAL = {"complete", "failed", "cancelled"}
-_BACKEND_STATES = {"preparing", "prepared", "rendering", "verifying", "complete",
+# An incomplete render has ended too, but its missing frames may be submitted as a new attempt.
+_TERMINAL = {"complete", "incomplete", "failed", "cancelled"}
+_BACKEND_STATES = {"preparing", "prepared", "rendering", "verifying", "complete", "incomplete",
                    "failed", "cancel_requested", "cancelled", "status_unavailable"}
 _MAX_RECEIPT_BYTES = 2 * 1024 * 1024
 
@@ -94,21 +95,46 @@ class FarmService:
             return self._record_exception(request_id, token, "prepare", exc)
         return self._record_result(request_id, token, "prepare", result)
 
-    def submit(self, request_id: str, digest: str) -> dict:
+    def submit(self, request_id: str, digest: str, attempt: int | None = None) -> dict:
+        """Start a prepared render, or the missing frames of an incomplete one.
+
+        ``attempt`` names which run was agreed to: 1 or nothing for the first, the next
+        number for the missing frames. A repeated request never starts a second run.
+        """
         request_id = validate_request_id(request_id)
-        token = uuid.uuid4().hex
+        if attempt is not None and (type(attempt) is not int or attempt < 1):
+            raise FarmError("invalid_attempt", "The attempt must be a whole number, starting at 1.")
+        attempt, token, held = attempt or 1, uuid.uuid4().hex, []
         def admit(record):
             if type(digest) is not str or digest != record["digest"]:
                 raise FarmError("digest_mismatch", "The reviewed render plan changed. Prepare and review the current plan before rendering.")
-            if record["submission_attempted"] or record["cancellation_requested"]:
+            if "disk_limit_gb" not in record["plan"] and record["state"] == "prepared":
+                raise FarmError("invalid_state", "An earlier SYNAPSE prepared this render, without the checks and limits of this one. Prepare it again.")
+            if attempt > 1:
+                last = record.get("attempt", 1)
+                if attempt <= last:
+                    return None
+                if record["state"] != "incomplete" or attempt != last + 1:
+                    raise FarmError("invalid_state", "This render has no missing frames to start. Refresh its status first.")
+            else:
+                if record["submission_attempted"] or record["cancellation_requested"]:
+                    return None
+                if record["state"] != "prepared":
+                    raise FarmError("invalid_state", "This render plan is not ready to submit. Refresh its preparation status first.")
+            reason = self._not_now(record)
+            if reason:
+                held.append(reason)
                 return None
-            if record["state"] != "prepared":
-                raise FarmError("invalid_state", "This render plan is not ready to submit. Refresh its preparation status first.")
             record.update(state="submitting", note="Submitting the reviewed render plan.",
-                          submission_attempted=True, submitted_at=now(),
+                          submission_attempted=True, submitted_at=now(), attempt=attempt,
+                          verified=False, verification=None, verified_frames=[], outputs=[],
                           _operation=token, _phase="submit")
             return record
+        self._settle_others(request_id)
         record = self.store.update(request_id, admit)
+        if held:
+            # Nothing was consumed: the same yes can be given again later.
+            return dict(_public(record), note="Not started. " + held[0], not_started=held[0])
         if record.get("_operation") != token:
             return _public(record)
         current = self.store.get(request_id)
@@ -122,6 +148,24 @@ class FarmService:
         except Exception as exc:
             return self._record_exception(request_id, token, "submit", exc)
         return self._record_result(request_id, token, "submit", result)
+
+    def _settle_others(self, request_id):
+        """Learn which earlier renders have ended before judging whether one is running."""
+        for other in self.store.submitted():
+            if other["request_id"] != request_id:
+                self.refresh(other["request_id"])
+
+    def _not_now(self, record):
+        """Why this render must wait: another one is running, or the computer is short of room."""
+        running = getattr(self.backend, "running", None)
+        for other in self.store.submitted() if running else ():
+            if other["request_id"] == record["request_id"]:
+                continue
+            launching = other["state"] == "submitting" and seconds_since(other["submitted_at"]) < 120
+            if launching or running(other["plan"], Path(other["job_dir"])):
+                return "Another render, {}, is running and only one runs at a time.".format(other["request_id"])
+        preflight = getattr(self.backend, "preflight", None)
+        return preflight(record["plan"], Path(record["job_dir"])) if preflight else None
 
     def _confirm_no_dispatch(self, request_id: str, phase: str) -> dict:
         """Only the admitted caller can prove it skipped its backend invocation.
@@ -160,6 +204,8 @@ class FarmService:
             return record
         record = self.store.update(request_id, observe)
         if record.get("_operation") != token:
+            if record["state"] == "incomplete":
+                return self._recheck_incomplete(record)
             if record["state"] == "complete" or (record["state"] == "status_unavailable" and
                                                 record.get("output_recheck_pending") is True):
                 return self._recheck_complete(record)
@@ -174,6 +220,29 @@ class FarmService:
         except Exception as exc:
             return self._record_exception(request_id, token, action, exc)
         return self._record_result(request_id, token, action, result)
+
+    def _recheck_incomplete(self, observed: dict) -> dict:
+        """Keep the finished frames and the report in step with the files. Starts nothing."""
+        try:
+            verify_partial(observed["plan"], Path(observed["job_dir"]), observed)
+            return _public(observed)
+        except FarmError as exc:
+            if exc.code == "verification_unavailable":
+                return dict(_public(observed), note=exc.message)
+        try:
+            result = self.backend.survey(deepcopy(observed["plan"]), Path(observed["job_dir"]), _public(observed))
+            outputs = verify_partial(observed["plan"], Path(observed["job_dir"]), result)
+        except (OSError, ValueError, KeyError) as exc:
+            return dict(_public(observed), verified_frames=[], outputs=[],
+                        note=f"The finished frames could not be checked again ({type(exc).__name__}). Refresh to try once more.")
+        def correct(record):
+            if record["revision"] != observed["revision"] or record["state"] != "incomplete":
+                return None
+            record.update(outputs=outputs, verified_frames=[o["frame"] for o in outputs],
+                          note=result["note"][:2000])
+            record["metadata"].update(result["metadata"])
+            return record
+        return _public(self.store.update(observed["request_id"], correct))
 
     def _recheck_complete(self, observed: dict) -> dict:
         """Recheck only the original accepted bytes; never consult the backend."""
@@ -301,6 +370,10 @@ class FarmService:
                 if not current["submission_attempted"]:
                     raise FarmError("unexpected_completion", "The backend reported output completion before this plan was submitted.")
                 outputs = verify_completion(current["plan"], Path(current["job_dir"]), result)
+            if state == "incomplete" and not current["cancellation_requested"]:
+                if not current["submission_attempted"]:
+                    raise FarmError("unexpected_completion", "The backend reported finished frames before this plan was submitted.")
+                outputs = verify_partial(current["plan"], Path(current["job_dir"]), result)
         except Exception as exc:
             return self._record_exception(request_id, token, action, exc)
 
@@ -335,6 +408,9 @@ class FarmService:
                 record.update(outputs=outputs, verified=True,
                               verified_frames=list(record["plan"]["frames"]),
                               verification={"verified": True, "frames": list(record["plan"]["frames"])})
+            if state == "incomplete":
+                # Finished frames are proved one by one; the render as a whole is not.
+                record.update(outputs=outputs, verified_frames=[o["frame"] for o in outputs])
             # Progress is not output verification. Only the final verified set
             # advances verified_frames; raw task progress can remain in metadata.
             return record

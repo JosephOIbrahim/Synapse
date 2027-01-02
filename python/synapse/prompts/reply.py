@@ -16,7 +16,7 @@ from typing import Any, Mapping
 from synapse.scene_recipes import library, names
 from synapse.scene_recipes.names import NODE, PRIM
 
-from . import detail, dive, reader, scene_file, words
+from . import detail, dive, reader, render_order, scene_file, words
 from .actions import ACTIONS
 from .words import Text
 from .world import World
@@ -213,11 +213,7 @@ def _values(text: Text, waiting, world: World) -> tuple[dict, tuple]:
         if many:
             out["samples"] = int(many.group(1) or many.group(2))
     if "frames" in have:
-        span = reader._FRAMES.search(text.low)
-        if span:
-            text.mark(*span.span())
-            first, last = span.group(1) or span.group(3), span.group(2) or span.group(4)
-            out["frames"] = first if last is None else "%s-%s" % (first, last)
+        render_order.frames(text, out)
     if "engine" in have:
         engine = words.engine(text)
         if engine:

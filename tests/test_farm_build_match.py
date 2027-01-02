@@ -85,4 +85,4 @@ def test_handler_uses_the_session_build_when_the_file_does_not_say(monkeypatch, 
     with pytest.raises(ValueError, match=OTHER_BUILD):
         handler._handle_farm_prepare({"source_hip": str(source)})
     _scene(source, QUALIFIED_BUILD)  # the file's own word wins
-    assert handler._handle_farm_prepare({"source_hip": str(source)}) == "prepared"
+    assert handler._handle_farm_prepare({"source_hip": str(source), "width": 640, "height": 360, "samples": 16}) == "prepared"

@@ -627,7 +627,11 @@ def another_scene(before: NetSnapshot, after: NetSnapshot) -> bool:
     return 2 * stayed <= len(before.nodes)
 
 
-def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: float = 1.0) -> NetSnapshot:
+#: What a receipt speaks for. A render node is made in /out.
+ROOTS = ("/stage", "/obj", "/out")
+
+
+def snapshot(hou, roots=ROOTS, max_nodes: int = 2000, seconds: float = 1.0) -> NetSnapshot:
     """The networks under ``roots`` as plain data. Never cooks or evaluates.
 
     Inside a locked asset only its editable networks are read. Past
@@ -645,7 +649,10 @@ def snapshot(hou, roots=("/stage", "/obj"), max_nodes: int = 2000, seconds: floa
 
     for root in roots:
         try:
-            enter(hou.node(root))
+            network = hou.node(root)
+            if network is None and root == "/out":
+                continue                        # no such network, so no render node was made in it
+            enter(network)
         except Exception:  # noqa: BLE001 -- a root that is not there was not read
             logger.debug("snapshot", exc_info=True)
             complete = False

@@ -183,6 +183,7 @@ class Farm:
 
     def __init__(self):
         self.calls, self.job, self.unsaved = [], None, False
+        self.settings = {"width": 1280, "height": 720, "samples": {"local": 32, "workstation": 96}}
 
     def __call__(self, tool, arguments):
         self.calls.append((tool, arguments))
@@ -194,7 +195,8 @@ class Farm:
         if kind == "inspect":
             from synapse.panel.prompt_drive import _hip
             return {"status": "ready", "source_hip": _hip() or "C:/shots/scene.hiplc", "source_node": "/stage/OUT", "note": "Save it.",
-                    "source_nodes": [{"path": "/stage/OUT"}], "frames": [1001, 1005, 2], "unsaved": self.unsaved}
+                    "source_nodes": [{"path": "/stage/OUT", "settings": self.settings}], "frames": [1001, 1005, 2], "frame": 1004,
+                    "unsaved": self.unsaved}
         if kind == "jobs":
             return {"jobs": [self.job] if self.job else []}
         state = {"prepare": "prepared", "submit": "rendering", "cancel": "cancelled"}.get(kind)
@@ -346,6 +348,63 @@ def test_is_the_cache_up_to_date_is_answered_without_the_model(panel, monkeypatc
     assert "did not read the whole scene" in panel.said[-1]
     panel._send("why is the cache out of date?")
     assert len(asked) == 2 and NO_MODEL in panel.said
+
+
+def test_a_final_with_the_usual_limits_unless_the_line_says_otherwise(panel, farm):
+    panel._send("preview render of frames 1-5, stop after 2 hours, at most 20 gb")
+    assert "PREVIEW" in panel.said[-1] and "2 h" in panel.said[-1]
+    panel._send("yes")
+    sent = [a for t, a in farm.calls if t.endswith("prepare")]
+    assert (sent[0]["purpose"], sent[0]["time_limit_minutes"], sent[0]["disk_limit_gb"]) == ("preview", 120, 20)
+    panel._send("no")
+    panel._send("render frames 1-5")
+    assert "FINAL" in panel.said[-1]
+    if ran(farm) == ["prepare"]:
+        panel._send("yes")
+    sent = [a for t, a in farm.calls if t.endswith("prepare")]
+    assert (sent[-1]["purpose"], sent[-1]["time_limit_minutes"], sent[-1]["disk_limit_gb"]) == ("final", 480, 50)
+
+
+def ended(farm):
+    farm.job = dict(record(state="incomplete", revision=9), verified_frames=[1001, 1005], verified=False,
+                    metadata={"report_text": "FINAL RENDER\n\n2 of 3 frames are finished and checked."})
+
+
+def test_the_morning_question_tells_the_report_and_offers_only_the_missing_frame(panel, farm):
+    ended(farm)
+    panel._send("how's the render going")
+    assert "2 of 3 frames" in panel.said[-2] and "missing frame" in panel.said[-1]
+    assert ran(farm) == []
+    panel._send("yes")
+    assert [a for t, a in farm.calls if t.endswith("submit")] == [
+        {"request_id": "first-request", "digest": "a" * 64, "attempt": 2}]
+    panel._send("yes")
+    assert ran(farm) == ["submit"]
+
+
+def test_the_window_offers_the_missing_frame_and_shows_the_report(panel, farm):
+    ended(farm)
+    window = panel._render_workspace_dialog
+    window._apply_capabilities(farm.answer("capabilities", {}))
+    window._model.jobs["first-request"] = farm.job
+    window._model.select_job("first-request")
+    window._refresh_state()
+    assert "missing frame" in window.primary.text().replace("\n", " ") and window.primary.isEnabled()
+    assert "2 of 3 frames" in window.summary.text() and window.status.text() == "2 of 3 frames are ready."
+
+
+def test_a_render_that_had_to_wait_says_so_and_can_be_started_later(panel, farm):
+    panel._send("render this")
+    panel._send("yes")
+    prepared, answer = farm.job, farm.answer
+    farm.answer = lambda kind, given: (dict(prepared, note="Not started. Another render is running.", not_started="x")
+                                       if kind == "submit" else answer(kind, given))
+    panel._send("yes")
+    assert "Not started" in panel.said[-1]
+    farm.answer = answer
+    panel._send("start the render")
+    panel._send("yes")
+    assert ran(farm) == ["prepare", "submit", "submit"]
 
 
 # -- every action has somewhere to go --------------------------------------------------------
@@ -1121,3 +1180,361 @@ def test_a_consent_that_was_set_aside_is_not_passed_on(panel):
     panel._send("turn off local only")
     panel._send("why is my chair so dark?")
     assert prompt_drive.left_waiting(panel, "why is my chair so dark?") == ""
+
+
+@pytest.mark.parametrize("line, kept", [
+    ("render this overnight, stop after 6 hours, at most 80 gb", False),
+    ("final renders use at most 128 samples", True),
+    ("render frames 1-5, at most 20 gb, and keep it that way", True),
+])
+def test_the_limits_of_one_render_are_not_a_standing_decision(line, kept):
+    from synapse.prompts import decisions, reader
+    assert (reader.orders_a_render(line) is None) is kept
+    assert bool(decisions.read(line).kind) >= kept
+
+
+# -- the four finds of the first window check --------------------------------------------------
+
+LONG_RENDER = "render frames 1-20 at 1280x720, 64 samples, stop after 1 hour, at most 5 gb"
+
+
+def test_a_long_render_order_is_no_decision_and_never_reaches_the_model(panel, farm, monkeypatch):
+    from synapse.panel import decision_action
+    saved = []
+    monkeypatch.setattr(decision_action, "save", lambda *a, **k: saved.append(a) or True)
+    assert panel._send(LONG_RENDER) is True
+    assert "Prepare a render? Frames 1-20 at 1280x720, 64 samples." in panel.said[-1] and "Stops after 1 h or at 5 GB" in panel.said[-1]
+    panel._send("yes")
+    sent = next(a for t, a in farm.calls if t.endswith("prepare"))
+    assert (sent["time_limit_minutes"], sent["disk_limit_gb"], sent["samples"]) == (60, 5, 64)
+    assert saved == [] and NO_MODEL not in panel.said
+
+
+def _sent_for(panel, farm, line):
+    farm.calls.clear()
+    farm.job = None
+    panel._send(line)
+    asked = panel.said[-1]
+    panel._send("yes")
+    sent = [a for t, a in farm.calls if t.endswith("prepare")]
+    return asked, (sent[-1]["width"], sent[-1]["height"], sent[-1]["samples"], sent[-1]["frames"]) if sent else None
+
+
+def test_a_final_starts_from_the_scenes_settings_and_only_a_preview_is_small(panel, farm):
+    asked, sent = _sent_for(panel, farm, "render frames 1-5")
+    assert sent == (1280, 720, 32, "1-5") and "the scene's own size" in asked and "256" not in asked
+    panel._send("no")
+    _, sent = _sent_for(panel, farm, "preview render of frames 1-5")
+    assert sent == (256, 144, 8, "1-5")
+    panel._send("no")
+    assert _sent_for(panel, farm, "render the scene")[1] == (1280, 720, 32, "1001-1005x2")     # nothing of the ones before
+    panel._send("no")
+    assert _sent_for(panel, farm, "render the last frame at half res")[1] == (640, 360, 32, "1005")
+    panel._send("no")
+    assert _sent_for(panel, farm, "render the current frame at 640x360")[1] == (640, 360, 32, "1004")
+
+
+def test_a_size_that_cannot_be_read_is_asked_for_and_not_made_up(panel, farm):
+    farm.settings = {"samples": {"local": 32}}
+    asked, sent = _sent_for(panel, farm, "render frames 1-5")
+    assert sent is None and "own size can't be read" in panel.said[-1] and "1280x720" in panel.said[-1]
+    assert _sent_for(panel, farm, "render frames 1-5 at 640x360")[1] == (640, 360, 32, "1-5")
+
+
+def test_what_the_scene_asks_beyond_the_limits_is_said_before_the_yes(panel, farm, monkeypatch):
+    from synapse.panel.prompt_render import PromptedRender
+    monkeypatch.setattr(PromptedRender, "_scene_starts", staticmethod(lambda: farm.settings))
+    farm.settings = {"width": 3840, "height": 2160, "samples": {"local": 512}}
+    asked, sent = _sent_for(panel, farm, "render frames 1-5")
+    assert sent == (2048, 1152, 128, "1-5") and "3840 by 2160 is more" in asked and "512 samples are more" in asked
+
+
+def test_the_count_tells_written_from_checked(panel, farm):
+    farm.job = record("abc123def", "rendering", 3)
+    farm.job["metadata"] = {"progress": {"written": 2, "checked": 1, "total": 3}}
+    panel._send("render status")
+    assert "2 of 3 frames are written. 1 of them is checked." in panel.said[-1] and "verified" not in panel.said[-1]
+    assert panel._render_workspace_dialog.progress_label.text() == "2 of 3 frames are written. 1 of them is checked."
+
+
+def test_after_houdini_is_opened_again_the_question_connects_and_is_answered(panel, farm, monkeypatch):
+    from synapse.panel import prompt_drive, prompt_render
+    from synapse.panel.render_presenter import NOT_REACHED
+    from synapse.server import hwebserver_adapter
+    up, pressed = [], []
+    monkeypatch.setattr(prompt_drive, "_hou", lambda: object())
+    monkeypatch.setattr(hwebserver_adapter, "is_running", lambda: bool(up))
+    monkeypatch.setattr(panel, "_ensure_bridge", lambda: pressed.append(1) or up.append(1))
+    monkeypatch.setattr(prompt_render.QtCore.QTimer, "singleShot", lambda _ms, *fn: fn[-1]())
+    monkeypatch.setattr(prompt_render.PromptedRender, "_scene_starts", staticmethod(dict))
+    farm.job = record("abc123def", "rendering", 3)
+    farm.job["metadata"] = {"progress": {"written": 2, "checked": 2, "total": 3}}
+    panel._send("how is the render")
+    assert pressed == [1] and "2 of 3 frames are written" in panel.said[-1]
+
+    tries, real = [], farm.__call__
+    window = panel._render_workspace_dialog
+
+    def late(tool, arguments):                      # the first request comes too early
+        tries.append(tool)
+        return Lost(NOT_REACHED) if len(tries) <= late.lost else real(tool, arguments)
+    late.lost, window._transport_factory = 1, late
+    panel._send("how is the render")
+    assert "2 of 3 frames are written" in panel.said[-1]
+    tries.clear()
+    late.lost = 99
+    panel._send("how is the render")
+    assert panel.said[-1] == prompt_render.NO_CONNECTION and len(tries) == 2
+
+
+class Lost(Call):
+    def start(self):
+        for fn in self.failed.to:
+            fn(self._answer)
+
+
+def test_a_followed_render_that_ends_says_so_by_itself(panel, farm):
+    panel._send("render frames 1001-1005")
+    panel._send("yes")
+    panel._send("yes")
+    talk = panel._prompt_render
+    farm.job = dict(record(farm.job["request_id"], "failed", farm.job["revision"] + 1), note="The driver stopped.")
+    talk._window._model.receive_job(farm.job)
+    talk._look()
+    assert "This render needs attention." in panel.said[-1] and talk._following is None
+
+
+def test_the_render_window_starts_from_the_scene_until_a_field_is_set_by_hand(panel, farm):
+    window = panel._render_workspace_dialog
+    window._refresh()
+    size = lambda: (window.image_width.value(), window.image_height.value(), window.samples.value())
+    assert size() == (1280, 720, 32)
+    window.purpose.setCurrentIndex(window.purpose.findData("preview"))
+    assert size() == (256, 144, 8)
+    window.purpose.setCurrentIndex(window.purpose.findData("final"))
+    window.samples.setValue(64)
+    window._refresh()
+    assert size() == (1280, 720, 64)
+    farm.settings = {}
+    window._by_hand.clear()
+    window._refresh()
+    assert "own size and number of samples can't be read" in window.note.text()
+
+
+def test_a_rule_about_renders_is_still_offered_as_a_decision(panel, farm):
+    panel._send("final renders use at most 128 samples")
+    assert "decision" in " ".join(panel.said).lower() and ran(farm) == []
+
+
+def test_a_size_that_is_not_known_yet_is_told_before_the_yes(panel, farm, monkeypatch):
+    from synapse.panel.prompt_render import PromptedRender
+    monkeypatch.setattr(PromptedRender, "_in_houdini", staticmethod(lambda: True))
+    monkeypatch.setattr(PromptedRender, "_scene_starts", staticmethod(lambda: farm.settings))
+    farm.settings = {"samples": {"local": 32}}
+    panel._send("render frames 1-5")
+    assert "own size can't be read right now" in panel.said[-1] and "Nothing is prepared with a guess" in panel.said[-1]
+    panel._send("640x360")
+    assert "can't be read" not in panel.said[-1]
+    panel._send("yes")
+    sent = next(a for t, a in farm.calls if t.endswith("prepare"))
+    assert (sent["width"], sent["height"], sent["samples"]) == (640, 360, 32)
+
+
+def test_the_render_window_prepares_no_final_with_a_guessed_size(panel, farm):
+    """The fields held 256 by 256 while the scene's size was unknown, and the button took them."""
+    window = panel._render_workspace_dialog
+    farm.settings = {"samples": {"local": 32}}
+    window._refresh()
+    window._primary_pressed()
+    assert ran(farm) == [] and "a final isn't started with a guess" in window._refused[1]
+    window.image_width.setValue(640)
+    window._primary_pressed()
+    assert ran(farm) == []                          # the height is still a guess
+    window.image_height.setValue(360)
+    window._primary_pressed()
+    sent = next(a for t, a in farm.calls if t.endswith("prepare"))
+    assert (sent["width"], sent["height"], sent["samples"]) == (640, 360, 32)
+
+
+def test_the_render_window_prepares_a_preview_without_the_scenes_size(panel, farm):
+    window = panel._render_workspace_dialog
+    farm.settings = {}
+    window._refresh()
+    window.purpose.setCurrentIndex(window.purpose.findData("preview"))
+    window._primary_pressed()
+    sent = next(a for t, a in farm.calls if t.endswith("prepare"))
+    assert (sent["width"], sent["height"], sent["samples"]) == (256, 256, 8)
+
+
+# -- which render "the render" is ------------------------------------------------------------
+
+def _kept(many, name, state, made, changed, **plan):
+    """A render that the service holds, with the minute it was prepared at and the one it last changed at."""
+    job = record(name * 32, state, 5)
+    job.update(created_at="2026-12-27T20:%02d:00+00:00" % made, updated_at="2026-12-27T20:%02d:00+00:00" % changed)
+    job["plan"].update(plan)
+    many.kept[job["request_id"]] = job
+    return job["request_id"]
+
+
+def _shown(panel):
+    return (panel._render_workspace_dialog._model.job or {}).get("request_id")
+
+
+@pytest.mark.parametrize("state,words", [("rendering", "Rendering"), ("failed", "needs attention")])
+def test_a_render_that_was_declined_is_not_the_one_asked_about(panel, many, state, words):
+    """A preview got a no, and "how is the render going?" kept saying "not started" while a final was running or done."""
+    final = _kept(many, "a", state, 2, 5)
+    for line in ("preview render of frames 1-3", "yes", "no"):
+        panel._send(line)
+    dropped = next(rid for rid in many.kept if rid != final)
+    many.kept[dropped].update(created_at="2026-12-27T20:04:00+00:00", updated_at="2026-12-27T20:04:00+00:00")
+    before = len(panel.said)
+    panel._send("how is the render going?")
+    said = " ".join(panel.said[before:])
+    assert words in said and "ot started" not in said and "repared" not in said
+    assert _shown(panel) == final                       # and the declined one's choices are not in the Render window
+    assert panel._render_workspace_dialog._model.form["purpose"] == "final"
+
+
+def test_a_declined_render_is_told_as_such_when_there_is_no_other(panel, many):
+    from synapse.panel import prompt_render
+    for line in ("render this", "yes", "no", "how is the render going?"):
+        panel._send(line)
+    assert panel.said[-1] == prompt_render.ONLY_PREPARED
+    panel._send("cancel the render")
+    assert panel.said[-1] == prompt_render.ONLY_PREPARED and "cancel" not in ran(many)
+
+
+def test_a_render_nobody_started_says_so_in_the_morning_and_can_be_started(panel, many):
+    _kept(many, "a", "failed", 1, 2)
+    waiting = _kept(many, "b", "prepared", 4, 4)
+    panel._send("how is the render going?")
+    assert panel.said[-1].startswith("Not started yet: scene.hiplc, frames 1001-1005x2, prepared 2026-12-27")
+    assert "start the render" in panel.said[-1]
+    panel._send("start the render")
+    assert "Start rendering?" in panel.said[-1]
+    panel._send("yes")
+    assert [a["request_id"] for t, a in many.calls if t.endswith("submit")] == [waiting]
+
+
+def test_a_prepared_render_beside_one_that_goes_is_named_after_it(panel, many):
+    going = _kept(many, "a", "rendering", 2, 6)
+    _kept(many, "b", "prepared", 4, 4, purpose="preview")
+    panel._send("how is the render going?")
+    assert _shown(panel) == going and "Rendering" in panel.said[-2]
+    assert panel.said[-1].startswith("Prepared but not started: scene.hiplc, frames 1001-1005x2, PREVIEW")
+
+
+def test_cancel_does_not_ask_about_renders_that_were_passed_over(panel, many):
+    going = _kept(many, "a", "rendering", 5, 6)
+    _kept(many, "b", "prepared", 1, 1)                  # another one was prepared after it, and started
+    panel._send("cancel the render")
+    assert [a["request_id"] for t, a in many.calls if t.endswith("cancel")] == [going]
+
+
+@pytest.mark.parametrize("line", ["how many frames are done?", "how many frames are left", "how many frames have been rendered so far?"])
+def test_the_frames_that_are_done_are_the_renders(panel, many, line):
+    _kept(many, "a", "rendering", 2, 5)
+    panel._send(line)
+    assert "Rendering" in panel.said[-1] and NO_MODEL not in panel.said
+
+
+def test_how_many_frames_a_cache_or_scene_has_is_not_about_a_render():
+    from synapse.prompts import reader
+    for line in ("how many frames are cached?", "how many frames are in this scene?", "how many frames should I render?"):
+        assert reader.read(line, STAGE).action != "render_status", line
+
+
+# -- what a render can't take is said before the yes -------------------------------------------
+
+def _houdini(monkeypatch, *, frames=(1, 24), unsaved=False):
+    from synapse.panel.prompt_render import PromptedRender
+    monkeypatch.setattr(PromptedRender, "_scene_range", staticmethod(lambda: "%d-%d" % frames))
+    monkeypatch.setattr(PromptedRender, "_unsaved", staticmethod(lambda: unsaved))
+
+
+def test_too_many_frames_are_told_before_the_yes_and_nothing_is_prepared(panel, farm, monkeypatch):
+    _houdini(monkeypatch, frames=(1, 240))
+    panel._send("render this")
+    assert "That is 240 frames, and SYNAPSE renders up to 120 at a time." in panel.said[-1] and "frames 1-120" in panel.said[-1]
+    panel._send("frames 1-300")
+    assert "That is 300 frames" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == [] and panel.said[-1].startswith("The render was not prepared. That is 300 frames")
+    panel._send("render frames 1-120")
+    assert "at a time" not in panel.said[-1]
+
+
+def test_the_render_window_says_how_many_frames_are_too_many(panel, farm):
+    window = panel._render_workspace_dialog
+    window._refresh()
+    window.frames.setText("1-240")
+    window.primary.click()
+    assert ran(farm) == [] and "That is 240 frames" in window.note.text() and window.status.text() == "Not prepared"
+    window.frames.setText("1-240x2")
+    window.primary.click()
+    assert ran(farm) == ["prepare"]
+
+
+def test_unsaved_changes_are_told_before_the_yes(panel, farm, monkeypatch):
+    from synapse.panel import prompt_render
+    _houdini(monkeypatch, unsaved=True)
+    panel._send("render frames 1-5")
+    assert prompt_render.NOT_SAVED in panel.said[-1]
+    _houdini(monkeypatch)
+    panel._send("render frames 1-5")
+    assert prompt_render.NOT_SAVED not in panel.said[-1]
+
+
+def test_the_range_and_the_unsaved_changes_are_read_from_houdini(monkeypatch):
+    from types import SimpleNamespace as Bag
+    from synapse.panel import prompt_drive
+    from synapse.panel.prompt_render import PromptedRender
+    hou = Bag(hipFile=Bag(hasUnsavedChanges=lambda: True), playbar=Bag(frameRange=lambda: (1.0, 240.0)))
+    monkeypatch.setattr(prompt_drive, "_hou", lambda: hou)
+    assert PromptedRender._scene_range() == "1-240" and PromptedRender._unsaved() is True
+    monkeypatch.setattr(prompt_drive, "_hou", lambda: None)
+    assert PromptedRender._scene_range() == "" and PromptedRender._unsaved() is False
+
+
+def test_the_panels_limit_on_frames_is_the_farms():
+    from synapse.farm import package
+    from synapse.panel import render_presenter as shown
+    assert (shown.MOST_FRAMES, shown.MOST_PIXELS, shown.MOST_SAMPLES) == (
+        package.MAX_LOCAL_FRAMES, package.MAX_LOCAL_DIMENSION, package.MAX_LOCAL_SAMPLES)
+
+
+def test_start_the_render_asks_once_and_sets_nothing_aside(panel, farm):
+    """Seen after Houdini was opened again, but no question from before is kept: the line's own one was."""
+    farm.job = record("abc123def", "prepared", 3)
+    panel._send("render status")
+    for _ in range(2):                              # typed again, it is the same question
+        before = len(panel.said)
+        panel._send("start the render")
+        assert len(panel.said) == before + 1 and "Start rendering?" in panel.said[-1]
+    panel._send("yes")
+    assert ran(farm) == ["submit"]
+
+
+def test_a_yes_in_a_newly_opened_panel_starts_nothing(panel, farm):
+    from synapse.panel import prompt_drive
+    farm.job = record("abc123def", "prepared", 3)
+    panel._send("yes")
+    assert ran(farm) == [] and not prompt_drive.waits(panel)
+    panel._send("render status")
+    panel._send("yes")
+    assert ran(farm) == []
+
+
+@pytest.mark.parametrize("line, title", [("render frames 1-3", "Render"), ("turn off local only", "Local only")])
+def test_start_the_render_says_that_a_question_before_it_is_over(panel, farm, line, title):
+    farm.job = record("abc123def", "prepared", 3)
+    panel._send("render status")
+    panel._send(line)
+    before = len(panel.said)
+    panel._send("start the render")
+    told = panel.said[before:]
+    assert [t for t in told if t.startswith("Set aside: %s" % title)] == told[:-1] and len(told) == 2
+    panel._send("yes")
+    assert ran(farm) == ["submit"]

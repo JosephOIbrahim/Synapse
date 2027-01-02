@@ -97,7 +97,8 @@ class FakeFarm:
         if tool == "synapse_farm_inspect":
             return {"status": "ready", "source_hip": "C:/shots/coffee/lighting.hip",
                     "source_node": "/stage/render_source", "unsaved": False,
-                    "source_nodes": [{"path": "/stage/render_source", "label": "/stage/render_source"}],
+                    "source_nodes": [{"path": "/stage/render_source", "label": "/stage/render_source",
+                                      "settings": {"width": 256, "height": 256, "samples": {"local": 8}}}],
                     "frames": [1001, 1003, 1], "note": "Saved scene ready."}
         if tool == "synapse_farm_capabilities":
             return {"profiles": [{"id": "local", "label": "This computer", "available": True},
@@ -240,7 +241,7 @@ def check_workflow():
     idle(dialog)
     assert dialog._model.job["state"] == "rendering"
     assert sum(tool == "synapse_farm_submit" for tool, _ in farm.calls) == 1
-    assert dialog.progress_label.text() == "0 of 2 frames verified"
+    assert dialog.progress_label.text() == "The frame count is not available yet."
     farm.fail_read = True
     dialog.refresh()
     idle(dialog)

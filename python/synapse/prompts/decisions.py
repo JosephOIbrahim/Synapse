@@ -208,6 +208,13 @@ def _takes_back(low: str) -> bool:
 
 # -- what a line can be besides a decision -------------------------------------------------
 
+#: "Only render 1 to 10" is work for now, unless the line says that this is settled. Naming the client, the
+#: final frames or a locked camera says nothing of the kind.
+_SETTLED_RUN = (r"\b(?:from now on|no exceptions|always|never(?! mind)|signed (?:it|that|this|them) off|as (?:agreed|approved|decided)|"
+                r"(?:thats|that is|its|it is|this is|is) (?:now )?(?:the|our|a) (?:\w+ )?rule|"
+                r"(?:thats|that is|its|it is|this is) (?:now |been )?(?:approved|agreed|decided|settled|locked|final|signed off)|"
+                r"(?:we|they|everyone|client|director|supervisor|sup|dp|producer) (?:have |has |all )?(?:approved|agreed|decided|signed off)(?! (?:the|all|every|\d))|"
+                r"(?:on|for|across) (?:this|our|the whole|the entire) (?:show|project)(?! \w))\b")
 #: Said about the whole line, these leave nothing settled in it.
 _OPEN = _any(
     r"\bnotes? to (?:self|myself)\b|\b(?:not|never|yet to|cant|cannot) ma(?:de|ke) up (?:my|our|his|her|their) minds?\b",
@@ -224,7 +231,7 @@ _OPEN = _any(
     r"\b(?:someone|somebody) (?:changed|locked|moved|deleted|set|broke|touched|at)\b|\blocked by\b|\bi (?:cant|cannot|couldnt) (?:edit|change|move|select|open|touch|unlock|find|see|get|save)\b|\b(?:wont|doesnt|didnt|isnt|arent) (?:let|work|working|update|updating|cook|cooking|load|loading|save|saving|open|respond|move|show|showing|render|rendering|connect|look)\b",
     r"\b(?:a|such a|total) mess\b|\bnever (?:correct|right|works?|settles?|match\w*|lines? up|the same|looks?)\b",
     r"\block(?:ed|s|ing)? (?:up|off)\b|\bno matter (?:what|how\w*) (?:i|we)\b|\bback in (?:the|my|school|\d)|\bwere told\b|\bfor this (?:\w+ )?(?:render|version|take|test|preview|angle) only\b|\buntil the \w+ (?!show|end)\w+|\bso far\b(?!,)|\bonly for this (?:angle|render|test|take|preview)\b|"
-    r"^(?:please |ok |so |just )*only (?:render|re-?render|sim|simulate|cache|cook|run|play|flipbook)\b(?!.*\b(?:from now on|approved|signed|sign ?off|agreed|decided|locked|final|rules?|always|never|ever|every|show|project|client|director|supervisor|everyone)\b).*\b(?:(?:\d+|an?|one|two|half an) ?(?:hours?|hrs?|h|minutes?|mins?|frames?)|frames? \d+|\d+ ?(?:-|to) ?\d+)\b",
+    r"^(?:please |ok |so |just )*only (?:render|re-?render|sim|simulate|cache|cook|run|play|flipbook)\b(?!.*%s).*\b(?:(?:\d+|an?|one|two|half an) ?(?:hours?|hrs?|h|minutes?|mins?|frames?)|frames? \d+|\d+ ?(?:-|to) ?\d+)\b" % _SETTLED_RUN,
     r"\b(?:should be|must be|has to be|looks? like it(?:s| is)?) (?:a bug|broken|wrong|the reason|because|a mistake)\b|\bthats wrong\b|\bis that (?:why|right|intentional|normal|ok)\b",
     r"\bkeeps? \w+ing\b(?! (?:to|it) (?:at|to))|\b(?:crash|crashes|crashed|crashing|glitch\w*|flicker\w*|fail(?:s|ed|ing)?|errors?|hang(?:s|ing)?|freezes|freezing)\b(?! (?:on the|so|in|was|with|at))|\bwhen(?:ever)? i\b",
 )

@@ -657,7 +657,8 @@ def check(node_path: str, *, hou_module=None) -> Dict[str, Any]:
         out = S.state(node, hou, frames=frames, current_version=version, folder_files=files,
                       records=records)
     return _reply(out["state"], f"{node.path()}: {out['says']}", node=node.path(),
-                  reasons=out.get("reasons") or None, valid_before=out.get("valid_before"))
+                  reasons=out.get("reasons") or None, valid_before=out.get("valid_before"),
+                  missing=out.get("missing") or None)
 
 
 def _wrote_any(rec, here) -> bool:

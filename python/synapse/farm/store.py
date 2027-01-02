@@ -22,6 +22,10 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def seconds_since(stamp: str) -> float:
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(stamp)).total_seconds()
+
+
 class FarmStore:
     """Short FULL-durability transactions; backend calls never run inside them.
 
@@ -95,6 +99,16 @@ class FarmStore:
             except BaseException:
                 conn.rollback()
                 raise
+
+    def submitted(self) -> list[dict]:
+        """Submitted renders that have not reached an end the journal knows of.
+
+        Safe to call from inside an ``update`` mutation: the writer lock keeps other submissions out.
+        """
+        with self._connection() as conn:
+            return [self._decode(row) for row in conn.execute(
+                "SELECT record FROM jobs WHERE json_extract(record,'$.submission_attempted')=1 AND "
+                "json_extract(record,'$.state') NOT IN ('complete','incomplete','failed','cancelled')")]
 
     def update(self, request_id: str, change: Callable[[dict], dict | None]) -> dict:
         """Apply a pure record mutation atomically, or leave it untouched."""

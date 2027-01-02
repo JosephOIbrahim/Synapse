@@ -102,7 +102,7 @@ def test_capabilities_never_claim_hqueue_and_limit_local(tmp_path):
     assert result["profiles"][0]["available"] is False
     assert result["profiles"][1]["available"] is False
     assert result["profiles"][0]["qualification"] == "bounded_preview"
-    assert result["profiles"][0]["limits"]["frame_timeout_seconds"] == 60
+    assert result["profiles"][0]["limits"]["frame_timeout_seconds"] == 3600
 
 
 def test_cancel_before_pid_is_durable_and_prevents_later_launch(tmp_path, plan, monkeypatch):
@@ -157,7 +157,7 @@ def test_post_popen_identity_error_preserves_admitted_launch(tmp_path, plan, mon
     assert result["backend_id"].startswith("local:4321:")
 
 
-@pytest.mark.parametrize("key,value,message", [("frames", list(range(121)), "1–120"),
+@pytest.mark.parametrize("key,value,message", [("frames", list(range(121)), "121 frames, and SYNAPSE renders up to 120"),
     ("width", 2049, "2048"), ("samples", 129, "1–128"), ("profile_id", "hqueue", "HQueue")])
 def test_pre_admission_errors_are_actionable_without_launch(tmp_path, plan, monkeypatch, key, value, message):
     plan[key] = value
