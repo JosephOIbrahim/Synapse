@@ -83,7 +83,7 @@ def _ways(way: str, turns, order: str) -> list:
 
 
 def _look(path: str):
-    """(place, turns, order of turns, its node), or None: this can't say where the camera goes."""
+    """(place, turns, order of turns, its node, its prim), or None: this can't say where the camera goes."""
     def look(hou):
         node = hou.node(path) or hou.node("/stage/" + path.rsplit("/", 1)[-1])      # "/cameras/shot_cam" is the prim of that node
         place, turns = (node.parmTuple(n) if node is not None else None for n in ("t", "r"))
@@ -97,7 +97,8 @@ def _look(path: str):
                 return None
         order = node.parm("rOrd")
         order = order.evalAsString() if order is not None else "xyz"
-        return (place.eval(), turns.eval(), order, node.path()) if sorted(order) == ["x", "y", "z"] else None
+        prim = node.parm("primpath")
+        return (place.eval(), turns.eval(), order, node.path(), str(prim.eval()) if prim is not None else "") if sorted(order) == ["x", "y", "z"] else None
     from synapse.panel.named_node import _look as on_main
     return on_main(look, 2., "panel:camera_direction")
 
@@ -160,26 +161,32 @@ def wrong(worker, tool: str, given: Any) -> Optional[str]:
         if said is None or not path:
             return None
         path = path if path.startswith("/") else ("/stage/" if placed else "/") + path
-        if not placed and not (_wanted(given, (0, 0, 0)) and camera_stays._is_camera({**given, "node": path})):
+        if not placed and not ((_wanted(given, (0, 0, 0)) or _turns(given, (1e9,) * 3)) and camera_stays._is_camera({**given, "node": path})):
             return None
         name, way, far = said
         leaf = path.rstrip("/").rsplit("/", 1)[-1]
-        if name and name.lower() != leaf.lower():
-            return None
         seen = _look(path)
-        if seen is None:
+        if seen is None or name and not any(_same_name(name, p) for p in (path, seen[3], seen[4]) if p):
             return None
         path, began = seen[3], worker.__dict__.setdefault("_camera_began", {})
         began.setdefault(path, seen[0])
         start, ways = began[path], _ways(way, seen[1], seen[2])
-        if not placed and not _turns(given, seen[1]):
+        turned = not placed and _turns(given, seen[1])
+        if not placed:
             goal = _wanted(given, seen[0])
+            if goal is None and not turned:
+                return None                             # the turn that it has already
+            goal = goal or list(seen[0])
             step = [b - a for a, b in zip(start, goal)]
-            if far is not None:
-                if any(_close(goal, [s + far * d for s, d in zip(start, one)], far) for one in ways):
-                    return None
-            elif any(sum(a * b for a, b in zip(step, one)) > .7 * math.hypot(*step) for one in ways):
+            there = any(_close(goal, [s + far * d for s, d in zip(start, one)], far) for one in ways) if far is not None else (
+                math.hypot(*step) > 1e-6 and any(sum(a * b for a, b in zip(step, one)) > .7 * math.hypot(*step) for one in ways))
+            if there and not turned:
                 return None
+            if there:
+                moves = {n: v for n, v in _parms(given).items() if re.fullmatch(r"t[xyz]?|translate[xyz]?", str(n).lower())}
+                return "Not done. This also turns %s, and the line says nothing of a turn%s" % (
+                    leaf, ". The place is right: call houdini_set_parm with node %s and parms %s." % (path, _json(moves)) if moves
+                    else ": it is where the line wants it already, so leave it.")
     except Exception:  # noqa: BLE001 -- no Houdini, or a busy one: the call goes as it did before
         logger.debug("the way of a camera move was not checked", exc_info=True)
         return None
@@ -191,6 +198,12 @@ def wrong(worker, tool: str, given: Any) -> Optional[str]:
                    _three([values[n] for n in ("tx", "ty", "tz")]), path, _json(values)) + others)
     return ("Not done. That isn't %s for %s, which was at %s. As it looks, %s is the direction %s." % (
         {"in": "forward", "out": "back"}.get(way, way), leaf, _three(start), {"in": "forward", "out": "back"}.get(way, way), _three([round(d, 3) + 0. for d in along])) + others)
+
+
+def _same_name(said: str, path: str) -> bool:
+    """"shot cam", "shot" and "shot_cam" are one camera."""
+    one, other = (re.sub(r"camera|cam|[\W_]", "", n.rstrip("/").rsplit("/", 1)[-1].lower()) for n in (said, path))
+    return one == other
 
 
 def _three(numbers) -> str:

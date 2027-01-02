@@ -179,3 +179,26 @@ def test_the_next_line_still_knows_where_the_camera_was():
     from synapse.server import handlers_place
     assert '"value_before": was' in Path(handlers_place.__file__).read_text("utf-8")
     assert "tz" in history_view._value_before('{"node": "/stage/shot_cam", "value_before": {"ry": 0.0, "tz": 12.0}, "looks": "level"}')
+
+
+@pytest.mark.parametrize("line", [
+    "render from shot_cam", "render the scene through the camera", "can you render a still from shot_cam", "render a preview with shot_cam", "make the floor darker in the shot", "make the lamp brighter in the frame",
+    "tx 3 on the cube", "set ty to 2 on the vase", "translate the sphere to 0 2 0", "rotate the vase 20 degrees"])
+def test_another_things_place_or_look_moves_no_camera(line):
+    assert reads(line) == STAY
+
+
+@pytest.mark.parametrize("line", ["the character should look down", "I want the vase centered", "I want the car centered", "make the vase centred", "I want her in the middle"])
+def test_it_may_be_meant_either_way_so_the_reply_names_it(line):
+    assert reads(line) == UNCLEAR
+
+
+@pytest.mark.parametrize("line", [
+    "set tx to 3 on shot_cam", "tx 3 on the camera", "translate the camera 2 units left", "ty 2 on it", "translate it 2 on x", "the camera should look down", "the shot should look down at them",
+    "render it from above", "center the vase", "make the vase fill the frame", "put the vase in the middle of the frame", "move shot_cam left, then render from it"])
+def test_what_asks_for_the_camera_still_does(line):
+    assert reads(line) == MOVE
+
+
+def test_a_light_in_the_middle_is_a_light():
+    assert reads("I want the rim light centered") == STAY

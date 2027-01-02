@@ -14,7 +14,7 @@ SET, CAM = "houdini_set_parm", "/stage/shot_cam"
 @pytest.fixture
 def at(monkeypatch):
     """The camera: its place and its turns, which a call that went changes."""
-    state = {"now": ((0., .7, 7.), (0., 0., 0.), "xyz", CAM)}
+    state = {"now": ((0., .7, 7.), (0., 0., 0.), "xyz", CAM, "")}
     monkeypatch.setattr(camera_direction, "_look", lambda path: state["now"])
     return state
 
@@ -51,23 +51,23 @@ def test_two_units_to_the_left(h, at, parms, goes):  # noqa: F811
 
 @pytest.mark.parametrize("turns,order,left", [((0, 90, 0), "xyz", (0, .7, 9)), ((0, 180, 0), "xyz", (2, .7, 7)), ((-30, 0, 0), "xyz", (-2, .7, 7)), ((-30, 90, 0), "xyz", (0, .7, 9))])
 def test_left_is_the_cameras_own(h, at, turns, order, left):  # noqa: F811
-    at["now"] = ((0., .7, 7.), turns, order, CAM)
+    at["now"] = ((0., .7, 7.), turns, order, CAM, "")
     _, result = _try(h, "move shot_cam 2 units to the left", tx=left[0], ty=left[1], tz=left[2])
     assert h.dispatched and not result["is_error"]
 
 
 def test_it_is_two_units_from_where_it_was(h, at):  # noqa: F811
-    at["now"] = ((3., 1., 7.), (0., 0., 0.), "xyz", CAM)
+    at["now"] = ((3., 1., 7.), (0., 0., 0.), "xyz", CAM, "")
     worker, result = _try(h, "move shot_cam 2 units to the left", tx=-2)
     assert result["is_error"] and '"tx": 1.0' in json.loads(result["content"])["error"]
     assert not _call(worker, SET, {"node": CAM, "parm": "tx", "value": 1})["is_error"]
-    at["now"] = ((1., 1., 7.), (0., 0., 0.), "xyz", CAM)         # it is there now: the same again is no second move
+    at["now"] = ((1., 1., 7.), (0., 0., 0.), "xyz", CAM, "")         # it is there now: the same again is no second move
     assert not _call(worker, SET, {"node": CAM, "parm": "tx", "value": 1})["is_error"]
     assert _call(worker, SET, {"node": CAM, "parm": "tx", "value": -1})["is_error"]
 
 
 def test_up_and_in(h, at):  # noqa: F811
-    at["now"] = ((0., 4., 4.), (-45., 0., 0.), "xyz", CAM)
+    at["now"] = ((0., 4., 4.), (-45., 0., 0.), "xyz", CAM, "")
     for line, place, goes in (("raise shot_cam 1 unit", (0, 5, 4), True), ("raise shot_cam 1 unit", (0, 3, 4), False), ("push in 1 unit", (0, 4, 3), True),
                               ("push in 1 unit", (0, 4 - .70711, 4 - .70711), True), ("push in 1 unit", (0, 4, 5), False), ("pull the camera back", (0, 4, 6), True), ("pull the camera back", (0, 4, 2), False)):
         h.dispatched.clear()
@@ -100,3 +100,29 @@ def test_the_tool_that_aims_a_camera_doesnt_move_it_sideways(h, at, camera):  # 
     worker = _worker(h, "move shot_cam 2 units to the left")
     result = _call(worker, "synapse_place_camera", {"camera": camera, "side": "left", "subject": ["vase"]})
     assert not h.dispatched and '"tx": -2.0' in json.loads(result["content"])["error"] and "node /stage/shot_cam" in json.loads(result["content"])["error"]
+
+
+def test_a_turn_the_line_doesnt_ask_for(h, at):  # noqa: F811
+    _, result = _try(h, "move the camera left", tx=-2, ry=5)
+    told = json.loads(result["content"])["error"]
+    assert not h.dispatched and "also turns shot_cam" in told and 'parms {"tx": -2}' in told and "isn't left" not in told
+    _, result = _try(h, "move the camera left", ry=30)              # a turn instead of the move
+    assert not h.dispatched and "isn't left" in json.loads(result["content"])["error"]
+    _try(h, "move the camera left", ry=0)                           # the turn it has
+    assert h.dispatched
+
+
+def test_a_turn_after_the_move_is_there(h, at):  # noqa: F811
+    worker, _ = _try(h, "move shot_cam 2 units to the left", tx=-2)
+    at["now"] = ((-2., .7, 7.), (0., 0., 0.), "xyz", CAM, "")
+    result = _call(worker, SET, {"node": CAM, "parms": {"ry": 5}})
+    assert len(h.dispatched) == 1 and "leave it" in json.loads(result["content"])["error"]
+
+
+@pytest.mark.parametrize("line,prim,checked", [
+    ("move shot cam 2 units left", "", True), ("move Shot_Cam 2 units left", "", True), ("move hero_cam 2 units left", "/cameras/hero_cam", True),
+    ("move hero cam 2 units left", "", False), ("move shot_cam2 2 units left", "", False)])
+def test_a_camera_by_the_name_the_artist_uses(h, at, line, prim, checked):  # noqa: F811
+    at["now"] = ((0., .7, 7.), (0., 0., 0.), "xyz", CAM, prim)
+    _try(h, line, tx=2)
+    assert bool(h.dispatched) is not checked

@@ -54,3 +54,17 @@ def test_the_tool_knows_every_part():
     from synapse.server.handlers_place import _PARTS
     words = camera_part._PART.split(">", 1)[1].rstrip(")").split("|")
     assert {w for one in words for w in (one.replace("?", ""), one.replace("s?", ""))} <= _PARTS
+
+
+@pytest.mark.parametrize("line,subject", [
+    ("put a camera at the foot of the bed", "bed"), ("camera by the door of the shed", "shed"), ("a camera looking out of the window of the house", "house"),
+    ("a camera through the window of the car", "car"), ("set a cam down at the base of the statue", "statue")])
+def test_where_the_camera_stands_is_no_part(line, subject):
+    assert camera_part.part(line, [subject]) is None
+
+
+@pytest.mark.parametrize("line,subject,named", [
+    ("a new camera on the rim of the red vase", "red_vase", "rim"), ("close on the red vase's rim", "red vase", "rim"), ("new camera looking at the rim of the vase", "vase", "rim"),
+    ("aim a camera at the face of the statue", "statue", "face"), ("close on the vase, not the vase's rim", "vase", None), ("a camera behind the vase's rim", "vase", None)])
+def test_names_of_two_words_and_what_it_looks_at(line, subject, named):
+    assert camera_part.part(line, [subject]) == named

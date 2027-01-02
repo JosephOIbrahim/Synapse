@@ -1,4 +1,6 @@
 """The same write again: the model hears that the setting holds the value, and the artist's undo list gets no step."""
+import contextlib
+
 import pytest
 
 from synapse.server import stage_noop
@@ -52,10 +54,19 @@ def test_an_inactive_setting_is_still_named(scene, run, size, monkeypatch):
     assert again["unchanged"] and "sizex" in str(again["noop_warning"])
 
 
-def test_it_leaves_no_step_and_no_record(scene, run, size):
+def test_it_leaves_no_step_and_no_record(scene, run, size, monkeypatch):
     """Houdini's own undo list: the record on the node was a step of its own although the setting wasn't written."""
     set_size(run, size, 3.0)
-    del scene.loose[:]
-    held = dict(size.userDataDict())
-    assert set_size(run, size, 3.0)["unchanged"]
-    assert scene.loose == [] and dict(size.userDataDict()) == held
+    steps, off, real = [], [0], scene.hou.undos.disabler
+
+    @contextlib.contextmanager
+    def disabler():
+        with real():
+            off[0] += 1
+            yield
+            off[0] -= 1
+    monkeypatch.setattr(scene.hou.undos, "disabler", disabler, raising=False)
+    monkeypatch.setattr(scene, "_undo", lambda what: None if off[0] else steps.append(what))
+    assert set_size(run, size, 3.0)["unchanged"] and steps == []
+    set_size(run, size, 4.0)
+    assert any(what.startswith("user data") for what in steps)      # a record of a change is a step of its own here too

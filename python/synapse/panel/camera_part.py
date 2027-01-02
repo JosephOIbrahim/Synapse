@@ -18,8 +18,13 @@ TOOL = "synapse_place_camera"
 _PART = (r"(?P<%s>rim|lip|neck|shoulder|belly|base|foot|feet|handles?|spout|lid|cap|knob|stem|tip|roof|hood|bonnet|bumper|grille|logo|label|emblem|"
          r"wheels?|doors?|windows?|face|eyes?|nose|mouth|ears?|hands?|buttons?|blade|hilt|buckle|screen|seat)")
 _OF = re.compile(r"\b(?:the |its |his |her )?" + _PART % "p" + r" (?:of|on) (?:the |a |an |this |that |our |my )?(?P<t>[\w/]+(?: [\w/]+)?)", re.I)
-_HAS = re.compile(r"\b(?P<t>[\w/]+)(?:'s|\u2019s|s') " + _PART % "p" + r"\b(?! (?:light|lamp|camera|cam|key|fill))", re.I)
+_HAS = re.compile(r"\b(?P<t>(?:[\w/]+ )?[\w/]+)(?:'s|\u2019s|s') " + _PART % "p" + r"\b(?! (?:light|lamp|camera|cam|key|fill))", re.I)
 _NOT = re.compile(r"\b(?:not?|don'?t|do not|never|without|except|but|instead|behind|beside|next to|from|under|below|above|over|near)\b(?: \w+){0,3}? ?\Z", re.I)
+
+
+#: There the camera stands or looks through: "at the foot of the bed", "by the door of the shed", "out of the window of the house".
+_STANDS = re.compile(r"\b(?:by|out|out of|through|inside|outside|against|(?:camera|cam|one|it|put|place|sit|sits|sitting|stand|stands|standing|position|positioned|placed|set) (?:right |down |up )?at)\b ?\Z", re.I)
+_AIMED = re.compile(r"\b(?:aim|point|look|turn|direct)\w* (?:\w+ ){0,3}at\b ?\Z", re.I)
 
 
 def _fold(text: str) -> str:
@@ -36,7 +41,9 @@ def part(line: Any, subject: Any) -> Optional[str]:
     if re.fullmatch(_PART % "p", thing, re.I):          # "the rim of the wheel": a wheel is a part itself for the tool
         return None
     for got in (*_OF.finditer(text), *_HAS.finditer(text)):
-        if thing and thing in map(_fold, got["t"].split()) and not _NOT.search(text[:got.start()]):
+        words = got["t"].split()
+        front = text[:got.start() if got.re is _OF else got.end("t") - len(words[-1])]
+        if thing and thing in (*map(_fold, words), _fold("_".join(words).replace("/", "_"))) and not _NOT.search(front) and (_AIMED.search(front) or not _STANDS.search(front)):
             said.add(got["p"].lower())
     return said.pop() if len(said) == 1 else None
 

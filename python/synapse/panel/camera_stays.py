@@ -41,6 +41,15 @@ _ELSE = re.compile(
     r"|(?:top|front|side|back|rear) (?:light|lights|wall|door|row|panel)|(?:high|low|higher|lower|wide|wider|long|longer|short|shorter|tight|tighter) (?:lens|focal|res|resolution|poly|quality|samples?|exposure|contrast|noise|key|settings?|frequency|aperture|f-?stop|intensity)"
     r"|cam(?:era)?s in (?:the|this)|%s(?:'s)? (?:blur|sampl\w*|near|clip\w*|resolution|res|exposure|iso|shutter|sensor|settings?|name|projection|focus|f-?stop|background)|perspective (?:or|proj\w*|cam\w*)|(?:ortho\w*|isometric) or perspective|(?:lens|focal length)(?: (?:should|be|a|bit|is|to|little|much|too|slightly|touch|even)){0,4} (?:wider|longer|shorter|tighter|closer)|(?:to |from |on |at |(?<!the )(?<!my )(?<!our ))cam(?:era)?[- ](?:left|right)|(?:to |from |on |at |down to )(?:frame|screen)[- ](?:left|right)|(?:toy|security|cctv|prop|web|film|movie|video|old|vintage|speed|surveillance|dash) ?cam(?:era)?s?|(?:fac(?:e|es|ing)|towards?|to|at|from|near|behind|closer to) (?:the )?cam(?:era)?|look\w* through (?:the |my )?\w*cam\w*|highlights? (?:are |is )?clip\w*|clip\w* highlights?|(?:the |this )?(?:whole|entire) (?:image|picture|render|frame|scene) (?:a |bit |little |much |way |more |less )*\w+(?:er|ish)|(?:picture|photo|door|window|safe|bed|bike|wooden|gold|metal) frames?|safe (?:area|frame)|closer look|thirds? guides?|(?:dark|bright|hot|noisy|black|light) (?:in|on) the (?:lower|upper|middle|left|right) third|(?:shot|picture|frame|view) looks?(?: more)? like"
     r"|(?:audio|sound|music)(?: (?:left|right))?|(?:snapshot|screenshot|copy|backup) of the (?:\w+ )?\w+|(?:just |fully |poking )(?:out of|in|into) frame|(?:lens|zoom lens|telephoto|track (?:it|this|that|down)|orbit(?:s|al) \w+|screen ?space|zoomed render|closer to (?:real|the real|reality|gold|black|white|red|blue|\w+ish)))\b" % _CAM)
+#: "render from shot_cam", "darker in the shot", "tx 3 on the cube", "the character should look down": another thing's place or look.
+_OTHERS = re.compile(
+    r"\b(?:(?:re-?)?render\w* (?:\w+ ){0,5}?(?:from|through|with|out of|using) (?:the |my |our |this |that )?%s"
+    r"|(?:still|image|picture|frame|preview|test|playblast|flipbook|snapshot|screenshot|exr|jpe?g|png) (?:from|through|with|of) (?:the |my |our |this |that )?%s"
+    r"|(?:dark|bright|dimm?|warm|cool|soft|sharp|rough|shin|red|blue|green|satur|nois|foggy|haz|smok)\w* (?:in|across|throughout|for) (?:the |this |our |my )?(?:whole |entire )?(?:shot|frame|picture|view)"
+    r"|(?P<set>(?:[tr][xyz]|translate\w*|rotate[xyz]?)(?: [\w.+-]+){0,5}? (?:of|on) (?!(?:the |my |our |this |that )?(?:[\w/]*cam|%s\b|it\b|[xyz]\b|axis|one\b))(?:the |my |our |this |that )?[\w/]+"
+    r"|(?:translate|rotate[xyz]?) (?:the|a|an|my|our|this|that|his|her|its) (?!(?:\w+ )?(?:[\w/]*cam|%s\b)|one\b)\w+)"
+    r"|(?:the|his|her|my|our|this|that) (?!(?:\w+ )?(?:\w*cam|%s\b))(?:\w+ )?\w+ (?:should|must|needs? to|has to|have to|ought to|could|can) (?:be )?(?:look|fac|turn|lean|point|tilt|walk|step|mov)\w*(?: \w+)?)\b"
+    % (_CAM, _CAM, _VIEW, _VIEW, _VIEW))
 _TURN = (r"(?:moves?|moving|moved|turn(?:s|ing|ed)?|rotat\w+|tilt\w*|pan(?:s|ning|ned)?|orbit\w*|swing\w*|rais(?:e|ing)|lower(?:ing)?|bring\w*|pull\w*|push\w*|point\w*|aim\w*|look\w*|fac(?:e|es|ing)|fly\w*|"
          r"slid\w*|shift\w*|nudg\w*|roll\w*|drop\w*|lift\w*|dolly\w*|dollie\w*|crane\w*|track\w*|truck\w*|boom\w*|arc\w*|circl\w*|spin\w*|go(?:es|ing)?|come|sit|plac\w+|put\w*|position\w*|reposition\w*|animat\w+|keyframe\w*|"
          r"match\w*|align\w*|cent(?:er|re)\w*|fram\w+|follow\w*|attach\w*|parent\w*|stick|reset|return|restore|back|step|walk\w*|creep\w*|drift\w*|shak\w*|whip\w*|snap\w*|set up|get|take|start\w*|end\w*|travel\w*|glid\w*|hover\w*|zoom\w*|level|straighten\w*)")
@@ -110,7 +119,8 @@ _ASKED_ABOUT = re.compile(r"^(?:has anyone|has (?:the|my|our|this) |have (?:you|
 _ELSEWHERE = re.compile(r"\b(?:viewport|viewer|network editor|network|playblast|flipbook|timeline)\b")
 _PICTURE = re.compile(r"\b(?:re-?frame|re-?compose|composition|framing|(?:can't|cant|cannot|don't|dont) (?:\w+ )?see|cut off|cropped|so (?:i|we) (?:can )?see(?! (?:it|them|that) (?:faster|better))|the whole|entire)\b|%s" % _CAM_MOVES)
 #: A camera's own verb with a light or a prop as its object: "orbit the rim light around her head".
-_SEEN_FROM = re.compile(r"\bfrom (?:the |a |right |way |down |up )*(?:front|side|back|behind|above|below|underneath|overhead|ground|floor)\b")
+_SEEN_FROM = re.compile(r"\bfrom (?:the |a |right |way |down |up )*(?:front|side|back|behind|above|below|underneath|overhead|ground|floor)\b"
+                        r"|(?<!pivot )(?<!origin )\b(?:centered|centred|in the (?:dead )?(?:middle|cent(?:er|re)))\b")
 _LIGHT_MOVED = re.compile(r"\b%s (?:%s)?(?:\w+ )?(?:\w*lights?\d*|lamps?|key|fill(?! (?:more|the|up|less|most|half|out))|rim|kicker|bounce|sun|softbox|soft box|practicals?|gobo|hdri|dome|prop|cart|props)\b" % (_TURN, _THE))
 _PLACED = re.compile(r"\b(?:add|put|place|create|make|build|give|set up|need|want) (?:\w+ ){0,4}?(?:\w*lights?|lamps?|key|fill(?! (?:more|the|up|less|most|half|out))|rim|kicker|bounce|backlight|softbox)\b|\b(?:rim|light|key|backlight) (?:her|him|it|them|the)\b")
 
@@ -119,7 +129,7 @@ def _evidence(text: str) -> bool:
     """Whether the line itself asks for another place, another angle or another picture."""
     if _LENS.search(text) and _KEEPS.search(text) and not re.search(r"\b(?:camera|cam|don't|dont)\b", text):
         return True                                     # "70mm, keep the framing": the camera has to step back for that
-    for part in _BY.split(_ELSE.sub(" ~ ", _STAY.sub(" . ", text))):
+    for part in _BY.split(_ELSE.sub(" ~ ", _OTHERS.sub(" ~ ", _STAY.sub(" . ", text)))):
         bare = part.strip()
         if not bare or _ELSEWHERE.search(bare) and not re.search(_CAM_MOVES, bare):
             continue
@@ -136,10 +146,13 @@ def _alone(text: str) -> str:
         return STAY
     if _evidence(text):
         return UNCLEAR if told else MOVE
+    other = _OTHERS.search(text)
+    if not told and other and other["set"]:
+        return STAY                                     # "tx 3 on the cube"
     if not told and _PERHAPS.search(text):
         return UNCLEAR
     if not told and not _LIGHT_MOVED.search(text) and not _PLACED.search(text) and _SEEN_FROM.search(text):
-        return UNCLEAR                                  # "I want the car from behind"
+        return UNCLEAR                                  # "I want the car from behind", "I want the vase centered"
     if told or _TOPIC.search(text) or _ASKS.match(text) or re.search(_THING, _ELSE.sub(" ~ ", text)):
         return STAY
     return UNCLEAR
