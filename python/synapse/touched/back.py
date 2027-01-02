@@ -35,7 +35,8 @@ class Item:
     now: Dict[str, Any]             # what is typed, as record.typed gives it
     then: Dict[str, Any]            # what goes back
     ids: Tuple[str, ...]            # the records this unwinds
-    ours: Optional[Dict[str, Any]] = None       # what SYNAPSE set, when somebody typed ``now`` after it
+    ours: Optional[Dict[str, Any]] = None       # what SYNAPSE set, when ``now`` came after it
+    sure: bool = True               # False: the log can be read in more than one way, so it is asked about by itself
 
 
 @dataclass
@@ -93,7 +94,7 @@ def _homes(ctx: Any, lines: list, out: Plan) -> list:
         node = ctx.hou.nodeBySessionId(session) if session is not None else ctx.hou.node(line.get("path") or "")
         if node is not None:
             found.setdefault(node.path(), node)
-        elif line["id"] not in ctx.back:
+        elif line["id"] not in ctx.back and out.window != OPENED:       # there it is gone for sure, so nothing of it stays
             out.left.append((line.get("path") or "", "it was deleted or renamed"))
     out.left[:] = dict.fromkeys(out.left)
     if out.window == ALL:           # and the ones with records from elsewhere, to name them
@@ -108,12 +109,12 @@ def _plan_node(ctx: Any, node: Any, wanted: set, out: Plan) -> None:
     if out.window == ALL:
         wanted = wanted | {change["id"] for change in held["changes"] if change["id"] not in ctx.place}
     names = {name for change in held["changes"] if change["id"] in wanted and not change.get("made") for name in change["set"]}
-    fell = _fell_off(ctx, node, held)
-    names |= {name for line in fell if line["id"] in wanted for name in line["states"]}
+    fell = _fallen(ctx, node, held)
+    names |= {name for line in fell.lines if line["id"] in wanted and not line.get("made") for name in line["states"]}
     shut = _shut(node)
-    made = next((change for change in held["changes"] if change["id"] in wanted and change.get("made")), None)
+    made = next((change for change in (*held["changes"], *fell.lines) if change["id"] in wanted and change.get("made")), None)
     if made is not None:
-        sure = read._line(ctx, made, node)[0] is not None
+        sure = ctx.same(made, node) if "states" in made else read._line(ctx, made, node)[0] is not None
         out.left.append((node.path(), _MADE if sure
                          else "a record says SYNAPSE made it, and I can't check that here"))
     for name in sorted(names):
@@ -126,8 +127,12 @@ def _plan_node(ctx: Any, node: Any, wanted: set, out: Plan) -> None:
                 mine, why = _unwind(ctx, node, parm, held["changes"], wanted, fell, past=True)     # "": the artist put it back
                 if mine is not None:
                     out.mine.append(mine)
-            if item is not None:
+            if item is not None and item.sure:
                 out.items.append(item)
+            elif item is not None and out.window == OPENED:
+                out.mine.append(item)
+            elif item is not None:
+                why = _LOST
         if why:
             out.left.append((where, why))
     for change in held["changes"]:      # written with the value they had, so there is nothing to put back
@@ -145,61 +150,66 @@ def _shut(node: Any) -> str:
 
 
 _SINCE = "it was changed since"
-_LOST = "SYNAPSE changed this node more often than the node keeps records for, and the log doesn't show the value before"
+_LOST = "SYNAPSE changed this node more often than the node keeps records for, and the log doesn't show for sure what was there before"
 
 
-def _fell_off(ctx: Any, node: Any, held: dict) -> list:
-    """The log's lines about this node whose records it no longer holds (record.MOST_CHANGES), the oldest first. Edits the
-    artist undid in Houdini are among them: undoing takes the record away, and leaves the log's line."""
+@dataclass
+class _Fallen:
+    """What the log still has of this node from before its oldest record (record.MOST_CHANGES), the oldest first."""
+    lines: list
+    whole: bool                     # no line is missing, by the node's own count
+    sure: bool                      # and none is there too many: undoing in Houdini takes the record, and leaves the line
+    hazy: set                       # settings taken back with nothing on the node to show whether that was undone
+
+
+def _fallen(ctx: Any, node: Any, held: dict) -> _Fallen:
     if not held["dropped"]:
-        return []
+        return _Fallen([], True, True, set())
     there = {change["id"] for change in held["changes"]}
     first = min((ctx.place[id_] for id_ in there if id_ in ctx.place), default=len(ctx.lines))
-    return [ln for ln in ctx.lines[:first] if ln.get("kind") == "change" and not ln.get("made") and ln["id"] not in ctx.back
-            and isinstance(ln.get("states"), dict) and ctx.about(ln, node)]
+    lines = [ln for ln in ctx.lines if ln.get("kind") == "change" and ctx.place[ln["id"]] < first and ctx.about(ln, node)
+             and isinstance(ln.get("states"), dict)]
+    taken, off, hazy, doubt = set(), set(), set(), False
+    for line in ctx.lines:
+        if line.get("kind") != "back" or line.get("path") != node.path() and line.get("session") != node.sessionId():
+            continue
+        if "gone" not in line or not line.get("held"):
+            hazy |= set(line.get("settings") or ())
+        elif line.get("dropped") != held["dropped"]:
+            doubt = True                            # if it was undone, the records it took came back and may have dropped out since
+        elif not there & set(line["held"]):         # else Houdini's undo brought the records back
+            off |= set(line["held"])
+            taken |= {(id_, name) for id_, name in line["gone"]}
+    lines = [ln for ln in lines if ln["id"] not in off]
+    count = len(lines)
+    lines = [{**ln, "states": {n: s for n, s in ln["states"].items() if (ln["id"], n) not in taken}} for ln in lines]
+    whole = ctx.whole and not ctx.doubtful and count >= held["dropped"]
+    return _Fallen(lines, whole, whole and not doubt and count == held["dropped"], hazy)
 
 
-def _further(ctx: Any, node: Any, name: str, at: dict, fell: list, wanted: set) -> Tuple[Optional[dict], list]:
-    """Unwind on past the node's oldest record, by the log: ``(the value before, the lines' ids)``, or None for the value
-    when the lines can be read in more than one way."""
-    ids: list = []
-    lines = [ln for ln in fell if name in ln["states"]]
-    if lines and (ctx.doubtful or not ctx.whole or not all(ctx.same(ln, node) for ln in lines)):
-        return None, []
-    odd = False                                     # a line that doesn't lead here: undone since, or somebody typed in between
-    for line in reversed(lines):
-        state = line["states"][name]
-        old, new, here = (record.fingerprint(s) for s in (state["old"], state["new"], at))
-        if new == here:
-            if odd:
-                return None, []
-            if line["id"] not in wanted:
-                break
-            at = state["old"]
-            ids.append(line["id"])
-        else:
-            odd = old != here                       # from here on and back: the lines in between were undone
-    return at, ids
-
-
-def _unwind(ctx: Any, node: Any, parm: Any, changes: list, wanted: set, fell: list = (), past: bool = False) -> Tuple[Optional[Item], str]:
+def _unwind(ctx: Any, node: Any, parm: Any, changes: list, wanted: set, fell: _Fallen, past: bool = False) -> Tuple[Optional[Item], str]:
     """``past``: go on from what SYNAPSE set last, although something else is typed now."""
     name = parm.name()
     if not read.walk.readable(parm):
         return None, "it can't be read without a cook"
     now = at = record.typed(parm, ctx.hou)
-    born = {line.get("request") for line in (ledger.check(c) for c in changes if c.get("made")) if line} - {""}
+    born = {line.get("request") for line in (*(ledger.check(c) for c in changes if c.get("made")), *(ln for ln in fell.lines if ln.get("made")))
+            if line} - {""}
+    old = [line for line in fell.lines if name in line["states"]]
+    chain = [(line, True) for line in old] + [(change, False) for change in changes if name in change["set"]]
+    sure = fell.sure or fell.whole and not old and name not in fell.hazy
     ids, why, ours = [], "", None
-    for i, change in reversed(list(enumerate(changes))):
-        if name not in change["set"]:
-            continue
+    for i, (change, fallen) in reversed(list(enumerate(chain))):
         if change["id"] not in wanted or change.get("made"):
             break
-        line, seen = read._line(ctx, change, node)
+        line, seen = (change, None) if fallen else read._line(ctx, change, node)
         if line is None:
             why = seen.why % "set it"
             break
-        if line.get("request") in born and not any(name in c["set"] for c in changes[:i]):
+        if fallen and not ctx.same(line, node):
+            sure = False
+            break
+        if line.get("request") in born and not i:
             why = "SYNAPSE set it while making the node" if not ids else ""
             break
         state = line["states"][name]
@@ -209,22 +219,41 @@ def _unwind(ctx: Any, node: Any, parm: Any, changes: list, wanted: set, fell: li
         if past and ours is None:
             ours = at = state["new"]
         if record.fingerprint(state["new"]) != record.fingerprint(at):
+            if fallen and not sure:
+                continue            # perhaps a line that was undone: what goes back then is asked about, never just done
             why = _SINCE if not ids else ""     # further down, somebody typed in between
             break
         at = state["old"]
         ids.append(change["id"])
-    else:
-        if fell and not (past and ours is None):
-            at, more = _further(ctx, node, name, at, fell, wanted)
-            if at is None or not ids and not more:
-                return None, _LOST
-            ids += more
+    sure = sure and (fell.sure or name not in fell.hazy)
     if not ids:
         return None, why or _SINCE
     if record.fingerprint(at) == record.fingerprint(now):
         return None, ""             # SYNAPSE's edits cancel out
     refused = _cannot(parm, now) or _cannot(parm, at)
-    return (None, refused) if refused else (Item(node.path(), name, read.label(parm), now, at, tuple(ids), ours), "")
+    return (None, refused) if refused else (Item(node.path(), name, read.label(parm), now, at, tuple(ids), ours, sure), "")
+
+
+def unlike(hou: Any) -> Tuple[int, List[Item]]:
+    """After SYNAPSE's steps were undone: ``(settings its records name since the opening, those that hold none of the values
+    from before one of its edits)``. A node that edits itself while Houdini undoes leaves such a value, and no undo step."""
+    first: Dict[Any, list] = {}
+    here = record.scene(hou)
+    for line in ledger.lines(here["id"]) if here else ():
+        if line.get("kind") == "change" and not line.get("made") and line.get("run") and line.get("run") == capture.run():
+            for name, state in (line.get("states") or {}).items():
+                first.setdefault((line.get("session"), name), []).append(state["old"])
+    count, out = 0, []
+    for (session, name), olds in first.items():
+        node = hou.nodeBySessionId(session)
+        parm = node.parm(name) if node is not None else None
+        if parm is None or not read.walk.readable(parm):
+            continue
+        now = record.typed(parm, hou)
+        count += 1
+        if record.fingerprint(now) not in [record.fingerprint(old) for old in olds]:
+            out.append(Item(node.path(), name, read.label(parm), now, olds[0], ()))
+    return count, out
 
 
 def _cannot(parm: Any, state: Dict[str, Any]) -> str:
@@ -299,15 +328,18 @@ def _forget(node: Any, items: List[Item], hou: Any) -> None:
     """The records of what was taken back go. One that also holds other settings is written again without these."""
     gone = {(id_, item.setting) for item in items for id_ in item.ids}
     try:
-        scene, changes = record.scene(hou)["id"], []
+        scene, changes, held = record.scene(hou)["id"], [], []
         for change in record.load(node)["changes"]:
             rest = {name: pair for name, pair in change["set"].items() if (change["id"], name) not in gone}
             if len(rest) == len(change["set"]):
                 changes.append(change)
-            elif rest or change.get("same"):
+                continue
+            held.append(change["id"])
+            if rest or change.get("same"):
                 changes.append(_again(change, rest))
         ledger.write(scene, "back", when=capture.now(), path=node.path(), session=node.sessionId(), run=capture.run(),
-                     ids=sorted({id_ for id_, _ in gone}), settings=sorted({name for _, name in gone}))
+                     ids=sorted({id_ for id_, _ in gone}), held=held, gone=sorted(gone), dropped=record.load(node)["dropped"],
+                     settings=sorted({name for _, name in gone}))
         record.put(node, changes)
         capture.tally(hou, scene)
     except Exception:  # noqa: BLE001 -- the values are back; a record too many reads as "changed since"
@@ -318,6 +350,6 @@ def _again(change: dict, rest: dict) -> dict:
     line = ledger.check(change)
     new = {**change, "id": record.new_id(), "set": rest}
     kept = {k: v for k, v in line.items() if k not in ("kind", "before", "hash", "log")}
-    ledger.write(change["scene"], "change", **{**kept, "id": new["id"], "record": record.digest(new),
+    ledger.write(change["scene"], "change", **{**kept, "id": new["id"], "of": change["id"], "record": record.digest(new),
                                                "states": {name: line["states"][name] for name in rest}})
     return new

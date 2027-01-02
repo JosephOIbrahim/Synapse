@@ -39,6 +39,8 @@ def means_all(line: str) -> bool:
     """It asks for everything SYNAPSE did since the scene was opened."""
     low = " ".join(re.sub(r"[,.!?]+(?=\s|$)", " ", (line or "").lower().replace("’", "'")).split())
     low = re.sub(r"\bun-do\b", "undo", low)
+    if re.fullmatch(r"(?:please )?undo the rest(?: please)?", low):     # offered by the reply when settings are left
+        return True
     said = _ALL.fullmatch(low)
     return bool(said and (said["since"] or said["who"] and "just" not in said["who"]))
 
@@ -130,8 +132,9 @@ def _nothing(plan) -> str:
     return why
 
 
-def words(done, plan, left=(), panel=None) -> str:
-    """What was undone, and what is still there. ``left``: nodes the requests made that are there all the same."""
+def words(done, plan, left=(), panel=None, unlike=None) -> str:
+    """What was undone, and what is still there. ``left``: nodes the requests made that are there all the same.
+    ``unlike``: how many settings SYNAPSE's records name, and those that don't read as before."""
     if done.how == record.STOPPED:
         text = "Houdini stopped partway. %s undone" % ("No step is" if not done.steps else "%d of %s are" % (done.steps, _steps(len(plan.labels))))
         text += ": all of %s." % _names(done.requests) if done.requests else "."
@@ -141,8 +144,15 @@ def words(done, plan, left=(), panel=None) -> str:
     parts = ["Undid " + _what(plan, panel)]
     if left:
         parts.append("Still there: %s. Check %s." % (", ".join(left[:_SHOWN]) + (" and %d more" % (len(left) - _SHOWN) if len(left) > _SHOWN else ""), "it" if len(left) == 1 else "them"))
+    elif unlike and unlike[1]:
+        rows = ["- %s · %s: now %s, before %s" % row for row in unlike[1][:_SHOWN]]
+        more = len(unlike[1]) - _SHOWN
+        parts.append("**%s read as before**, although SYNAPSE's steps are undone:\n%s\nA node may have changed itself during the undo. Check %s." % (
+            "1 setting doesn't" if len(unlike[1]) == 1 else "%d settings don't" % len(unlike[1]),
+            "\n".join(rows + (["- and %d more" % more] if more > 0 else [])), "it" if len(unlike[1]) == 1 else "them"))
     elif plan.all:
-        parts.append("Those were all of SYNAPSE's steps since this scene was opened.")
+        parts.append("Those were all of SYNAPSE's steps since this scene was opened." + (
+            " I compared the %s in its records, and %s as before." % (_count(unlike[0], "setting"), "it reads" if unlike[0] == 1 else "they read") if unlike and unlike[0] else ""))
     parts += _stays(plan)
     parts.append("Edit > Redo in Houdini brings it back, %s, until the next edit." % ("one step" if done.steps == 1 else "%d times for all of it" % done.steps))
     return "\n\n".join(parts)
@@ -230,19 +240,42 @@ def run(panel, values, line: str) -> bool:
         prompt_drive.say(panel, "Something changed since that question, so nothing was undone.")
         return offer(panel, line, heard=True)
     left = list(dict.fromkeys(path for request in done.requests for path in _left(hou, request))) if done.how == record.TAKEN else []
-    text = words(done, plan, left, panel)
+    text = words(done, plan, left, panel, _unlike(hou) if done.how == record.TAKEN and plan.all and not left else None)
+    if done.how == record.TAKEN and not plan.all and _more_settings(hou):
+        # said and not asked: a second yes sent by mistake would answer it
+        text += "\n\nSome settings that SYNAPSE changed before that can still go back. Type “undo the rest” to see them first."
     _tell_others(panel, done)
     stands = next(filter(None, (decision_action.still_stands(panel, request) for request in done.requests)), "")
     text += "\n\n" + stands if stands else ""
     panel._hide_turn_receipt()
     panel._chat.append_synapse_message(text, signed=undo_request.SIGNED)
     panel._spatial_remember(text, ask=line)
-    if done.how == record.TAKEN and not plan.all:    # the rest lies under the artist's own work
-        _settings(panel, line)
     return True
 
 
 # -- what lies under the artist's own work: settings, one by one ----------------------------------------
+
+def _unlike(hou):
+    """What the records say about the scene after the undo, or None."""
+    from synapse.panel.record_action import _value
+    from synapse.touched import back
+    try:
+        count, items = back.unlike(hou)
+        return count, [(i.path, i.label, _value(i.now), _value(i.then)) for i in items]
+    except Exception:  # noqa: BLE001 -- then the reply says nothing about it
+        logger.debug("the settings were not compared", exc_info=True)
+        return None
+
+
+def _more_settings(hou) -> bool:
+    from synapse.touched import back
+    try:
+        got = back.plan(hou, None, back.OPENED)
+        return bool(got.items or got.mine)
+    except Exception:  # noqa: BLE001
+        logger.debug("the records were not read", exc_info=True)
+        return False
+
 
 def _settings(panel, line: str, lead: str = "") -> bool:
     """Ask about the settings that SYNAPSE's records can still put back. False: there are none, and nothing was said."""
@@ -263,19 +296,29 @@ def _settings(panel, line: str, lead: str = "") -> bool:
         return True
     if rest:
         prompt_drive.say(panel, rest)
-    prompt_drive.ask(panel, record_action.conflicts(values["mine"], line))
+    prompt_drive.ask(panel, record_action.conflicts(values["mine"], line, after_yes=False))
     return True
 
 
 def put_one_back(panel, values, line: str) -> bool:
-    """The yes to one setting the artist had changed after SYNAPSE. Then the ones that are left."""
+    """The yes to one setting that was changed after SYNAPSE. Then the ones that are left."""
     from synapse.panel import prompt_drive, record_action
     record.begin(record_action.NAMES[record_action.MINE], panel)
     prompt_drive.say(panel, record_action.put_mine_back(values, _hou()))
-    left = [row["item"] for n, row in enumerate(values["rows"]) if n != values["row"]] + list(values["rest"])
+    ask_mine(panel, line, [row["item"] for n, row in enumerate(values["rows"]) if n != values["row"]] + list(values["rest"]))
+    return True
+
+
+def ask_mine(panel, line: str, among=None) -> None:
+    """Ask about the changed settings as they are now, of ``among`` if given: they may have moved since the last list."""
+    from synapse.panel import prompt_drive, record_action
+    from synapse.touched import back
+    only = None if among is None else {(i.path, i.setting) for i in among}
+    if only == set():
+        return
+    left = [i for i in back.plan(_hou(), None, back.OPENED).mine if only is None or (i.path, i.setting) in only]
     if left:
         prompt_drive.ask(panel, record_action.conflicts(left, line))
-    return True
 
 
 def _tell_others(panel, done) -> None:

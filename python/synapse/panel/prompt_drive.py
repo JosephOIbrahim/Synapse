@@ -1279,7 +1279,8 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
         then = record_action.edited(values, _hou()) if action == "records_strip" else {}
         say(panel, record_action.do(action, values, _hou()))
         if action == "take_back" and values["plan"].mine:
-            ask(panel, record_action.conflicts(values["plan"].mine, line))
+            from synapse.panel import undo_all
+            undo_all.ask_mine(panel, line)
         if then:                                    # notes the artist changed need a yes of their own
             _show(panel, Question(action, then, line=line))
         return True

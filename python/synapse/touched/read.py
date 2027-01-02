@@ -157,7 +157,10 @@ class _Scene:
         self.whole = bool(self.here) and ledger.whole(self.here["id"])
         self.waiting = capture.unlogged(hou)        # steps still only in memory
         self.steps = sum(line.get("kind") == "step" for line in self.lines) + self.waiting
-        self.place = {line.get("id"): i for i, line in enumerate(self.lines) if line.get("kind") == "change"}
+        self.place = {}
+        for i, line in enumerate(self.lines):       # one written again without what was taken back keeps its place
+            if line.get("kind") == "change":
+                self.place[line.get("id")] = self.place.get(line.get("of"), i)
         self.back = {id_: line for line in self.lines if line.get("kind") == "back" for id_ in line.get("ids") or ()}
         self.gaps = self._gaps()
 

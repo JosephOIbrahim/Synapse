@@ -54,8 +54,8 @@ def _plan_back(values, hou):
         return "", {}, "\n\n".join(p for p in (said, _stays(got.left), _only_settings(got) if opened else _steps(got.steps)) if p)
     text = ["Take back %s SYNAPSE set%s? It is one undo step." % (_count(len(got.items), "setting"), where),
             _rows(["- %s: %s goes from %s back to %s" % (i.path, i.label, _value(i.now), _value(i.then)) for i in got.items]),
-            got.mine and "%s you changed after SYNAPSE did. %s, and I'll ask about %s after this." % (
-                _count(len(got.mine), "more setting"), *(("It stays", "it") if len(got.mine) == 1 else ("They stay", "them"))),
+            got.mine and "%s changed after SYNAPSE%s. %s, and I'll ask about %s after this." % (
+                _count(len(got.mine), "more setting") + (" was" if len(got.mine) == 1 else " were"), "" if all(i.sure for i in got.mine) else ", or its log can't tell", *(("It stays", "it") if len(got.mine) == 1 else ("They stay", "them"))),
             _stays(got.left), _only_settings(got) if opened else _steps(got.steps)]
     return "\n\n".join(p for p in text if p), {**values, "plan": got}, ""
 
@@ -66,12 +66,13 @@ def _only_settings(got) -> str:
         " (%s without a list)" % _count(got.steps, "step") if got.steps else "")
 
 
-def conflicts(items, line: str = ""):
-    """The question about settings the artist changed after SYNAPSE. None of them goes back without its own yes."""
+def conflicts(items, line: str = "", after_yes: bool = True):
+    """The question about settings that were changed after SYNAPSE set them. None goes back without its own yes.
+    ``after_yes``: the line before was a yes, and a second one sent by mistake mustn't answer this: it takes a number."""
     from synapse.prompts.conversation import Question
     items, rest = tuple(items)[:_MOST], tuple(items)[_MOST:]
     rows = tuple({"name": i.path.rsplit("/", 1)[-1], "node": i.path, "key": i.label.lower(), "item": i} for i in items)
-    one = len(rows) == 1
+    one = len(rows) == 1 and not after_yes
     return Question(MINE, {"rows": rows, "rest": rest, "row": 0 if one else None}, None if one else "row",
                     () if one else tuple("%s · %s" % (r["node"], r["item"].label) for r in rows), line=line)
 
@@ -83,13 +84,20 @@ def question(q) -> str:
     rows = [r["item"] for r in q.values["rows"]]
     if not q.asks:
         i = rows[q.values["row"]]
-        return ("**%s on %s: from your %s back to %s?**\n\nYou changed it after SYNAPSE had set %s. Before SYNAPSE it was %s. "
-                "Type yes to put that back, or no to keep yours." % (i.label, i.path, _value(i.now), _value(i.then), _value(i.ours), _value(i.then)))
+        return ("**%s on %s: from %s back to %s?**\n\n%s Type yes to put that back, or no to keep %s." % (
+            i.label, i.path, _value(i.now), _value(i.then),
+            "It was changed after SYNAPSE had set %s. Before SYNAPSE it was %s." % (_value(i.ours), _value(i.then)) if i.sure else
+            "Before SYNAPSE it was %s, as far as its log shows. I can't tell whether it was changed after SYNAPSE." % _value(i.then), _value(i.now)))
     more = len(q.values["rest"])
-    return ("**You changed %s after SYNAPSE did. They stay as you have them.**\n\n%s\n\nTo put one back to the value before SYNAPSE, "
-            "type its number. To keep them all, type no." % (_count(len(rows) + more, "setting"), "\n".join(
-                "%d. %s · %s: yours is %s, SYNAPSE set %s, before that it was %s" % (n, i.path, i.label, _value(i.now), _value(i.ours), _value(i.then))
-                for n, i in enumerate(rows, 1)) + ("\n\nAnd %d more, which I ask about once one of these is done." % more if more else "")))
+    doubt = "" if all(i.sure for i in (*rows, *q.values["rest"])) else ", or its log can't tell"
+    return ("**%s changed after SYNAPSE set %s%s. %s as %s.**\n\n%s\n\nTo put one back to the value before SYNAPSE, "
+            "type its number. To keep %s, type no." % (
+                *((_count(1, "setting") + " was", "it", doubt, "It stays", "it is") if len(rows) + more == 1 else
+                  (_count(len(rows) + more, "setting") + " were", "them", doubt, "They stay", "they are")), "\n".join(
+                    "%d. %s · %s: now %s, %sbefore that %s" % (n, i.path, i.label, _value(i.now),
+                                                                "SYNAPSE set %s, " % _value(i.ours) if i.ours and i.sure else "", _value(i.then))
+                    for n, i in enumerate(rows, 1)) + ("\n\nAnd %d more, which I ask about once one of these is done." % more if more else ""),
+                "it" if len(rows) + more == 1 else "them all"))
 
 
 def put_mine_back(values, hou) -> str:
@@ -101,7 +109,7 @@ def put_mine_back(values, hou) -> str:
         done, left = back.do(back.Plan(back.OPENED, items=[item]), hou)
     except SynapseUserError as exc:
         return str(exc)
-    return "%s on %s is %s again. Yours was %s. It is one undo step." % (item.label, item.path, _value(item.then), _value(item.now)) if done \
+    return "%s on %s is %s again. It was %s. That is one undo step." % (item.label, item.path, _value(item.then), _value(item.now)) if done \
         else _stays(left, "Not taken back:")
 
 
@@ -122,7 +130,7 @@ def _value(state) -> str:
     if state.get("code"):
         return "the expression %s" % safe(state["code"][0])
     raw = state.get("raw")
-    return "%g" % raw if isinstance(raw, float) else safe(raw) if raw not in ("", None) else "empty"
+    return "%.7g" % raw if isinstance(raw, float) else safe(raw) if raw not in ("", None) else "empty"
 
 
 def _steps(steps: int) -> str:
