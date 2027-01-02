@@ -2,6 +2,7 @@
 the last node when its node goes, and a Merge closes up (release probe of January 2)."""
 import contextlib
 import copy
+import re
 
 from synapse.core import undo_record
 from synapse.touched import back, wiring
@@ -32,6 +33,23 @@ class Living:
         def wired(node, index, item, output=0):
             wire(node, index, item, output)
             self.close(node)
+        rename = N.NodeBase.setName
+
+        def named(node, name, *args, **kwargs):
+            """Whatever names the node has its new name from here on, and says nothing of it: the code of what is wired to it
+            does in 22.0.508, and references to it are taken to."""
+            old = node.name()
+            rename(node, name, *args, **kwargs)
+            for other in self.scene._all_nodes():
+                for key, parm in other._parms.items():
+                    for slot in ("value", "expression"):
+                        text = getattr(parm, slot)
+                        new = re.sub(r"\.\./%s(?=[/\"'])" % re.escape(old), "../" + node.name(), text) if isinstance(text, str) and other._parent is node._parent else text
+                        if new != text:
+                            setattr(parm, slot, new)
+                            self.quiet.add(other.sessionId())
+        self.quiet = set()
+        monkeypatch.setattr(N.NodeBase, "setName", named)
         monkeypatch.setattr(N.NodeBase, "destroy", gone)
         monkeypatch.setattr(N.NodeBase, "setInput", wired)
         self.ears, self.deaf = {}, False        # session id -> who wants to hear of the node. ``deaf``: no event comes through
@@ -50,12 +68,13 @@ class Living:
     def telling(self):
         """Every node that is another one afterwards says so, as Houdini's events do."""
         was = {n.sessionId(): self.own(n) for n in self.scene._all_nodes() if n.sessionId() in self.ears}
+        self.quiet.clear()
         try:
             yield
         finally:
             for node in () if self.deaf else self.scene._all_nodes():
                 id_ = node.sessionId()
-                if id_ in was and was[id_] != self.own(node):
+                if id_ in was and was[id_] != self.own(node) and id_ not in self.quiet:
                     for call in self.ears[id_]:
                         call(node=node)
 

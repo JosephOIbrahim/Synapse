@@ -273,3 +273,22 @@ def test_code_that_an_artist_wrote_is_no_line_about_the_node():
     assert wiring._without(text, "hou_node.setPosition(") == text.replace("    hou_node.setPosition((1, 2))\n", "")
     assert wiring._without(text, "hou_node.setDisplayFlag(", once=True) == text.replace("\nhou_node.setDisplayFlag(True)", "")
     assert wiring._without(text, "hou_node.setDisplayFlag(") == text.split("\nhou_node.setDisplayFlag")[0] + "\n"
+
+
+@pytest.mark.parametrize("how", ["wired", "expression", "inside", "its network"])
+def test_a_name_that_synapse_changes_doesnt_make_its_other_nodes_the_artists(live, how):
+    """22.0.508: the code of a node writes its input by name, and nothing is said of it when that name changes."""
+    was = live.look()
+    with live.synapse():
+        net = live.geo.createNode("subnet", "net") if how in ("inside", "its network") else live.geo
+        up = net.createNode("xform", "up")
+    with live.synapse():
+        down = net.createNode("xform", "down")
+        if how == "expression":
+            down.parm("tx").setExpression('ch("../up/tx")', live.hou.exprLanguage.Hscript)
+        else:
+            down.setInput(0, up)
+    with live.synapse():
+        (net if how == "its network" else up).setName("up2")
+    plan = live.take()
+    assert not plan.left and live.look() == was

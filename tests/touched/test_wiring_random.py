@@ -151,8 +151,8 @@ class Work:
             if self.number(node) is not None and (who == "artist" or node.sessionId() in self.m["made"]):
                 self.work(who, lambda: self.number(node).set(self.count + 0.5))
                 self.wired(who, node)
-        elif what == "rename" and nodes and who == "artist":
-            node = rng.choice(nodes)
+        elif what == "rename" and [n for n in nodes if who == "artist" or n.sessionId() in self.m["made"]]:
+            node = rng.choice([n for n in nodes if who == "artist" or n.sessionId() in self.m["made"]])
             self.work(who, lambda: node.setName(name))
             self.wired(who, node)
         elif what == "delete" and inside:
@@ -166,7 +166,7 @@ class Work:
                 self.work(who, lambda: user.parm("snippet").set('x = point("op:../%s", "P", 0);' % used.name()))
                 self.wired(who, user)
                 if used is not user and used.parent() is user.parent():      # from elsewhere the words name nothing
-                    self.m["named"][user.sessionId()] = used.name()
+                    self.m["named"][user.sessionId()] = used.sessionId()
 
     @staticmethod
     def number(node):
@@ -190,7 +190,7 @@ class Work:
         there = {n.sessionId(): n for n in self.all()}
         with live.scene.read_only():
             plan = wiring.plan(self.hou)
-        users = {u: name for u, name in self.m["named"].items() if u in there}
+        users = {u: used for u, used in self.m["named"].items() if u in there}
         touched = {id_ for id_ in there.keys() & self.m["made"] if self.touched(id_)}
         names = {id_: n.name() for id_, n in there.items()}
         live.take()
@@ -199,7 +199,7 @@ class Work:
         for id_ in gone:
             assert id_ in self.m["made"], "a node of the artist's went"
             assert id_ not in touched, "a node that the artist touched went"
-            assert not [u for u, name in users.items() if u in still and name == names[id_] and 'op:../%s"' % name in look_text(there[u])], "a used node went"
+            assert not [u for u, used in users.items() if u in still and used == id_ and 'op:../%s"' % names[id_] in look_text(there[u])], "a used node went"
         said = dict(plan.left)
         for key, value in after.items():
             now, last, chain, same = self.m["value"][key]

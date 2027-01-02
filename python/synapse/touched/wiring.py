@@ -140,8 +140,8 @@ class _Seen:
         self.run, self.edits, self.made, self.born = capture.RUN, [], {}, set()
         self.ours: Dict[tuple, set] = {}        # (kind, node) -> what SYNAPSE gave a node of its own
         self.missed = self.deleted = 0
-        # What is known of a made node is read again only when Houdini said that it changed, or when the undo list isn't
-        # as SYNAPSE left it, so that an edit doesn't get slower with each light there is.
+        # What is known of a made node is read again only when Houdini said that it changed, when the undo list isn't
+        # as SYNAPSE left it, or when SYNAPSE gave a node another name, so that an edit doesn't get slower with each light there is.
         self.code: Dict[int, str] = {}
         self.heard: set = set()                 # made nodes that something happened to
         self.ears: Dict[int, set] = {}          # made node -> it and all in it that say so
@@ -433,7 +433,9 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
             old.taken[key] = step
             if _at(pic, *key) not in seen.ours.get(key, ()):        # it went back to what the artist had set
                 clean.discard(_inside(pic, key[1], clean))
-    for id_, text in _prints(hou, seen, pic).items():
+    # A new name is silently in the code of every node that is wired to the renamed one or refers to it: read them all.
+    named = bool(gone) or any((was.rows[i].name, was.rows[i].parent) != (pic.rows[i].name, pic.rows[i].parent) for i in was.rows.keys() & pic.rows.keys())
+    for id_, text in _prints(hou, seen, pic, again=named).items():
         if id_ in clean:
             seen.made[id_].prints.add(text)
         if id_ in clean or id_ in made:
