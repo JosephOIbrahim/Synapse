@@ -30,14 +30,18 @@ class Heard:
 # -- the words ------------------------------------------------------------------------------
 
 _PEOPLE = r"(?:the |our |my )?(?:clients?|directors?|cd|sup|supe|supervisors?|vfx sup\w*|cg sup\w*|dp|dop|lead|team|show|studio|producers?|production|agency|brand)"
-_WHO = r"(?:%s|everyone|everybody|(?:we|they|you)(?: all| both)?|i|he|she|(?:the )?\w+ and i)" % _PEOPLE
-_DONE = r"(?:agreed(?: up)?(?: on)?|decided(?: on| upon)?|settled(?: on)?|approved|signed(?: it)? off(?: on)?|locked(?: in| down)?|okayed|ok'd|picked|chose|confirmed)"
+_WHO = r"(?:%s|everyone|everybody|(?:we|they|you)(?: all| both)?|i|he|she|(?:the )?\w+ and i|(?!(?:nobody|noone|one|who|never|not|no|is|was|are|were|be|been|it|that|this|has|had|have|got|should|«\w*)\b)[a-z]+)" % _PEOPLE
+_DONE = r"(?:agreed(?: up)?(?: on)?|decided(?: on(?! (?:review|dailies|the|our|last|\w+day))| upon)?|settled(?: on)?|approved|signed(?: it)? off(?: on(?! (?:review|dailies|\w+day)))?|locked(?: in(?! (?:review|dailies|the|our|last))| down)?|okayed|ok'd|picked|chose|confirmed)"
 _LIKED = r"(?:%s|liked|wanted|asked for|loved)" % _DONE
-_WHEN = (r"(?: (?:already|originally|last (?:week|night|time|friday|monday|tuesday|wednesday|thursday)|yesterday|today|this (?:morning|week|afternoon)|earlier(?: today| this week)?|"
-         r"on (?:monday|tuesday|wednesday|thursday|friday)|(?:in|at|during) (?:the )?(?:last |yesterdays )?(?:dailies|review|meeting|session)))?")
+_TIME = (r"(?:already|originally|last (?:week|night|time|friday|monday|tuesday|wednesday|thursday)|yesterday|today|this (?:morning|week|afternoon)|earlier(?: today| this week)?|"
+         r"(?:in|at|during|on|from|before|after|over|since) (?:(?:the|our|last|latest|first|final|client|noon|morning|yesterdays?|todays?|team|lookdev|lighting|that|this|next) ){0,3}"
+         r"(?:mon|tues|wednes|thurs|fri|satur|sun)?(?:day|dailies|reviews?|meeting|session|calls?|rounds?|notes?|review notes|playblast|walkthrough|standup|sync|approval|render(?: queue)?|test|change|edit|pass|tweak|commit|merge|week|night|lunch|handoff|delivery))")
+_WHEN = r"(?: %s)*" % _TIME
+#: "... before the render", "from last week's dailies": when, and never what.
+_TAIL = re.compile(r" (?:%s|(?:before|so) (?:we|i|the) (?!.*«).*|across the (?:board|scene|shot)|by mistake|by accident|wise)(?![\w'])" % _TIME)
 _ADVERB = r"(?:(?:have|had|has|all|both|already|originally|finally) )*"
 #: What was decided can stand for a thing, a setting or a value.
-_HEAD = r"(?:«[ns]\d*»|one|ones|number|value|values|look|looks|amount|setting|settings|stuff|things?)"
+_HEAD = r"(?:«[ns]\d*»|one|ones|number|value|values|look|looks|amount|setting|settings|stuff|things?|version|state|setup|everything|all|ones?)"
 _POINT = re.compile(
     r"\b(?:(?:what(?:ever)?|where(?:ver)?|how|the way|as|like) (?:(?:%(who)s %(adv)s%(liked)s)|(?:it |they |that )?(?:was |were |is |had been |has been |got )?(?:already |originally )?%(done)s)"
     r"|(?:the )?(?:«[ns]\d*» )*%(head)s (?:that |which )?%(who)s %(adv)s%(liked)s"
@@ -46,10 +50,10 @@ _POINT = re.compile(
 #: "The team signed off on key2's exposure", before "set it back to that".
 _SAID = re.compile(r"^(?:%s) %s%s (?:the |our |my )?(?:«[ns]\d*» ?)+$" % (_WHO, _ADVERB, _DONE))
 #: "The client's approved exposure", "the agreed-on level".
-_ADJECTIVE = re.compile(r"\b(?:%s )?(?:previously |originally )?(?:approved|agreed(?: upon| on)?|decided(?: on)?|signed off|locked(?: in| down)?|settled|okayed|confirmed)\b" % _PEOPLE)
+_ADJECTIVE = re.compile(r"\b(?:%s )?(?:previously |originally )?(?:approved|cleared|agreed(?: upon| on)?|decided(?: on)?|signed off|locked(?: in| down)?|settled|okayed|confirmed)\b" % _PEOPLE)
 
 _CLASSES: Mapping[str, frozenset] = {c: frozenset(words.split()) for c, words in {
-    "d": "a an the my our its it's this these those on at of for in across from whole entire",
+    "d": "a an the my our its it's this these those on at of for in across from whole entire full every each",
     "t": "it them that",
     "o": "to",
     "v": "restore reinstate",
@@ -57,14 +61,14 @@ _CLASSES: Mapping[str, frozenset] = {c: frozenset(words.split()) for c, words in
     "w": "set put bring",
     "u": "use apply",
     "g": "get make fix match",
-    "e": "go move take give turn change switch",
+    "e": "go move take give turn change switch roll snap dial kick pop pull push drop come knock shove crank flip",
     "q": "undo",
-    "b": "back again",
+    "b": "back again home",
     "f": "restoring restored resetting reverting returning fixing",
     "m": "need needs should must wants want",
     "h": "has have be",
     "k": "light lights lamp lamps lighting rig scene shot",
-    "l": "look looks settings setting stuff everything all things thing value values level levels ones one number amount",
+    "l": "look looks settings setting stuff everything all things thing value values level levels ones one number amount version setup state numbers only completely right",
     "y": "please pls plz thanks thank thx ty cheers ok okay hey hi yo now just exactly can could would will you synapse alright kindly",
     "i": "is are was were isn been got gets",
     "x": "off gone lost wrong drifted nudged bumped moved changed touched shifted slipped broken broke drift drifting changes edit edits somebody someone "
@@ -80,9 +84,12 @@ _GOES = re.compile(r"\b(?:back|again|to|restor\w+|reinstate|reset|revert|return|
 
 def _fold(line: str) -> str:
     low = " ".join(unicodedata.normalize("NFKC", line or "").replace("\u2019", "'").casefold().split())
+    low = re.sub(r"\bf[ -]stop\b", "fstop", low)
+    low = re.sub(r"\bmm\b", "focal", low)                     # "the decided mm"
+    low = re.sub(r"\bback (?:up|down|over) (?=to\b)", "back ", low)
     low = re.sub(r"(?<=[a-z])-(?=[a-z])", " ", low)
     low = re.sub(r"(?<![\w'])u(?![\w'])", "you", low)
-    low = re.sub(r"([,;:])(?=\s|$)", r" \1", low)
+    low = re.sub(r"([,;:.!])(?=\s|$)", r" \1", low)
     return re.sub(r"(?<=\w)'s\b(?<!let's)(?<!it's)", "", re.sub(r"(?<=s)'(?=\s)", "", low))
 
 
@@ -114,7 +121,7 @@ def _named(text: str, things: Sequence[Mapping[str, Any]]) -> "tuple[str, list, 
             by_name.setdefault(said, []).append(thing["path"])
     for said in sorted(by_name, key=len, reverse=True):
         if said not in _CLASS and said not in _SETTINGS_ALONE:
-            put(re.escape(said) + r"(?: ?lights?| ?lamps?)?", dict.fromkeys(by_name[said]))
+            put(re.escape(said) + r"(?:s(?= (?:exposure|intensity|brightness|level|lens|focal|color|temp)))?(?: ?lights?| ?lamps?)?", dict.fromkeys(by_name[said]))
     # A part of a name: "rim" for rim_left and rim_right, "left rim" for one of them.
     parts: dict = {}
     for thing in things:
@@ -149,8 +156,8 @@ _SETTINGS_ALONE = frozenset("exposure intensity brightness level focus lens foca
 _NOT_ONE = frozenset(("color|roughness",))
 
 
-def _settings(text: str) -> "tuple[str, set]":
-    keys: set = set()
+def _settings(text: str) -> "tuple[str, list]":
+    keys: list = []
     for pattern, those in U._SETTING:
         if those in _NOT_ONE or those == frozenset(("color", "roughness")):
             continue
@@ -158,14 +165,14 @@ def _settings(text: str) -> "tuple[str, set]":
         def swap(hit, those=those):
             if hit.group() in ("file", "map", "size", "metal", "finish", "res"):
                 return hit.group()
-            keys.update(those)
-            return "«s»"
+            keys.append(those)
+            return "«s%d»" % (len(keys) - 1)
         text = pattern.sub(swap, text)
     return text, keys
 
 
 def _clauses(text: str) -> list:
-    return [c.strip() for c in re.split(r"\s*(?:[,;:!]+|\.(?=\s|$)|\s[-\u2013\u2014]+\s|\band\b|&|\+|\bso\b|\bthen\b)\s*", text) if c and c.strip()]
+    return [c.strip() for c in re.split(r"\s*(?:[,;:!]+|\.(?=\s|$)|\s[-\u2013\u2014]+\s|\band\b|&|\+|\bso\b|\bthen\b|(?=\b(?:because|cause|cuz|coz|bc)\b)|(?=\bsince (?:it|its|it's|the|we|i|someone|somebody|«))|(?<=\S)(?=\?))\s*", text) if c and c.strip(" ?")]
 
 
 _N = r"[dknstpal]"          # what can stand around a name
@@ -180,8 +187,28 @@ _ORDER = re.compile(
     r"|[dkns]*n[dkns]*[vr]o[dkns]*[pa][dknsl]*"                     # rim restore to decided
     r"|q(?=.*x)[dknstlxbo]*"                                        # undo the drift on the dome
     r"|[vrw]?[dt]*b[to]*)y*")
-_REMARK = re.compile(r"(?:y*[dknstlpaPh]*i*x[dknstlpaoPix]*|S)y*")
-_BESIDE = re.compile(r"[dknslpPya]*")
+_REMARK = re.compile(r"(?:y*[dknstlpaPh]*i*x[dknstlpaoPixb]*|S)y*")
+_BESIDE = re.compile(r"[dknslpPya]*|l[dt]*|y*[rvg]ty*")
+
+
+#: A reason beside the order may be in any words, as long as it can't be a second job, a condition or a "but".
+_TELLS = re.compile(r"(?:(?:because|cause|cuz|coz|bc|since|as|so|sorry|and|now|ok|okay|yeah|ugh|oops|well) )*(?:"
+                    r"(?:it|its|it's|the|this|that|that's|thats|these|those|there|he|she|we|we're|were|i|i'm|im|i've|they|they're|someone|somebody|something|nobody|whoever|my|our|a|an|some|everything|all|both|"
+                    r"camera|cam|lights|clients?|sup|supe|supervisor|director|lead|dp|«n\d+»|«s\d+») .*?\b(?:is|isn't|isnt|was|wasn't|were|are|aren't|been|got|had|has|have|didn't|don't like|dont like|"
+                    r"looks?|feels?|reads?|went|made|lost|broke|overwrote|overrode|wrecked|forgot|blew|cut|put|depends|(?!need)[a-z]{3,}ed|overwritten|broken|too (?:hot|bright|dark|dim|cold|warm|soft|low|high|much|far|strong))\b.*"
+                    r"|(?:was|got|went|looks?|looking|still|too|way too|accidentally|probably|drifted|forgot|changed|moved|nudged|bumped|shifted|drifting|overwritten|never (?:reset|touched|changed)|blowing|eating|washing|flattening)\b.*"
+                    r"|(?:it's|its|that's|they're|i'm|we're) .*|no idea .*|ignore the (?:experiments?|tests?|tweaks?)|(?:and )?(?:nothing else|just that))")
+_MORE_THAN_A_REASON = re.compile(
+    r"\d(?!\d*»)|\b(?:if|unless|until|till|instead|except|but|though|although|however|half|halfway|partly|than|also|then|next|please|pls|can|could|should|would|will|must|want|wants|wanted|wanna|need|needs|like to|let's|lets|"
+    r"prefer|rather|maybe|perhaps|wait|waiting|hold|later|yet|first|once|when|whenever|or|either|which|what|how|why|who|whether|i'll|we'll|they'll|he'll|she'll|gonna|going|to do|goes|gets|becomes?|moves|meant|mean|mind|a new|new one|another|scrap|forget|cancel\w*|never ?mind|kidding|"
+    r"new (?:value|number|decision|exposure|level)|approves|approving|decide|agree|stays?|keep|keeps|leave|plus|too please|as well|no longer|anymore|changed (?:his|her|their|my|our) minds?)\b")
+_HANDS_OFF = re.compile(r"(?:and )?(?:don't|dont|do not|leave|not|without) (?:touch(?:ing)?|chang(?:e|ing)|mov(?:e|ing)|mess(?:ing)? with)?[dthe ]*(?:«n\d+»|anything else|the rest|the others?|others?|any other|lights?|camera| |,|or|and|the|alone)+")
+
+
+def _only_a_reason(clause: str) -> bool:
+    if re.fullmatch(r"(?:%s|not (?:the|this|that) (?:new|current|latest|other)(?: (?:one|value|look|version|setting))?)" % _TIME, clause):
+        return True
+    return bool(_HANDS_OFF.fullmatch(clause)) or bool(_TELLS.fullmatch(clause)) and not _MORE_THAN_A_REASON.search(clause)
 
 
 def _shape(clause: str) -> "str | None":
@@ -196,7 +223,7 @@ def _shape(clause: str) -> "str | None":
             out.append("a")
         elif token.startswith("«n"):
             out.append("n")
-        elif token == "«s»":
+        elif token.startswith("«s"):
             out.append("s")
         elif token == "«S»":
             out.append("S")
@@ -224,59 +251,104 @@ def _adjectives(clause: str) -> str:
 
 def hear(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
     """``things``: ``{"name", "path"}`` of every light and camera, and of every node that something was
-    decided about. None: this isn't such an order, or not every word of it is understood."""
+    decided about. None: this isn't such an order, or not every word of the order itself is understood.
+    A reason beside it ("somebody cranked it") may be in any words."""
     if not maybe(line) or "\n" in (line or "").strip():
         return None
     text = _fold(line)
-    asks = text.rstrip().endswith("?") and not _POLITE.search(text)
-    if "?" in text.rstrip(" ?!."):
-        return None
-    text = _POLITE.sub(" please ", text.rstrip(" ?!."))
+    sentences = [part for part in re.split(r"(?<=\?)\s+", text.rstrip(" ?!.") + ("?" if text.rstrip().endswith("?") else "")) if part]
+    if any("?" in part and not _POLITE.search(part) and not re.match(r"(?:please |hey |ok )?(?:restore|reset|revert|put|set|bring|roll)\b", part) for part in sentences[:-1]):
+        return None                                     # "is the key right? put it back" asks first
+    asks = text.rstrip().endswith("?") and not _POLITE.search(sentences[-1])
+    text = _POLITE.sub(" please ", text.rstrip(" ?!.").replace("?", " . "))
     text, marks, missing = _named(text, things)
-    text, keys = _settings(text)
-    if re.search(r"\d", re.sub(r"«n\d+»", "", text)):
-        return None
+    text, settings = _settings(text)
     listed = _listed(text)
     if listed:
-        text = re.sub(r"(«n\d+»(?: «s»)?) ?(?:, and|,|and|&|\+) ?(?:the |my |our )?(?=«n)", r"\1 ", text)
+        text = re.sub(r"(«n\d+»(?: «s\w*»)?) ?(?:, and|,|and|&|\+) ?(?:the |my |our )?(?=«n)", r"\1 ", text)
+    text = re.sub(r"\b(lights?|lighting|rig) and (?:the )?(camera|cam)\b", r"\1 \2", text)
     points, orders, kinds = 0, 0, set()
-    joined = re.sub(_POINT, lambda hit: " «P» " if re.match(r"(?:what|where|how|the way|as|like|to|per|with|match)\b", hit.group()) else " «p» ", text)
-    # The names and settings inside a pointing phrase still count, so they are read from the line before that.
+    known, told_only = [], []
+    joined = re.sub(_POINT, lambda hit: (" «P» " if re.match(r"(?:what|where|how|the way|as|like|to|per|with|match)\b", hit.group()) else " «p» ") + _inside(hit.group()), text)
     for clause in _clauses(joined):
-        told = clause
-        if _SAID.match(told):
-            points, told = points + 1, "«S»"
+        told = points_to = _adjectives(clause)
+        if _SAID.match(_inside_out(clause)):
+            told = points_to = "«S»"
+        shape = _shape(" ".join(_TAIL.sub(" ", re.sub(r"«in~[^»]*»", " ", told)).split()))
+        fits = None
+        if shape is not None:
+            if re.search(r"\bfrom (?:the )?«[pPa]»", told) and "x" not in shape:
+                return None                             # "back from the approved level" goes the other way
+            if re.fullmatch("y*", shape):
+                continue
+            if "i" not in shape and "x" not in shape.replace("q", "", 1) and _ORDER.fullmatch(shape) or shape.startswith("q") and _ORDER.fullmatch(shape):
+                fits = "order" if re.search("[bvrwugmfoPe]", shape) else "beside"
+                if asks and not re.match(r"y*[vrwugqe]", shape):
+                    return None                         # "key back to approved?" asks how things are
+            elif _REMARK.fullmatch(shape) and not re.fullmatch(r"(?:all )?(?:the )?(?:lights?|lamps?|rig|lighting) off", clause) or _BESIDE.fullmatch(shape):
+                fits = "beside"
+        if fits:
+            orders += fits == "order"
+            points += len(re.findall("[pPaS]", shape))
+            known.append((fits, clause))
+        elif _only_a_reason(" ".join(re.sub(r"«in~[^»]*»", " ", clause).split())):
+            told_only.append((points_to, clause))
         else:
-            told = _adjectives(told)
-        shape = _shape(" ".join(told.split()))
-        if shape is None:
             return None
-        points += len(re.findall("[pPa]", shape))
-        if re.search(r"\bfrom (?:the )?«[pPa]»", told) and "x" not in shape:
-            return None                                 # "back from the approved level" goes the other way
-        if re.fullmatch("y*", shape):
-            continue
-        if "i" not in shape and "x" not in shape.replace("q", "", 1) and _ORDER.fullmatch(shape) or shape.startswith("q") and _ORDER.fullmatch(shape):
-            orders += bool(re.search("[bvrwugmfoPe]", shape))
-            if asks and not re.match(r"y*[vrwugq]", shape):
-                return None                             # "key back to approved?" asks how things are
-        elif not _REMARK.fullmatch(shape) and not _BESIDE.fullmatch(shape):
-            return None
-    if not points or not orders:
+    if not orders or sum(f == "order" for f, _c in known) > 3:
         return None
-    for word in re.findall(r"[a-z]+", re.sub(r"«\w+»", " ", joined)):
+    if not points and not any("«a»" in told or "«p»" in told for told, _clause in told_only):
+        return None
+    # What the order itself names counts. A reason only says what "it" is.
+    parts = [c for _f, c in known]
+    numbers = _numbers(" ".join(parts))
+    others = [n for _t, c in told_only if not _HANDS_OFF.fullmatch(c) for n in _numbers(c) if marks[n]]
+    if numbers:
+        mine = {marks[n] for n in numbers}
+        if any(marks[n] not in mine and not any(set(marks[n]) & set(m) for m in mine) for n in others):
+            return None                                 # "..., the fill too" is more than a reason
+    elif others:
+        if len({marks[n] for n in others}) > 1:
+            return None
+        numbers = others[:1]
+    if re.search(r"\d", re.sub(r"«[^»]*»", "", " ".join(parts))):
+        return None
+    keys = {k for c in parts for n in re.findall(r"(?<=[«~ ])s(\d+)(?=[» ])", c) for k in settings[int(n)]}
+    if not keys:
+        keys = {k for _t, c in told_only for hit in re.findall(r"«n\d+» «s(\d+)»|«s(\d+)» (?:on|of) (?:the )?«n", c) for n in hit if n for k in settings[int(n)]}
+    plain = re.sub(r"«[^»]*»", " ", " ".join(parts))
+    if re.search(r"\b(?:move|push|pull|shove)\b.*\bwhere(?:ver)?\b", text):
+        return None                                     # where it stood, not what it was set to
+    if not numbers and not keys and re.search(r"\b(?:version|state)\b", text) and not re.search(r"\b(?:looks?|lights?|lighting|rig|scene|shot|setup|cam\w*|values?|settings?|everything)\b", text):
+        return None                                     # "go back to the approved version" can mean the file
+    for word in re.findall(r"[a-z]+", plain):
         if word in _KIND_WORDS:
             kinds.add("camera")
         elif word in _LIGHTS and word != "rig":
             kinds.add("light")
-    nodes = tuple(dict.fromkeys(marks[int(i)] for i in re.findall(r"«n(\d+)»", text)))
+    nodes = tuple(dict.fromkeys(marks[n] for n in numbers))
     if len(nodes) > 1 and not listed:
         return None                                     # "the fill to the key's approved level"
-    return Heard(() if missing else nodes, frozenset(keys), frozenset(kinds) if not nodes else frozenset(), missing)
+    lost = missing if any(not marks[n] for n in numbers) else ""
+    return Heard(() if lost else nodes, frozenset(keys), frozenset(kinds) if not nodes else frozenset(), lost)
+
+
+def _inside(phrase: str) -> str:
+    """The names and settings inside a pointing phrase still count: "the key exposure we approved"."""
+    found = re.findall(r"«[ns]\w*»", phrase)
+    return "«in~%s» " % " ".join(f.strip("«»") for f in found) if found else ""
+
+
+def _inside_out(clause: str) -> str:
+    return " ".join(re.sub(r"«in~([^»]*)»", "", clause).split())
+
+
+def _numbers(text: str) -> list:
+    return [int(n) for n in re.findall(r"(?<=[«~ ])n(\d+)(?=[» ])", text)]
 
 
 def _listed(text: str) -> bool:
     """Several names stand side by side: "the key and the fill"."""
-    names = r"«n\d+»(?: «s»)?"
-    return len(re.findall(r"«n\d+»", text)) == sum(len(re.findall(r"«n\d+»", hit)) for hit in re.findall(
+    names = r"«n\d+»(?: «s\w*»)?"
+    return any(len(re.findall(r"«n\d+»", hit)) > 1 for hit in re.findall(
         r"%s(?:(?: ,(?: and)?| and| &| \+) (?:the |my |our )?%s)+" % (names, names), text)[:1])

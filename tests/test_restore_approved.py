@@ -34,6 +34,11 @@ def heard(line):
     ("put the lights back to approved", ([], [], ["light"], "")),
     ("put the kicker back to the approved exposure", ([], ["exposure"], [], "kicker")),
     ("put key3 back to approved", ([], [], [], "key3")),
+    ("Key2 drifted since friday, restore the agreed exposure on it please", ([["Key2"]], ["exposure"], [], "")),
+    ("dome got bumped up by a hdri swap. Return it to the approved level.", ([["dome"]], ["exposure", "intensity"], [], "")),
+    ("fill back to the locked exposure from review. Don't touch key or rim.", ([["fill"]], ["exposure"], [], "")),
+    ("roll the key back to what the client approved on tuesday, somebody pushed it", ([["key"]], [], [], "")),
+    ("can you put the key back to approved? it drifted", ([["key"]], [], [], "")),
 ])
 def test_an_order_to_go_back_is_heard(line, want):
     assert heard(line) == want
@@ -67,7 +72,18 @@ don't put the key back to the approved exposure
 forget the approved exposure on the key
 the key stays at the approved exposure
 put the chair back to the approved color
-put the key back to the old approved exposure""".split("\n"))
+put the key back to the old approved exposure
+put the key back to approved, the fill too
+put the key back to approved, a bit hotter
+put the key back to approved, the client wants it softer
+put the key back to approved, turn the rim off
+put the key back to approved, lights off
+put the key back to approved, a new light behind the car
+put the key back to approved, i changed my mind
+put the key back to approved, not really
+is the key right? put the fill back to approved
+go back to the approved version
+move shotcam back to where we agreed""".split("\n"))
 def test_anything_else_goes_where_it_went(line):
     assert heard(line) is None
 
