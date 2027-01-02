@@ -215,3 +215,61 @@ def test_a_name_that_synapse_gave_is_said(live):
     with live.artist():
         live.a.setName("a")
     assert not live.why()
+
+
+# -- how often a node is read --------------------------------------------------------------------------
+
+@pytest.fixture
+def reads(monkeypatch):
+    found, real = [], wiring._code
+    monkeypatch.setattr(wiring, "_code", lambda node: found.append(node.name()) or real(node))
+    return found
+
+
+def test_an_edit_reads_only_the_nodes_that_changed(live, reads):
+    made = [put_between(live, "x%d" % i) for i in range(5)]
+    del reads[:]
+    with live.synapse():
+        live.a.bypass(True)
+    assert reads == []
+    with live.synapse():
+        made[2].parm("tx").set(2.0)
+    assert reads == ["x2"]
+
+
+def test_after_the_artist_every_node_is_read_again(live, reads):
+    for i in range(3):
+        put_between(live, "x%d" % i)
+    del reads[:]
+    with live.artist():
+        live.a.parm("sizex").set(3.0)
+    with live.synapse():
+        live.a.bypass(True)
+    assert sorted(reads) == ["x0", "x1", "x2"]
+
+
+def test_an_edit_that_no_event_told_of_is_still_the_artists(live):
+    new = put_between(live)
+    live.deaf = True
+    with live.artist():
+        new.parm("tx").set(3.0)
+    with live.synapse():
+        new.parm("ty").set(1.0)
+    assert live.why()[new.path()] == wiring.TOUCHED
+
+
+def test_a_node_that_cant_say_when_it_changes_is_read_each_time(live, reads, monkeypatch):
+    from stand_in import node as N
+    monkeypatch.setattr(N.NodeBase, "addEventCallback", lambda *a: 1 / 0)
+    new = put_between(live)
+    del reads[:]
+    with live.synapse():
+        new.parm("ty").set(1.0)
+    assert reads == ["x", "x"] and not live.why()
+
+
+def test_code_that_an_artist_wrote_is_no_line_about_the_node():
+    text = 'hou_node = x\n    hou_node.setPosition((1, 2))\nparm.set("hou_node.setPosition(3)")\nhou_node.setDisplayFlag(True)\n  hou_node.setDisplayFlag(False)'
+    assert wiring._without(text, "hou_node.setPosition(") == text.replace("    hou_node.setPosition((1, 2))\n", "")
+    assert wiring._without(text, "hou_node.setDisplayFlag(", once=True) == text.replace("\nhou_node.setDisplayFlag(True)", "")
+    assert wiring._without(text, "hou_node.setDisplayFlag(") == text.split("\nhou_node.setDisplayFlag")[0] + "\n"

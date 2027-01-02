@@ -34,6 +34,30 @@ class Living:
             self.close(node)
         monkeypatch.setattr(N.NodeBase, "destroy", gone)
         monkeypatch.setattr(N.NodeBase, "setInput", wired)
+        self.ears, self.deaf = {}, False        # session id -> who wants to hear of the node. ``deaf``: no event comes through
+        monkeypatch.setitem(self.hou.__dict__, "nodeEventType", type("nodeEventType", (), {"ParmTupleChanged": 1, "ChildCreated": 2}))
+        monkeypatch.setattr(N.NodeBase, "addEventCallback",
+                            lambda node, kinds, call: self.ears.setdefault(node.sessionId(), []).append(call), raising=False)
+
+    @staticmethod
+    def own(node):
+        """All there is to a node by itself, its children's names included."""
+        d = node.__dict__
+        return (d["_name"], d.get("_bypass"), d.get("_display"), d.get("_render"), tuple((i, id(s), o) for i, (s, o) in sorted(d["_wires"].items())),
+                tuple(id(c) for c in d["_children"]), tuple((k, p.value, p.expression) for k, p in sorted(d["_parms"].items())))
+
+    @contextlib.contextmanager
+    def telling(self):
+        """Every node that is another one afterwards says so, as Houdini's events do."""
+        was = {n.sessionId(): self.own(n) for n in self.scene._all_nodes() if n.sessionId() in self.ears}
+        try:
+            yield
+        finally:
+            for node in () if self.deaf else self.scene._all_nodes():
+                id_ = node.sessionId()
+                if id_ in was and was[id_] != self.own(node):
+                    for call in self.ears[id_]:
+                        call(node=node)
 
     @staticmethod
     def close(node):
@@ -56,7 +80,8 @@ class Living:
         was = self.keep() if not self.open else None
         self.open += 1
         try:
-            yield
+            with self.telling():
+                yield
         finally:
             self.open -= 1
             if not self.open:
@@ -66,12 +91,14 @@ class Living:
     def undo(self):
         label, was = self.list.pop()
         self.redo.append((label, self.keep()))
-        self.put(was)
+        with self.telling():
+            self.put(was)
 
     def again(self):
         label, was = self.redo.pop()
         self.list.append((label, self.keep()))
-        self.put(was)
+        with self.telling():
+            self.put(was)
 
     # -- who works
     @contextlib.contextmanager

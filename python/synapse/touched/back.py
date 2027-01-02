@@ -55,6 +55,9 @@ class Plan:
         return bool(self.items or self.rest.backs or self.rest.nodes)
 
 
+_WIRES_ONLY = ("connect_nodes",)        # the wires are followed (touched/wiring.py), and no setting changes
+
+
 # -- what would change -----------------------------------------------------------------------------
 
 def plan(hou: Any, node: Any = None, window: str = ALL, now: Optional[datetime] = None) -> Plan:
@@ -62,8 +65,8 @@ def plan(hou: Any, node: Any = None, window: str = ALL, now: Optional[datetime] 
     if window not in WINDOWS:
         raise ValueError("window must be one of %s" % ", ".join(WINDOWS))
     ctx = read._Scene(hou, now)
-    steps = ctx.steps if window != OPENED else ctx.waiting + sum(
-        line.get("kind") == "step" and bool(line.get("run")) and line.get("run") == capture.run() for line in ctx.lines)
+    steps = ctx.steps if window != OPENED else capture.unlogged(hou, _WIRES_ONLY) + sum(
+        line.get("kind") == "step" and line.get("tool") not in _WIRES_ONLY and bool(line.get("run")) and line.get("run") == capture.run() for line in ctx.lines)
     out = Plan(window, node.path() if node is not None else "", steps=steps)
     lines = [ln for ln in ctx.lines if ln.get("kind") == "change"]
     wanted = _wanted(ctx, lines, window)

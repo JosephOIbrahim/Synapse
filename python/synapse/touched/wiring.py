@@ -26,7 +26,8 @@ from . import capture, record
 _log = logging.getLogger(__name__)
 
 MOST_NODES = 3000       # beyond it no picture is taken
-MOST_MADE = 40          # a print of a light takes about 4 ms, and each edit takes two
+MOST_MADE = 40          # a print of a light takes about 4 ms
+MOST_INSIDE = 200       # a made node with more in it than this is read again at each edit
 MOST_EDITS = 1000
 FLAGS = ("shows", "renders")            # one node in a network has it
 KINDS = ("wires", *FLAGS, "bypass", "shown")
@@ -139,6 +140,12 @@ class _Seen:
         self.run, self.edits, self.made, self.born = capture.RUN, [], {}, set()
         self.ours: Dict[tuple, set] = {}        # (kind, node) -> what SYNAPSE gave a node of its own
         self.missed = self.deleted = 0
+        # What is known of a made node is read again only when Houdini said that it changed, or when the undo list isn't
+        # as SYNAPSE left it, so that an edit doesn't get slower with each light there is.
+        self.code: Dict[int, str] = {}
+        self.heard: set = set()                 # made nodes that something happened to
+        self.ears: Dict[int, set] = {}          # made node -> it and all in it that say so
+        self.labels: Optional[tuple] = None     # the undo list after the last edit
 
 
 _seen = _Seen()
@@ -210,23 +217,77 @@ def picture(hou: Any) -> Optional[Picture]:
 
 
 #: Statements of ``asCode`` about the node itself. The same words in a setting, such as an artist's code, are not.
-_PASSING = re.compile(r"\s*(?:hou_node\.(?:setPosition|move|setUserData|setSelected|setCurrent)\(|# Code (?:for|to) )")
+_PASSING = tuple("hou_node.%s(" % name for name in ("setPosition", "move", "setUserData", "setSelected", "setCurrent")) + ("# Code for ", "# Code to ")
+_TWO_FLAGS = ("hou_node.setDisplayFlag(", "hou_node.setRenderFlag(")
 
 
-def _print(node: Any, row: Row) -> str:
-    """Everything an artist could have changed in the node. Not where it lies, SYNAPSE's records on it, and the two
-    flags that leave it when another node gets them."""
-    lines = [line for line in node.asCode(recurse=True).splitlines() if not _PASSING.match(line)]
-    for flag in ("setDisplayFlag(", "setRenderFlag("):          # the first is the node's own, the others are inside
-        at = next((i for i, line in enumerate(lines) if line.lstrip().startswith("hou_node." + flag)), None)
-        if at is not None:
-            del lines[at]
-    text = "\n".join([repr((row.name, row.parent, row.wires, row.bypass, row.shown)), *lines])
+def _without(text: str, words: str, once: bool = False) -> str:
+    """Without the lines that begin with these words."""
+    out, at, done = [], 0, 0
+    while (at := text.find(words, at)) >= 0:
+        start = text.rfind("\n", 0, at) + 1
+        if text[start:at].strip():
+            at += len(words)                    # in the middle of a line, such as an artist's code
+            continue
+        end = text.find("\n", at) + 1 or len(text)
+        out.append(text[done:start])
+        at = done = end
+        if once:
+            break
+    return "".join([*out, text[done:]])
+
+
+def _code(node: Any) -> str:
+    """Everything an artist could have changed in the node, but for what its row in the picture says. Not where it
+    lies, SYNAPSE's records on it, and the two flags that leave it when another node gets them."""
+    text = node.asCode(recurse=True)
+    for words in _PASSING:
+        text = _without(text, words)
+    for words in _TWO_FLAGS:                    # the first is the node's own, the others are inside
+        text = _without(text, words, once=True)
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
 
 
-def _prints(hou: Any, seen: _Seen, pic: Picture) -> Dict[int, str]:
-    return {id_: _print(hou.nodeBySessionId(id_), pic.rows[id_]) for id_, made in seen.made.items() if made.prints and id_ in pic.rows}
+_EVENTS = ("NameChanged FlagChanged AppearanceChanged InputRewired InputDataChanged ParmTupleChanged ParmTupleAnimated "
+           "ParmTupleChannelChanged ParmTupleLockChanged SpareParmTemplatesChanged ChildCreated ChildDeleted ChildReordered "
+           "NetworkBoxCreated NetworkBoxChanged NetworkBoxDeleted StickyNoteCreated StickyNoteChanged StickyNoteDeleted "
+           "IndirectInputCreated IndirectInputRewired IndirectInputDeleted").split()
+
+
+def _listen(hou: Any, seen: _Seen, id_: int, node: Any) -> bool:
+    """Hear of every change to the node and to all in it. False: it has to be read each time."""
+    ears, inside = seen.ears.setdefault(id_, set()), node.allSubChildren(True, False)
+    if len(inside) > MOST_INSIDE:
+        return False
+    try:
+        kinds = tuple(getattr(hou.nodeEventType, name) for name in _EVENTS if hasattr(hou.nodeEventType, name))
+        for one in (node, *inside):
+            if one.sessionId() not in ears:
+                one.addEventCallback(kinds, lambda *_, **__: seen.heard.add(id_))
+                ears.add(one.sessionId())
+    except Exception:  # noqa: BLE001 -- then it is read each time
+        _log.debug("wiring: a node doesn't say when it changes", exc_info=True)
+        return False
+    return True
+
+
+def _print(hou: Any, seen: _Seen, id_: int, row: Row, again: bool = False) -> str:
+    node = hou.nodeBySessionId(id_)
+    if again or id_ in seen.heard or id_ not in seen.code:
+        listens = _listen(hou, seen, id_, node)
+        code = _code(node)
+        seen.heard.discard(id_)
+        seen.code.pop(id_, None)
+        if listens:
+            seen.code[id_] = code
+    else:
+        code = seen.code[id_]
+    return "%r %s" % ((row.name, row.parent, row.wires, row.bypass, row.shown), code)
+
+
+def _prints(hou: Any, seen: _Seen, pic: Picture, again: bool = False) -> Dict[int, str]:
+    """``again``: read them all, whatever was heard."""
+    return {id_: _print(hou, seen, id_, pic.rows[id_], again) for id_, made in seen.made.items() if made.prints and id_ in pic.rows}
 
 
 def _at(pic: Picture, kind: str, id_: int) -> Any:
@@ -289,7 +350,10 @@ def _look(hou: Any) -> Optional[tuple]:
     capture.watch(hou)
     seen = _now()
     pic = picture(hou) if capture.run() else None       # unwatched, another scene could open without a word
-    return (seen, pic, _prints(hou, seen, pic)) if pic is not None else None
+    if pic is None:
+        return None
+    # An edit of the artist's makes a step, also when none of its events came through.
+    return seen, pic, _prints(hou, seen, pic, again=pic.labels is None or pic.labels != seen.labels)
 
 
 def _new_labels(before: Optional[tuple], after: Optional[tuple]) -> Optional[Step]:
@@ -323,6 +387,7 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
     global _taking
     seen, pic = _now(), picture(hou)
     taking, _taking = _taking, None
+    seen.labels = None                  # until all of this has been looked at
     if first is not None and first[0] is not seen:
         return                          # it opened another scene
     if first is None or pic is None:
@@ -352,7 +417,7 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
             if pic.rows[id_].parent in made or _inside(pic, pic.rows[id_].parent, clean) is not None:
                 continue
             keep = len(seen.made) < MOST_MADE
-            seen.made[id_] = Made({_print(hou.nodeBySessionId(id_), pic.rows[id_])} if keep else set(), replaced=bool(gone - seen.born))
+            seen.made[id_] = Made({_print(hou, seen, id_, pic.rows[id_])} if keep else set(), replaced=bool(gone - seen.born))
         seen.born |= made
         for id_ in seen.born & pic.rows.keys():
             for kind in KINDS:
@@ -373,6 +438,7 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
             seen.made[id_].prints.add(text)
         if id_ in clean or id_ in made:
             seen.made[id_].rendered = bool(_ask(hou.nodeBySessionId(id_), "isRenderFlagSet"))
+    seen.labels = pic.labels
 
 
 # -- what would go -------------------------------------------------------------------------------------
@@ -407,7 +473,7 @@ class _Planner:
     def run(self) -> Plan:
         out = self.out
         out.made = {node.path() for node in self.nodes.values()}
-        prints = _prints(self.hou, self.seen, self.pic)
+        prints = _prints(self.hou, self.seen, self.pic, again=True)
         for id_, made in self.there.items():
             self.why.update({id_: why} if (why := self._own_reason(id_, made, prints.get(id_))) else {})
         self.held |= self.why.keys()

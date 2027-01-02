@@ -457,12 +457,12 @@ def _flush(hou, scene: str) -> None:
         _log.debug("touched: steps still wait to be logged", exc_info=True)
 
 
-def unlogged(hou: Any) -> int:
-    """Steps in the open scene that are only in memory: add these to the log's count."""
+def unlogged(hou: Any, but: tuple = ()) -> int:
+    """Steps in the open scene that are only in memory: add these to the log's count. ``but``: tools that don't count."""
     try:
         scene = record.scene(hou)
         file = hou.hipFile.path()
-        return sum(1 for e in _waiting if _here(e, file, scene and scene["id"]))
+        return sum(1 for e in _waiting if e[2].get("tool") not in but and _here(e, file, scene and scene["id"]))
     except Exception:  # noqa: BLE001
         _log.debug("touched: the scene could not be read, so every waiting step counts", exc_info=True)
         return len(_waiting)

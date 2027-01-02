@@ -31,10 +31,13 @@ def test_no_native_history_steps_in_artist_runtime():
     # steps with that request's own mark, on top and unbroken (tests/test_undo_request.py).
     # Its second call is "undo everything", which the artist typed and then confirmed: it compares the
     # list with the one that was shown before every step (tests/test_undo_all.py).
+    # touched/back.py takes back its own step, the newest one, when the scene didn't become what the list said
+    # (tests/touched/test_take_all.py).
     # No handler, tool or recovery helper.
     assert calls == [("python/synapse/core/undo_record.py", "performUndo"),
                      ("python/synapse/core/undo_record.py", "performUndo"),
-                     ("python/synapse/recipes/transaction.py", "performUndo")]
+                     ("python/synapse/recipes/transaction.py", "performUndo"),
+                     ("python/synapse/touched/back.py", "performUndo")]
 
 
 def test_only_the_typed_order_takes_a_request_back():
