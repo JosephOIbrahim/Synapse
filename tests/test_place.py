@@ -144,6 +144,36 @@ def test_two_prims_of_one_name_are_asked_about(hou, place):
         place("camera", subject=["rock"])
 
 
+@pytest.mark.parametrize("name", ["/world/rock/top", "rock_top", "rockTop", "top of the rock", "rock's edge"])
+def test_a_part_without_a_prim_stands_for_its_whole_and_says_so(hou, place, name):
+    for what, given in (("camera", {}), ("light", {"kind": "area"})):
+        done = place(what, subject=[name], **given)
+        assert done["status"] == "created" and "whole of /world/rock" in done["part_note"] and name in done["part_note"]
+    assert "part_note" not in place("camera", subject=["rock"])
+
+
+@pytest.mark.parametrize("name", ["rock_lamp", "/world/rock/lamp", "table", "top", "/world/stone/top", "rock_ground_edge"])
+def test_another_thing_is_no_part(hou, place, name):
+    before = hou.state()
+    with pytest.raises(SynapseUserError, match="there is no .* on the stage"):
+        place("camera", subject=[name])
+    assert hou.state() == before
+
+
+def test_a_part_of_two_rocks_is_asked_about(hou, place):
+    shape(hou, "rock2", (0, 0, 0), (1, 1, 1), "/other/rock")
+    with pytest.raises(SynapseUserError, match="there is no rock_top"):
+        place("camera", subject=["rock_top"])
+
+
+def test_an_old_camera_isnt_turned_to_the_whole_for_a_part(hou, place):
+    camera_at(hou, tx=0, ty=2, tz=40)
+    before = hou.state()
+    with pytest.raises(SynapseUserError, match="no prim of its own. The nearest is /world/rock"):
+        place("camera", camera="shot_cam", subject=["rock_top"])
+    assert hou.state() == before
+
+
 # -- a camera that is there -----------------------------------------------------------------
 
 def camera_at(hou, **parms):
