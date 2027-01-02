@@ -787,37 +787,70 @@ def blocks(worker, name, arguments):
 # -- a new light's own exposure ------------------------------------------------------------------------
 
 PLACE_LIGHT = "synapse_place_light"
-_WORDS = {w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten".split())}
-_N = r"(-?(?:\d+(?:\.\d+)?|\.\d+))(?![\w%]|\.\d)"
-_GIVEN = re.compile(r"\b(?:exposure|ev)\b(?:\s*[=:]\s*| (?:(?:of|is|at|to|set|set to|around|about|value|value of) ){0,2})" + _N
-                    + r"|(?<![\w.])" + _N.replace(r"(?![\w%]|\.\d)", "") + r" ?(?:stops?|ev)\b|(?<![\w.])" + _N + r" (?:of )?exposure\b")
-#: "2 stops under the key": the number isn't the new light's own exposure.
-_MEASURED = re.compile(r"\b(?:under|over|above|below|brighter|dimmer|darker|hotter|cooler|less|more|lower|higher|down|up|than|half)\b")
+_WORDS = {w: str(n) for n, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+_N = r"(-?(?:\d+(?:\.\d+)?|\.\d+))"
+_END = r"(?![\w%]|\.\d)"
+_GIVEN = re.compile(
+    r"\b(?:exposure|ev)\b(?:\s*[=:]\s*| (?:(?:of|is|at|to|be|set|set to|around|about|roughly|approximately|maybe|like|value|value of) ){0,3})" + _N + _END
+    + r"|(?<![\w.])" + _N + r" ?(?:stops?|ev)\b|(?<![\w.])" + _N + _END + r" (?:of )?exposure\b")
+_BRIGHT = r"(?:brighter|dimmer|darker|hotter|weaker|stronger|(?:less|more|as|half as|twice as) (?:bright|strong|hot|intense|exposure|light)|half|twice|stops?|ev|exposure)"
+
+
+def _another_light():
+    from synapse.panel import one_thing
+    return r"(?:the|my|our|that|this) (?:[\w'-]+ ){0,2}?" + one_thing._LAMP + r"\b"
+
+
+def _as_numbers(line):
+    text = re.sub(r"\b(%s)\b" % "|".join(_WORDS), lambda m: _WORDS[m.group()], " ".join((line or "").lower().split()))
+    return re.sub(r"\b(?:minus|negative) (?=\.?\d)", "-", text.replace("\u2212", "-"))
+
+
+def _set_against(text):
+    """How bright one light is beside another that is named: "2 stops under the key", "a bit dimmer than the fill"."""
+    return re.search(r"\b%s(?: [\w-]+)?,? (?:than|as|of|under|over|above|below|down from|up from) %s" % (_BRIGHT, _another_light()), text)
 
 
 def _exposures_given(line):
-    """The exposures a line gives a new light as numbers: "exposure 5", "at 2 stops". The number of lights isn't one."""
-    text = re.sub(r"\b(%s)\b" % "|".join(_WORDS), lambda m: _WORDS[m.group()], (line or "").lower())
-    text = re.sub(r"\b(?:minus|negative) (?=\.?\d)", "-", text.replace("\u2212", "-"))
+    """The exposures a line gives a new light as numbers: "exposure 5", "at 2 stops". The number of lights isn't
+    one, nor what another light has, nor a distance from one."""
     out = set()
-    for part in re.split(r"[;,!?\n]|\.(?!\d)|\b(?:and|but|then)\b", text):
-        if not _MEASURED.search(part):
-            out |= {round(float(next(n for n in m.groups() if n)), 4) for m in _GIVEN.finditer(part)}
+    for part in re.split(r"[;,!?\n]|\.(?!\d)|\b(?:and|but|then)\b", _as_numbers(line)):
+        if re.search(_another_light() + r" (?:is|was|has|sits|stays|at|reads)\b", part):
+            continue
+        part = re.sub(r"\b(?:not|never|no|instead of|rather than)\b(?: [a-z]+){0,3} " + _N, " ", part)
+        part = re.sub(_N + r"(?: ?(?:stops?|ev))? (?:under|over|above|below|down from|up from|brighter than|dimmer than|darker than|hotter than) " + _another_light(), " ", part)
+        out |= {round(float(next(n for n in m.groups() if n)), 4) for m in _GIVEN.finditer(part)}
     return frozenset(out)
 
 
+_ANSWER = re.compile(r"(?:(?:ok|okay|yes|make|it|set|to|go|with|let's|say|use|at|about|around|exposure|ev|a|just|try|be|should) )*" + _N + r"(?: ?(?:stops?|ev))?(?: (?:please|then|is fine|is good|thanks))?[.!]?")
+
+
+def _answered(worker, line):
+    """"4" or "make it 4", right after the model asked how bright."""
+    found, before = _ANSWER.fullmatch(_as_numbers(line).replace(",", "")), getattr(worker, "_replied_before", None)
+    said = before() if found and callable(before) else ""
+    return {round(float(found.group(1)), 4)} if "?" in said and re.search(r"\b(?:exposure|bright\w*|stops?|ev)\b", said, re.I) else set()
+
+
 def for_a_new_light(worker, arguments):
-    """``(arguments, exposure left out or None)`` for a call that makes one new light. A number that the artist
-    didn't give is left out, and the light starts at SYNAPSE's own. It stays when the artist left it to the
-    model, or said how bright the light is against another."""
+    """``(arguments, exposure left out or None)`` for a call that makes one new light. A number that isn't in the
+    artist's words is left out, and the light starts at SYNAPSE's own. It stays when the artist left it to the
+    model, or said how bright the light is against another one."""
     if not isinstance(arguments, dict) or arguments.get("exposure") in (None, "") or getattr(worker, "_exposure_read_only", False) is True:
         return arguments, None
-    line = worker._asked()
-    if getattr(worker, "_exposure_left", False) is True or _for_a_new_light(_text(line)) and (_MEASURED.search(line.lower()) or _COMPARATIVE.search(line)):
+    line, value = worker._asked(), arguments["exposure"]
+    said = _exposures_given(line) | _answered(worker, line)
+    if not isinstance(value, bool) and said and _is_said(value, said):
         return arguments, None
-    if not isinstance(arguments["exposure"], bool) and _exposures_given(line) and _is_said(arguments["exposure"], _exposures_given(line)):
+    if getattr(worker, "_exposure_left", False) is True:
         return arguments, None
-    return {k: v for k, v in arguments.items() if k != "exposure"}, arguments["exposure"]
+    beside = not said and _set_against(_as_numbers(line))
+    if beside and not _is_said(value, _numbers_in(_as_numbers(line))):          # the distance itself is no exposure
+        return arguments, None
+    return {k: v for k, v in arguments.items() if k != "exposure"}, value
 
 
 def say_left_out(worker, result, value):
@@ -831,7 +864,7 @@ def say_left_out(worker, result, value):
     if result.get("is_error"):
         return result
     worker._exposure_left_out = getattr(worker, "_exposure_left_out", frozenset()) | {str(node).casefold()}
-    body["exposure_note"] = ("Exposure %s was left out: the artist gave no exposure. The light starts at %s. Say so, and don't set it "
+    body["exposure_note"] = ("Exposure %s was left out: SYNAPSE didn't find it in the artist's words. The light starts at %s. Say so, and don't set it "
                              "another way. The artist can say: set its exposure to a number." % (value, now))
     return dict(result, content=json.dumps(body, sort_keys=True))
 

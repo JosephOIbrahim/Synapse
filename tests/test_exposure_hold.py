@@ -274,9 +274,26 @@ def _place(h, line, **given):
     ("add a rim light with a width of 1", 1, None), ("add a rim light, exposure 5", 1, None), ("add a rim light, exposure 5", 5, 5),
     ("add a fill, exposure: 0", 0, 0), ("add a fill", 0, None), ("add a key light at three stops", 3, 3),
     ("add a fill, exposure minus 1", -1, -1), ("add one more light, a bit dimmer than the key", 2.5, 2.5),
-    ("add a fill, 2 stops under the key", 3, 3)])
+    ("add a fill, 2 stops under the key", 3, 3),
+    ("set up a sun at exposure 4", 4, 4), ("put up a sun at exposure 4", 4, 4), ("put a sun over the rock at exposure 4", 4, 4), ("set up a sun at ev 3", 3, 3),
+    ("add a sun, exposure to be 4", 4, 4), ("add a sun with an exposure of roughly 4", 4, 4), ("add a sun, exposure twelve", 12, 12),
+    ("add a sun above the rock", 9, None), ("add a sun up high", 9, None), ("add one light under the table", 9, None), ("add a sun, less harsh", 9, None),
+    ("add a sun, not exposure 9", 9, None), ("add a sun. The key is at exposure 5 which is too hot", 5, None), ("add a light 4 stops above the key", 9, 9), ("add a light 4 stops above the key", 4, None),
+    ("add a fill over the key light", 9, None)])
 def test_a_new_light_takes_the_exposure_only_when_it_was_given(h, line, sends, arrives):
     assert _place(h, line, exposure=sends)[0] == arrives
+
+
+@pytest.mark.parametrize("asked, answer, sends, arrives", [
+    ("How bright should it be? What exposure?", "4", 4, 4), ("Which exposure would you like?", "make it 4", 4, 4), ("Which exposure would you like?", "at 4", 6, None),
+    ("How many lights would you like?", "4", 4, None), ("I added it at exposure 4.", "4", 4, None)])
+def test_an_answer_to_how_bright_counts(h, asked, answer, sends, arrives):
+    worker = h.worker()
+    worker._enforce_worker_policy = False
+    worker._messages = [{"role": "user", "content": "add a sun, ask me first"}, {"role": "assistant", "content": asked}, {"role": "user", "content": answer}]
+    hold.bind(worker, answer)
+    worker._execute_tool_block({"id": "p", "name": LIGHT, "input": {"kind": "sun", "exposure": sends}})
+    assert h.dispatched[-1][1].get("exposure") == arrives
 
 
 def test_a_question_still_makes_no_light(h):

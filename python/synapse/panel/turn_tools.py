@@ -8,7 +8,7 @@ gets too long, tools the topic doesn't need make room.
 
 It only changes what the model is shown. Every rule on a call still applies, and tools
 the panel blocks are not in the full list this picks from. A request with no topic gets
-exactly the same list as before. Pure Python: no hou, no Qt, no model.
+the short list, with the light tool in the place of the layout tool. Pure Python: no hou, no Qt, no model.
 """
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ _TOPICS: tuple[tuple[str, tuple[str, ...]], ...] = (
 _ROOM = ("synapse_solaris_build_graph", "houdini_layout_network", "houdini_create_material", "synapse_light_by_role")
 #: The same when the line asks for more than a camera or a light: the graph builder goes last then.
 _ROOM_FOR_MORE = ("houdini_layout_network", "houdini_create_material", "synapse_light_by_role", "synapse_solaris_build_graph")
-_CAMERA_TOOL, _LIGHT_TOOL = "synapse_place_camera", "synapse_place_light"
+_CAMERA_TOOL, _LIGHT_TOOL, _LAYOUT_TOOL = "synapse_place_camera", "synapse_place_light", "houdini_layout_network"
 # A camera, or a picture that is to be framed. "frame 48" and "the next frame" are about time.
 _FRAMING = re.compile(
     r"\b(?:cameras?|cams?|re-?fram(?:e|ed|ing)|framing|close[- ]?up|(?:low|high|wide|dutch)[- ]angle|(?:wide|tight|hero|establishing|medium) shot)\b"
@@ -86,9 +86,14 @@ _A_LIGHT = re.compile(
 #: Work of the tools that would make room for a tool shown by those wide words.
 _THEIR_WORK = re.compile(r"\b(?:tid(?:y|ied)|lay ?out|laid out|arrange\w*|organi[sz]e\w*|clean(?:ed)? up|untangle|materials?|shaders?|mtlx|materialx)\b", re.I)
 
-#: A whole rig is the work of another tool.
+#: A whole rig is the work of another tool: three roles, or "a three-point rig". "Add a rim to the rig" is one light.
 _ROLES = re.compile(r"\b(?:key|fill|rim|dome|back ?light|kicker)\b", re.I)
-_A_RIG = re.compile(r"\brigs?\b", re.I)
+_A_RIG = re.compile(r"\b(?:three|3|two|2|four|4)[- ]?point\b|\b(?<!to )(?<!in )(?:an?|full|whole|complete|basic|new|studio|light|lighting) (?:[\w-]+ ){0,2}(?:rig|light(?:ing)? setup)\b", re.I)
+_TIDYING = re.compile(r"\b(?:tid(?:y|ied|ying)|lay ?out|laid out|lay (?:it|them|this|everything|the \w+) out|arrang\w*|organi[sz]\w*|clean\w* up|untangl\w*|straighten\w*|spread|align\w*|messy?|readable|neat\w*)\b", re.I)
+
+
+def _whole_rig(line: str) -> bool:
+    return bool(_A_RIG.search(line)) or len({role.lower() for role in _ROLES.findall(line)}) > 2
 
 
 def placing(line: str) -> tuple[str, ...]:
@@ -104,9 +109,20 @@ def placing(line: str) -> tuple[str, ...]:
 
 def perhaps_placing(line: str) -> tuple[str, ...]:
     """The same by wider words. The graph builder keeps its place beside them."""
-    if _THEIR_WORK.search(line) or _A_RIG.search(line) or len({role.lower() for role in _ROLES.findall(line)}) > 2:
+    if _THEIR_WORK.search(line) or _whole_rig(line):
         return ()
     return ((_CAMERA_TOOL,) if _AIMING.search(line) else ()) + ((_LIGHT_TOOL,) if _A_LIGHT.search(line) else ())
+
+
+def _light_by_default(line: str) -> bool:
+    """The light tool is shown unless the line is plainly about something else. Two lists of wordings each
+    missed a quarter of what other people wrote, and a light that isn't made with it comes out wrong."""
+    return not (_TIDYING.search(line) or _LAYOUT_TOOL in line or _whole_rig(line) or placing(line) == (_CAMERA_TOOL,) and _new_camera(line))
+
+
+def _new_camera(line: str) -> bool:
+    from synapse.panel import one_thing
+    return one_thing.one(line) == one_thing.CAMERA
 
 
 def enabled() -> bool:
@@ -148,19 +164,25 @@ def fit(full, short, messages) -> list:
     names = wanted(artist_lines(messages), known) if enabled() else ()
     newest = artist_lines(messages)[:1]
     wide = [n for line in newest for n in perhaps_placing(line) if n not in names] if enabled() else []
-    if not names or {_CAMERA_TOOL, _LIGHT_TOOL} & set(names):
-        names = tuple(names) + tuple(wide)
-    else:
-        wide = []                                       # a topic of its own, such as TOPs, keeps its room
-    extra = [t for name in names for t in full if t.get("name") == name and name not in have]
-    if not extra:
-        return short
+    light = [t for t in full if t.get("name") == _LIGHT_TOOL and enabled() and _LIGHT_TOOL not in have
+             and newest and _light_by_default(newest[0])]
     kept, size = list(short), lambda tools: len(json.dumps(tools))
-    extra = [_small_window_text(t) for t in extra]
     from synapse.panel import one_thing
-    more = wide or {_CAMERA_TOOL, _LIGHT_TOOL} & set(names) and any(
-        one_thing._RENDER.search(line.lower()) or one_thing._several_kinds(line) for line in newest)
-    for name in _ROOM_FOR_MORE if more else _ROOM:
+    if {_CAMERA_TOOL, _LIGHT_TOOL} & set(names):
+        names = tuple(dict.fromkeys((*names, *wide, *(t["name"] for t in light))))
+        room = _ROOM_FOR_MORE if wide or any(
+            one_thing._RENDER.search(line.lower()) or one_thing._several_kinds(line) for line in newest) else _ROOM
+    else:
+        if light:                                       # in the place of the layout tool, which is the larger one
+            kept = [_small_window_text(light[0]) if t.get("name") == _LAYOUT_TOOL else t for t in kept]
+        if names:                                       # a topic of its own, such as TOPs, keeps its room
+            room = (_ROOM[0], _LIGHT_TOOL, *_ROOM[1:])
+        else:
+            names, room = tuple(n for n in wide if n not in [t.get("name") for t in kept]), ("synapse_light_by_role", *_ROOM_FOR_MORE)
+    extra = [_small_window_text(t) for name in names for t in full if t.get("name") == name and name not in have]
+    if not extra:
+        return kept if light else short
+    for name in room:
         if size(kept + extra) <= BUDGET:
             break
         kept = [t for t in kept if t.get("name") != name]

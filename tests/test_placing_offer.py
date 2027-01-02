@@ -59,11 +59,28 @@ def test_wider_words_show_the_tool_and_keep_the_graph_builder_unless_it_is_plain
     assert len(json.dumps(offered)) <= max(turn_tools.BUDGET, len(json.dumps(short)))
 
 
-@pytest.mark.parametrize("line", ["raise the key's exposure by half a stop", "turn on the display flag", "go to frame 48", "make the floor darker",
-                                  "tidy this network", "rename the chair", "leave the view alone and tidy up over here", "give the door a new glow material"])
-def test_other_lines_get_the_list_they_had(line):
+@pytest.mark.parametrize("line", ["tidy this network", "leave the view alone and tidy up over here", "straighten this mess out", "build a three-point rig on the chair",
+                                  "key, fill and rim on the vase"])
+def test_tidying_and_whole_rigs_keep_their_tools(line):
+    offered, _short = _offered(line)
+    names = {t["name"] for t in offered}
+    assert "houdini_layout_network" in names or "synapse_light_by_role" in names
+    assert not ("tidy" in line or "mess" in line) or LIGHT not in names
+
+
+@pytest.mark.parametrize("line", ["hang a bulb over the table", "the back wall needs something warm on it", "give me a moon", "can we get some sunshine in here",
+                                  "a soft panel beside the camera, please", "turn it towards the vase", "add a rim to the rig", "make the vase brass",
+                                  "raise the key's exposure by half a stop", "give the door a new glow material"])
+def test_the_light_tool_is_shown_unless_the_line_is_plainly_about_something_else(line):
+    offered, _short = _offered(line)
+    names = {t["name"] for t in offered}
+    assert LIGHT in names and "houdini_create_material" in names and len(json.dumps(offered)) <= turn_tools.BUDGET
+
+
+@pytest.mark.parametrize("line", ["put a camera on the vase, low angle", "a new camera for the chair please"])
+def test_a_new_camera_keeps_the_list_it_was_measured_with(line):
     offered, short = _offered(line)
-    assert offered == short
+    assert {t["name"] for t in offered} ^ {t["name"] for t in short} == {CAMERA, "synapse_solaris_build_graph"}
 
 
 @pytest.mark.parametrize("line, goes", [

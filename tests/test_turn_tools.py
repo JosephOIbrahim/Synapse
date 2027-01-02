@@ -43,9 +43,15 @@ def test_a_topic_brings_its_tools_inside_the_budget(full, line, tool):
 
 
 @pytest.mark.parametrize("line", ["add a sphere", "why is the chair dark?", "make it red", "raise the top light a little"])
-def test_a_request_with_no_topic_gets_the_same_list(full, line):
+def test_a_request_with_no_topic_gets_the_light_tool_in_the_layout_tools_place(full, line):
     short = wp.fit_roster_to_window(full, 16384)
-    assert tt.fit(full, short, [{"role": "user", "content": line}]) is short
+    had, now = ([t["name"] for t in tools] for tools in (short, tt.fit(full, short, [{"role": "user", "content": line}])))
+    assert now == ["synapse_place_light" if name == "houdini_layout_network" else name for name in had]
+
+
+def test_a_request_to_tidy_gets_the_same_list(full):
+    short = wp.fit_roster_to_window(full, 16384)
+    assert tt.fit(full, short, [{"role": "user", "content": "tidy this up"}]) is short
 
 
 @pytest.mark.parametrize("line", ["put a light on top of the table", "a top light please"])
