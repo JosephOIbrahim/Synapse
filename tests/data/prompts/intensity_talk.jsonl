@@ -1,0 +1,70 @@
+{"request": "raise the key intensity", "reply": "Done. What value should the fill exposure be?", "line": "8", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "raise the key intensity", "reply": "Done. How far should I move the key?", "line": "8", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "raise the key intensity", "reply": "Done. How bright do you want the fill?", "line": "8", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "raise the key intensity", "reply": "Done. How much fill do you want?", "line": "a lot more", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "raise the key intensity", "reply": "Done. What number of samples?", "line": "8", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8, or would you rather keep it?", "line": "ok thanks", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8 or raise the exposure?", "line": "yes", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "I can't set the key intensity to 8 without breaking your decision. Keep it as is?", "line": "yes", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8?", "line": "thanks", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8?", "line": "it", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I skip it, and later set the key intensity to 8?", "line": "ok", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "warm the key", "reply": "Want me to leave it, and not set the key intensity to 8?", "line": "yes", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "2 more samples", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "add a rim", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "8", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "frame 8", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "a bit more, on the fill", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "more color", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "try 8 on the fill", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "give the fill 8", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "more like the fill", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "now add more to the fill", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "bring the fill up", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "more fill", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "the neon is too dim", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "ok make it warmer", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "too much contrast", "value": 2, "was": 6, "asks": false, "edited": true}
+{"request": "set intensity to 8", "reply": "Which one?", "line": "the key, not yet", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "set intensity to 8 on the fill", "reply": "Which one?", "line": "the key", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "raise the key intensity", "reply": "To what value?", "line": "8", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "raise the key intensity", "reply": "What value?", "line": "8 please", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "raise the key intensity", "reply": "How much?", "line": "by 2", "value": 8, "was": 6, "asks": true, "edited": false}
+{"request": "raise the key intensity", "reply": "What intensity would you like?", "line": "let's do 8", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8?", "line": "yes please", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8?", "line": "yes, do it", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8?", "line": "sounds good", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "the key looks weak", "reply": "Should I set the key intensity to 8?", "line": "yes, 8", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "set the intensity to 8", "reply": "Which light?", "line": "the key", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "a bit more", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "even more", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "no, more", "value": 8, "was": 6, "asks": false, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "make it 8", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "actually 8", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "try 8 instead", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done. Look ok?", "line": "a bit more", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "still too dim", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 6", "reply": "Done.", "line": "go higher", "value": 8, "was": 6, "asks": true, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "drop it", "value": 1, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "cut it", "value": 1, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "give it up", "value": 9, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "softer", "value": 2, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "make it softer", "value": 2, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "a bit softer", "value": 3, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "lift it", "value": 6, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "raise it up", "value": 6, "was": 4, "asks": true, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "push it up", "value": 6, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "add 1 more", "value": 5, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "take 5", "value": 5, "was": 4, "asks": false, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "bring it down a touch", "value": 3, "was": 4, "asks": true, "edited": true}
+{"request": "set the key intensity to 4", "reply": "Done.", "line": "even softer please", "value": 1, "was": 4, "asks": false, "edited": true}
+{"request": "the key looks weak", "reply": "Should I raise the key's Intensity to 8?", "line": "ok?", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I raise the key's Intensity to 8?", "line": "sure?", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I raise the key's Intensity to 8?", "line": "yes?", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I raise the key's Intensity to 8?", "line": "ok thanks", "value": 8, "was": 1, "asks": true, "edited": false}
+{"request": "the key looks weak", "reply": "Should I raise the key's Intensity to 8?", "line": "ok, so?", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I raise the key's Intensity to 8?", "line": "go on", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "I can't raise the key's intensity to 8?", "line": "yes", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "the key looks weak", "reply": "Should I leave it, or would you rather I can raise the key's intensity to 8?", "line": "ok", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "get me the key intensity", "reply": "What value?", "line": "8", "value": 8, "was": 1, "asks": false, "edited": false}
+{"request": "get me the intensity", "reply": "Which light?", "line": "key", "value": 40, "was": 1, "asks": false, "edited": false}

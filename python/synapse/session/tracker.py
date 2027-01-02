@@ -1015,20 +1015,26 @@ class SynapseBridge:
     def _notes_against(self, line: str, edits: List[Dict], known: set) -> List[Dict]:
         """The decisions that guard no node and still give another value for what these edits set
         (prompts/decision_notes.py). ``line``: the order the edits are for."""
-        from ..memory.decision_links import _decision_text, _origin
+        from ..memory.decision_links import _decision_text, _origin, beside_exposure
         from ..prompts import decision_notes
         from ..server.decision_guard import as_said
         notes = [m for m in self._synapse.standing_decisions() if not m.targets and m.id not in known]
         if not notes:
             return []
         out, seen = [], set()
+
+        def told_intensity(told, others):
+            return any(decision_notes.gives(_decision_text(m), told, others) for m in notes)
         for edit, told, others in as_said(hou, edits):
             for m in notes:
-                if m.id not in seen and decision_notes.breaks(_decision_text(m), told, others):
+                beside = False
+                if m.id not in seen and beside_exposure(edit) and not told_intensity(told, others):
+                    beside = decision_notes.gives(_decision_text(m), {**told, "parm": "exposure"}, others)
+                if m.id not in seen and (beside or decision_notes.breaks(_decision_text(m), told, others)):
                     seen.add(m.id)
                     out.append({"id": m.id, "decision": _decision_text(m), "reasoning": m.reasoning, "date": m.created_at,
                                 "decided_by": m.decided_by, "op": edit["op"], **_origin(m), "node": edit["node"], "parm": edit.get("parm") or "",
-                                "decided": None, "asked": edit.get("value"), "note": True})
+                                "decided": None, "asked": edit.get("value"), "note": True, **({"beside": edit["parm"], "was": edit.get("was")} if beside else {})})
         return out
 
     def handle_memory_context(self, payload: Dict) -> Dict:

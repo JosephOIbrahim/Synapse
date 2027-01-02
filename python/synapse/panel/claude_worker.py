@@ -1796,7 +1796,7 @@ class ClaudeWorker(QThread):
                 dispatch_args, [_message_text(m) for m in self._messages if _is_typed_message(m)])
         if tool_name != "synapse_decide" and getattr(self, "_asks_before_undoing", False) is True and _may_mutate(tool_name):
             found = decision_hold.conflicts(tool_name, tool_input, line=getattr(self, "_order_typed", ""),
-                                            asked=getattr(self, "_notes_asked", ()))
+                                            asked=getattr(self, "_notes_asked", ()), worker=self)
             if found:
                 self._held_call = {"tool": tool_name, "input": dict(tool_input), "found": found}
                 self.tool_status.emit(tool_name, "held", decision_hold.HELD)

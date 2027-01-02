@@ -120,6 +120,18 @@ def real_parm(node, name: Any) -> Any:
     return _repair_parm_name(node, name) or name
 
 
+def _with_todays(node, edit: Dict[str, Any]) -> Dict[str, Any]:
+    """The edit with ``was``, today's value, for a light's Intensity: written again, it changes nothing."""
+    parm = node.parm(edit["parm"]) if "intensity" in str(edit.get("parm") or "").lower() else None
+    if parm is None:
+        return edit
+    try:
+        return {**edit, "was": parm.evalAsString() if "control" in edit["parm"] else parm.eval()}
+    except Exception:  # noqa: BLE001 -- then it counts as a change
+        logger.debug("today's value of %s was not read", edit["parm"], exc_info=True)
+        return edit
+
+
 def _above(node, skip_input=None) -> Dict[str, Any]:
     """{path: node} for everything that feeds ``node``, nearest first."""
     found: Dict[str, Any] = {}
@@ -166,7 +178,7 @@ def _on_prim(hou, edit) -> List[Dict[str, Any]]:
             continue
         name = real_parm(node, said)
         if node.parm(name) is not None or node.parmTuple(name) is not None:
-            out.append({"op": "set_parm", "node": node.path(), "parm": name, "value": edit.get("value"), "names": names(hou, node)})
+            out.append(_with_todays(node, {"op": "set_parm", "node": node.path(), "parm": name, "value": edit.get("value"), "names": names(hou, node)}))
     return out
 
 
@@ -188,9 +200,12 @@ def resolve(hou, edits: Any) -> List[Dict[str, Any]]:
                 edit = {**edit, "names": names(hou, node)}
                 if edit.get("op") == "set_parm":
                     edit["parm"] = real_parm(node, edit.get("parm"))
+                    edit = _with_todays(node, edit)
                 if edit.get("op") == "delete" and node.isNetwork():
                     inside = node.allSubChildren(recurse_in_locked_nodes=False)[:_WALK]
                     edit["names"] += [name for child in inside if _names(child) for name in names(hou, child)[1:]]
+            elif edit.get("op") == "set_parm":
+                edit = {**edit, "gone": True}       # a graph that makes the light anew
         except Exception as exc:  # noqa: BLE001 -- a node that can't be read is checked by its path
             logger.warning("%s was checked by its path only: %s", edit["node"], exc)
         if edit.get("op") != "rewire":

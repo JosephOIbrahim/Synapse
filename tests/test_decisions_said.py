@@ -309,7 +309,8 @@ def test_the_guard_holds_another_value_and_lets_the_same_one_through(studio):
     studio._send("the key never goes above 6 on exposure")
     def held(value, parm=EXPOSURE, node="/stage/key"):
         return decision_hold.conflicts("houdini_set_parm", {"node": node, "parm": parm, "value": value})
-    assert held(7) and not held(4) and not held(7, node="/stage/fill") and not held(9, parm=INTENSITY)
+    assert held(7) and not held(4) and not held(7, node="/stage/fill")
+    assert held(9, parm=INTENSITY) and not held(1, parm=INTENSITY)      # as bright a change as the exposure; 1 is there already
     assert held(7, parm="exposure")                     # the name a model writes for the same setting
     assert "The decision was at most 6" in decision_hold.plan(held(7))
     assert decision_hold.conflicts("houdini_set_keyframe", {"node": "/stage/key", "parm": EXPOSURE, "value": 9})

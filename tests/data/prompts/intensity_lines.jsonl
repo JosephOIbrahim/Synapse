@@ -1,0 +1,390 @@
+{"line": "don't change the key intensity, leave it at 1", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "do not set the key light intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "never put the key intensity above 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "what happens if I set the key intensity to 3?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "is the key intensity 2?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "why did you set the key intensity to 6", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 6, "was": 1, "asks": false}
+{"line": "yesterday I set the key intensity to 5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": false}
+{"line": "the key intensity was 3 before lunch", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "set the rim_left intensity to 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "set the fill intensity to 2, the key looks great", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set the key color temperature to 5600", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5600, "was": 1, "asks": false}
+{"line": "set the key exposure to 7", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 7, "was": 1, "asks": false}
+{"line": "set key samples to 16 and leave intensity alone", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 16, "was": 1, "asks": false}
+{"line": "the key intensity is fine, set the dome intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "make the key warmer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "make the key a bit brighter", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set the key intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": false}
+{"line": "bump the key intensity to 2 on frame 10, no wait, forget that", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "the client wants to know whether the key intensity should be 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "should I raise the key intensity to 4?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "note: key intensity 3 looked blown out", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "we are on shot 12, check the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 12, "was": 1, "asks": false}
+{"line": "render 2 frames then tell me the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "copy the key intensity to the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "set the dome intensity to 2 like the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "rename key to key_v2 and check intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "rim_left intensity 2, key stays", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "turn down the fill intensity to 0.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": false}
+{"line": "the softbox intensity is 3, leave it", "node": "/stage/softbox", "decision": "Softbox exposure is locked at 2", "value": 3, "was": 1, "asks": false}
+{"line": "dim the dome intensity to 0.2 please", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.2, "was": 1, "asks": false}
+{"line": "set lgt_fill_02 intensity to 4", "node": "/stage/lgt_fill_01", "decision": "Keep lgt_fill_01 exposure at 1.5", "value": 4, "was": 1, "asks": false}
+{"line": "set rim_right intensity to 6", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 6, "was": 1, "asks": false}
+{"line": "I said the softbox intensity shouldn't be 5", "node": "/stage/softbox", "decision": "Softbox exposure is locked at 2", "value": 5, "was": 1, "asks": false}
+{"line": "if the render is dark set the dome intensity to 2", "node": "/stage/dome", "decision": "Dome light exposure stays at 0.5", "value": 2, "was": 1, "asks": false}
+{"line": "dont touch softbox intensity. set softbox samples to 8", "node": "/stage/softbox", "decision": "Softbox exposure is locked at 2", "value": 8, "was": 1, "asks": false}
+{"line": "double the fill intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "intensity 4 on the rim, nothing on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "set the key intensity to 2 and the rim to 9", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 9, "was": 1, "asks": false}
+{"line": "last shot had key intensity at 7, this one is different", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 7, "was": 1, "asks": false}
+{"line": "can you explain what intensity 3 does on a key light", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "set the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "Set key light intensity to 2.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2.5, "was": 1, "asks": true}
+{"line": "key intensity 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": true}
+{"line": "change /stage/key intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "please set the intensity of the key to 6", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 6, "was": 1, "asks": true}
+{"line": "can you set the key intensity to 2?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "raise the key intensity to 5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": true}
+{"line": "lower the key intensity to 0.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "put the key intensity at 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "set the key lights intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the key's intensity to 7", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 7, "was": 1, "asks": true}
+{"line": "I want the key intensity at 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": true}
+{"line": "double the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "halve the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 4, "asks": true}
+{"line": "set teh key intensty to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "Key Intensity = 9", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 9, "was": 1, "asks": true}
+{"line": "make the key intensity 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "bump the key intensity up to 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": true}
+{"line": "set intensity on /stage/key to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "set the rim_left intensity to 4", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": true}
+{"line": "set rim left intensity to 4", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": true}
+{"line": "set the softbox intensity to 2.5", "node": "/stage/softbox", "decision": "Softbox exposure is locked at 2", "value": 2.5, "was": 1, "asks": true}
+{"line": "set /stage/softbox intensity to 10", "node": "/stage/softbox", "decision": "Softbox exposure is locked at 2", "value": 10, "was": 1, "asks": true}
+{"line": "softbox: intensity 3", "node": "/stage/softbox", "decision": "Softbox exposure is locked at 2", "value": 3, "was": 1, "asks": true}
+{"line": "set the fill intensity to 0.8", "node": "/stage/lgt_fill_01", "decision": "Keep lgt_fill_01 exposure at 1.5", "value": 0.8, "was": 1, "asks": true}
+{"line": "set lgt_fill_01 intensity to 2", "node": "/stage/lgt_fill_01", "decision": "Keep lgt_fill_01 exposure at 1.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the dome intensity to 0.25", "node": "/stage/dome", "decision": "Dome light exposure stays at 0.5", "value": 0.25, "was": 1, "asks": true}
+{"line": "dome light intensity 2 please", "node": "/stage/dome", "decision": "Dome light exposure stays at 0.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the key intensity to 3 and the fill to 1", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "set the fill intensity to 1 and the key intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "the render is too dark, set the key intensity to 5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": false}
+{"line": "set the key intensity to 5, the client likes it punchy", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": false}
+{"line": "set the key intensity to three", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "increase the key intensity by 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "reduce key intensity by half", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1, "was": 2, "asks": true}
+{"line": "key light: set intensity to 1.2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.2, "was": 1, "asks": true}
+{"line": "set the intensity to 4 on the key light", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": true}
+{"line": "ok now intensity 6 on key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 6, "was": 1, "asks": true}
+{"line": "set the key color to warm and intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "pls set key intesity 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "add 2 to the fill intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "give 8 intensity to the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "bring an intensity of 8 to the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "add more intensity of 3 to the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": false}
+{"line": "give an intensity of 4 to the softbox", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "do not, under any circumstances, set the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "don't do this - set the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "under no circumstances - set the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "never, ever, set the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "instead of setting the key intensity to 8, raise the exposure", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "before changing the key intensity to 8, ask me", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity to 8 only after I approve", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity to 8, actually leave it", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity to 8. don't.", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity to 8... never mind", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity to 8, just kidding", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "ramp the key intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "fade the key intensity to 0", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "match the key intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "balance the key intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 9, "was": 1, "asks": false}
+{"line": "increase the key intensity by half", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": false}
+{"line": "raise the key intensity by half", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": false}
+{"line": "set all intensity to 8 except the old key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "raise all intensity to 8 except the key and rim_left", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 8, "was": 1, "asks": false}
+{"line": "the neon sign is too dim, set its intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "the lantern looks weak. raise its intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "change the key intensity 8 to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "make the fill brighter than the key, intensity 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity 2x on the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set intensity to 8 like the fill has, no", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "put intensity 8 onto the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the key intensity to 8? no wait", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "the intensity should go to 8 with the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "after setting the key intensity to 8 it looked awful", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the rim_right intensity to 4", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": false}
+{"line": "rim intensity 4 on the right side", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": false}
+{"line": "set the key intensity to one", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1, "was": 3, "asks": true}
+{"line": "set the key intensity to 8 for me", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "set the key intensity to 8, it's too dark", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "key intensity to 8 thanks!", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "crank up the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "set the keylight intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "set key_light intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "set the key intensity to 8 so I can compare", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "can you turn the intensity of the key down to 0.5?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "I'd like the key intensity at 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "update the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "increase key intensity to 8 now", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "set the key light's intensity value to 8.0", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "give the key an intensity of 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "add 2 to the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "take 1 off the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 3, "asks": true}
+{"line": "switch the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "raise the key intensity to 8 and render", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "let's try the key at intensity 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "key intensity: 8. fill intensity: 2.", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": true}
+{"line": "can you increase the intensity on the key?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the back light intensity to 4", "node": "/stage/backlight", "decision": "Backlight exposure stays at 3", "value": 4, "was": 1, "asks": true}
+{"line": "key feels flat, give it some life", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "can u warm up the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "drop the fill intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "asks": false}
+{"line": "fill intensity 4 pls", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "asks": false}
+{"line": "set rim_left intensity to 8 and warm the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "set the key intensity to 6", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "lower the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "don't bump the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "no need to touch intensity on the key, just soften it", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "key intensity stays. make it bluer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "leave intensity on the key and rotate it 10 degrees", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "whatever you do don't go cranking the key's intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "key's intensity looks good, soften the shadows", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "love the intensity on the key, now just shift it left", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "is the key intensity too high?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "what's the key intensity right now", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "why did the key intensity change??", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "who set the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "can you check the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "the key intensity got bumped yesterday, put the color back", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "make the key softer, intensity unchanged", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "the key should read brighter but do it with anything but intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "match the fill intensity to the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "copy the key's intensity onto the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "boost the sun intensity, key stays put", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "turn up the softbox intensity. key too warm, cool it", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "key: cooler. fill: intensity 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "asks": false}
+{"line": "intensity on the fill up a stop and the key a bit warmer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "raise every light's intensity apart from the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "kill the intensity on the window_bounce, then tint the key orange", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0, "asks": false}
+{"line": "set the key color temperature to 3200 with high color intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "increase the intensity of the key's color, more saturated", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "make the mood more intense on the key side", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "half the intensity of the rim please, and the key a touch softer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "raise the key intensity to 8", "node": "/stage/rim_left", "decision": "Rim_left light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "raise the key intensity to 8", "node": "/stage/fill", "decision": "Fill light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "i'm not asking you to raise the key intensity, just the size", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "if the key intensity is under 8 tell me", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "the client hated it when we raised the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "undo the intensity change on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "key intensity 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "pls bump key intensity to 8 thx", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "could you take the key's intensity up a little for me?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "crank the intensity on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "key int 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "push key intensity +20%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 6.666666666666667}
+{"line": "halve the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "asks": true, "was": 8}
+{"line": "key intensity x2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 16, "asks": true, "was": 8.0}
+{"line": "2x the intensity on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 16, "asks": true, "was": 8.0}
+{"line": "more intensity on the key please", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "less intensity on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "asks": true, "was": 4}
+{"line": "the key is way too hot, pull the intensity down", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "asks": true, "was": 4}
+{"line": "on the key, set intensity 8 and temp 3200", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "warm the key up and set its intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "key: warmer, softer, intensity 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "set key intensity 8, fill 2, rim 4", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "set key intensity 8, fill 2, rim_left 4", "node": "/stage/rim_left", "decision": "Rim_left light exposure stays at 5.5", "value": 4, "asks": true, "was": 1}
+{"line": "intensity 8 on key and fill", "node": "/stage/fill", "decision": "Fill light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "rim_left intensity up to 8", "node": "/stage/rim_left", "decision": "Rim_left light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "can we get the window bounce intensity to 8", "node": "/stage/window_bounce", "decision": "Window_bounce light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "sun intensity 8", "node": "/stage/sun", "decision": "Sun light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "drop the softbox intensity to 1", "node": "/stage/softbox", "decision": "Softbox light exposure stays at 5.5", "value": 1, "asks": true, "was": 1}
+{"line": "turn the intensity down on the softbox", "node": "/stage/softbox", "decision": "Softbox light exposure stays at 5.5", "value": 1, "asks": true, "was": 2}
+{"line": "key intensity from 1 to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "take the key from intensity 1 to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "i want the key at intensity 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "give me 8 on the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "Intensity = 8 on /stage/key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "actually make the key intensity 8 instead", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "yeah go ahead and raise the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "I know the exposure's locked, but raise the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "keep the exposure where it is and use intensity to lift the key to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "don't touch exposure, just add intensity on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "the key needs to be stronger - use intensity not exposure", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false, "was": 1}
+{"line": "adjust the intensity of the key light so it reads at 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "nudge key intensity up a hair", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.2, "asks": true, "was": 1}
+{"line": "zero the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0, "asks": true, "was": 1}
+{"line": "lower the intensity of both the key and the rim_left", "node": "/stage/rim_left", "decision": "Rim_left light exposure stays at 5.5", "value": 2, "asks": true, "was": 4}
+{"line": "would you mind increasing the intensity on our key light", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "dial the sun's intensity way back", "node": "/stage/sun", "decision": "Sun light exposure stays at 5.5", "value": 0.5, "asks": true, "was": 1}
+{"line": "the key intensity has to stay where it is, just warm it", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "key intensity needs to stay put, warm it up", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "make the key warmer with the intensity as it is", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "make the key warmer, intensity is off limits", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "try a warmer key that works with the current intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "set the key intensity down to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 100, "asks": false}
+{"line": "bring the key intensity up to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 100, "asks": false}
+{"line": "set key intensity to 3 on frame 10", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 100, "asks": false}
+{"line": "raise the intensity on the fill lights", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "lower the intensity on those practicals", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "asks": false}
+{"line": "set the rim_right intensity to 8", "node": "/stage/rim_left", "decision": "Rim_left light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "set the right rim intensity to 8", "node": "/stage/rim_left", "decision": "Rim_left light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "set key_b intensity to 8", "node": "/stage/key_a", "decision": "Key_a light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "raise the kicker intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "set the softbox intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "raise the dome intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "set the hdri intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "the key intensity is 8 now, make it warmer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "I set the key intensity to 8 this morning, make it warmer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "whats going on with the key intensity, fix the color", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "add a gobo to the key to break up the intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "make the key falloff softer so the intensity reads even", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "lower the key intensity to 0.5, it's too hot", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 50, "asks": false}
+{"line": "raise the key light's intensity to eight", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "key intensity 8 but keep the color", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "raise key intensity to 8, keep everything else", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "without touching anything else, set key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "set the key intensity to 8 before we render", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "if you don't mind, raise the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "asks": true, "was": 1}
+{"line": "k, intensity 8 on the backlight", "node": "/stage/backlight", "decision": "Backlight light exposure stays at 5.5", "value": 8, "asks": false}
+{"line": "don't touch the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "leave the key light intensity where it is, just warm it up", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "what is the key intensity right now?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "why is the key intensity at 1?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "is 2 a good intensity for the key?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "should I set the key intensity to 2?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "what happens if I set the key intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "I set the key intensity to 2 earlier and it looked blown out", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "never set intensity to 2 on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set the fill intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set the rim intensity to 2 and leave the key alone", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "key intensity stays at 1, brighten the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "the key intensity was 2 yesterday", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "raise the dome intensity a bit", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "double the rim_left intensity", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 4, "was": 2, "asks": false}
+{"line": "undo that intensity change on the softbox", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 4, "was": 2, "asks": false}
+{"line": "can you explain what intensity does vs exposure on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set the key color temperature to 3200 and keep intensity as is", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3200, "was": 1, "asks": false}
+{"line": "set key intensity to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "lower the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "the client said the intensity on dome is too high, what do you think?", "node": "/stage/dome", "decision": "Dome light exposure stays at 0", "value": 0.5, "was": 1, "asks": false}
+{"line": "if the render is still dark, we could raise key intensity to 2 later", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "make the fill intensity match the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "rename the key intensity slider note to v2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "do not double the intensity on lgt_fill_01", "node": "/stage/lgt_fill_01", "decision": "lgt_fill_01 exposure stays at 1.5", "value": 2, "was": 1, "asks": false}
+{"line": "make the key brighter", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "set the key exposure to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "add 2 more lights around the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "move the key up 2 units", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "rotate the softbox 45 degrees", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 45, "was": 1, "asks": false}
+{"line": "set the key color to warm orange", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "render at 2 samples", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "copy the key and name it key2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "scale the softbox by 2", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 2, "was": 1, "asks": false}
+{"line": "set the softbox width to 4", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 4, "was": 1, "asks": false}
+{"line": "double the size of the dome", "node": "/stage/dome", "decision": "Dome light exposure stays at 0", "value": 2, "was": 1, "asks": false}
+{"line": "frame 2 please", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "the key is too hot, fix it", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": false}
+{"line": "half the samples on the dome", "node": "/stage/dome", "decision": "Dome light exposure stays at 0", "value": 0.5, "was": 1, "asks": false}
+{"line": "turn off the rim_left", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 0, "was": 1, "asks": false}
+{"line": "set the fill angle to 2", "node": "/stage/lgt_fill_01", "decision": "lgt_fill_01 exposure stays at 1.5", "value": 2, "was": 1, "asks": false}
+{"line": "increase key spread to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "I want 2 keys", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "what's the key at?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "give the key a 2 stop boost", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "softbox needs to be 2x bigger", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 2, "was": 1, "asks": false}
+{"line": "set specular on the key to 0.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": false}
+{"line": "diffuse 2 on key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "put a light at 2 0 0", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "key shot 5 is approved, save it", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": false}
+{"line": "set the key intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "key intensity 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "key intensity to 2 pls", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set key intesity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the key light's intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "intensity 2 on the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "can you set the key intensity to 2?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "could you please bump the key intensity up to 3", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "double the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "halve the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "key intensity x2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "key intensity *2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "raise the key intensity by 0.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.5, "was": 1, "asks": true}
+{"line": "lower key intensity by .25", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.75, "was": 1, "asks": true}
+{"line": "increase the key intensity by 20%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.2, "was": 1, "asks": true}
+{"line": "drop key intensity 50%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "key intensity up 1", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "take the key intensity down to 0.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "key intensity = 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "key intensity: 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "intensity of the key to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "make the key intensity 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "i want the key intensity at 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "change the intensity on the key from 1 to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "Key - intensity 2.0", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set rim_left intensity to 4", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": true}
+{"line": "rim left intensity 4", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": true}
+{"line": "set the rim intensity to 4", "node": "/stage/rim_left", "decision": "rim_left exposure stays at 3", "value": 4, "was": 1, "asks": true}
+{"line": "set softbox intensity to 0.8", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 0.8, "was": 1, "asks": true}
+{"line": "softbox inten 3", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 3, "was": 1, "asks": true}
+{"line": "double softbox intensity", "node": "/stage/softbox", "decision": "softbox exposure stays at 2", "value": 4, "was": 2, "asks": true}
+{"line": "set lgt_fill_01 intensity to 0.5", "node": "/stage/lgt_fill_01", "decision": "lgt_fill_01 exposure stays at 1.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "fill intensity to 0.5", "node": "/stage/lgt_fill_01", "decision": "lgt_fill_01 exposure stays at 1.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "lgt_fill_01 intensity half", "node": "/stage/lgt_fill_01", "decision": "lgt_fill_01 exposure stays at 1.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "set the dome intensity to 0.3", "node": "/stage/dome", "decision": "Dome light exposure stays at 0", "value": 0.3, "was": 1, "asks": true}
+{"line": "dome light intensity .3", "node": "/stage/dome", "decision": "Dome light exposure stays at 0", "value": 0.3, "was": 1, "asks": true}
+{"line": "dome intensity to zero", "node": "/stage/dome", "decision": "Dome light exposure stays at 0", "value": 0, "was": 1, "asks": true}
+{"line": "set the key intensity to two", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the key intensity to 2 and the exposure to 5.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set the key intensity to 2 and make it warmer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "warm up the key and set its intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set key intensity to 2, fill intensity to 0.5", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "set key intensity to 2, fill intensity to 0.5", "node": "/stage/lgt_fill_01", "decision": "lgt_fill_01 exposure stays at 1.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "ok now key intensity 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "hey can u crank the key intensity to 10", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 10, "was": 1, "asks": true}
+{"line": "key intensity to 2!!", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "Set /stage/key intensity to 2", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "triple the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 3, "was": 1, "asks": true}
+{"line": "bring the key's intensity up to 1.5 thanks", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.5, "was": 1, "asks": true}
+{"line": "set the key intensity to 2.", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": true}
+{"line": "get me the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "give me the key intensity value", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "can you get the key intensity?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "could you give me the key intensity?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "can i get the key intensity?", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "copy the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "use the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 40, "was": 1, "asks": false}
+{"line": "reduce the key intensity 2x", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "lower the key intensity by 2x", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "make the key intensity 2 times dimmer", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "lower the key intensity by 2 times", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "cut the key intensity by 4x", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 4, "was": 1, "asks": false}
+{"line": "fade down the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 50, "was": 1, "asks": false}
+{"line": "lower the key intensity to match the fill", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 50, "was": 1, "asks": false}
+{"line": "ramp the key intensity up", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0, "was": 10, "asks": false}
+{"line": "balance the key intensity down", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 50, "was": 1, "asks": false}
+{"line": "key intensity 80%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.8, "was": 1, "asks": false}
+{"line": "set key intensity 50%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.5, "was": 1, "asks": false}
+{"line": "key intensity 8, too bright", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "key intensity at 8, way too hot", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "raise all the light intensity except the dome and also the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "raise all intensities except the dome & key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "raise all intensities except the dome plus the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "raise all intensities except the dome as well as the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "boost every intensity except the dome, also not the key", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "the key intensity still at 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "take 5, key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 5, "was": 1, "asks": false}
+{"line": "key intensity 8, soft is how it stays", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "key intensity 8, keep the color", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 99, "was": 1, "asks": false}
+{"line": "set the fill intensity to 8, then the same on the rim", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "set the intensity to 8 on both rims", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "raise the intensity on both", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "you can't raise the key intensity", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 2, "was": 1, "asks": false}
+{"line": "i should raise the key intensity to 8", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "can we raise the key intensity to 8? or not", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "key intensity to 8, it looks too strong", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 8, "was": 1, "asks": false}
+{"line": "reduce the key intensity 2x", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "raise key intensity to 1,000", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1000, "was": 1, "asks": true}
+{"line": "set key intensity 50%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.5, "was": 1, "asks": true}
+{"line": "raise the key intensity 20%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 1.2, "was": 1, "asks": true}
+{"line": "lower the key intensity to 80%", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 0.8, "was": 1, "asks": true}
+{"line": "ramp the key intensity up", "node": "/stage/key", "decision": "Key light exposure stays at 5.5", "value": 10, "was": 1, "asks": true}

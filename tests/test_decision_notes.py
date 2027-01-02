@@ -153,7 +153,7 @@ def test_the_worker_hands_the_order_to_the_check(turn, monkeypatch):  # noqa: F8
     from synapse.panel import claude_worker
     from synapse.panel import decision_hold as now      # the panel fixture loads these modules again
     seen = []
-    monkeypatch.setattr(now, "conflicts", lambda tool, given, line="", asked=(): seen.append((line, asked)) or [])
+    monkeypatch.setattr(now, "conflicts", lambda tool, given, line="", asked=(), worker=None: seen.append((line, asked)) or [])
     monkeypatch.setattr(claude_worker.ClaudeWorker, "_order_typed", "polish the paper", raising=False)
     monkeypatch.setattr(claude_worker.ClaudeWorker, "_notes_asked", frozenset({"x"}), raising=False)
     turn([_use("a", "houdini_set_parm", {"node": "/stage/mat/paper", "parm": "roughness", "value": 0.1})])

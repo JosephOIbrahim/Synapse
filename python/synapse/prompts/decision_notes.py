@@ -258,6 +258,11 @@ def breaks(decision: str, edit: Dict[str, Any], others: Iterable[str] = ()) -> b
     return b is None or far(a) >= far(b)            # on its way back to what was decided, it is let through
 
 
+def gives(decision: str, edit: Dict[str, Any], others: Iterable[str] = ()) -> bool:
+    """The decision gives a number for this setting of this thing, whatever the change writes."""
+    return any(breaks(decision, {**edit, "value": far, "now": None}, others) for far in (1e9, -1e9))
+
+
 def _number(value: Any) -> Optional[float]:
     if isinstance(value, bool):
         return float(value)

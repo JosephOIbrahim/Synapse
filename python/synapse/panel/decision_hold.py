@@ -45,7 +45,7 @@ def edits(tool: str, given) -> list[dict]:
     if tool == "houdini_delete_node":
         return [{"op": "delete", "node": node}]
     if tool == "houdini_set_keyframe" and isinstance(given.get("parm"), str):
-        return [{"op": "set_parm", "node": node, "parm": given["parm"], "value": given.get("value")}]
+        return [{"op": "set_parm", "node": node, "parm": given["parm"], "value": given.get("value"), "key": True}]
     if tool == "houdini_render_settings" and isinstance(given.get("settings"), dict):
         return [{"op": "set_parm", "node": node, "parm": name, "value": value} for name, value in given["settings"].items()]
     if tool != "houdini_set_parm":
@@ -169,18 +169,31 @@ def note_keys(found: list[dict]) -> set:
     return {(c["id"], c.get("node"), c.get("parm")) for c in found if c.get("note")}
 
 
-def conflicts(tool: str, given, line: str = "", asked=()) -> list[dict]:
+def _asked_for(c: dict, line: str, worker) -> bool:
+    """The artist asked for this Intensity. A reading that fails has read no order, and the rest stays held."""
+    from synapse.panel import intensity_asked
+    try:
+        return intensity_asked.asked(worker, c.get("now") or c["node"], c["decision"], c.get("asked"), line, c.get("was"))
+    except Exception:  # noqa: BLE001
+        logger.warning("the order was not read for an Intensity", exc_info=True)
+        return False
+
+
+def conflicts(tool: str, given, line: str = "", asked=(), worker=None) -> list[dict]:
     """Saved decisions this call would go against. A check that fails holds nothing back.
 
     ``line``: the artist's order. With it, a decision that names no node counts too, by the
     value it gives. ``asked``: the ones the artist was asked about already (:func:`note_keys`). Ordered
-    again after that, the change goes through."""
+    again after that, the change goes through. A light's Intensity is held for what was decided about
+    its Exposure (``beside``), unless the line asks for it, or the talk before it, which ``worker`` holds."""
     wanted = edits(tool, given)
     if not wanted:
         return []
     try:
         found = [dict(c) for c in _check(wanted, line) if isinstance(c, dict) and c.get("decision")]
         found = [c for c in found if not (c.get("note") and note_keys([c]) & set(asked))]
+        if any(c.get("beside") for c in found):
+            found = [c for c in found if not c.get("beside") or not _asked_for(c, line, worker)]
     except Exception:  # noqa: BLE001 -- memory must not stop an edit the artist asked for
         logger.warning("saved decisions were not checked before %s", tool, exc_info=True)
         return []
@@ -208,6 +221,9 @@ def _change(c: dict) -> str:
             c.get("asked"), c.get("on"), now)
     if c["op"] == "set_parm" and now != c.get("node"):
         c = {**c, "node": now}
+    if c.get("beside"):
+        was = "Its Exposure was decided: %s." % _line(c["decided"]) if c.get("decided") is not None else "The decision was about its Exposure."
+        return "This would set %s.%s to %s, which changes how bright that light is. %s" % (c.get("node"), c["beside"], _line(c.get("asked")), was)
     where = "%s.%s" % (c.get("node"), c["parm"]) if c.get("parm") else str(c.get("node"))
     if c["op"] != "set_parm":
         on = c.get("on", c.get("node"))

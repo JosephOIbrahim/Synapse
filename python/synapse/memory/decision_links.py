@@ -297,6 +297,29 @@ def _asked_value(decided_parm: str, edit: Dict[str, Any]) -> Optional[tuple]:
     return None
 
 
+def _plain(name: Any) -> str:
+    """A parameter's name without USD's encoding."""
+    name = str(name or "").lower().replace("inputs:", "")
+    usd = re.fullmatch(r"xn__(?:inputs)?(\w+?)_[a-z0-9]{2,4}", name)
+    return usd.group(1) if usd else name
+
+
+#: Both say how bright a light is, so one of them can undo what was decided about the other.
+_EXPOSURE = frozenset(("exposure", "light_exposure"))
+_INTENSITY = frozenset(("intensity", "light_intensity"))
+
+
+def beside_exposure(edit: Dict[str, Any]) -> bool:
+    """This write changes a light's Intensity, or switches it off, on a light that is there. ``was`` is
+    today's value (server/decided_nodes.py): writing the same one again changes nothing, except as a key."""
+    name = _plain(edit.get("parm"))
+    if edit.get("gone"):
+        return False
+    if name == "intensity_control":
+        return str(edit.get("value")).strip().lower() in ("none", "block") and edit.get("value") != edit.get("was")
+    return name in _INTENSITY and not ("was" in edit and not edit.get("key") and same_value(edit["was"], edit.get("value")))
+
+
 def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
     """The standing decisions that ``edits`` would go against, newest first.
 
@@ -306,8 +329,9 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
     with every standing decision linked to it; a delete also reaches the nodes
     inside it. ``names`` on an edit lists every path its node was decided under
     (server/decided_nodes.py). A rewire with a ``parm`` is about that input: it
-    conflicts only with a decision about the wire. Every other edit is harmless,
-    and so is a decision with no link."""
+    conflicts only with a decision about the wire. A write to a light's Intensity
+    conflicts with what was decided about its Exposure (``beside``), unless its Intensity
+    was decided as well. Every other edit is harmless, and so is a decision with no link."""
     linked = [m for m in decisions if m.targets]
     if not linked or not isinstance(edits, (list, tuple)):
         return []
@@ -323,6 +347,8 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
         node, op, parm = node.rstrip("/"), edit.get("op"), edit.get("parm")
         known = {n.rstrip("/") for n in edit.get("names") or () if isinstance(n, str)} | {node}
         settled = set()
+        beside = op == "set_parm" and beside_exposure(edit) and not any(
+            t["node"] in known and _plain(t.get("parm")) in _INTENSITY for m in linked for t in m.targets)
         for m in linked:
             for t in m.targets:
                 if op == "set_parm":
@@ -334,6 +360,10 @@ def conflicts(decisions: Iterable[Memory], edits: Any) -> List[Dict[str, Any]]:
                         out.append(_row(m, t, edit, op, node))
                         continue
                     if t["node"] not in known or not parm or not name or name in settled:
+                        continue
+                    if beside and _plain(name) in _EXPOSURE:
+                        beside = False      # the newest decision about it speaks for all
+                        out.append({**_row(m, t, edit, op, node), "beside": parm, "was": edit.get("was")})
                         continue
                     asked = _asked_value(name, edit)
                     if asked is None:
