@@ -73,6 +73,8 @@ def _in_the_way(plan) -> str:
     """The step SYNAPSE doesn't go past."""
     if plan.stop == record.START_CACHE:
         return "a cache that SYNAPSE started, which is written in the background"
+    if plan.stop == record.PUT_BACK:
+        return "the one that put settings back to before SYNAPSE"
     return "“%s”, which isn't a step of SYNAPSE's" % plan.stop
 
 
@@ -83,7 +85,7 @@ def _stays(plan) -> list:
     if plan.stop and plan.cut:
         out.append("%s. SYNAPSE doesn't undo past it. It lies between the steps for %s, so that request stays whole." % (_in_the_way(plan).replace("a cache", "A cache", 1), _named(plan.cut)))
     elif plan.stop and older:
-        out.append("%s. SYNAPSE doesn't undo past it." % _in_the_way(plan).replace("a cache", "A cache", 1))
+        out.append("%s. SYNAPSE doesn't undo past it." % _in_the_way(plan).replace("a cache", "A cache", 1).replace("the one", "The step", 1))
     elif plan.cut:
         out.append("Houdini's undo list no longer holds all of %s, so it stays whole." % _named(plan.cut))
     if older:

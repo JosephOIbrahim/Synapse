@@ -23,7 +23,7 @@ _log = logging.getLogger(__name__)
 
 REQUEST, TODAY, ALL, OPENED = "request", "today", "all", "opened"      # OPENED: since this scene was opened
 WINDOWS = (REQUEST, TODAY, OPENED, ALL)
-UNDO_LABEL = "SYNAPSE: take back changes"
+UNDO_LABEL = undo_record.PUT_BACK
 
 
 @dataclass

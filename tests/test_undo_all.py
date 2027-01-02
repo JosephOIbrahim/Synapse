@@ -362,6 +362,36 @@ def test_it_leaves_no_step_of_its_own(chat, hou, monkeypatch, how):  # noqa: F81
     assert hou.undos.redoLabels() == tuple(reversed(steps[:gone])) + redo
 
 
+def put_back(hou, panel=None):  # noqa: F811
+    record.begin("take back SYNAPSE's changes", panel)
+    with record.build(record.PUT_BACK, hou.undos):
+        hou.undos.write("x", lambda: None, lambda: None)
+
+
+def test_asked_twice_it_doesnt_bring_synapses_values_back(chat, hou):  # noqa: F811
+    """The settings under the artist's own step went back as one step. Undoing that one would undo the wrong thing."""
+    three(chat.ask)
+    own(hou)
+    put_back(hou, chat)
+    steps = hou.undos.undoLabels()
+    chat._send("undo everything you did since I opened the scene")
+    assert "the one that put settings back to before SYNAPSE" in chat.shown[-1]
+    chat._send("yes")
+    assert hou.undos.undoLabels() == steps
+    chat.ask("make d").make("/stage", "null", name="d")          # newer work still goes, down to that step
+    chat._send("undo everything you did since I opened the scene")
+    chat._send("yes")
+    assert hou.undos.undoLabels() == steps and "The step that put settings back" in chat.shown[-1]
+
+
+def test_with_all_of_it_in_reach_that_step_goes_too(chat, hou):  # noqa: F811
+    three(chat.ask)
+    put_back(hou, chat)
+    chat._send("undo everything")
+    chat._send("yes")
+    assert not hou.undos.undoLabels()
+
+
 # -- any order of work --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("seed", range(150))

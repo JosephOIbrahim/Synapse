@@ -232,6 +232,8 @@ def ids(*nodes):
     return tuple((node.path(), node.sessionId() if hasattr(node, "sessionId") else None) for node in nodes)
 
 
+#: The step that puts settings back to before SYNAPSE (touched/back.py). Undoing it brings SYNAPSE's values back.
+PUT_BACK = "SYNAPSE: take back changes"
 #: How ``take_back`` ended.
 TAKEN, NOTHING, NO_STEP, GONE, NEWER, BETWEEN, CUT, OFF, STOPPED = (
     "taken", "nothing", "no step", "gone", "newer", "between", "cut", "off", "stopped")
@@ -323,7 +325,13 @@ class Reach:
 
 def reach(undos) -> Reach:
     """What ``take_back_all`` would undo now: whole requests, from the newest down to the first step that isn't
-    theirs. Changes nothing."""
+    theirs. Changes nothing. Where that leaves some of SYNAPSE's work, a step that had put settings back stays too:
+    undone without what lies under it, it would bring SYNAPSE's values back."""
+    got = _reach(undos, False)
+    return got if got.all or not any(plain(label) == PUT_BACK for label in got.labels) else _reach(undos, True)
+
+
+def _reach(undos, hold: bool) -> Reach:
     with _lock:
         since = [r for r in (*_older, *_requests) if r.steps or r.silent]
         first, outside = _first, _outside
@@ -342,6 +350,9 @@ def reach(undos) -> Reach:
             at += 1
             continue
         request = known.get(_owner(labels[at]))
+        if hold and plain(labels[at]) == PUT_BACK:
+            stop = PUT_BACK
+            break
         if request is None:
             if own(labels[at]):
                 at = end = at + 1
