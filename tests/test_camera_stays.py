@@ -1,0 +1,111 @@
+"""A camera that was there moves for a line that asks for it, stays for one about something else, and never moves unnamed."""
+import collections
+import json
+import time
+from pathlib import Path
+
+import pytest
+
+from synapse.panel import camera_stays, lens_hold
+from synapse.panel.camera_stays import MOVE, STAY, UNCLEAR, reads
+from test_tool_gateway import _clean_env, cw, h  # noqa: F401
+
+SET, PLACE, CAM = "houdini_set_parm", "synapse_place_camera", "/stage/shot_cam"
+LINES = [json.loads(line) for line in (Path(__file__).parent / "data/prompts/camera_moves_or_stays.jsonl").read_text("utf-8").splitlines()]
+
+
+def _worker(h, *lines):  # noqa: F811
+    worker = h.worker()
+    worker._enforce_worker_policy = False
+    worker._messages = [{"role": "user", "content": line} for line in lines]
+    return worker
+
+
+def _call(worker, name, given):
+    return worker._execute_tool_block({"id": "x", "name": name, "input": given})
+
+
+def test_the_lines_it_was_built_on():
+    seen = collections.Counter((d["kind"].replace("follow_", ""), reads(d["line"], [d["before"]] if "before" in d else [])) for d in LINES)
+    assert seen["move", STAY] <= 4 and seen["move", MOVE] >= 400, seen
+    assert seen["stay", MOVE] <= 8 and seen["stay", STAY] >= 400, seen
+
+
+@pytest.mark.parametrize("line", ["roughen the lamp", "70mm on shot_cam", "tighter lens", "what lens is on shot_cam?", "kicker camera right", "dolly the prop cart to the door",
+                                  "orbit the rim light around her head", "the toy camera is too red", "move the lamp closer to the camera", "don't move the camera, tilt the lamp"])
+def test_held_whole_when_the_line_is_about_something_else(h, line):  # noqa: F811
+    for name, given in ((SET, {"node": CAM, "parm": "tz", "value": 5}), (PLACE, {"camera": "shot_cam", "subject": ["vase"]})):
+        worker = _worker(h, line)
+        result = _call(worker, name, given)
+        assert result["is_error"] and not h.dispatched and "stays where it was" in lens_hold.note(worker), name
+
+
+def test_the_rest_of_the_call_goes(h):  # noqa: F811
+    worker = _worker(h, "give shot_cam a shallower depth of field")
+    result = _call(worker, SET, {"node": CAM, "parms": {"fStop": 2, "ry": 4}})
+    assert h.dispatched == [(SET, {"node": CAM, "parms": {"fStop": 2}})] and not result["is_error"]
+    assert "ry" in json.loads(result["content"])["left_out"] and "something else" in lens_hold.note(worker)
+
+
+@pytest.mark.parametrize("line", ["push in on the vase", "i can't see the floor", "put the camera back", "turn this one to the vase"])
+def test_a_wanted_move_goes_without_a_word(h, line):  # noqa: F811
+    worker = _worker(h, line)
+    _call(worker, SET, {"node": CAM, "parm": "tz", "value": 5})
+    assert h.dispatched and lens_hold.note(worker) == ""
+
+
+def test_on_an_open_line_it_moves_and_the_reply_names_it(h):  # noqa: F811
+    worker = _worker(h, "make him loom over us")
+    _call(worker, SET, {"node": CAM, "parms": {"ty": 1, "rx": 12}})
+    _call(worker, PLACE, {"camera": CAM, "subject": ["him"]})
+    assert len(h.dispatched) == 2
+    assert "also moved /stage/shot_cam (ty, rx, its place)" in lens_hold.note(worker) and "put the camera back" in lens_hold.note(worker)
+
+
+@pytest.mark.parametrize("line", ["70mm, keep the framing", "change the lens to 85mm but keep the framing"])
+def test_a_lens_and_the_same_framing_can_be_meant_both_ways(line):
+    """The camera has to step back to keep the subject's size, or it has to stay: it goes, and the reply names it."""
+    assert reads(line) == UNCLEAR
+
+
+def test_a_line_that_leans_on_the_one_before(h):  # noqa: F811
+    given = {"node": CAM, "parm": "tz", "value": 5}
+    assert lens_hold.fit(_worker(h, "push in on the vase", "a bit more"), SET, given) == (given, None)
+    assert lens_hold.fit(_worker(h, "dim the key", "a bit more"), SET, given)[1] == ["tz"]
+    assert lens_hold.fit(_worker(h, "dim the key", "now move it closer to the wall"), SET, given)[1] == ["tz"]
+
+
+def test_a_yes_is_to_the_line_before():
+    assert reads("yes", ["roughen the lamp"], "Shall I push the camera in?") == MOVE
+    assert reads("yes", ["dim the key"], "Dim it by one stop?") == UNCLEAR
+
+
+@pytest.mark.parametrize("given", [{"node": "/stage/lamp", "parm": "tx", "value": 5}, {"node": "/stage/shot_cam", "parm": "fStop", "value": 2},
+                                   {"node": "/stage/shot_cam", "parm": "verticalAperture", "value": 20}, {"node": "/stage/scamp", "parm": "ty", "value": 1}])
+def test_what_is_no_camera_or_no_move_goes_as_before(h, given):  # noqa: F811
+    assert lens_hold.fit(_worker(h, "move the lamp 20 cm to the left"), SET, given) == (given, None)
+
+
+def test_a_camera_by_its_type_when_the_name_says_nothing(h, monkeypatch):  # noqa: F811
+    from synapse.panel import named_node
+    given = {"node": "/stage/shot_010", "parm": "tz", "value": 5}
+    monkeypatch.setattr(named_node, "_look", lambda *a, **k: "camera")
+    assert lens_hold.fit(_worker(h, "roughen the lamp"), SET, given)[1] == ["tz"]
+    monkeypatch.setattr(named_node, "_look", lambda *a, **k: "xform")
+    assert lens_hold.fit(_worker(h, "roughen the lamp"), SET, given) == (given, None)
+
+
+def test_a_failed_move_is_not_named(h, monkeypatch):  # noqa: F811
+    worker = _worker(h, "make him loom over us")
+    worker._camera_perhaps = (CAM, ["ty"])
+    monkeypatch.setattr(worker, "_execute_tool_block", lambda block: {"is_error": True})
+    lens_hold.goes(worker, {})
+    assert lens_hold.note(worker) == "" and worker._camera_going is False
+
+
+def test_long_lines_are_quick():
+    start = time.time()
+    for one in ("move the camera ", "the the ", "keep the shot and the ", "more ", "a bit left "):
+        reads(one * 2000)
+    assert time.time() - start < 3
+    assert camera_stays.places("xformOp:translate") and not camera_stays.places("shutterOpen")

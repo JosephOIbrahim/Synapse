@@ -2,7 +2,7 @@
 
 "Go to 70mm on shot_cam", and the model sends ``{focalLength: 70, tz: 5}``: the artist gets the lens, and the camera
 stays where the framing was approved. The line has to be known word by word. In doubt nothing is held, and the
-model works as it always did: a held line must never be one that wanted a move.
+line goes on to camera_stays, which reads every other line.
 
 Not covered: Python, a transform node, a move of the camera's parent or rig, and a next line such as "a bit longer".
 """
@@ -12,6 +12,7 @@ import json
 import re
 from typing import Any, Optional, Tuple
 
+from synapse.panel import camera_stays
 from synapse.panel.exposure_hold import _on_a_new_node, plain_text
 
 REASON = "only_the_lens_was_asked"
@@ -88,12 +89,11 @@ def _new(worker, given) -> bool:
 def fit(worker, tool: str, given: Any) -> Tuple[Any, Optional[list]]:
     """``(what may be sent, what was left out)``. None to send: nothing but a move was in the call.
     ``(given, None)``: the call goes as it is."""
-    if tool not in ("houdini_set_parm", "houdini_set_keyframe", "houdini_set_usd_attribute", "synapse_place_camera") or not isinstance(given, dict):
+    if tool not in camera_stays.TOOLS or not isinstance(given, dict) or _new(worker, given):
         return given, None
-    if not asks_only_for_the_lens(worker._asked()) or _new(worker, given):
+    place = tool == "synapse_place_camera"
+    if getattr(worker, "_camera_going", False) or place and not given.get("camera"):
         return given, None
-    if tool == "synapse_place_camera":
-        return (None, ["its place"]) if given.get("camera") else (given, None)
     parms = given.get("parms")
     if isinstance(parms, str):
         try:
@@ -102,27 +102,62 @@ def fit(worker, tool: str, given: Any) -> Tuple[Any, Optional[list]]:
             parms = None
     parms = parms if isinstance(parms, dict) else {}
     alone = next((given[k] for k in ("parm", "attribute", "attribute_name", "usd_attribute") if given.get(k)), None)
-    out = [str(n) for n in parms if _moves(n)] + ([str(alone)] if alone and _moves(alone) else [])
+    lens = asks_only_for_the_lens(worker._asked())
+    moves = _moves if lens else camera_stays.places
+    out = ["its place"] if place else [str(n) for n in parms if moves(n)] + ([str(alone)] if alone and moves(alone) else [])
     if not out:
         return given, None
-    kept = {k: v for k, v in given.items() if not (alone and _moves(alone) and k in ("parm", "value", "attribute", "attribute_name", "usd_attribute"))}
+    if not lens:
+        from synapse.panel.new_camera_hold import asks_for_a_new_camera
+        if place and asks_for_a_new_camera(worker._asked()):
+            return given, None                          # new_camera_hold makes a new one of it
+        said = camera_stays.asked(worker, given, place)
+        if said != camera_stays.STAY:
+            if said == camera_stays.UNCLEAR:
+                worker._camera_perhaps = (str(given.get("camera") or given.get("prim_path") or given.get("node") or "the camera"), out)
+            return given, None
+    worker._lens_line = lens
+    if place:
+        return None, out
+    kept = {k: v for k, v in given.items() if not (alone and moves(alone) and k in ("parm", "value", "attribute", "attribute_name", "usd_attribute"))}
     if parms:
-        kept["parms"] = {n: v for n, v in parms.items() if not _moves(n)}
+        kept["parms"] = {n: v for n, v in parms.items() if not moves(n)}
         if not kept["parms"]:
             del kept["parms"]
     return (kept if kept.get("parms") or kept.get("parm") or kept.get("flags") else None), out
 
 
-def _told(out) -> str:
+def goes(worker, block: dict) -> dict:
+    """Send a move on a line that may not have asked for it, and remember it for the line under the reply."""
+    (camera, out), worker._camera_perhaps, worker._camera_going = worker._camera_perhaps, None, True
+    try:
+        result = worker._execute_tool_block(block)
+    finally:
+        worker._camera_going = False
+    if not result.get("is_error"):
+        moved = worker.__dict__.setdefault("_camera_moved", {})
+        moved[camera] = list(dict.fromkeys([*moved.get(camera, ()), *out]))
+    return result
+
+
+def _told(out, lens=True) -> str:
+    if not lens:
+        return ("The artist's line doesn't ask for a camera move, so %s wasn't written and the camera stays where it was. Do the rest of what was asked, "
+                "say so in your reply, and don't move the camera another way. If the artist wants it moved, they say so in their next line." % ", ".join(out))
     return ("The artist asked for the lens alone, so %s wasn't written and the camera stays where it was. Say so in your reply, and don't move it "
             "another way. If the artist wants a move too, they say so in their next line." % ", ".join(out))
 
 
 def note(worker) -> str:
     """The line under the reply: the artist reads what was held, whatever the model says about it."""
-    held = getattr(worker, "_lens_held", None)
-    return ("\n\nYou asked for the lens, so the camera stays where it was. SYNAPSE didn't let your model change %s. "
-            "If you want a move too, say so." % ", ".join(dict.fromkeys(held))) if held else ""
+    held, moved = getattr(worker, "_lens_held", None), getattr(worker, "_camera_moved", None)
+    said = ""
+    if held:
+        said = "\n\nYou asked for %s, so the camera stays where it was. SYNAPSE didn't let your model change %s. If you want a move too, say so." % (
+            "the lens" if getattr(worker, "_lens_line", True) else "something else", ", ".join(dict.fromkeys(held)))
+    for camera, names in (moved or {}).items():
+        said += "\n\nYour model also moved %s (%s). If you didn't want that, say \u201cput the camera back\u201d." % (camera, ", ".join(names))
+    return said
 
 
 def _keep(worker, out) -> None:
@@ -131,7 +166,7 @@ def _keep(worker, out) -> None:
 
 def refused(worker, out) -> dict:
     _keep(worker, out)
-    return {"error": "Not done. %s The lens is houdini_set_parm on the camera's focalLength." % _told(out),
+    return {"error": "Not done. " + _told(out, worker._lens_line) + (" The lens is houdini_set_parm on the camera's focalLength." if worker._lens_line else ""),
             "outcome": "refused", "dispatched": "no", "reason": REASON}
 
 
@@ -144,5 +179,5 @@ def say_held(worker, result: dict, out) -> dict:
     if result.get("is_error") or not isinstance(body, dict):
         return result
     _keep(worker, out)
-    body["left_out"] = _told(out)
+    body["left_out"] = _told(out, worker._lens_line)
     return dict(result, content=json.dumps(body, sort_keys=True))

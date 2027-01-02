@@ -1648,13 +1648,15 @@ class ClaudeWorker(QThread):
         from synapse.panel import lens_hold
         sent, held = lens_hold.fit(self, tool_name, tool_input)
         if held and sent is None:
-            self.tool_status.emit(tool_name, "error", "You asked for the lens, so the camera wasn't moved.")
+            self.tool_status.emit(tool_name, "error", "You asked for %s, so the camera wasn't moved." % ("the lens" if self._lens_line else "something else"))
             return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
                     "content": json.dumps(lens_hold.refused(self, held), sort_keys=True)}
         if held:
             tool_input.clear()                  # the record of this turn says what was sent, not what the model tried
             tool_input.update(sent)
             return lens_hold.say_held(self, self._execute_tool_block(block), held)
+        if getattr(self, "_camera_perhaps", None):
+            return lens_hold.goes(self, block)
         # "Another camera on the vase" makes one: the camera that was there isn't turned for it.
         from synapse.panel import new_camera_hold
         sent, kept = new_camera_hold.fit(self, tool_name, tool_input)
