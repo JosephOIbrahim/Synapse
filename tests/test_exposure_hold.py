@@ -250,3 +250,46 @@ def test_an_order_with_its_value_is_an_order(text):
     "who set exposure on key, who told you to set it to 3", "why did you set it to 10", "what happens if i set it to 10", "why does something set it to 10 every time"])
 def test_a_question_that_quotes_a_value_writes_nothing(text):
     assert hold._question(text)
+
+
+# -- a new light: a value nobody gave is left out, and said --------------------------------------------
+
+LIGHT, NEW = "synapse_place_light", "/stage/rim1"
+
+
+def _place(h, line, **given):
+    """The exposure that reached the tool (None: none did), the answer, and the worker."""
+    worker = h.worker()
+    worker._enforce_worker_policy = False
+    worker._messages = [{"role": "user", "content": line}]
+    hold.bind(worker, line)
+    before = len(h.dispatched)
+    result = worker._execute_tool_block({"id": "p", "name": LIGHT, "input": dict({"kind": "area"}, **given)})
+    sent = h.dispatched[before:]
+    return (sent[0][1].get("exposure") if sent else "refused"), result, worker
+
+
+@pytest.mark.parametrize("line, sends, arrives", [
+    ("add a rim light behind the vase", 1, None), ("add 1 rim light", 1, None), ("add two lights at frame 5", 5, None),
+    ("add a rim light with a width of 1", 1, None), ("add a rim light, exposure 5", 1, None), ("add a rim light, exposure 5", 5, 5),
+    ("add a fill, exposure: 0", 0, 0), ("add a fill", 0, None), ("add a key light at three stops", 3, 3),
+    ("add a fill, exposure minus 1", -1, -1), ("add one more light, a bit dimmer than the key", 2.5, 2.5),
+    ("add a fill, 2 stops under the key", 3, 3)])
+def test_a_new_light_takes_the_exposure_only_when_it_was_given(h, line, sends, arrives):
+    assert _place(h, line, exposure=sends)[0] == arrives
+
+
+def test_a_question_still_makes_no_light(h):
+    assert _place(h, "What is the key's exposure now?", exposure=1)[0] == "refused"
+
+
+def test_what_was_left_out_is_said_and_cannot_come_back_another_way(h):
+    _, _, worker = _place(h, "add a rim light", exposure=1)
+    made = {"content": json.dumps({"node": NEW, "exposure": 8.5}), "is_error": False}
+    told = json.loads(hold.say_left_out(worker, made, 1)["content"])["exposure_note"]
+    assert "Exposure 1 was left out" in told and "starts at 8.5" in told
+    assert hold.blocks(worker, "houdini_set_parm", {"node": NEW, "parm": "exposure", "value": 1})
+    assert hold.say_left_out(worker, {"content": "no", "is_error": True}, 1) == {"content": "no", "is_error": True}
+    call = {"name": LIGHT, "input": {}, "is_error": False, "result": {"node": NEW, "exposure": 8.5}}
+    assert "rim1 Exposure 8.5" in hold.starting_note("The rim light is in.", [call], bool)
+    assert hold.starting_note("It starts at Exposure 8.5.", [call], bool) == ""

@@ -74,7 +74,21 @@ _FRAMING = re.compile(
 #: A light of the sky, by its time of day, asked for and not remarked on.
 _DAYLIGHT = re.compile(
     r"\b(?:light|lit|lighting|make|give|add|set|put|want|need|like|as)\b.*\b(?:late afternoon|afternoon|golden hour|magic hour|sunset|sunrise|sunny|noon|midday|"
-    r"dusk|dawn|twilight|overcast|cloudy|moonlight|night|outdoors?|daylight|sunlight)\b", re.I)
+    r"dusk|dawn|twilight|overcast|cloudy|rainy|stormy|moonlight|moonlit|sunlit|morning|evening|blue hour|night|outdoors?|daylight|sunlight)\b", re.I)
+# The next two are wide: words that often ask for a camera or a light. The tool is shown then, and the model decides.
+#: "Point it at the rock", "the chair instead": the picture gets another subject, and no camera is named.
+_AIMING = re.compile(
+    r"\b(?:look\w*|point\w*|aim\w*|turn\w*|swing|swung|pan\w*|tilt\w*|dolly|crane|orbit|zoom\w*|focus\w*)\b(?: (?!on\b|off\b)[\w-]+){0,2}? (?:at|to|onto|over|toward|towards|round|around|in on|up|down)\b"
+    r"|\b(?:center|centre|face|facing)\b|\b(?:subject|view|viewpoint|angle|composition|picture)\b|\b(?:see|show|shows|showing|get|got) (?:me |us )?(?:the |my |this |that )\w+|\binstead\b", re.I)
+_A_LIGHT = re.compile(
+    r"\b(?:an?|some|another|one|more|extra|new|couple|two|need|want|add|needs)\b(?: [\w-]+){0,4}? (?:\w*light(?:s|ing)?|softbox\w*|lamps?|hdris?|dome|sky|skies|sun|moon|fill|rim|kicker|key|bounce|spots?|glow|illumination)\b", re.I)
+
+#: Work of the tools that would make room for a tool shown by those wide words.
+_THEIR_WORK = re.compile(r"\b(?:tid(?:y|ied)|lay ?out|laid out|arrange\w*|organi[sz]e\w*|clean(?:ed)? up|untangle|materials?|shaders?|mtlx|materialx)\b", re.I)
+
+#: A whole rig is the work of another tool.
+_ROLES = re.compile(r"\b(?:key|fill|rim|dome|back ?light|kicker)\b", re.I)
+_A_RIG = re.compile(r"\brigs?\b", re.I)
 
 
 def placing(line: str) -> tuple[str, ...]:
@@ -86,6 +100,13 @@ def placing(line: str) -> tuple[str, ...]:
         new = set()
     return ((_CAMERA_TOOL,) if one_thing.CAMERA in new or _FRAMING.search(line) else ()) + (
         (_LIGHT_TOOL,) if one_thing.LIGHT in new or _DAYLIGHT.search(line) else ())
+
+
+def perhaps_placing(line: str) -> tuple[str, ...]:
+    """The same by wider words. The graph builder keeps its place beside them."""
+    if _THEIR_WORK.search(line) or _A_RIG.search(line) or len({role.lower() for role in _ROLES.findall(line)}) > 2:
+        return ()
+    return ((_CAMERA_TOOL,) if _AIMING.search(line) else ()) + ((_LIGHT_TOOL,) if _A_LIGHT.search(line) else ())
 
 
 def enabled() -> bool:
@@ -125,14 +146,20 @@ def fit(full, short, messages) -> list:
     have = {t.get("name") for t in short}
     known = {t.get("name") for t in full} - {None}
     names = wanted(artist_lines(messages), known) if enabled() else ()
+    newest = artist_lines(messages)[:1]
+    wide = [n for line in newest for n in perhaps_placing(line) if n not in names] if enabled() else []
+    if not names or {_CAMERA_TOOL, _LIGHT_TOOL} & set(names):
+        names = tuple(names) + tuple(wide)
+    else:
+        wide = []                                       # a topic of its own, such as TOPs, keeps its room
     extra = [t for name in names for t in full if t.get("name") == name and name not in have]
     if not extra:
         return short
     kept, size = list(short), lambda tools: len(json.dumps(tools))
     extra = [_small_window_text(t) for t in extra]
     from synapse.panel import one_thing
-    more = {_CAMERA_TOOL, _LIGHT_TOOL} & set(names) and any(
-        one_thing._RENDER.search(line.lower()) or one_thing._several_kinds(line) for line in artist_lines(messages)[:1])
+    more = wide or {_CAMERA_TOOL, _LIGHT_TOOL} & set(names) and any(
+        one_thing._RENDER.search(line.lower()) or one_thing._several_kinds(line) for line in newest)
     for name in _ROOM_FOR_MORE if more else _ROOM:
         if size(kept + extra) <= BUDGET:
             break

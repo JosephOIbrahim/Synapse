@@ -68,6 +68,13 @@ def test_a_light_by_its_shape_is_a_light_of_that_type(said, shape):
     assert len(notes) == 1 and said in notes[0] and shape in notes[0]
 
 
+@pytest.mark.parametrize("sent", [{"type": "light"}, {"type": "light::2.0"}, {}])
+def test_a_light_of_type_dome_is_a_dome_light(sent):
+    node = dict({"id": "sky", "parms": {"lighttype": "UsdLuxDomeLight", "tx": 1}}, **sent)
+    nodes, _, _, notes = read([node], [], None, "/stage", lambda refs: dict.fromkeys(refs, False))
+    assert nodes[0]["type"] == "domelight" and nodes[0]["parms"] == {"tx": 1} and "domelight" in notes[-1]
+
+
 def test_a_shape_the_call_gives_itself_stays():
     nodes = read([dict(LIGHT, type="rectlight", parms={"lighttype": "UsdLuxDiskLight"})], [], None, "/stage", None)[0]
     assert nodes[0]["parms"] == {"lighttype": "UsdLuxDiskLight"}

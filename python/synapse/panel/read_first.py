@@ -138,9 +138,26 @@ _NOT_THE_SCENE = frozenset({"synapse_doctor", "synapse_add_memory", "synapse_mem
 _READS = {"synapse_sim_cache": ("status", "estimate"), "houdini_manage_variant_set": ("list", None), "houdini_manage_collection": ("list", None)}
 
 
+_A_CAMERA = r"(?:(?:the|my|our|this|that|same|main) )*(?:\w*cam(?:era)?\w*)"
+_ONTO = r"(?:(?:look|point|aim) (?:at|to|toward|towards|up at|down at|over at)|face|turn (?:to|toward|towards)|(?:swing|pan|tilt) (?:over |up |down )?(?:to|toward|towards))"
+#: "Can the camera look at the vase?", "look at the vase with shot_cam": to look is the camera's work there, not SYNAPSE's.
+_THE_CAMERA_LOOKS = re.compile(
+    r"(?:\b(?:can|could|may|can['\u2019]?t) %s (?:please |just |now )?%s (?!%s\b)\w|\b(?:look|point|aim|face)\b(?: at)? (?:the |my |that |this )?(?!%s\b)[\w ]+?,? (?:with|through|using) %s\b"
+    r"|\blook at (?:the |my |that |this )?(?!%s\b)[\w ]+, same cam(?:era)?\b)" % (_A_CAMERA, _ONTO, _A_CAMERA, _A_CAMERA, _A_CAMERA, _A_CAMERA), re.I)
+_ASKS_WHAT = re.compile(r"\b(?:what|which|why|how|where|who|whether|if|is|are|does|do|did|was|were|tell|check|see|explain|describe|without)\b", re.I)
+
+
+def _turns_the_camera(request) -> bool:
+    """A line that reads as a question and tells a camera what to look at."""
+    text = _CONTEXT.sub("", request or "").strip()
+    return bool(_THE_CAMERA_LOOKS.search(text)) and not _ASKS_WHAT.search(text)
+
+
 def refuses(worker, tool_name, given=None) -> bool:
     """Whether this call would change the scene on a question."""
     if getattr(worker, "_only_asked", False) is not True:
+        return False
+    if tool_name == "synapse_place_camera" and _turns_the_camera(worker._asked()):
         return False
     if tool_name in _READS and isinstance(given, dict) and given.get("action") in _READS[tool_name]:
         return False

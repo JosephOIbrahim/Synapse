@@ -1953,8 +1953,11 @@ class SolarisGraphMixin:
                 framed, frame_skipped = _frame_if_untouched(
                     parent_node, [id_to_hou[nid] for nid in frame_ids], current)
 
+            unseen = graph_reading.left_out(hou.node(display_after) if display_after else None,
+                                            [id_to_hou[made["id"]] for made in nodes_created])
             return {
                 "status": status,
+                **({"not_in_the_picture": unseen} if unseen else {}),
                 "nodes_created": nodes_created,
                 "nodes_reused": nodes_reused,
                 "existing_nodes": [

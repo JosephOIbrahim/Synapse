@@ -287,3 +287,19 @@ def test_a_close_up_through_a_far_camera_comes_nearer(hou, place):
     camera_at(hou, tx=20, ty=3, tz=400, focalLength=50)
     made = place("camera", camera="shot_cam", subject=["rock"], framing="close")
     assert made["moved"] and 1.5 < seen(hou, made["camera"], "/world/rock") < 2
+
+
+@pytest.mark.parametrize("nodes, wires, out", [
+    ([{"id": "sky", "type": "domelight"}], [], ["/stage/sky"]),
+    ([{"id": "sky", "type": "domelight"}], [{"from": "/stage/rock", "to": "sky"}], None),
+    ([{"id": "check", "type": "null"}], [], None)])
+def test_a_build_says_what_the_picture_does_not_get(hou, place, nodes, wires, out):
+    """"Above the chair" is a place in the scene, so the light isn't wired for the model. The answer says that then."""
+    handler = place.__closure__[0].cell_contents
+    result = handler._handle_solaris_build_graph({"nodes": nodes, "connections": wires, "badge_check": False, "frame": False})
+    said = result.get("not_in_the_picture")
+    if out is None:
+        assert said is None
+    else:
+        assert all(path in said for path in out) and "/stage/rock" in said and "not in the picture yet" in said
+        assert hou.node("/stage").displayNode().path() == "/stage/rock"

@@ -16,8 +16,11 @@ Pure Python: ``live`` and ``around`` answer what is in the network.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 _ENDS = {"from": ("source", "src", "from_node", "from_id"), "to": ("target", "dst", "dest", "to_node", "to_id")}
 #: Lights that were nodes of their own before Houdini 22. Now they are one node with a type to pick.
@@ -54,6 +57,10 @@ def _wire(conn: Any) -> Any:
 def _light(spec: Dict[str, Any], notes: List[str]) -> Dict[str, Any]:
     shape = _SHAPES.get(str(spec.get("type", "")).lower().replace("_", "").split("::")[0])
     parms = spec.get("parms", {})
+    if (str(spec.get("type", "")).lower().split("::")[0] == "light" and not spec.get("existing") and isinstance(parms, dict)
+            and re.fullmatch(r"(?:UsdLux)?dome(?:light)?(?:_1)?", str(parms.get("lighttype", "")), re.I)):
+        notes.append("Node '%s': a light has no dome among its types, so it is a domelight" % spec.get("id"))
+        return dict(spec, type="domelight", parms={k: v for k, v in parms.items() if k != "lighttype"})
     if shape is None or spec.get("existing") or not isinstance(parms, dict):
         return spec
     notes.append("Node '%s': there is no %s node, so it is a light with lighttype %s"
@@ -146,8 +153,8 @@ def read(nodes: Any, connections: Any, display: Any, parent: str,
         if spec in untyped and there.get(_path_of(spec, parent)) is False and there.get(named[spec["id"]]) is False:
             kind = _type_of(spec, asked_for if one_new else None)
             if kind:
-                nodes[at] = dict(spec, type=kind)
                 notes.append("Node '%s' was sent without a type, so it was read as a %s" % (spec["id"], kind))
+                nodes[at] = _light(dict(spec, type=kind), notes)
     for ref in missing:
         if there.get(ref):
             nodes.append({"id": ref, "existing": True, "path" if ref.startswith("/") else "name": ref})
@@ -335,3 +342,26 @@ def place(nodes: Any, connections: Any, display: Any, parent: str,
         notes.append("%s takes the scene from one node, and %s was that, so %s went in between; %s still feeds it"
                      % (where[target], holder, " and ".join(names), holder))
     return nodes, connections, notes
+
+
+_SEEN = re.compile(r"(?:camera|light|distantlight|domelight|portallight)(?:::.*)?\Z", re.I)
+
+
+def left_out(shown: Any, new: Any) -> Optional[str]:
+    """What to say of new lights and cameras that the picture on display doesn't get, else None.
+    ``shown`` is the node on display. Read-only; a network that can't be read says nothing."""
+    try:
+        if shown is None:
+            return None
+        chain = {shown.path()} | {node.path() for node in shown.inputAncestors()}
+        out = [node.path() for node in new if _SEEN.match(node.type().name()) and node.path() not in chain]
+        if not out:
+            return None
+        one = len(out) == 1
+        return ("%s %s in the network, but the picture doesn't get %s: nothing wires %s to %s, which is on display. Wire %s in there, "
+                "or say that %s not in the picture yet." % (
+                    " and ".join(out), "is" if one else "are", *(["it"] * 2 if one else ["them"] * 2), shown.path(),
+                    "it" if one else "them", "it is" if one else "they are"))
+    except Exception:  # noqa: BLE001 -- a remark only: the build itself stands
+        logger.debug("build_graph: what the picture gets was not read", exc_info=True)
+        return None

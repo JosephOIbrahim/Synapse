@@ -46,3 +46,34 @@ def test_a_light_of_ones_own_is_one_thing():
 @pytest.mark.parametrize("line, said", [("put a cam in /obj", True), ("a mantra camera", True), ("add a camera", False), ("look at the object", False)])
 def test_who_speaks_of_obj(line, said):
     assert one_thing.says_object_level(line) is said
+
+
+@pytest.mark.parametrize("line, tool", [
+    ("turn towards the lamp now", CAMERA), ("can it face the door instead", CAMERA), ("show me the handle", CAMERA),
+    ("pan over to the far rock", CAMERA), ("it needs a softer fill from the right", LIGHT), ("two more spots on the back wall", LIGHT),
+    ("make it a rainy evening", LIGHT), ("we need some bounce under the table", LIGHT)])
+def test_wider_words_show_the_tool_and_keep_the_graph_builder_unless_it_is_plain(line, tool):
+    offered, short = _offered(line)
+    names = [t["name"] for t in offered]
+    assert tool in names and ("synapse_solaris_build_graph" in names or tool in turn_tools.placing(line))
+    assert len(json.dumps(offered)) <= max(turn_tools.BUDGET, len(json.dumps(short)))
+
+
+@pytest.mark.parametrize("line", ["raise the key's exposure by half a stop", "turn on the display flag", "go to frame 48", "make the floor darker",
+                                  "tidy this network", "rename the chair", "leave the view alone and tidy up over here", "give the door a new glow material"])
+def test_other_lines_get_the_list_they_had(line):
+    offered, short = _offered(line)
+    assert offered == short
+
+
+@pytest.mark.parametrize("line, goes", [
+    ("can the camera look at the vase?", True), ("look at the vase with shot_cam", True), ("could you have my camera face the door?", False),
+    ("can the camera face the door?", True), ("what does the camera look at?", False), ("does the camera look at the vase?", False),
+    ("look at the camera", False), ("check what the camera looks at", False), ("can you look at the vase?", False),
+    ("how can the camera look at the vase?", False)])
+def test_a_camera_told_to_look_is_no_question(line, goes):
+    from types import SimpleNamespace
+    from synapse.panel import read_first
+    worker = SimpleNamespace(_only_asked=True, _asked=lambda: line)
+    assert read_first.refuses(worker, CAMERA, {}) is not goes
+    assert read_first.refuses(worker, LIGHT, {}) and read_first.refuses(worker, "houdini_set_parm", {})

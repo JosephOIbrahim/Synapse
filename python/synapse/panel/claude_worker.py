@@ -1639,6 +1639,10 @@ class ClaudeWorker(QThread):
         # Exposure is unavailable across profiles, including interactive calls.
         # The gateway re-enters here with its parsed inner arguments.
         from synapse.panel import decision_hold, exposure_hold
+        if tool_name == exposure_hold.PLACE_LIGHT:
+            tool_input, left_out = exposure_hold.for_a_new_light(self, tool_input)
+            if left_out is not None:
+                return exposure_hold.say_left_out(self, self._execute_tool_block({**block, "input": tool_input}), left_out)
         # A decided value was stated when it was decided, so going back to it is no guess.
         if not decision_hold.brings_back(tool_name, tool_input, getattr(self, "_order_typed", "")) and (
                 exposure_hold.blocks(self, tool_name, tool_input)):
@@ -2243,7 +2247,8 @@ class ClaudeWorker(QThread):
             from .exposure_hold import starting_note
             scope = getattr(self, "_request_scope", None)
             left = getattr(self, "_exposure_left", False) is True
-            if scope is None or (getattr(self, "_exposure_value_turn", False) is True and not left):
+            if scope is None or (getattr(self, "_exposure_value_turn", False) is True and not left
+                                 and not getattr(self, "_exposure_left_out", None)):
                 return ""
             text = " ".join(str(b.get("text") or "") for b in completed or ()
                             if isinstance(b, dict) and b.get("type") == "text")

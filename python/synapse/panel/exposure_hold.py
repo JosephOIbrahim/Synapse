@@ -523,6 +523,8 @@ def _for_a_new_light(text):
     """"Add one more light, a bit dimmer than the key": how bright the new one is, set against one that is there.
     Taking a line so wrong writes nothing on a light that was there: ``bind`` keeps those shut."""
     from synapse.panel import one_thing
+    # "At three stops" is no second thing that the line asks for.
+    text = re.sub(r" (?:at|with|of) (?:\d+(?:\.\d+)?|%s) (?:stops?|ev)(?: of exposure)?(?= *(?:$|[,.;!]))" % "|".join(_WORDS), "", text, flags=re.I)
     # "Key down 1.5 stops" reads as one light too, so the line has to say that it is a new one.
     if one_thing.one(text) != one_thing.LIGHT or not _MAKES_ONE.search(text.lower()) or _MORE_OF_IT.search(text.lower()):
         return False
@@ -588,7 +590,7 @@ def bind(worker, request, panel=None):
     # "make the chair darker" is the model's to do, but not by dimming a light: no
     # brightness is written on a light that was there.
     worker._exposure_dim = new or bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
-    worker._exposure_refused = None
+    worker._exposure_refused, worker._exposure_left_out = None, frozenset()
     # "Put the key back to what was approved": an Exposure of 5.5 stops must not land on its Intensity.
     # Questions too: "put the key back to what we agreed and render" can read as one.
     worker._exposure_back = goes_back(request) or ("intensity" not in text and restore_order.points_back(request or ""))
@@ -680,6 +682,10 @@ def starting_note(text, calls, made, new=None):
     start = {}      # ``new`` tells a light this request made from one that was there
     for call in calls or ():
         given, result = call.get("input"), call.get("result")
+        if call.get("name") == PLACE_LIGHT and call.get("is_error") is False and isinstance(result, dict):
+            if isinstance(result.get("exposure"), (int, float)) and result.get("node"):
+                start[result["node"]] = result["exposure"]
+            continue
         if (call.get("name") != "houdini_set_parm" or call.get("is_error") is not False
                 or not isinstance(given, dict) or not isinstance(result, dict)
                 or result.get("mismatch") or not made(given.get("node"))):
@@ -748,6 +754,10 @@ def blocks(worker, name, arguments):
         return False  # normal worker policy still applies
     if getattr(worker, "_exposure_read_only", False) is True:
         return True
+    if name == PLACE_LIGHT:
+        return False            # it makes a light and edits none; a value nobody gave was taken out (for_a_new_light)
+    if _after_left_out(worker, arguments):
+        return True
     if _goes_on_intensity(worker, name, arguments):
         worker._exposure_to_intensity = True
         return True
@@ -772,6 +782,64 @@ def blocks(worker, name, arguments):
         return False
     worker._exposure_refused = (refused or set()) | _nodes(arguments)
     return True
+
+
+# -- a new light's own exposure ------------------------------------------------------------------------
+
+PLACE_LIGHT = "synapse_place_light"
+_WORDS = {w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten".split())}
+_N = r"(-?(?:\d+(?:\.\d+)?|\.\d+))(?![\w%]|\.\d)"
+_GIVEN = re.compile(r"\b(?:exposure|ev)\b(?:\s*[=:]\s*| (?:(?:of|is|at|to|set|set to|around|about|value|value of) ){0,2})" + _N
+                    + r"|(?<![\w.])" + _N.replace(r"(?![\w%]|\.\d)", "") + r" ?(?:stops?|ev)\b|(?<![\w.])" + _N + r" (?:of )?exposure\b")
+#: "2 stops under the key": the number isn't the new light's own exposure.
+_MEASURED = re.compile(r"\b(?:under|over|above|below|brighter|dimmer|darker|hotter|cooler|less|more|lower|higher|down|up|than|half)\b")
+
+
+def _exposures_given(line):
+    """The exposures a line gives a new light as numbers: "exposure 5", "at 2 stops". The number of lights isn't one."""
+    text = re.sub(r"\b(%s)\b" % "|".join(_WORDS), lambda m: _WORDS[m.group()], (line or "").lower())
+    text = re.sub(r"\b(?:minus|negative) (?=\.?\d)", "-", text.replace("\u2212", "-"))
+    out = set()
+    for part in re.split(r"[;,!?\n]|\.(?!\d)|\b(?:and|but|then)\b", text):
+        if not _MEASURED.search(part):
+            out |= {round(float(next(n for n in m.groups() if n)), 4) for m in _GIVEN.finditer(part)}
+    return frozenset(out)
+
+
+def for_a_new_light(worker, arguments):
+    """``(arguments, exposure left out or None)`` for a call that makes one new light. A number that the artist
+    didn't give is left out, and the light starts at SYNAPSE's own. It stays when the artist left it to the
+    model, or said how bright the light is against another."""
+    if not isinstance(arguments, dict) or arguments.get("exposure") in (None, "") or getattr(worker, "_exposure_read_only", False) is True:
+        return arguments, None
+    line = worker._asked()
+    if getattr(worker, "_exposure_left", False) is True or _for_a_new_light(_text(line)) and (_MEASURED.search(line.lower()) or _COMPARATIVE.search(line)):
+        return arguments, None
+    if not isinstance(arguments["exposure"], bool) and _exposures_given(line) and _is_said(arguments["exposure"], _exposures_given(line)):
+        return arguments, None
+    return {k: v for k, v in arguments.items() if k != "exposure"}, arguments["exposure"]
+
+
+def say_left_out(worker, result, value):
+    """The call's answer, with what was left out. The light it made keeps its exposure for the rest of the request."""
+    import json
+    try:
+        body = json.loads(result["content"])
+        node, now = body["node"], body["exposure"]
+    except (KeyError, TypeError, ValueError):
+        return result                                   # refused or unread: nothing was made that could be told of
+    if result.get("is_error"):
+        return result
+    worker._exposure_left_out = getattr(worker, "_exposure_left_out", frozenset()) | {str(node).casefold()}
+    body["exposure_note"] = ("Exposure %s was left out: the artist gave no exposure. The light starts at %s. Say so, and don't set it "
+                             "another way. The artist can say: set its exposure to a number." % (value, now))
+    return dict(result, content=json.dumps(body, sort_keys=True))
+
+
+def _after_left_out(worker, arguments):
+    """An Exposure nobody gave, sent again for the light it was just left out of."""
+    made = getattr(worker, "_exposure_left_out", None)
+    return bool(made) and _has_field(arguments) and bool(_nodes(arguments) & made)
 
 
 def refusal(worker):
