@@ -733,6 +733,19 @@ class OpNodeBase(NodeBase):
                      if p._node is not self and self in p._referenced_nodes()) + tuple(
                          p for p in map(self.parm, own) if p is not None)
 
+    def asCode(self, brief=False, recurse=False):
+        """Not Houdini's text, but it holds what that one does: a line for each thing about the node, the two flags included."""
+        out = ["# Code for %s" % self.path(), "hou_node = hou_parent.createNode(%r, %r)" % (self._type, self._name),
+               "hou_node.setPosition(%r)" % (self._pos,), "hou_node.bypass(%r)" % self._bypass,
+               "hou_node.setDisplayFlag(%r)" % self._display, "hou_node.setRenderFlag(%r)" % self._render]
+        out += ["hou_node.parm(%r).set(%r, %r, %r)" % (n, p.value, p.expression, [(k.frame(), k._value, k._expression) for k in p.keys])
+                for n, p in sorted(self._parms.items())]
+        out += ["hou_node.setUserData(%r, %r)" % pair for pair in sorted(self._user.items())]
+        out += ["hou_node.setInput(%d, hou_parent.node(%r), %d)" % (i, src.name(), at) for i, (src, at) in sorted(self._wires.items())]
+        for child in self._children if recurse else ():
+            out += child.asCode(brief, True).splitlines()
+        return "\n".join(out)
+
     # -- cooking --------------------------------------------------------------------------------
     def isTimeDependent(self, for_last_cook=False):
         if not for_last_cook:
@@ -798,7 +811,7 @@ class OpNodeBase(NodeBase):
         self._scene._undo(f"lock {self.path()}")
 
 
-_OP = ("parm parms allParms parmTuple parmTuples evalParm setParms references dependents "
+_OP = ("asCode parm parms allParms parmTuple parmTuples evalParm setParms references dependents "
        "parmsReferencingThis isTimeDependent needsToCook cookCount cook childTypeCategory "
        "updateParmStates isNetwork isSubNetwork isInsideLockedHDA isLockedHDA isEditableInsideLockedHDA "
        "isEditable matchesCurrentDefinition isDelayedDefinition syncDelayedDefinition "

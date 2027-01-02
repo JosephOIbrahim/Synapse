@@ -1,0 +1,185 @@
+"""What SYNAPSE made, wired and switched goes back, and nothing that the artist touched or uses does."""
+import pytest
+
+from synapse.touched import wiring
+from tests.touched.living import Living
+
+
+@pytest.fixture
+def live(scene, monkeypatch):
+    live = Living(scene, monkeypatch)
+    live.geo = scene.geo()
+    with scene.building():
+        live.a = scene.node(live.geo, "box", "a")
+        live.b = scene.node(live.geo, "xform", "b", live.a)
+        live.b.setDisplayFlag(True)
+    yield live
+    wiring.forget()
+
+
+def put_between(live, name="x", kind="xform"):
+    with live.synapse():
+        new = live.geo.createNode(kind, name)
+        new.setInput(0, live.a)
+        live.b.setInput(0, new)
+    return new
+
+
+def test_untouched_work_goes_back_whole_and_in_one_step(live):
+    was = live.look()
+    new = put_between(live)
+    with live.synapse():
+        new.setDisplayFlag(True)
+        live.a.bypass(True)
+    with live.artist("Move"):                       # the step that keeps Houdini's own Undo away
+        live.a.parm("sizex").set(4.0)
+    there, mine = live.look(), live.look()[live.a.sessionId()][5]
+    plan = live.take()
+    assert [path for path, _ in plan.nodes] == [new_path(live, "x")] and not plan.left and not plan.missed
+    after = live.look()
+    assert after[live.a.sessionId()][5] == mine
+    assert {k: v[:5] for k, v in after.items()} == {k: v[:5] for k, v in was.items()}
+    assert not live.take().backs and not live.take().nodes
+    live.undo()
+    assert live.look() == there
+    assert len(wiring.plan(live.hou).nodes) == 1       # undone by hand, so it can be taken back again
+
+
+def new_path(live, name):
+    return live.geo.path() + "/" + name
+
+
+def test_a_node_the_artist_edited_keeps_its_wires(live):
+    new = put_between(live)
+    with live.artist():
+        new.parm("tx").set(3.0)
+    there = live.look()
+    plan = live.take()
+    assert live.look() == there
+    assert live.why(plan)[new.path()] == wiring.TOUCHED and live.why(plan)[live.b.path() + ", its wires"] == wiring.KEEPS
+
+
+def test_going_back_to_what_synapse_left_is_no_touch(live):
+    new = put_between(live)
+    with live.artist():
+        new.parm("tx").set(3.0)
+    live.undo()
+    assert wiring.plan(live.hou).nodes
+
+
+def test_an_edit_between_two_of_synapses_stays_the_artists(live):
+    new = put_between(live)
+    with live.artist():
+        new.parm("tx").set(3.0)
+    with live.synapse():
+        new.parm("ty").set(1.0)
+    assert live.why()[new.path()] == wiring.TOUCHED
+
+
+def test_a_node_that_work_hangs_on_stays_and_the_wire_goes_back(live):
+    new = put_between(live)
+    with live.artist():
+        other = live.geo.createNode("xform", "mine")
+        other.setInput(0, new)
+    plan = live.take()
+    assert live.b.input(0) is live.a and other.input(0) is new and "mine is wired to it" in live.why(plan)[new.path()]
+
+
+@pytest.mark.parametrize("how", ["text", "expression", "dot", "displayed", "renamed", "inside"])
+def test_what_the_artist_uses_stays(live, how):
+    kind = "subnet" if how == "inside" else "xform"
+    new = put_between(live, kind=kind)
+    with live.artist():
+        if how == "text":
+            w = live.geo.createNode("attribwrangle", "w")
+            w.parm("snippet").set('f@a = point("op:../x", "P", 0).x;')
+        elif how == "expression":
+            live.a.parm("sizex").setExpression('ch("../x/tx")', live.hou.exprLanguage.Hscript)
+        elif how == "dot":
+            live.geo.createNetworkDot().setInput(new)
+        elif how == "displayed":
+            new.setDisplayFlag(True)
+            live.a.destroy()
+        elif how == "renamed":
+            new.setName("mine")
+        else:
+            new.createNode("box", "mine")
+    there = live.look()
+    plan = live.take()
+    assert not plan.nodes
+    assert how in ("dot", "displayed") or live.look() == there
+
+
+def test_collapsed_nodes_of_the_artist_are_not_lost(live):
+    with live.synapse():
+        net = live.geo.createNode("subnet", "net")
+        inner = net.createNode("box", "a")
+        live.a.destroy()
+    plan = live.take()
+    assert not plan.nodes and plan.deleted == 1 and inner.path() and live.why(plan)[net.path()] == wiring.REPLACED
+
+
+def test_work_the_artist_did_meanwhile_is_never_taken_for_synapses(live):
+    with live.scene.building(), wiring.around(live.hou):
+        with live.group("SYNAPSE: first half"):
+            live.geo.createNode("box", "s")
+        with live.group("Create Node"):
+            live.geo.createNode("box", "mine")
+    plan = live.take()
+    assert plan.missed == 1 and not plan.nodes and live.geo.node("mine") is not None
+
+
+def test_undone_by_hand_and_wired_the_same_way_by_the_artist(live):
+    c = live.scene.node(live.geo, "box", "c")
+    with live.artist():
+        live.a.parm("sizex").set(2.0)
+    with live.synapse():
+        live.b.setInput(0, c)
+    live.undo()
+    with live.artist("Connect"):
+        live.b.setInput(0, c)
+    live.take()
+    assert live.b.input(0) is c
+
+
+def test_a_merge_gives_up_the_last_wire_by_itself_and_no_other(live):
+    with live.scene.building():
+        m = live.scene.node(live.geo, "merge", "m", live.a, live.b)
+    was = live.look()
+    with live.synapse():
+        m.setInput(2, live.geo.createNode("box", "x"))
+    with live.artist():
+        live.a.parm("sizex").set(2.0)
+    live.take()
+    assert live.look()[m.sessionId()] == was[m.sessionId()] and live.geo.node("x") is None
+    with live.synapse():
+        m.setInput(0, None)
+    there = live.look()
+    assert live.why(live.take())[m.path() + ", its wires"] == wiring.CLOSES and live.look() == there
+
+
+def test_another_scene_forgets(live, monkeypatch):
+    put_between(live)
+    monkeypatch.setattr(wiring.capture, "RUN", "f" * 32)
+    plan = wiring.plan(live.hou)
+    assert not (plan.nodes or plan.backs or plan.left)
+
+
+def test_too_many_nodes_are_counted_and_not_looked_at(live, monkeypatch):
+    monkeypatch.setattr(wiring, "MOST_NODES", 2)
+    put_between(live)
+    assert wiring.plan(live.hou).missed == 1
+
+
+def test_reading_changes_nothing(live):
+    put_between(live)
+    with live.scene.read_only():
+        wiring.plan(live.hou)
+
+
+def test_a_command_is_seen_and_a_read_is_not(live, run, monkeypatch):
+    wiring.capture.watch(live.hou)
+    with live.scene.building():
+        assert run("create_node", parent=live.geo.path(), type="box", name="made").success
+        run("get_scene_info")
+    assert [p for p, _ in wiring.plan(live.hou).nodes] == [live.geo.path() + "/made"] and not wiring._seen.missed

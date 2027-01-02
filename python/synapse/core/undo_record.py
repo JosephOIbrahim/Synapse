@@ -46,6 +46,8 @@ _older: "list[Request]" = []                     # beyond _KEPT: too old for "un
 _first = ""                                      # the first marked step since this scene was opened
 _outside = 0                                     # calls since then that belong to no request of a panel
 _lines = 0                                       # lines typed to SYNAPSE so far
+#: What looks at the scene around each step (touched/wiring.py): called with ``undos``, gives a context.
+watcher = None
 _panel_call: ContextVar[bool] = ContextVar("synapse_undo_panel_call", default=False)
 
 
@@ -73,6 +75,21 @@ def plain(label):
 def own(label) -> bool:
     """A step of SYNAPSE's that no request in a panel made: a button, or a call from another program."""
     return _owner(label) is None and label != START_CACHE and (label.lower().startswith("synapse") or label in _OURS)
+
+
+def marked(label) -> bool:
+    """It has a request's mark, which no other step has."""
+    return _owner(label) is not None
+
+
+def ours(label) -> bool:
+    """A step of SYNAPSE's of any kind, or one that only selects."""
+    return marked(label) or own(label) or label == START_CACHE or label in _SELECTING
+
+
+def labels(undos):
+    """Houdini's undo list, the newest first, or None while undo is off or unreadable."""
+    return _labels(undos)
 
 
 def _owner(label):
@@ -188,6 +205,13 @@ class _Step:
 
 @contextmanager
 def step(label, undos):
+    """``_step``, seen by the watcher."""
+    with (watcher(undos) if watcher is not None else nullcontext()), _step(label, undos) as made:
+        yield made
+
+
+@contextmanager
+def _step(label, undos):
     """Name a call's undo group, and after it look whether it left a step. Outside a panel
     call the label stays as it is. Open it around the group, on Houdini's main thread."""
     global _first, _outside

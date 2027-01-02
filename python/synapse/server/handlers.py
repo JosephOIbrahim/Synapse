@@ -1083,10 +1083,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 # Imported here, like the line above: tests load this method on its own.
                 from ..touched import capture as touched
                 try:
-                    result = observe_operation(cmd_type, command.payload, lambda: self._registry.invoke(
-                        cmd_type, command.payload,
-                        ctx=FloorContext(session=self._session_id, origin="handler"),
-                    ))
+                    with touched.around(cmd_type, command.payload):
+                        result = observe_operation(cmd_type, command.payload, lambda: self._registry.invoke(
+                            cmd_type, command.payload,
+                            ctx=FloorContext(session=self._session_id, origin="handler"),
+                        ))
                 except Exception as exc:
                     touched.note(cmd_type, command.payload, error=exc)
                     raise
