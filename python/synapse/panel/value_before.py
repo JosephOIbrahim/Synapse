@@ -93,6 +93,11 @@ def line(messages) -> str:
     """The sentence for the newest message, or "" when the request before it changed no setting."""
     if not isinstance(messages, list) or len(messages) < 2 or not history_view._is_typed(messages[-1]):
         return ""
+    from synapse.panel import other_one
+    newest = messages[-1].get("content")
+    newest = newest if isinstance(newest, str) else ""
+    if other_one.TOOK in newest.partition("\n")[0]:
+        return ""                               # these values are the scene's again
     turn = _last_turn(messages)
     changes = _listed(turn)
     if not changes:
@@ -105,4 +110,5 @@ def line(messages) -> str:
         said.append("%s %s is %s, before %s" % (node, parm, now.strip('"'), before.strip('"')))
     if len(changes) > SHOWN:
         said.append("and %d more" % (len(changes) - SHOWN))
-    return "Changed by the request before this one: " + ", ".join(said)
+    wrong_one = other_one.advice(newest)
+    return "Changed by the request before this one: " + ", ".join(said) + (". " + wrong_one if wrong_one else "")

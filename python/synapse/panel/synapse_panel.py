@@ -5040,6 +5040,9 @@ class SynapsePanel(QtWidgets.QWidget):
         # Panel-answered — a local canvas op that never reaches the model, so it
         # is intercepted here ahead of the busy/worker gate like /render.
         _low = (text or "").strip().lower()
+        if _low.startswith("/"):                # "no, the wrong one" after it may be about the command
+            from synapse.core import undo_record
+            self._command_after = undo_record.latest()
         if _low in ("/identify", "/identify off"):
             self._run_identify("clear" if _low == "/identify off" else "toggle")
             return True
@@ -5230,7 +5233,8 @@ class SynapsePanel(QtWidgets.QWidget):
             # turn's receipt goes with it (bc-wave BC-6a): a new turn, a new record.
             self._hide_turn_receipt()
             # Only used for stale receipt detection after manual Undo.
-            from synapse.panel import turn_revert
+            from synapse.panel import other_one, turn_revert
+            put_back = other_one.put_back(self, text)       # "no, the other one": the first change goes back first
             self._turn_undo_before = turn_revert.snapshot(turn_revert.hou_undos())
             self._turn_undo_after = None
             self._turn_revert_held = False
@@ -5253,7 +5257,7 @@ class SynapsePanel(QtWidgets.QWidget):
             about = "" if left or stopped else worked_on.context(self, text)
             view = exposure_offer.for_an_opinion(self) if thinks else ""
             from synapse.prompts import scene_file
-            told = [*self._pending_context, *told, *(t for t in (left, stopped, about, view, read, scene_file.for_the_model(display)) if t)]
+            told = [*self._pending_context, *told, *(t for t in (put_back, left, stopped, about, view, read, scene_file.for_the_model(display)) if t)]
             if told:
                 text = "[Context: %s]\n%s" % (", ".join(told), text)
                 self._pending_context = []
@@ -5274,7 +5278,7 @@ class SynapsePanel(QtWidgets.QWidget):
                 self._messages.pop()
                 return False
             exposure_hold.accepted(self, display)
-            self._light_refused = None
+            self._light_refused = self._other_one = None
             self._prompt_left = None            # said once; a send that failed keeps it for the next try
             self._refresh_engine_selector()
             return True

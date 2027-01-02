@@ -77,7 +77,7 @@ def _turn(result, lines, ask="set the light to 4"):
 
 
 WROTE = {"node": "/stage/key", "parm": "exposure", "observed": 4.0, "value_before": 1.75}
-NEXT = {"role": "user", "content": "not that one, the other"}
+NEXT = {"role": "user", "content": "and the one beside it"}
 
 
 def test_the_next_message_carries_the_values_from_before():

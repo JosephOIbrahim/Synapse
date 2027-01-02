@@ -35,14 +35,15 @@ def test_no_native_history_steps_in_artist_runtime():
 
 
 def test_only_the_typed_order_takes_a_request_back():
-    """Decisions have a take_back of their own, so only undo_record's counts, by any name it is imported under."""
+    """Decisions have a take_back of their own, so only undo_record's counts, by any name it is imported under.
+    The second one is typed too: "no, the other one" takes back a change of values (tests/test_other_one.py)."""
     users = []
     for path in sorted((ROOT / "python/synapse").rglob("*.py")):
         text = path.read_text(encoding="utf-8-sig")
         names = {"undo_record", *re.findall(r"undo_record as (\w+)", text)}
         if re.search(r"\b(?:%s)\.take_back\(" % "|".join(names), text) or re.search(r"undo_record import [^\n]*\btake_back", text):
             users.append(path.relative_to(ROOT).as_posix())
-    assert users == ["python/synapse/panel/undo_request.py"]
+    assert users == ["python/synapse/panel/other_one.py", "python/synapse/panel/undo_request.py"]
 
 
 @pytest.mark.parametrize("added", [

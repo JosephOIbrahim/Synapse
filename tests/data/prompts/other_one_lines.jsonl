@@ -1,0 +1,168 @@
+{"before": "lower exposure on the camera", "line": "keep the camera change, and now make the floor a bit darker too", "is": false, "set": "open"}
+{"before": "make the crate shinier", "line": "nope, wrong object. the teapot", "is": true, "set": "open"}
+{"before": "make the teapot shinier", "line": "i think you changed the crate. put it back and do the teapot", "is": true, "set": "open"}
+{"before": "make the fill light softer", "line": "even softer please, same light", "is": false, "set": "open"}
+{"before": "turn the rim light off", "line": "nope not that rim, the one on the crate", "is": true, "set": "open"}
+{"before": "make the key light cooler", "line": "u changed the fill. the key is the big one on the right", "is": true, "set": "open"}
+{"before": "soften shadows on the lamp", "line": "wrong object. the shadows on the teapot", "is": true, "set": "open"}
+{"before": "bump the lamp intensity up a bit", "line": "nice. keep that and also brighten the teapot a bit", "is": false, "set": "open"}
+{"before": "set the key light to 2000", "line": "hmm that was the back light, the key one needs to change", "is": true, "set": "open"}
+{"before": "push the camera back a bit", "line": "you moved the teapot, i said camera", "is": true, "set": "open"}
+{"before": "make the floor darker", "line": "that's the crate, not the floor. floor's the flat plane under it", "is": true, "set": "open"}
+{"before": "make the teapot material more metallic", "line": "that changed the crate. i wanted the teapot", "is": true, "set": "open"}
+{"before": "rotate the spotlight to the left", "line": "perfect. can you also rotate the area light the same way", "is": false, "set": "open"}
+{"before": "increase the lamp's warmth", "line": "wrong light bro. the one above the table", "is": true, "set": "open"}
+{"before": "make the lamp brighter", "line": "sorry, i meant the teapot light, not the lamp", "is": true, "set": "open"}
+{"before": "make the lamp brighter", "line": "ok good. now the other lamp, the desk one, make it brighter too", "is": false, "set": "open"}
+{"before": "make the fill light softer", "line": "not that one, the top light. fill's ok", "is": true, "set": "open"}
+{"before": "increase the crate's roughness", "line": "the other crate. the small one by the teapot", "is": true, "set": "open"}
+{"before": "make the crate matte", "line": "ugh, the other material. the floor one, the crate is fine", "is": true, "set": "open"}
+{"before": "make the lamp shade blue", "line": "other than that can you add a sphere by the crate", "is": false, "set": "open"}
+{"before": "lower exposure on the camera", "line": "that's the light again. the camera exposure, not the light", "is": true, "set": "open"}
+{"before": "increase the crate's roughness", "line": "a bit less, like half of that", "is": false, "set": "open"}
+{"before": "make the key light warmer", "line": "cool, now do the rim light the same way too", "is": false, "set": "open"}
+{"before": "blue crate material", "line": "nice blue. can you make it a tiny bit more saturated", "is": false, "set": "open"}
+{"before": "bump the lamp intensity up a bit", "line": "wrong one, the desk lamp not the floor lamp pls", "is": true, "set": "held"}
+{"before": "rotate the spotlight to the left", "line": "not the spot, the area light. spot's where i want it", "is": true, "set": "held"}
+{"before": "make the lamp shade blue", "line": "no the base, the shade's fine", "is": true, "set": "held"}
+{"before": "change the camera focal length to 50", "line": "yeah keep that. how many frames is the shot again?", "is": false, "set": "held"}
+{"before": "change the camera focal length to 50", "line": "that's the other camera, cam_B. cam_A is the one i'm looking at", "is": true, "set": "held"}
+{"before": "make the crate rougher", "line": "good. now also make the floor rougher", "is": false, "set": "held"}
+{"before": "increase exposure on the key", "line": "u hit the rim. the key is the one with the softbox", "is": true, "set": "held"}
+{"before": "tilt the camera down slightly", "line": "that moved the spotlight. camera tilt was what i asked", "is": true, "set": "held"}
+{"before": "make the teapot warmer in color", "line": "can you find the wrong path on the crate texture?", "is": false, "set": "held"}
+{"before": "make the key light warmer", "line": "nah wrong light, i meant the rim light on the teapot, the key is fine", "is": true, "set": "held"}
+{"before": "make the teapot more metallic", "line": "looks good. do the same to the other teapot too", "is": false, "set": "held"}
+{"before": "make the floor glossier", "line": "shiny the wrong thing. i meant the crate, floor's good", "is": true, "set": "held"}
+{"before": "move the camera closer", "line": "is the camera still on the teapot?", "is": false, "set": "held"}
+{"before": "make the crate rougher", "line": "u did the floor. the crate is the one next to the lamp", "is": true, "set": "held"}
+{"before": "make the teapot warmer in color", "line": "you did the lamp, dude. teapot!!", "is": true, "set": "held"}
+{"before": "blue crate material", "line": "its the teapot that should be blue, not the crate", "is": true, "set": "held"}
+{"before": "warmer key light", "line": "not key, the sun light. the key can stay", "is": true, "set": "held"}
+{"before": "turn the crate's color to red", "line": "crate's not what i meant. the lamp shade should be red", "is": true, "set": "held"}
+{"before": "darken the floor a little", "line": "nice, that's way better. thanks", "is": false, "set": "held"}
+{"before": "set the key light to 2000", "line": "wrong amount, make it 1500 not 2000", "is": false, "set": "held"}
+{"before": "move the camera closer", "line": "you moved the light lol. camera please", "is": true, "set": "held"}
+{"before": "darken the floor a little", "line": "wrong thing. the wall is what i meant", "is": true, "set": "held"}
+{"before": "make the floor glossier", "line": "that's good. also the wall glossier please", "is": false, "set": "held"}
+{"before": "turn the rim light off", "line": "good. now turn off the other rim light on the floor too", "is": false, "set": "held"}
+{"before": "bump the kettle roughness down a bit", "line": "no. you made the chair shinier. kettle is the one i meant", "is": true, "set": "second"}
+{"before": "make the window light warmer", "line": "good. now do the same to the sun too", "is": false, "set": "second"}
+{"before": "move the window light a little left", "line": "that moved the sun instead lol. the window light, please", "is": true, "set": "second"}
+{"before": "make the curtain material a bit darker", "line": "the wall went dark, not the curtain. undo that pls and do the curtain", "is": true, "set": "second"}
+{"before": "lower the kettle roughness", "line": "keep that. also drop the chair roughness", "is": false, "set": "second"}
+{"before": "dolly the camera closer to the table", "line": "you moved the chair instead of the camera. go back, the table is the one", "is": true, "set": "second"}
+{"before": "lightly cool the wall tone", "line": "wall looks nice. does it still read as beige at 6am", "is": false, "set": "second"}
+{"before": "make the sun a touch stronger", "line": "wrong light bud. window needs the boost, sun is fine", "is": true, "set": "second"}
+{"before": "tint the wall cooler", "line": "not that. the table. cool the table please", "is": true, "set": "second"}
+{"before": "move the camera left", "line": "a bit more left please", "is": false, "set": "second"}
+{"before": "add softness to the kettle shadow", "line": "ugh thats the chair shadow. kettle one", "is": true, "set": "second"}
+{"before": "add softness to the curtain shadow", "line": "perfect. can we do the table too, same softness", "is": false, "set": "second"}
+{"before": "push the curtain colour toward blue", "line": "you hit the wall material again. wrong thing", "is": true, "set": "second"}
+{"before": "widen the camera focal length", "line": "not that camera, the other one looking at the kettle", "is": true, "set": "second"}
+{"before": "raise the sun intensity", "line": "not wrong, love it. make it a tad more", "is": false, "set": "second"}
+{"before": "make the chair colour lighter", "line": "the other one, the chair by the window", "is": true, "set": "second"}
+{"before": "turn the kettle highlight down", "line": "its the table highlight i wanted lowered, not the kettle", "is": true, "set": "second"}
+{"before": "make the chair material rougher", "line": "thanks thats great. now the kettle needs to be rougher as well", "is": false, "set": "second"}
+{"before": "reduce the window light intensity", "line": "wrong, that was the sun not window. redo", "is": true, "set": "second"}
+{"before": "rotate the sun to be lower", "line": "that's the window light, not the sun. go back and do the sun", "is": true, "set": "second"}
+{"before": "change the kettle colour to matte black", "line": "ok keep the kettle and also swap the curtain to a linen texture", "is": false, "set": "second"}
+{"before": "make the curtain more translucent", "line": "no the wall needed that, not the curtain. swap it over", "is": true, "set": "second"}
+{"before": "cool down the kettle material", "line": "you changed the chair again, not the kettle", "is": true, "set": "second"}
+{"before": "lower the window light", "line": "the amount is a bit too much, dial it down a touch", "is": false, "set": "second"}
+{"before": "lower the table gloss", "line": "wrong target. wall is the glossy one i wanted lowered", "is": true, "set": "second"}
+{"before": "warm the table material", "line": "table is correct. what's the wall material set to right now", "is": false, "set": "second"}
+{"before": "increase the window light softness", "line": "sun got softer instead, i meant the window", "is": true, "set": "second"}
+{"before": "change the wall paint to a warmer beige", "line": "wrong surface, the kettle. not the wall", "is": true, "set": "second"}
+{"before": "make the camera wider", "line": "yep. now set the camera focal to 35 please", "is": false, "set": "second"}
+{"before": "move the camera up a bit", "line": "hm you moved the table instead of the camera, fix please", "is": true, "set": "second"}
+{"before": "make the sun colour more orange", "line": "that's the other light. the window light is the one that should go orange", "is": true, "set": "second"}
+{"before": "turn the sun 20 degrees", "line": "great, thanks. now bump the chair brightness too", "is": false, "set": "second"}
+{"before": "brighten the chair material", "line": "eh you brightened the table. thats the wrong one", "is": true, "set": "second"}
+{"before": "make the kettle reflective", "line": "not wrong, just want a second kettle on the table too", "is": false, "set": "second"}
+{"before": "drop the curtain glossiness", "line": "that hit the chair. curtain is the one i said", "is": true, "set": "second"}
+{"before": "bring the kettle closer to the camera", "line": "you moved the chair. kettle please, thanks", "is": true, "set": "second"}
+{"before": "push window light softer", "line": "good. keep the window light and also add a rim light on the chair", "is": false, "set": "second"}
+{"before": "set the table colour to a cooler grey", "line": "wrong one. the wall is what needed cool grey, table stays", "is": true, "set": "second"}
+{"before": "tint the curtain blue", "line": "still too saturated on the curtain, tone it down by half", "is": false, "set": "second"}
+{"before": "make the wall paint warmer", "line": "wall's fine, don't touch it. what's the sun set to now", "is": false, "set": "second"}
+{"before": "intensity on Light_Fill_01", "line": "wait thats the wrong light, i meant the fill on the left", "is": true, "set": "third"}
+{"before": "focal length on Cam_Wide", "line": "no no you hit the wide cam, i needed the close one", "is": true, "set": "third"}
+{"before": "roughness on Rock_Mat", "line": "hm that changed the rock but i wanted the mossy stone", "is": true, "set": "third"}
+{"before": "color on Lamp_Desk", "line": "you lit the desk lamp, I was talking about the floor spot", "is": true, "set": "third"}
+{"before": "exposure on Sun_Dome", "line": "the sun was not what i asked about, its the sky dome", "is": true, "set": "third"}
+{"before": "scale on Prop_Crate_A", "line": "wrong crate", "is": true, "set": "third"}
+{"before": "emission on Glow_Panel", "line": "that panel isnt the one, the other one by the doorway", "is": true, "set": "third"}
+{"before": "rotation on Tree_03", "line": "you turned tree 3 but the one I meant was tree 5", "is": true, "set": "third"}
+{"before": "shadow softness on Key_Spot", "line": "oops that was the back light, the key is the one at front", "is": true, "set": "third"}
+{"before": "cone angle on Spot_Left", "line": "I meant Spot_Right, the left one was fine", "is": true, "set": "third"}
+{"before": "displacement on Ground_Plane", "line": "you touched the ground, I wanted the cliff face", "is": true, "set": "third"}
+{"before": "intensity on Rim_Back", "line": "not that one, the rim on the other side of the subject", "is": true, "set": "third"}
+{"before": "tint on Lantern_02", "line": "thats lantern 2, i was going for lantern 4 lol", "is": true, "set": "third"}
+{"before": "color temperature on Bounce_Card", "line": "you warmed the bounce card, I meant the sun bounce", "is": true, "set": "third"}
+{"before": "opacity on Fog_Vol_A", "line": "the fog in the front is fine, it was the back fog i wanted", "is": true, "set": "third"}
+{"before": "roughness on Metal_Bolt", "line": "wrong part, the bolt is fine, I meant the bracket", "is": true, "set": "third"}
+{"before": "exposure on Cam_Drone", "line": "that was the drone cam, my shot is the dolly cam", "is": true, "set": "third"}
+{"before": "intensity on Area_Top", "line": "that was top area not the bottom one, undo that pls and do bottom", "is": true, "set": "third"}
+{"before": "scale on Pillar_L", "line": "pillar L? I said pillar R, mixed them up", "is": true, "set": "third"}
+{"before": "color on Sign_Glow", "line": "glow sign was not the one, the neon tube is what i wanted", "is": true, "set": "third"}
+{"before": "subsurface on Skin_Mat_Hero", "line": "you changed the hero skin, the extra was the background skin", "is": true, "set": "third"}
+{"before": "light linking on Key_Right", "line": "hmm you linked the wrong key, the one I meant is key left", "is": true, "set": "third"}
+{"before": "intensity on Practical_Lamp", "line": "dimmed the wrong practical, the candle is what i wanted dimmed", "is": true, "set": "third"}
+{"before": "focus distance on Cam_Close", "line": "that moved the close cam but i asked for the over shoulder", "is": true, "set": "third"}
+{"before": "roughness on Floor_Tile", "line": "thats the floor, i meant the wall tile next to it", "is": true, "set": "third"}
+{"before": "intensity on Light_Fill_01", "line": "nice, the fill looks way better now", "is": false, "set": "third"}
+{"before": "intensity on Light_Fill_01", "line": "can you push it a bit more? same light, just brighter", "is": false, "set": "third"}
+{"before": "color on Light_Fill_01", "line": "that fill is too cool, make it warmer", "is": false, "set": "third"}
+{"before": "focal length on Cam_Wide", "line": "yeah keep that lens, the wide look is what I wanted", "is": false, "set": "third"}
+{"before": "focal length on Cam_Wide", "line": "now do the same to the other one, the second wide cam", "is": false, "set": "third"}
+{"before": "roughness on Rock_Mat", "line": "rock looks good. the moss patch on it is still too flat though", "is": false, "set": "third"}
+{"before": "roughness on Rock_Mat", "line": "I said wet rock earlier and I should have been clearer, make it wetter", "is": false, "set": "third"}
+{"before": "color on Lamp_Desk", "line": "I said blue-ish not blue, go a bit less saturated", "is": false, "set": "third"}
+{"before": "exposure on Sun_Dome", "line": "great sky. the clouds look a bit flat though, separate thing for later", "is": false, "set": "third"}
+{"before": "scale on Prop_Crate_A", "line": "crate looks right, I like how the edges catch light", "is": false, "set": "third"}
+{"before": "emission on Glow_Panel", "line": "perfect, dont touch it", "is": false, "set": "third"}
+{"before": "rotation on Tree_03", "line": "that tree angle is better than before, honestly", "is": false, "set": "third"}
+{"before": "shadow softness on Key_Spot", "line": "soft shadows look nice, the old version was way harsher", "is": false, "set": "third"}
+{"before": "cone angle on Spot_Left", "line": "is the spot wider now or did it just get brighter?", "is": false, "set": "third"}
+{"before": "displacement on Ground_Plane", "line": "why does the far corner look bumpy?", "is": false, "set": "third"}
+{"before": "intensity on Rim_Back", "line": "the rim is nice but the subject's hair is still blown out", "is": false, "set": "third"}
+{"before": "tint on Lantern_02", "line": "keep lantern 2 like that, ill handle lantern 4 myself", "is": false, "set": "third"}
+{"before": "color temperature on Bounce_Card", "line": "bounce warmth is good, my bad for asking for cold before", "is": false, "set": "third"}
+{"before": "opacity on Fog_Vol_A", "line": "fog is nice and thin now, not heavy like before", "is": false, "set": "third"}
+{"before": "roughness on Metal_Bolt", "line": "bolt looks right, the rust pattern is what i like about it", "is": false, "set": "third"}
+{"before": "exposure on Cam_Drone", "line": "drone exposure is good, bring the same brightness to the dolly shot next", "is": false, "set": "third"}
+{"before": "intensity on Area_Top", "line": "top area light is fine. the scene still looks flat overall though", "is": false, "set": "third"}
+{"before": "scale on Pillar_L", "line": "pillar scale is good, compare its height to the doorway", "is": false, "set": "third"}
+{"before": "color on Sign_Glow", "line": "that sign color is nice, I just wish I'd said warmer on my first ask", "is": false, "set": "third"}
+{"before": "subsurface on Skin_Mat_Hero", "line": "skin looks alive now, way better than the wax look we had", "is": false, "set": "third"}
+{"before": "light linking on Key_Right", "line": "linking is fine, the key right does what I wanted, no changes", "is": false, "set": "third"}
+{"before": "intensity on Practical_Lamp", "line": "lamp dimmer looks good. make the candle a bit warmer next", "is": false, "set": "third"}
+{"before": "focus distance on Cam_Close", "line": "focus pull looks good, the blur on the back stuff is nice", "is": false, "set": "third"}
+{"before": "roughness on Floor_Tile", "line": "floor tile is right. the seams look off, thats a separate thing", "is": false, "set": "third"}
+{"before": "intensity on Key_Left", "line": "key left is doing the job, go a touch brighter though", "is": false, "set": "third"}
+{"before": "saturation on Backdrop_Plate", "line": "backdrop looks fine, I was worried it would be too red and it isnt", "is": false, "set": "third"}
+{"before": "scale on Table_Main", "line": "table is the right size. now the chairs feel too big", "is": false, "set": "third"}
+{"before": "intensity on Sky_Light", "line": "sky light is a bit too dim now, bring it up some", "is": false, "set": "third"}
+{"before": "color on Neon_Strip", "line": "neon looks great, keep that pink. ill tweak the sign myself later", "is": false, "set": "third"}
+{"before": "rotation on Camera_Hero", "line": "rotation feels right for the hero. whats the frame count on this shot?", "is": false, "set": "third"}
+{"before": "exposure on Cam_Wide", "line": "exposure looks great, nice and even. is the render going to be noisy?", "is": false, "set": "third"}
+{"before": "emission on Hologram_Panel", "line": "hologram glow is good. tone it down a notch, its a lot", "is": false, "set": "third"}
+{"before": "intensity on Spot_Right", "line": "right spot is strong now, thats what I asked for", "is": false, "set": "third"}
+{"before": "color on Floor_Light", "line": "floor light color is nice, the warm wash works with the wall", "is": false, "set": "third"}
+{"before": "opacity on Smoke_Plume", "line": "smoke is better, not as thick as before. good", "is": false, "set": "third"}
+{"before": "scale on Hat_Prop", "line": "hat scale is perfect, the head looks big though, thats a different issue", "is": false, "set": "third"}
+{"before": "focal length on Cam_Close", "line": "close cam lens feels right now, leave it alone", "is": false, "set": "third"}
+{"before": "intensity on Key_Front", "line": "key front is the right amount. the back of the subject is what looks dark", "is": false, "set": "third"}
+{"before": "shadow color on Ground_Plane", "line": "shadow color is spot on, I wouldnt have picked it", "is": false, "set": "third"}
+{"before": "roughness on Wall_Paint", "line": "wall roughness works, my mistake for saying matte when I meant satin", "is": false, "set": "third"}
+{"before": "intensity on Fill_Back", "line": "fill back is good. I said keep it low earlier, and it matches", "is": false, "set": "third"}
+{"before": "color on Backlight", "line": "backlight looks cool. do the teal and the last shot match?", "is": false, "set": "third"}
+{"before": "tilt on Cam_Hero", "line": "tilt is nicer, the horizon is right. what did you change in the framing?", "is": false, "set": "third"}
+{"before": "density on Dust_Volume", "line": "dust density is great, maybe a little more in the back", "is": false, "set": "third"}
+{"before": "scale on Rock_Big", "line": "big rock is great at this size, dont go bigger", "is": false, "set": "third"}
+{"before": "intensity on Lamp_Desk", "line": "desk lamp is the perfect brightness, leave it", "is": false, "set": "third"}
+{"before": "rim width on Rim_Front", "line": "rim width is better. not too thin, I like it", "is": false, "set": "third"}
+{"before": "sharpness on Plate_BG", "line": "background sharpness is good now, the subject pops, thank you", "is": false, "set": "third"}
+{"before": "color on Table_Cloth", "line": "cloth color is much better, the red was too loud before", "is": false, "set": "third"}
+{"before": "intensity on Glow_Ring", "line": "ring glow is nice. not sure I want it brighter yet, maybe next pass", "is": false, "set": "third"}

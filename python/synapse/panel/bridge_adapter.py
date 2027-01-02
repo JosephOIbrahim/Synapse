@@ -481,6 +481,7 @@ def _note_step(step, tool_name, payload, responses, op_kwargs) -> None:
             tool_name not in _DISK_WRITING_TOOLS or "touches_disk" in op_kwargs)
         made = created_paths_from_result(tool_name, data) if isinstance(data, dict) else []
         step.made = [(path, _session_id(path)) for path in made]
+        step.sets = str((payload or {}).get("node") or "") if tool_name == "houdini_set_parm" else ""
         step.words = _step_words(tool_name, payload if isinstance(payload, dict) else {})
     except Exception as exc:  # noqa: BLE001
         logger.debug("undo step not described: %s", exc)

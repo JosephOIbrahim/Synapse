@@ -177,6 +177,7 @@ class _Step:
     def __init__(self, request, label):
         self.request, self.words, self.made, self.files = request, "", (), False
         self.tidy = False                        # it only arranged what the others made
+        self.sets = ""                           # it only gave settings of this node other values
         self.ran = self.refused = False          # the tool started; it answered that it did nothing
         self.label = label
         if request is not None:
