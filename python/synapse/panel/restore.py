@@ -18,6 +18,7 @@ from synapse.prompts import restore_order
 logger = logging.getLogger(__name__)
 
 ACTION = "restore_approved"
+_TO_THE_MODEL = re.compile(r"(?:please )?(?:send|give) (?:it|that|the (?:whole |full )?line)(?: all)?(?: to the model)?(?: instead)?(?: please)?|ask the model(?: instead)?")
 _MOST = 8                                       # settings listed in one question
 _SAME = ("id", "decision", "node", "session", "parm", "value", "now", "take", "hip", "beside", "stop", "found", "doubt")
 #: What a yes wrote, and how the settings are called.
@@ -92,7 +93,7 @@ def question(q) -> str:
     if row.get("over"):
         parts.append(row["over"])
     if q.values.get("aside"):
-        parts.append("The rest of your line was read as a remark, not as another order.")
+        parts.append("Not acted on: %s. Type “send it” to give the whole line to the model instead." % ", ".join("“%s”" % a for a in q.values["aside"]))
     parts.append("Set it back? Type yes or no.")
     return "\n\n".join(parts)
 
@@ -175,6 +176,9 @@ def take(panel, line: str) -> "bool | None":
     if not prompt_drive.enabled() or getattr(panel, "_pending_context", None) or (line or "").lstrip().startswith("/"):
         return None
     waiting = prompt_drive.talk(panel).waiting
+    if waiting is not None and waiting.action == ACTION and waiting.line and _TO_THE_MODEL.fullmatch(" ".join(line.lower().split()).rstrip(".! ")):
+        prompt_drive.put_away(panel)
+        return panel._send(waiting.line, to_model=True)
     if waiting is not None and waiting.action == ACTION and read(line, waiting).kind != "other":
         return prompt_drive.take(panel, line)
     if not restore_order.maybe(line):
@@ -198,7 +202,7 @@ def take(panel, line: str) -> "bool | None":
     return _offer(panel, line, mine, aside=heard.aside)
 
 
-def _offer(panel, line: str, mine: list, lead: str = "", aside: bool = False) -> bool:
+def _offer(panel, line: str, mine: list, lead: str = "", aside: tuple = ()) -> bool:
     """``lead``: this follows a yes, which is on screen already, so only what is new goes there."""
     from synapse.panel import prompt_drive
     from synapse.prompts.conversation import Question

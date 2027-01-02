@@ -25,7 +25,7 @@ class Heard:
     keys: frozenset = frozenset()           # "exposure", "focal length"; empty: no setting was named
     kinds: frozenset = frozenset()          # "light", "camera", where only the kind was named
     missing: str = ""                       # a light or camera that isn't there
-    aside: bool = False                     # the line says more, which was taken for a reason
+    aside: "tuple[str, ...]" = ()           # the parts of the line that nothing is done about, in the artist's words
 
 
 # -- the words ------------------------------------------------------------------------------
@@ -225,9 +225,15 @@ _ORDERS_MORE = re.compile(
 _LOOKS_LIKE_ONE = re.compile(r"\b(?:didn't|don't|doesn't|did not|to) (?:check|test|see|try|like)\b|\bput\b|\bnever reset\b")
 
 
+_ABOUT_THE_DECISION = re.compile(r"\b(?:%s|approv\w+|agree\w*|decid\w+|decisions?|settled|signed|sign|locked|okayed|ok'd|confirm\w*|liked|loved|picked|chose\w*|notes?)\b" % _PEOPLE)
+
+
 def _only_a_reason(clause: str) -> bool:
     if re.fullmatch(r"(?:since (?:the )?(?:last |this )?\w+|not (?:the|this|that) (?:new|current|latest|other)(?: (?:one|value|look|version|setting))?)", clause):
         return True
+    # A reason may speak of the scene in any words. What speaks of the decision, or of who made it, has to be understood.
+    if _ABOUT_THE_DECISION.search(clause):
+        return False
     return bool(_HANDS_OFF.fullmatch(clause)) or bool(_TELLS.fullmatch(clause)) and not _MORE_THAN_A_REASON.search(clause) and not (
         _ORDERS_MORE.search(_LOOKS_LIKE_ONE.sub(" ", clause)) or re.search(r"\btoo$", clause))
 
@@ -355,7 +361,19 @@ def hear(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
     if len(nodes) > 1 and not listed:
         return None                                     # "the fill to the key's approved level"
     lost = missing if any(not marks[n] for n in numbers) else ""
-    return Heard(() if lost else nodes, frozenset(keys), frozenset(kinds) if not nodes else frozenset(), lost, bool(told_only))
+    return Heard(() if lost else nodes, frozenset(keys), frozenset(kinds) if not nodes else frozenset(), lost, _as_typed(line, [c for _t, c in told_only]))
+
+
+def _as_typed(line: str, clauses: list) -> tuple:
+    """The parts of ``line`` that these clauses were read from."""
+    parts = [p.strip(" ,;:.!?") for p in re.split(r"(?<=[.,;:!?])\s+|\s+(?=(?:and|so|then|because|cause|cuz|since|[-\u2013\u2014])\s)", line.strip())]
+    out = []
+    for clause in clauses:
+        words = set(re.sub(r"«[^»]*»", " ", clause).split()) - {"and", "so", "then"}
+        best = max(parts, key=lambda p: len(words & set(_fold(p).split())) - len(set(_fold(p).split())) / 99)
+        if words & set(_fold(best).split()) and best not in out:
+            out.append(best)
+    return tuple(out) if out or not clauses else (" ".join(line.split()),)
 
 
 def _inside(phrase: str) -> str:

@@ -89,6 +89,7 @@ put the key back to approved before i ask you to delete the old cache
 put the key back to approved and then the camera
 put the key back to approved, the lens is wrong too
 put the key back to approved, the client reversed it
+put the key back to approved, the sup has it on his list
 put the key back to approved, the approval was withdrawn
 put the key back to approved, that decision is dead
 put the key back to approved, i'm only asking
@@ -252,10 +253,29 @@ def test_a_light_that_is_gone_is_said_when_only_its_kind_was_named(shot):
 
 def test_a_remark_beside_the_order_is_named_as_one(shot):
     shot._send("somebody cranked it, put the key back to what we approved")
-    assert "Exposure 3 → 5.5" in shot.said[-1] and "read as a remark" in shot.said[-1]
+    assert "Exposure 3 → 5.5" in shot.said[-1] and "Not acted on: “somebody cranked it”" in shot.said[-1]
     shot._send("no")
     shot._send(ASK)
-    assert "remark" not in shot.said[-1]
+    assert "Not acted on" not in shot.said[-1]
+
+
+def test_the_whole_line_can_go_to_the_model_instead(shot):
+    line = "somebody cranked it, put the key back to what we approved"
+    shot._send(line)
+    sent = []
+    shot._send, real = (lambda text, to_model=False: sent.append((text, to_model)) or True), shot._send
+    assert real("send it") is True and sent == [(line, True)]
+    shot._send = real
+    shot._send("yes")
+    assert not [c for c in shot.tool.calls]
+
+
+@pytest.mark.parametrize("line, left", [
+    ("put the key back to approved, it drifted in the merge", ["it drifted in the merge"]),
+    ("It's too hot now. Put the Key back to what we approved because the merge wrecked it", ["It's too hot now", "because the merge wrecked it"]),
+    ("put the key back to approved", [])])
+def test_what_is_not_acted_on_is_quoted_as_typed(line, left):
+    assert list(order.hear(line, THINGS).aside) == left
 
 
 def test_as_decided_already_asks_nothing(shot):
