@@ -116,25 +116,28 @@ def tilt(position: Vec, target: Vec, up: str) -> float:
     return math.degrees(math.asin(max(-1.0, min(1.0, (target[axis] - position[axis]) / (math.dist(position, target) or 1.0)))))
 
 
-def turned(bounds, position: Vec, up: str, focal: float, wide: float, high: float, fill: float) -> "tuple[Vec, Vec, bool] | None":
+def turned(bounds, position: Vec, up: str, focal: float, wide: float, high: float, fill: float,
+           stay: bool = True) -> "tuple[Vec, Vec, bool] | None":
     """An existing camera on ``bounds``: ``(position, target, moved)``. It stays where it is when the subject fits
-    from there, and else backs away level, so a low camera doesn't go under the ground. None when nothing fits."""
+    from there, and else backs away level, so a low camera doesn't go under the ground.
+    Without ``stay`` it also comes nearer, until the subject takes ``fill`` of the picture. None when nothing fits."""
     centre, radius = measure(bounds)
     points = corners(bounds)
-    if math.dist(position, centre) > 1e-6 * radius and takes(points, position, centre, up, focal, wide, high) <= max(fill, 1.0):
+    if stay and math.dist(position, centre) > 1e-6 * radius and takes(points, position, centre, up, focal, wide, high) <= max(fill, 1.0):
         return tuple(position), centre, False
     flat = (0, 1) if up == "Z" else (0, 2)
     away = [position[i] - centre[i] for i in flat]
     length = math.hypot(*away)
     if length < 1e-6 * radius:
         away, length = ([0., -1.] if up == "Z" else [0., 1.]), 1.0
+        stay = False
 
     def at(distance):
         place = list(position)
         for i, v in zip(flat, away):
             place[i] = number(centre[i] + v / length * distance)
         return tuple(place)
-    found = _least(lambda d: takes(points, at(d), centre, up, focal, wide, high) <= fill, max(length if length > 1.0 else radius, 1e-3 * radius))
+    found = _least(lambda d: takes(points, at(d), centre, up, focal, wide, high) <= fill, length if stay else .05 * radius)
     return None if found is None else (at(found), centre, True)
 
 

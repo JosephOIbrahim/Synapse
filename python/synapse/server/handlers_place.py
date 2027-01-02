@@ -115,7 +115,8 @@ class PlaceHandlerMixin:
             parms, moved = {k: parms[k] for k in ("tx", "ty", "tz", "rx", "ry", "rz", "clippingRange1", "clippingRange2")}, True
             place, centre = tuple(parms[k] for k in ("tx", "ty", "tz")), placing.measure(bounds)[0]
         else:
-            turned = placing.turned(bounds, tuple(eye), up, focal, wide, wide / given["aspect"], fill)
+            turned = placing.turned(bounds, tuple(eye), up, focal, wide, wide / given["aspect"], fill,
+                                    stay=given["framing"] in (None, "whole"))
             if turned is None:
                 raise SynapseUserError("Nothing was changed: the subject can't be fitted into the picture of %s." % prim)
             place, centre, moved = turned

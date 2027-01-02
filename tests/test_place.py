@@ -281,3 +281,9 @@ def test_a_skys_picture_has_to_be_there(hou, place, tmp_path):
     made = place("light", kind="sky", picture=str(tmp_path / "sky.exr"))
     assert made["exposure"] == 0 and "sky.exr" in made["sky_note"]
     assert hou.node(made["node"]).parm("xn__inputstexturefile_r3ah").eval() == str(tmp_path / "sky.exr")
+
+
+def test_a_close_up_through_a_far_camera_comes_nearer(hou, place):
+    camera_at(hou, tx=20, ty=3, tz=400, focalLength=50)
+    made = place("camera", camera="shot_cam", subject=["rock"], framing="close")
+    assert made["moved"] and 1.5 < seen(hou, made["camera"], "/world/rock") < 2
