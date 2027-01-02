@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -109,6 +110,15 @@ def test_every_known_missing_parm_write_is_reported(rel, parm, entry):
         f"write has no note_missing branch, so the tool would report success.")
 
 
-@pytest.mark.parametrize("rel", sorted({rel for rel, _, _ in _baseline_writes()}))
+def _tools_that_count_misses():
+    """Every tool with such a list, also where all its names exist now: another build may lack one."""
+    found = {rel for rel, _, _ in _baseline_writes()}
+    for path in (ROOT / "python/synapse/mcp/tool_impls").rglob("*.py"):
+        if re.search(r"^ +parms_missed\b.*= \[\]", path.read_text(encoding="utf-8"), re.M):
+            found.add(path.relative_to(ROOT).as_posix())
+    return sorted(found)
+
+
+@pytest.mark.parametrize("rel", _tools_that_count_misses())
 def test_the_tool_returns_parms_missed(rel):
     assert '"parms_missed": parms_missed' in (ROOT / rel).read_text(encoding="utf-8")

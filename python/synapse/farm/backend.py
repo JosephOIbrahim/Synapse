@@ -285,8 +285,11 @@ class NativeTopsBackend:
             return {"state": "cancelled", "note": "The render stopped with its controller and this request is cancelled.",
                     "verified_frames": [], "outputs": [], "metadata": meta}
         times = [path.stat().st_mtime for path in (operation / "frames").glob("*.json")]
-        return self._on_disk(plan, job_dir, meta, "interrupted", "", started=meta.get("started_at"),
-                             ended=max(times) if times else None, lowest_memory=None)
+        try:
+            return self._on_disk(plan, job_dir, meta, "interrupted", "", started=meta.get("started_at"),
+                                 ended=max(times) if times else None, lowest_memory=None)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):      # its package is gone or differs: nothing can be proved
+            return None
 
     def _recover_metadata(self, plan, job_dir, record):
         meta = dict(record.get("metadata", {}))

@@ -131,8 +131,14 @@ def test_cancel_spelling_crosses_real_backend_core_seam(tmp_path, monkeypatch):
     assert (Path(prepared["job_dir"]) / "cancel-request.json").is_file()
 
 
-def test_lost_process_without_receipt_is_unknown_not_failed(tmp_path, plan, monkeypatch):
+@pytest.mark.parametrize("windows", [True, False])
+@pytest.mark.parametrize("left", [None, "{}", "[]", "not json"])
+def test_lost_process_without_receipt_is_unknown_not_failed(tmp_path, plan, monkeypatch, windows, left):
+    """Also where the render's package is gone or damaged: only Windows looks at it (backend._interrupted)."""
     from synapse.farm import backend as module
+    monkeypatch.setattr(module, "_WINDOWS", windows)
+    if left is not None:
+        (tmp_path / "package.json").write_text(left)
     operation = tmp_path / "native" / "token"
     operation.mkdir(parents=True)
     package.atomic_json(operation / "config.json", {"token": "token", "plan": plan,

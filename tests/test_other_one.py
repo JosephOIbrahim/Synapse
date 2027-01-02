@@ -152,8 +152,7 @@ def test_a_bare_other_one_may_answer_a_question_of_synapses(panel, hou):  # noqa
                        {"role": "assistant", "content": [{"type": "text", "text": "Done. Should I change the rim as well?"}]}]
     panel._send(WRONG)
     assert panel.light.position()[0] == 4
-    change(panel, hou, x=6)
-    panel._send("wrong light, i meant the rim")
+    panel._send("wrong one")
     assert panel.light.position()[0] == 4
 
 
@@ -187,14 +186,42 @@ def test_no_other_line_of_any_set_undoes_anything(row):
     assert not other_one.surely(row["line"])
 
 
-@pytest.mark.parametrize("line", ["no, the other one", "wrong light", "not that one, the rim", "sorry, i meant the rim, not the key", "nope wrong object. the teapot",
-                                  "you changed the key. i meant the rim", "not that rim, the one on the crate", "that's not the one i meant"])
-def test_a_plain_correction_is_sure(line):
-    assert other_one.surely(line)
+@pytest.mark.parametrize("line", [
+    "no, the other one", "No. The other one!", "nope, do the other one", "sorry, i meant the other one", "wrong one", "that's the wrong one",
+    "oops, wrong one, sorry", "not that one, the other one", "wrong one, the other one", "the wrong one", "um, wrong one"])
+def test_the_bare_line_acts_at_once(panel, hou, line):  # noqa: F811
+    before = tuple(panel.light.position())
+    change(panel, hou)
+    panel._send(line)
+    assert tuple(panel.light.position()) == before and other_one.TOOK in told(panel)
 
 
-def test_naming_what_was_changed_is_no_correction():
-    assert other_one.surely("i meant the rim", "/stage/key") and not other_one.surely("i meant the rim", "/stage/rim")
+#: The model gets these, with the values from before and a sentence that says "if". Nothing goes back by itself.
+@pytest.mark.parametrize("line", ["wrong light", "not that one, the rim", "sorry, i meant the rim, not the key", "nope wrong object. the teapot",
+                                  "you changed the key. i meant the rim", "not that rim, the one on the crate", "that's not the one i meant",
+                                  "not the key. the rim", "on the rim, not the key",
+                                  "wait, the other light", "um the other one", "sorry do the other one", "no, the other camera", "nope, the other light"])
+def test_a_correction_with_more_in_it_goes_to_the_model(panel, hou, line):  # noqa: F811
+    change(panel, hou, line="make the key brighter", sets="/stage/key_light")
+    panel._send(line)
+    assert panel.light.position()[0] == 4 and "took back" not in told(panel)
+    assert other_one.corrects(line, "exposure on /stage/key_light")
+
+
+REMARKS = [json.loads(line)["line"] for line in (Path(__file__).resolve().parent / "data/prompts/remarks_after_a_change.jsonl")
+           .read_text(encoding="utf-8").splitlines()]
+
+
+@pytest.mark.parametrize("line", ["wrong exposure", "wrong setting", "I meant the exposure", "i asked for the exposure", "we said the client likes it"])
+def test_a_line_about_the_same_thing_takes_nothing_back(panel, hou, line):  # noqa: F811
+    change(panel, hou, line="set the key exposure to 5", sets="/stage/key_light")
+    panel._send(line)
+    assert panel.light.position()[0] == 4 and "took back" not in told(panel)
+
+
+def test_no_everyday_remark_takes_anything_back():
+    """Written by somebody who had not seen the reader. Before it took only the bare line, 11 of them undid something."""
+    assert len(REMARKS) == 150 and not [line for line in REMARKS if other_one.surely(line)]
 
 
 def test_a_request_on_two_nodes_is_left_to_the_model(panel, hou):  # noqa: F811
@@ -230,15 +257,10 @@ def test_a_wish_is_no_correction(line):
     assert not other_one.surely(line)
 
 
-@pytest.mark.parametrize("line", ["not the key. the rim", "no not the key, the fill", "on the rim, not the key"])
-def test_not_the_one_that_changed_is_sure_only_for_that_one(line):
-    assert other_one.surely(line, "/stage/key_light") and not other_one.surely(line, "/stage/dome")
-
-
 @pytest.mark.parametrize("line", ["the wrong one is still on screen in the ref image", "not that warm", "my fault, i changed the wrong one",
                                   "that's the rim i wanted the light on", "if it's not that one tell me"])
 def test_words_of_a_correction_in_another_sentence(line):
-    assert not other_one.surely(line, "/stage/key")
+    assert not other_one.surely(line)
 
 
 @pytest.mark.parametrize("line", [
@@ -250,8 +272,3 @@ def test_praise_and_a_wish_about_the_same_thing_undo_nothing(panel, hou, line): 
     after = tuple(panel.light.position())
     panel._send(line)
     assert tuple(panel.light.position()) == after
-
-
-@pytest.mark.parametrize("line", ["the rim is the one i meant", "no, the rim is what i asked for"])
-def test_the_one_that_was_meant_is_another(line):
-    assert other_one.surely(line, "/stage/key_light")

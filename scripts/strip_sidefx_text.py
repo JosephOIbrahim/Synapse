@@ -116,7 +116,8 @@ def main(argv=None) -> int:
         manifest_path = folder / "_manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
         before = json.dumps(manifest)
-        for path in sorted(folder.glob("[A-Z]*.json")):
+        # Not by glob("[A-Z]*.json"): on Windows that finds apex_callbacks.json too, which lists no node types.
+        for path in sorted(p for p in folder.glob("*.json") if "A" <= p.name[0] <= "Z"):
             payload = json.loads(path.read_text(encoding="utf-8"))
             if done(path, strip_types(payload["types"])):
                 payload["blake2b"] = digest(payload["types"])

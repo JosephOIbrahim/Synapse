@@ -156,6 +156,14 @@ def test_a_picture_that_does_not_check_out_is_set_aside_not_kept(farm):
     assert len(list((Path(night["job_dir"]) / "set_aside").glob("*/beauty.0000002.exr"))) == 1
 
 
+def test_a_picture_set_aside_never_replaces_another(tmp_path):
+    from synapse.farm import native_driver
+    for text in ("before the render", "the one that failed", "a third"):
+        (tmp_path / "beauty.0000002.exr").write_text(text)
+        native_driver._set_aside(tmp_path, tmp_path / "beauty.0000002.exr", "token")
+    assert {p.read_text() for p in (tmp_path / "set_aside/token").iterdir()} == {"before the render", "the one that failed", "a third"}
+
+
 def test_the_report_follows_the_files_after_the_render(farm):
     ready = farm.prepare(frames="1-3")
     farm.control(fail=[3])

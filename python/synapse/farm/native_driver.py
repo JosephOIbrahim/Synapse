@@ -700,7 +700,10 @@ def _set_aside(root, path, token):
     if path.exists():
         folder = root / "set_aside" / token
         folder.mkdir(parents=True, exist_ok=True)
-        os.replace(str(path), str(folder / path.name))
+        to, n = folder / path.name, 2
+        while to.exists():              # the frame that was there before the render, and then the one that failed
+            to, n = folder / "{}.{}{}".format(path.stem, n, path.suffix), n + 1
+        os.replace(str(path), str(to))
 
 
 class _CookStuck(Exception):

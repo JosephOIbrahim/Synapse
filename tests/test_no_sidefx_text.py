@@ -16,6 +16,13 @@ def test_nothing_is_left_to_strip():
     assert _strip().main(["--check"]) == 0, "run scripts/strip_sidefx_text.py"
 
 
+def test_it_reads_the_same_files_where_names_have_no_case(monkeypatch, capsys):
+    """Windows: glob("[A-Z]*.json") matches lower case too."""
+    glob = Path.glob
+    monkeypatch.setattr(Path, "glob", lambda self, pattern: glob(self, pattern.replace("[A-Z]", "[A-Za-z]")))
+    assert _strip().main(["--check"]) == 0 and "0 to take out" in capsys.readouterr().out
+
+
 def test_strip_takes_sentences_and_keeps_facts_and_labs():
     strip = _strip()
     types = {"box": {"doc": {"title": "Box", "summary": "S"}, "parms": [
