@@ -13,10 +13,12 @@ from synapse.prompts.records import HISTORY, LAYER, LAYER_OFF, LAYER_ON, NO_HIST
 _log = logging.getLogger(__name__)
 _MOST = 12                      # rows shown; the rest are counted
 #: What "undo that" calls each of these.
-NAMES = {TAKE_BACK: "take back SYNAPSE's changes", STRIP: "strip SYNAPSE's records", HISTORY: "keep the history in the USD",
+NAMES = {TAKE_BACK: "take back SYNAPSE's changes", "take_back_mine": "put a setting back to before SYNAPSE", STRIP: "strip SYNAPSE's records", HISTORY: "keep the history in the USD",
          NO_HISTORY: "no history in the USD", LAYER: "SYNAPSE's work on its own layer", LAYER_ON: "SYNAPSE's layer on",
          LAYER_OFF: "SYNAPSE's layer off"}
-_SPAN = {"request": " in its last request", "today": " today", "all": ""}
+_SPAN = {"request": " in its last request", "today": " today", "all": "", "opened": " since this scene was opened"}
+MINE = "take_back_mine"
+_MOST = 12                          # conflicts in one list
 
 
 def plan(q: Any, hou: Any) -> Tuple[str, Dict[str, Any], str]:
@@ -44,13 +46,63 @@ def _plan_back(values, hou):
             return "", {}, "There is no node at %s now." % values["node"]
     got = back.plan(hou, node, values.get("window") or back.ALL)
     where = (" on %s" % node.path() if node is not None else "") + _SPAN[got.window]
+    opened = got.window == back.OPENED
+    if not got.items and got.mine:
+        return "", {"mine": got.mine}, "\n\n".join(p for p in (_stays(got.left), _only_settings(got)) if p)
     if not got.items:
         said = "There is nothing SYNAPSE set%s that can be taken back." % where
-        return "", {}, "\n\n".join(p for p in (said, _stays(got.left), _steps(got.steps)) if p)
+        return "", {}, "\n\n".join(p for p in (said, _stays(got.left), _only_settings(got) if opened else _steps(got.steps)) if p)
     text = ["Take back %s SYNAPSE set%s? It is one undo step." % (_count(len(got.items), "setting"), where),
             _rows(["- %s: %s goes from %s back to %s" % (i.path, i.label, _value(i.now), _value(i.then)) for i in got.items]),
-            _stays(got.left), _steps(got.steps)]
+            got.mine and "%s you changed after SYNAPSE did. %s, and I'll ask about %s after this." % (
+                _count(len(got.mine), "more setting"), *(("It stays", "it") if len(got.mine) == 1 else ("They stay", "them"))),
+            _stays(got.left), _only_settings(got) if opened else _steps(got.steps)]
     return "\n\n".join(p for p in text if p), {**values, "plan": got}, ""
+
+
+def _only_settings(got) -> str:
+    """This way puts back settings. What it can't touch is said every time, also when nothing of it is known."""
+    return "This puts back settings only. Nodes SYNAPSE made or deleted, wires, flags and what scripts changed stay%s." % (
+        " (%s without a list)" % _count(got.steps, "step") if got.steps else "")
+
+
+def conflicts(items, line: str = ""):
+    """The question about settings the artist changed after SYNAPSE. None of them goes back without its own yes."""
+    from synapse.prompts.conversation import Question
+    items, rest = tuple(items)[:_MOST], tuple(items)[_MOST:]
+    rows = tuple({"name": i.path.rsplit("/", 1)[-1], "node": i.path, "key": i.label.lower(), "item": i} for i in items)
+    one = len(rows) == 1
+    return Question(MINE, {"rows": rows, "rest": rest, "row": 0 if one else None}, None if one else "row",
+                    () if one else tuple("%s · %s" % (r["node"], r["item"].label) for r in rows), line=line)
+
+
+def question(q) -> str:
+    """The question about ``conflicts`` in words, or "" for another one."""
+    if q.action != MINE:
+        return ""
+    rows = [r["item"] for r in q.values["rows"]]
+    if not q.asks:
+        i = rows[q.values["row"]]
+        return ("**%s on %s: from your %s back to %s?**\n\nYou changed it after SYNAPSE had set %s. Before SYNAPSE it was %s. "
+                "Type yes to put that back, or no to keep yours." % (i.label, i.path, _value(i.now), _value(i.then), _value(i.ours), _value(i.then)))
+    more = len(q.values["rest"])
+    return ("**You changed %s after SYNAPSE did. They stay as you have them.**\n\n%s\n\nTo put one back to the value before SYNAPSE, "
+            "type its number. To keep them all, type no." % (_count(len(rows) + more, "setting"), "\n".join(
+                "%d. %s · %s: yours is %s, SYNAPSE set %s, before that it was %s" % (n, i.path, i.label, _value(i.now), _value(i.ours), _value(i.then))
+                for n, i in enumerate(rows, 1)) + ("\n\nAnd %d more, which I ask about once one of these is done." % more if more else "")))
+
+
+def put_mine_back(values, hou) -> str:
+    """One setting of ``conflicts``, after its yes."""
+    from synapse.core.errors import SynapseUserError
+    from synapse.touched import back
+    item = values["rows"][values["row"]]["item"]
+    try:
+        done, left = back.do(back.Plan(back.OPENED, items=[item]), hou)
+    except SynapseUserError as exc:
+        return str(exc)
+    return "%s on %s is %s again. Yours was %s. It is one undo step." % (item.label, item.path, _value(item.then), _value(item.now)) if done \
+        else _stays(left, "Not taken back:")
 
 
 def _take_back(values, hou) -> str:

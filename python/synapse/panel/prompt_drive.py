@@ -126,8 +126,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
         _say_aside(panel, old)        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
     panel._prompt_times_asked = _times_asked(panel) + 1
-    from synapse.panel import decision_action, dive_action, exposure_offer, restore, shot_action, undo_all
-    words = decision_action.question(question) or restore.question(question) or undo_all.question(question) or exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
+    from synapse.panel import decision_action, dive_action, exposure_offer, record_action, restore, shot_action, undo_all
+    words = decision_action.question(question) or restore.question(question) or undo_all.question(question) or record_action.question(question) or exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
     panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
     panel._prompt_words = (question.id, words)
@@ -1269,12 +1269,17 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
             say(panel, prompt_saved.do(panel, action, values))
             return True
         return _at_once(panel, line, lambda: prompt_saved.do(panel, action, values))
+    if action == "take_back_mine":
+        from synapse.panel import undo_all
+        return undo_all.put_one_back(panel, values, line)
     if action in ("take_back", "records_strip") or action.startswith(("usd_history", "own_layer")):
         from synapse.panel import record_action
         from synapse.core import undo_record
         undo_record.begin(record_action.NAMES[action], panel)       # the line is only the yes
         then = record_action.edited(values, _hou()) if action == "records_strip" else {}
         say(panel, record_action.do(action, values, _hou()))
+        if action == "take_back" and values["plan"].mine:
+            ask(panel, record_action.conflicts(values["plan"].mine, line))
         if then:                                    # notes the artist changed need a yes of their own
             _show(panel, Question(action, then, line=line))
         return True

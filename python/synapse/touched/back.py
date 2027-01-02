@@ -21,8 +21,8 @@ from . import capture, ledger, read, record
 
 _log = logging.getLogger(__name__)
 
-REQUEST, TODAY, ALL = "request", "today", "all"
-WINDOWS = (REQUEST, TODAY, ALL)
+REQUEST, TODAY, ALL, OPENED = "request", "today", "all", "opened"      # OPENED: since this scene was opened
+WINDOWS = (REQUEST, TODAY, OPENED, ALL)
 UNDO_LABEL = "SYNAPSE: take back changes"
 
 
@@ -35,6 +35,7 @@ class Item:
     now: Dict[str, Any]             # what is typed, as record.typed gives it
     then: Dict[str, Any]            # what goes back
     ids: Tuple[str, ...]            # the records this unwinds
+    ours: Optional[Dict[str, Any]] = None       # what SYNAPSE set, when somebody typed ``now`` after it
 
 
 @dataclass
@@ -44,6 +45,7 @@ class Plan:
     items: List[Item] = field(default_factory=list)
     left: List[Tuple[str, str]] = field(default_factory=list)      # (node/setting, why it stays)
     steps: int = 0                  # what SYNAPSE ran and didn't itemise
+    mine: List[Item] = field(default_factory=list)      # OPENED: changed after SYNAPSE, so each needs a yes of its own
 
 
 # -- what would change -----------------------------------------------------------------------------
@@ -53,7 +55,9 @@ def plan(hou: Any, node: Any = None, window: str = ALL, now: Optional[datetime] 
     if window not in WINDOWS:
         raise ValueError("window must be one of %s" % ", ".join(WINDOWS))
     ctx = read._Scene(hou, now)
-    out = Plan(window, node.path() if node is not None else "", steps=ctx.steps)
+    steps = ctx.steps if window != OPENED else ctx.waiting + sum(
+        line.get("kind") == "step" and bool(line.get("run")) and line.get("run") == capture.run() for line in ctx.lines)
+    out = Plan(window, node.path() if node is not None else "", steps=steps)
     lines = [ln for ln in ctx.lines if ln.get("kind") == "change"]
     wanted = _wanted(ctx, lines, window)
     for home in [node] if node is not None else _homes(ctx, [ln for ln in lines if ln["id"] in wanted], out):
@@ -72,6 +76,8 @@ def _wanted(ctx: Any, lines: list, window: str) -> set:
     if window == REQUEST and lines:
         last = lines[-1]
         lines = [ln for ln in lines if ln is last or last.get("request") and ln.get("request") == last["request"]]
+    elif window == OPENED:
+        lines = [ln for ln in lines if ln.get("run") and ln.get("run") == capture.run()]
     elif window == TODAY:
         today = (ctx.now or datetime.now()).date()
         at = {ln["id"]: read._moment((ln.get("when") or ""), ctx.now) for ln in lines}
@@ -102,6 +108,8 @@ def _plan_node(ctx: Any, node: Any, wanted: set, out: Plan) -> None:
     if out.window == ALL:
         wanted = wanted | {change["id"] for change in held["changes"] if change["id"] not in ctx.place}
     names = {name for change in held["changes"] if change["id"] in wanted and not change.get("made") for name in change["set"]}
+    fell = _fell_off(ctx, node, held)
+    names |= {name for line in fell if line["id"] in wanted for name in line["states"]}
     shut = _shut(node)
     made = next((change for change in held["changes"] if change["id"] in wanted and change.get("made")), None)
     if made is not None:
@@ -113,7 +121,11 @@ def _plan_node(ctx: Any, node: Any, wanted: set, out: Plan) -> None:
         where = "%s/%s" % (node.path(), name)
         why = "that setting is gone" if parm is None else shut
         if not why:
-            item, why = _unwind(ctx, node, parm, held["changes"], wanted)
+            item, why = _unwind(ctx, node, parm, held["changes"], wanted, fell)
+            if out.window == OPENED and why == _SINCE:
+                mine, why = _unwind(ctx, node, parm, held["changes"], wanted, fell, past=True)     # "": the artist put it back
+                if mine is not None:
+                    out.mine.append(mine)
             if item is not None:
                 out.items.append(item)
         if why:
@@ -132,13 +144,52 @@ def _shut(node: Any) -> str:
     return "it is inside a locked asset" if deep_hands.is_shut(node) else ""
 
 
-def _unwind(ctx: Any, node: Any, parm: Any, changes: list, wanted: set) -> Tuple[Optional[Item], str]:
+_SINCE = "it was changed since"
+_LOST = "SYNAPSE changed this node more often than the node keeps records for, and the log doesn't show the value before"
+
+
+def _fell_off(ctx: Any, node: Any, held: dict) -> list:
+    """The log's lines about this node whose records it no longer holds (record.MOST_CHANGES), the oldest first. Edits the
+    artist undid in Houdini are among them: undoing takes the record away, and leaves the log's line."""
+    if not held["dropped"]:
+        return []
+    there = {change["id"] for change in held["changes"]}
+    first = min((ctx.place[id_] for id_ in there if id_ in ctx.place), default=len(ctx.lines))
+    return [ln for ln in ctx.lines[:first] if ln.get("kind") == "change" and not ln.get("made") and ln["id"] not in ctx.back
+            and isinstance(ln.get("states"), dict) and ctx.about(ln, node)]
+
+
+def _further(ctx: Any, node: Any, name: str, at: dict, fell: list, wanted: set) -> Tuple[Optional[dict], list]:
+    """Unwind on past the node's oldest record, by the log: ``(the value before, the lines' ids)``, or None for the value
+    when the lines can be read in more than one way."""
+    ids: list = []
+    lines = [ln for ln in fell if name in ln["states"]]
+    if lines and (ctx.doubtful or not ctx.whole or not all(ctx.same(ln, node) for ln in lines)):
+        return None, []
+    odd = False                                     # a line that doesn't lead here: undone since, or somebody typed in between
+    for line in reversed(lines):
+        state = line["states"][name]
+        old, new, here = (record.fingerprint(s) for s in (state["old"], state["new"], at))
+        if new == here:
+            if odd:
+                return None, []
+            if line["id"] not in wanted:
+                break
+            at = state["old"]
+            ids.append(line["id"])
+        else:
+            odd = old != here                       # from here on and back: the lines in between were undone
+    return at, ids
+
+
+def _unwind(ctx: Any, node: Any, parm: Any, changes: list, wanted: set, fell: list = (), past: bool = False) -> Tuple[Optional[Item], str]:
+    """``past``: go on from what SYNAPSE set last, although something else is typed now."""
     name = parm.name()
     if not read.walk.readable(parm):
         return None, "it can't be read without a cook"
     now = at = record.typed(parm, ctx.hou)
     born = {line.get("request") for line in (ledger.check(c) for c in changes if c.get("made")) if line} - {""}
-    ids, why = [], ""
+    ids, why, ours = [], "", None
     for i, change in reversed(list(enumerate(changes))):
         if name not in change["set"]:
             continue
@@ -155,17 +206,25 @@ def _unwind(ctx: Any, node: Any, parm: Any, changes: list, wanted: set) -> Tuple
         if state["new"].get("take", "") != at.get("take", ""):
             why = "it was set on another take" if not ids else ""
             break
+        if past and ours is None:
+            ours = at = state["new"]
         if record.fingerprint(state["new"]) != record.fingerprint(at):
-            why = "it was changed since" if not ids else ""     # further down, somebody typed in between
+            why = _SINCE if not ids else ""     # further down, somebody typed in between
             break
         at = state["old"]
         ids.append(change["id"])
+    else:
+        if fell and not (past and ours is None):
+            at, more = _further(ctx, node, name, at, fell, wanted)
+            if at is None or not ids and not more:
+                return None, _LOST
+            ids += more
     if not ids:
-        return None, why or "it was changed since"
+        return None, why or _SINCE
     if record.fingerprint(at) == record.fingerprint(now):
         return None, ""             # SYNAPSE's edits cancel out
     refused = _cannot(parm, now) or _cannot(parm, at)
-    return (None, refused) if refused else (Item(node.path(), name, read.label(parm), now, at, tuple(ids)), "")
+    return (None, refused) if refused else (Item(node.path(), name, read.label(parm), now, at, tuple(ids), ours), "")
 
 
 def _cannot(parm: Any, state: Dict[str, Any]) -> str:

@@ -69,10 +69,10 @@ def test_three_requests_go_after_one_yes(chat, hou):  # noqa: F811
     assert chat._send("undo everything") is True
     asked = chat.shown[-1]
     assert "Undo 3 steps in Houdini, for 3 requests" in asked and "\"make b\": 1 step" in asked
-    assert "everything SYNAPSE changed since this scene was opened" in asked and len(hou.undos.undoLabels()) == 4
+    assert "all of SYNAPSE's steps since this scene was opened" in asked and len(hou.undos.undoLabels()) == 4
     chat._send("yes")
     assert hou.picture()["stage"] == opened and hou.undos.undoLabels() == ("Move node",)
-    assert "That was everything SYNAPSE changed" in chat.shown[-1] and "3 times for all of it" in chat.shown[-1]
+    assert "Those were all of SYNAPSE's steps" in chat.shown[-1] and "3 times for all of it" in chat.shown[-1]
     chat._send("yes")
     assert hou.undos.undoLabels() == ("Move node",)
 
@@ -104,10 +104,10 @@ def test_it_goes_down_to_the_artists_step_and_names_what_stays(chat, hou):  # no
     asked = chat.shown[-1]
     assert "for 2 requests" in asked and "“Move node”, which isn't a step of SYNAPSE's. SYNAPSE doesn't undo past it." in asked and "One older request: \"make a\"" in asked
     assert "another program" not in asked
-    assert "everything SYNAPSE changed" not in asked
+    assert "all of SYNAPSE's steps" not in asked
     chat._send("yes")
     assert hou.undos.undoLabels()[0] == "Move node" and hou.node("/stage/a") and hou.own_work == ["mine"]
-    assert "\"make a\"" in chat.shown[-1] and "everything SYNAPSE changed" not in chat.shown[-1]
+    assert "\"make a\"" in chat.shown[-1] and "all of SYNAPSE's steps" not in chat.shown[-1]
 
 
 def test_the_artists_step_inside_a_request_keeps_that_request_whole(chat, hou):  # noqa: F811
@@ -197,7 +197,7 @@ def test_another_programs_change_that_fell_off_the_list_is_named(hou, ask):  # n
 def test_a_buttons_step_is_synapses(chat, hou, label):  # noqa: F811
     own(hou, "button", label)
     chat._send("undo everything you did since I opened the scene")
-    assert "a button or another program: “%s” (1 step)" % label in chat.shown[-1] and "That is everything" not in chat.shown[-1]
+    assert "a button or another program: “%s” (1 step)" % label in chat.shown[-1] and "all of SYNAPSE's steps" not in chat.shown[-1]
     chat._send("yes")
     assert hou.own_work == []
 
@@ -323,15 +323,43 @@ def test_a_step_that_adds_a_step_of_its_own_is_noticed(hou, ask, monkeypatch):  
     assert done.how == record.STOPPED and done.steps == 0 and done.part is None
 
 
-def test_nothing_cooks_meanwhile_and_the_mode_comes_back(hou):  # noqa: F811
-    modes = ["auto"]
-    hou.updateMode = type("M", (), {"Manual": "manual"})
-    hou.updateModeSetting = lambda: modes[-1]
-    hou.setUpdateMode = modes.append
+@pytest.mark.parametrize("mode", ["auto", "mouse up", "manual"])
+def test_nothing_cooks_meanwhile_and_the_mode_comes_back(hou, mode):  # noqa: F811
+    hou._mode = mode
     with pytest.raises(ValueError), undo_all._no_cooking(hou):
-        assert modes[-1] == "manual"
+        assert hou._mode == "manual"
         raise ValueError
-    assert modes == ["auto", "manual", "auto"]
+    assert hou._mode == mode and hou.undos.undoLabels() == ()
+
+
+@pytest.mark.parametrize("how", ["done", "no", "changed since", "blocked", "stopped"])
+def test_it_leaves_no_step_of_its_own(chat, hou, monkeypatch, how):  # noqa: F811
+    """Houdini makes an undo step of a change of the update mode. That step emptied the artist's redo list."""
+    three(chat.ask)
+    own(hou, "undone by hand")
+    hou.undos.performUndo()
+    steps, redo = hou.undos.undoLabels(), hou.undos.redoLabels()
+    assert redo == ("Move node",) and hou._mode == "auto"
+    chat._send("undo everything")
+    assert (hou.undos.undoLabels(), hou.undos.redoLabels()) == (steps, redo)
+    if how == "changed since":
+        hou.undos.performUndo()
+        steps, redo = hou.undos.undoLabels(), hou.undos.redoLabels()
+    elif how == "blocked":
+        monkeypatch.setattr(chat, "_spatial_running", True, raising=False)
+    elif how == "stopped":
+        real, left = hou.undos.performUndo, [1]
+
+        def once():
+            if not left:
+                raise RuntimeError("no")
+            left.pop()
+            real()
+        monkeypatch.setattr(hou.undos, "performUndo", once)
+    chat._send("no" if how == "no" else "yes")
+    gone = {"done": 3, "stopped": 1}.get(how, 0)
+    assert hou.undos.undoLabels() == steps[gone:] and hou._mode == "auto"
+    assert hou.undos.redoLabels() == tuple(reversed(steps[:gone])) + redo
 
 
 # -- any order of work --------------------------------------------------------------------------------

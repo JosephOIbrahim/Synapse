@@ -354,7 +354,7 @@ def read(line: str, waiting, world: World) -> Reply:
 
 
 def _read(line: str, waiting, world: World, own: bool = True) -> Reply:
-    if own and waiting is not None and waiting.action == "restore_approved":
+    if own and waiting is not None and waiting.action in ("restore_approved", "take_back_mine"):
         from synapse.panel import restore
         return restore.read(line, waiting)
     if own and waiting is not None and waiting.action == "undo_all":

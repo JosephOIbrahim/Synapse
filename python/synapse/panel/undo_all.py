@@ -4,8 +4,9 @@ It presses Houdini's own Undo, from the newest step down, and only as far as the
 (core/undo_record.py). The question says what goes and what stays. Everything is read again at the yes, and
 when something changed meanwhile, the question is asked again with the new list.
 
-The reply claims "everything" only when the first change since the opening was still in the list and went too,
-and nothing was done without an undo step. It never says that the scene is as it was opened: the artist may
+The reply says "all of SYNAPSE's steps" only when the first change since the opening was still in the list and went
+too, and nothing was done without an undo step. It speaks of steps, not of the scene: a node that edits itself while
+Houdini undoes leaves that edit without a step (seen in 22.0.508), and nothing here can know of it. It never says that the scene is as it was opened: the artist may
 have worked before SYNAPSE's first change.
 """
 from __future__ import annotations
@@ -103,7 +104,7 @@ def question(q) -> str:
     plan = q.values["plan"]
     parts = ["Undo " + q.values["what"]]
     if plan.all:
-        parts.append("That is everything SYNAPSE changed since this scene was opened. Your own work from before its first change stays.")
+        parts.append("Those are all of SYNAPSE's steps since this scene was opened. Your own work from before its first change stays.")
     parts += _stays(plan)
     if plan.selecting:
         parts.append("Your selection goes back too.")
@@ -112,13 +113,12 @@ def question(q) -> str:
 
 def _nothing(plan) -> str:
     """Why there is nothing to ask about."""
-    by_hand = "Nothing was changed."
     if plan.how == record.OFF:
-        return "Undo is switched off in Houdini, or can't be read right now. " + by_hand
+        return "Undo is switched off in Houdini, or can't be read right now."
     if plan.how == record.NO_STEP:
-        return "What SYNAPSE did since this scene was opened left no step in Houdini's undo list, so it can't be undone this way. " + by_hand
+        return "What SYNAPSE did since this scene was opened left no step in Houdini's undo list, so it can't be undone this way."
     if plan.how == record.NOTHING:
-        return "SYNAPSE has changed nothing since this scene was opened that it could undo. " + by_hand
+        return "SYNAPSE has changed nothing since this scene was opened that it could undo."
     if plan.how == record.NEWER and not plan.cut:
         why = "The newest step in Houdini's undo list is %s. SYNAPSE doesn't undo past it." % _in_the_way(plan)
     elif plan.how == record.NEWER:
@@ -127,7 +127,7 @@ def _nothing(plan) -> str:
         why = "Houdini's undo list no longer holds all of %s, so SYNAPSE can't take it back whole." % _named(plan.cut)
     else:
         why = "None of SYNAPSE's steps is in Houdini's undo list now. They were undone already, or the list was emptied."
-    return why + (" To put back only the settings it changed, type “take back everything SYNAPSE changed”. It shows them and asks first. " + by_hand)
+    return why
 
 
 def words(done, plan, left=(), panel=None) -> str:
@@ -142,7 +142,7 @@ def words(done, plan, left=(), panel=None) -> str:
     if left:
         parts.append("Still there: %s. Check %s." % (", ".join(left[:_SHOWN]) + (" and %d more" % (len(left) - _SHOWN) if len(left) > _SHOWN else ""), "it" if len(left) == 1 else "them"))
     elif plan.all:
-        parts.append("That was everything SYNAPSE changed since this scene was opened.")
+        parts.append("Those were all of SYNAPSE's steps since this scene was opened.")
     parts += _stays(plan)
     parts.append("Edit > Redo in Houdini brings it back, %s, until the next edit." % ("one step" if done.steps == 1 else "%d times for all of it" % done.steps))
     return "\n\n".join(parts)
@@ -158,11 +158,11 @@ def _hou():
 def _blocked(panel) -> str:
     """Why it can't be done now, or ""."""
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
-        return "A task is still running. Wait for it to finish, or stop it. Nothing was changed."
+        return "A task is still running. Wait for it to finish, or stop it."
     from synapse.sims import cache_control
     writing = cache_control.writing()                # its network can't go meanwhile: Houdini can hang on that
     if writing:
-        return ("A cache is being written on %s. Wait for it, or type “stop the cache”. Nothing was changed." % ", ".join(writing[:_SHOWN]))
+        return ("A cache is being written on %s. Wait for it, or type “stop the cache”." % ", ".join(writing[:_SHOWN]))
     return ""
 
 
@@ -178,7 +178,9 @@ def offer(panel, line: str, heard: bool = False) -> bool:
         record.heard()
         prompt_drive._heard(panel, line)
     if stop:
-        prompt_drive.say(panel, stop)
+        if plan.how not in (record.NOTHING, record.OFF) and not _blocked(panel) and _settings(panel, line, stop):
+            return True
+        prompt_drive.say(panel, stop + " Nothing was changed.")
         return True
     prompt_drive.ask(panel, Question(ACTION, {"plan": plan, "what": _what(plan, panel)}, line=line))
     return True
@@ -186,10 +188,15 @@ def offer(panel, line: str, heard: bool = False) -> bool:
 
 @contextmanager
 def _no_cooking(hou):
-    """Nothing cooks between two undo steps, in the artist's own update mode again afterwards."""
+    """Nothing cooks between two undo steps, in the artist's own update mode again afterwards. Houdini makes an undo
+    step of a switch, which would lie on top of SYNAPSE's and empty the redo list, so both go without one."""
     try:
-        mode = hou.updateModeSetting()
-        hou.setUpdateMode(hou.updateMode.Manual)
+        mode, manual = hou.updateModeSetting(), hou.updateMode.Manual
+        if mode == manual:
+            mode = None
+        else:
+            with hou.undos.disabler():
+                hou.setUpdateMode(manual)
     except Exception:  # noqa: BLE001 -- then it is only slower
         logger.debug("the update mode was not changed", exc_info=True)
         mode = None
@@ -197,7 +204,8 @@ def _no_cooking(hou):
         yield
     finally:
         if mode is not None:
-            hou.setUpdateMode(mode)
+            with hou.undos.disabler():
+                hou.setUpdateMode(mode)
 
 
 def run(panel, values, line: str) -> bool:
@@ -207,7 +215,7 @@ def run(panel, values, line: str) -> bool:
     plan, hou = values["plan"], _hou()
     stop = _blocked(panel)
     if stop:
-        prompt_drive.say(panel, stop)
+        prompt_drive.say(panel, stop + " Nothing was changed.")
         return True
     admission = active_workers.reserve()             # no other panel's task may add a step meanwhile
     if admission is None:
@@ -229,6 +237,44 @@ def run(panel, values, line: str) -> bool:
     panel._hide_turn_receipt()
     panel._chat.append_synapse_message(text, signed=undo_request.SIGNED)
     panel._spatial_remember(text, ask=line)
+    if done.how == record.TAKEN and not plan.all:    # the rest lies under the artist's own work
+        _settings(panel, line)
+    return True
+
+
+# -- what lies under the artist's own work: settings, one by one ----------------------------------------
+
+def _settings(panel, line: str, lead: str = "") -> bool:
+    """Ask about the settings that SYNAPSE's records can still put back. False: there are none, and nothing was said."""
+    from synapse.panel import prompt_drive, record_action
+    from synapse.prompts.conversation import Question
+    from synapse.touched import back
+    try:
+        said, values, rest = record_action.plan(Question(record_action.TAKE_BACK, {"window": back.OPENED}, line=line), _hou())
+    except Exception:  # noqa: BLE001 -- the records are an offer more, and never stop the answer
+        logger.warning("the records were not read", exc_info=True)
+        return False
+    if not said and not values.get("mine"):
+        return False
+    if lead:
+        prompt_drive.say(panel, lead)
+    if said:
+        prompt_drive.ask(panel, Question(record_action.TAKE_BACK, values, line=line), said)
+        return True
+    if rest:
+        prompt_drive.say(panel, rest)
+    prompt_drive.ask(panel, record_action.conflicts(values["mine"], line))
+    return True
+
+
+def put_one_back(panel, values, line: str) -> bool:
+    """The yes to one setting the artist had changed after SYNAPSE. Then the ones that are left."""
+    from synapse.panel import prompt_drive, record_action
+    record.begin(record_action.NAMES[record_action.MINE], panel)
+    prompt_drive.say(panel, record_action.put_mine_back(values, _hou()))
+    left = [row["item"] for n, row in enumerate(values["rows"]) if n != values["row"]] + list(values["rest"])
+    if left:
+        prompt_drive.ask(panel, record_action.conflicts(left, line))
     return True
 
 

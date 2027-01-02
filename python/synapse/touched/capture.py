@@ -388,7 +388,7 @@ def step(tool: str, paths: Iterable, hou: Any, busy: bool = False) -> None:
     so don't wait for it again."""
     try:
         paths = [p for p in dict.fromkeys(map(request_scope.normalize_path, paths)) if p]
-        body = {"tool": tool, "paths": paths, "when": now(),
+        body = {"tool": tool, "paths": paths, "when": now(), "run": run(),
                 "request": _who()["request"]}
         if not (busy or hou is None):
             try:

@@ -192,8 +192,13 @@ class Hou:
         pass
 
     Color, Vector2 = Color, tuple
+    updateMode = SimpleNamespace(AutoUpdate="auto", OnMouseUp="mouse up", Manual="manual")
+
+    def updateModeSetting(self): return self._mode
+    def setUpdateMode(self, mode): self.undos.put(self, "_mode", mode, "Change Update Mode")       # a step, as in 22.0.508
 
     def __init__(self):
+        self._mode = "auto"
         self.undos, self.hipFile = UndoList(), SimpleNamespace(clear=self._start)
         self._start()
 
