@@ -317,7 +317,7 @@ def test_everything_is_not_guessed_at(panel, hou, ask):  # noqa: F811
     for name in ("one", "two"):
         ask("make " + name).make("/stage", "null", name=name)
     panel._send("undo everything")
-    assert "made changes for 2 of yours" in panel.said[-1] and len(hou.node("/stage").children()) == 2
+    assert "for 2 requests" in panel._prompt_words[1] and len(hou.node("/stage").children()) == 2
 
 
 def test_an_order_it_cannot_place_says_what_to_type(panel, hou, ask):  # noqa: F811

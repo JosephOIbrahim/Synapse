@@ -126,8 +126,8 @@ def ask(panel, question: Question, plan: str = "") -> None:
         _say_aside(panel, old)        # a read that ended can ask while another yes waits
     panel._prompt_hip = _hip()
     panel._prompt_times_asked = _times_asked(panel) + 1
-    from synapse.panel import decision_action, dive_action, exposure_offer, restore, shot_action
-    words = decision_action.question(question) or restore.question(question) or exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
+    from synapse.panel import decision_action, dive_action, exposure_offer, restore, shot_action, undo_all
+    words = decision_action.question(question) or restore.question(question) or undo_all.question(question) or exposure_offer.question(question) or dive_action.question(question, plan) or shot_action.question(question, plan) or T.question(question, plan)
     from synapse.panel import dive_words
     panel._chat.append_synapse_message(words, signed=dive_words.SORTED if question.values.get("sorted") else T.SIGNED)
     panel._prompt_words = (question.id, words)
@@ -1207,6 +1207,9 @@ def _start(panel, action: str, values: dict, line: str) -> bool:
     if action == "restore_approved":
         from synapse.panel import restore
         return restore.run(panel, values, line)
+    if action == "undo_all":
+        from synapse.panel import undo_all
+        return undo_all.run(panel, values, line)
     if action == "light_exposure":
         from synapse.panel import exposure_offer
         return exposure_offer.run(panel, values, line)

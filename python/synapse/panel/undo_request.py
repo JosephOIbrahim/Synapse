@@ -174,6 +174,9 @@ def take(panel, line):
     hou = _hou()
     undos = getattr(hou, "undos", None)
     known = record.requests(undos)
+    from synapse.panel import undo_all
+    if prompt_drive.enabled() and undo_all.means_all(line):
+        return undo_all.offer(panel, line)
     order = undo_words.read(line, [r.line for r in known])
     if order is None or not order.undo and prompt_drive.waits(panel):
         record.heard()                           # "put it back" while a question waits is its answer
@@ -187,9 +190,13 @@ def take(panel, line):
         record.heard()                           # "cancel that" is about what was said last
         return None
     if order.everything and len(known) > 1:
-        _say(panel, line, "SYNAPSE takes back one request at a time, and it made changes for %d of yours. "
-             "The last was %s. Type \"undo that\" to take it back. Nothing was changed." % (len(known), _named(known[-1])))
-        return True
+        if not prompt_drive.enabled():           # no yes can be typed
+            _say(panel, line, "SYNAPSE takes back one request at a time, and it made changes for %d of yours. "
+                 "The last was %s. Type \"undo that\" to take it back. Nothing was changed." % (len(known), _named(known[-1])))
+            return True
+        if order.rest:
+            panel._keep_in_box = order.rest
+        return undo_all.offer(panel, line)
     if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
         from synapse.panel import recipe_action
         panel._chat.append_system_message(recipe_action.BUSY)

@@ -357,6 +357,9 @@ def _read(line: str, waiting, world: World, own: bool = True) -> Reply:
     if own and waiting is not None and waiting.action == "restore_approved":
         from synapse.panel import restore
         return restore.read(line, waiting)
+    if own and waiting is not None and waiting.action == "undo_all":
+        from synapse.panel import undo_all
+        return undo_all.read(line, waiting)
     if waiting is not None and waiting.action == "light_exposure":
         from synapse.panel import exposure_offer                # it knows the lights and the sums
         return exposure_offer.read(line, waiting)

@@ -40,6 +40,9 @@ _SELECTING = frozenset({
 })
 _lock = threading.Lock()
 _requests: "list[Request]" = []
+_older: "list[Request]" = []                     # beyond _KEPT: too old for "undo that", and part of "undo everything"
+_first = ""                                      # the first marked step since this scene was opened
+_outside = 0                                     # calls since then that belong to no request of a panel
 _lines = 0                                       # lines typed to SYNAPSE so far
 _panel_call: ContextVar[bool] = ContextVar("synapse_undo_panel_call", default=False)
 
@@ -86,6 +89,7 @@ def begin(line: str, panel=None) -> Request:
         if _requests and not (_requests[-1].steps or _requests[-1].silent):
             _requests.pop()                      # a question, or nothing it did went through
         _requests.append(request)
+        _older.extend(r for r in _requests[:-_KEPT] if r.steps or r.silent)
         del _requests[:-_KEPT]
     return request
 
@@ -122,14 +126,20 @@ def requests(undos=None) -> "list[Request]":
 
 
 def forget() -> None:
+    global _first, _outside
     with _lock:
         _requests.clear()
+        _older.clear()
+        _first, _outside = "", 0
 
 
 def new_scene(running: bool = True) -> None:
     """Another scene is open: its undo list holds none of the steps. A request that is still ``running``
     keeps its id. One that ended goes too, or a later step without a request would get its name."""
+    global _first, _outside
     with _lock:
+        _older.clear()
+        _first, _outside = "", 0
         del _requests[:-1 if running else None]
         for request in _requests:
             request.steps, request.did, request.made = [], [], []
@@ -146,9 +156,9 @@ def panel_call():
         _panel_call.reset(token)
 
 
-def _labels(undos):
+def _labels(undos, which="undoLabels"):
     try:
-        return tuple(undos.undoLabels()) if undos is not None and undos.areEnabled() else None
+        return tuple(getattr(undos, which)()) if undos is not None and undos.areEnabled() else None
     except Exception as exc:  # noqa: BLE001 -- unreadable: nothing is claimed from it
         logger.debug("undo labels unreadable: %s", exc)
         return None
@@ -172,15 +182,21 @@ class _Step:
 def step(label, undos):
     """Name a call's undo group, and after it look whether it left a step. Outside a panel
     call the label stays as it is. Open it around the group, on Houdini's main thread."""
+    global _first, _outside
     with _lock:
         request = _requests[-1] if _requests and _panel_call.get() else None
+    if _first and _first in (_labels(undos, "redoLabels") or ()):
+        _first = ""                              # all of it was undone, and the next step empties the redo list
     made = _Step(request, label)
     try:
         yield made
     finally:
-        if request is not None:
+        if request is None:
+            _outside += bool(made.ran and not made.refused)
+        else:
             now = _labels(undos)
             if now and now[0].endswith(made.label):
+                _first = _first or now[0]
                 request.steps.append(now[0])
                 request.did.append(made)
             elif made.ran and not (made.refused and now is not None):
@@ -273,3 +289,99 @@ def take_back(undos) -> Outcome:
                            presses=plan.presses)
     plan.request.over = True                     # the next order takes the one before
     return plan
+
+
+# -- every request since the scene was opened ---------------------------------------------------------
+
+@dataclass(frozen=True)
+class Reach:
+    """How far down Houdini's undo list SYNAPSE can go without undoing anybody else's step."""
+    how: str                                     # TAKEN when there is something to undo
+    requests: tuple = ()                         # those that would go, the newest first, each with all its steps
+    labels: tuple = ()                           # the steps to undo, the newest first
+    selecting: int = 0                           # changes of selection among them
+    stop: str = ""                               # the step in the way below them, or "" at the end of the list
+    cut: "Request | None" = None                 # the next request can't go whole: that step is in it, or the list is shorter
+    stay: tuple = ()                             # older requests with steps still in the list, the newest first
+    all: bool = False                            # nothing SYNAPSE did since the scene was opened lies outside it
+    loose: tuple = ()                            # requests that did something without an undo step
+    outside: bool = False                        # other programs changed the scene through SYNAPSE
+    files: bool = False                          # files may have been written
+
+    def steps(self, request) -> int:
+        return sum(_owner(label) == request.id for label in self.labels)
+
+
+def reach(undos) -> Reach:
+    """What ``take_back_all`` would undo now: whole requests, from the newest down to the first step that isn't
+    theirs. Changes nothing."""
+    with _lock:
+        since = [r for r in (*_older, *_requests) if r.steps or r.silent]
+        first, outside = _first, bool(_outside)
+    loose = tuple(r for r in reversed(since) if r.silent or r.unlisted)
+    labels = _labels(undos)
+    if labels is None:
+        return Reach(OFF, loose=loose, outside=outside)
+    known = {r.id: r for r in since if r.steps}
+    where: dict = {}
+    for at, label in enumerate(labels):
+        if _owner(label) in known:
+            where.setdefault(_owner(label), []).append(at)
+    went, end, at, stop, cut = [], 0, 0, "", None
+    while at < len(labels):
+        if labels[at] in _SELECTING:
+            at += 1
+            continue
+        request = known.get(_owner(labels[at]))
+        if request is None:
+            stop = plain(labels[at])
+            break
+        mine = where[request.id]
+        between = [i for i in range(at, mine[-1]) if i not in mine and labels[i] not in _SELECTING]
+        there = [labels[i] for i in reversed(mine)]
+        if between or there != request.steps[:len(there)]:
+            stop, cut = plain(labels[between[0]]) if between else "", request
+            break
+        went.append(request)
+        at = end = mine[-1] + 1
+    taken, below = labels[:end], labels[end:]
+    stay = tuple(r for r in reversed(since) if r not in went and r.id in where)
+    unmarked = any(not _owner(label) and label.lower().startswith("synapse") for label in below)
+    how = TAKEN if went else NOTHING if not since else NEWER if stop else CUT if cut else GONE
+    return Reach(how, tuple(went), taken, sum(label in _SELECTING for label in taken), stop, cut, stay,
+                 first in taken and not (stay or loose or outside or unmarked), loose, outside or unmarked,
+                 any(r.files for r in since))
+
+
+@dataclass(frozen=True)
+class Undone:
+    how: str                                     # TAKEN, STOPPED, or NEWER when the list isn't the one that was shown
+    requests: tuple = ()                         # those undone whole, the newest first
+    part: "Request | None" = None                # the one it stopped in
+    steps: int = 0                               # Houdini's steps undone, of any kind
+
+
+def take_back_all(undos, plan: Reach) -> Undone:
+    """Undo what ``plan`` showed, or nothing when something changed since. It looks again after every step, and
+    never redoes on its own."""
+    if reach(undos) != plan or plan.how != TAKEN:
+        return Undone(NEWER)
+    before, done, whole = _labels(undos), 0, True
+    for count in range(1, len(plan.labels) + 1):
+        try:
+            undos.performUndo()
+        except Exception as exc:  # noqa: BLE001 -- Houdini refused the step: stop and say so
+            logger.warning("undo stopped: %s", exc)
+            whole = False
+        as_meant = _labels(undos) == before[count:]
+        done = count if as_meant else done
+        whole = whole and as_meant
+        if not whole:
+            break
+    gone = set(before[:done])
+    full = tuple(r for r in plan.requests if all(label in gone for label in plan.labels if _owner(label) == r.id))
+    for request in full:
+        request.over = True
+    if whole:
+        return Undone(TAKEN, full, steps=done)
+    return Undone(STOPPED, full, next((r for r in plan.requests if r not in full), None), done)

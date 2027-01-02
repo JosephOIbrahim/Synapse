@@ -1,0 +1,235 @@
+"""The artist types "undo everything": what SYNAPSE did since the scene was opened, after one yes.
+
+It presses Houdini's own Undo, from the newest step down, and only as far as the steps are SYNAPSE's own
+(core/undo_record.py). The question says what goes and what stays. Everything is read again at the yes, and
+when something changed meanwhile, the question is asked again with the new list.
+
+The reply claims "everything" only when the first change since the opening was still in the list and went too,
+and nothing was done without an undo step. It never says that the scene is as it was opened: the artist may
+have worked before SYNAPSE's first change.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from contextlib import contextmanager
+
+from synapse.core import undo_record as record
+from synapse.panel.undo_request import _SHOWN, _left, _named, _steps
+
+logger = logging.getLogger(__name__)
+
+ACTION = "undo_all"
+_US = r"(?:you|synapse|the ai|the assistant)(?:'ve| have| has)?"
+_SINCE = (r"(?:since|from when|after) (?:i|we) (?:opened|loaded|started)(?: up)?(?: (?:it|(?:the|this|my) (?:scene|file|shot|hip|session)))?|"
+          r"since (?:the|this|my) (?:scene|file|shot|hip) (?:was opened|was loaded|opened)|since opening(?: (?:it|(?:the|this|my) (?:scene|file|shot|hip)))?|"
+          r"(?:from |in |of )?(?:this|the) (?:whole )?session|today")
+#: Every change SYNAPSE made, in a line that says nothing else.
+_ALL = re.compile(
+    r"(?:(?:please|ok|okay|no|actually|now|just|hey|synapse|can you|could you|would you|will you) )*"
+    r"(?:undo|revert|reverse|take back|roll back|scrap|throw away|throw out|rewind) "
+    r"(?:(?:absolutely |literally )?(?:everything|all)(?: of)?(?: (?:it|that|this))?|(?:all(?: of)?|every one of) (?:your|synapse's|the) (?:changes|edits|work|steps)|"
+    r"every (?:change|edit|single change)|the lot|your (?:changes|edits|work))"
+    r"(?P<who> (?:that )?%s (?:just )?(?:did|done|changed|made|touched|edited|built|added)(?: (?:here|in here|(?:to|in) (?:the|this|my) (?:scene|file|shot)))?)?"
+    r"(?P<since> (?:%s))?(?: (?:please|thanks|thank you|now))*" % (_US, _SINCE))
+
+
+def means_all(line: str) -> bool:
+    """It asks for everything SYNAPSE did since the scene was opened."""
+    low = " ".join(re.sub(r"[,.!?]+(?=\s|$)", " ", (line or "").lower().replace("’", "'")).split())
+    low = re.sub(r"\bun-do\b", "undo", low)
+    said = _ALL.fullmatch(low)
+    return bool(said and (said["since"] or said["who"] and "just" not in said["who"]))
+
+
+# -- words ------------------------------------------------------------------------------------
+
+def _count(number, word):
+    return "1 %s" % word if number == 1 else "%d %ss" % (number, word)
+
+
+def _lines(requests, steps) -> str:
+    rows = ["- %s: %s" % (_named(r), _steps(steps(r))) for r in requests[:_SHOWN]]
+    more = len(requests) - _SHOWN
+    return "\n".join(rows + (["- and %s before them" % _count(more, "request")] if more > 0 else []))
+
+
+def _names(requests) -> str:
+    more = len(requests) - _SHOWN
+    return ", ".join(_named(r) for r in requests[:_SHOWN]) + (" and %d more" % more if more > 0 else "")
+
+
+def _in_the_way(plan) -> str:
+    """The step SYNAPSE doesn't go past."""
+    if plan.stop == record.START_CACHE:
+        return "a cache that SYNAPSE started, which is written in the background"
+    return "“%s”, which has no mark of a request to SYNAPSE" % plan.stop
+
+
+def _stays(plan) -> list:
+    """What would still be there afterwards, as far as SYNAPSE can tell."""
+    out = []
+    older = [r for r in plan.stay if r is not plan.cut]
+    if plan.stop and plan.cut:
+        out.append("%s. SYNAPSE doesn't undo past it. It lies between the steps for %s, so that request stays whole." % (_in_the_way(plan).replace("a cache", "A cache", 1), _named(plan.cut)))
+    elif plan.stop and older:
+        out.append("%s. SYNAPSE doesn't undo past it." % _in_the_way(plan).replace("a cache", "A cache", 1))
+    elif plan.cut:
+        out.append("Houdini's undo list no longer holds all of %s, so it stays whole." % _named(plan.cut))
+    if older:
+        out.append("%s: %s." % ("One older request" if len(older) == 1 else "%d older requests" % len(older), _names(older)))
+    if plan.loose:
+        out.append("Part of %s: it left no undo step." % _names(plan.loose))
+    if plan.outside:
+        out.append("Changes SYNAPSE made for something else than a request in the panel, such as another program.")
+    if not plan.all and not out:
+        out.append("Perhaps older changes: the list doesn't reach back to SYNAPSE's first one since this scene was opened.")
+    if plan.files:
+        out.append("Files on disk, such as renders and caches.")
+    return ["\n".join(["**What stays:**", *("- " + row for row in out)])] if out else []
+
+
+def question(q) -> str:
+    """The question in words, or "" for another one."""
+    if q.action != ACTION:
+        return ""
+    plan = q.values["plan"]
+    steps = len(plan.labels) - plan.selecting
+    parts = ["**Undo %s in Houdini, for %s:**\n%s" % (_steps(steps), _count(len(plan.requests), "request"), _lines(plan.requests, plan.steps))]
+    if plan.all:
+        parts.append("That is everything SYNAPSE changed since this scene was opened. Your own work from before its first change stays.")
+    parts += _stays(plan)
+    if plan.selecting:
+        parts.append("Your selection goes back too.")
+    return "\n\n".join(parts + ["Undo it? Type yes or no."])
+
+
+def _nothing(plan) -> str:
+    """Why there is nothing to ask about."""
+    by_hand = "Nothing was changed."
+    if plan.how == record.OFF:
+        return "Undo is switched off in Houdini, or can't be read right now. " + by_hand
+    if plan.how == record.NOTHING:
+        return "SYNAPSE has changed nothing since this scene was opened that it could undo. " + by_hand
+    if plan.how == record.NEWER and not plan.cut:
+        why = "The newest step in Houdini's undo list is %s. SYNAPSE doesn't undo past it." % _in_the_way(plan)
+    elif plan.how == record.NEWER:
+        why = "%s lies between the steps for %s, and SYNAPSE doesn't undo past it." % (_in_the_way(plan).capitalize() if plan.stop == record.START_CACHE else _in_the_way(plan), _named(plan.cut))
+    elif plan.how == record.CUT:
+        why = "Houdini's undo list no longer holds all of %s, so SYNAPSE can't take it back whole." % _named(plan.cut)
+    else:
+        why = "None of SYNAPSE's steps is in Houdini's undo list now. They were undone already, or the list was emptied."
+    return why + (" To put back only the settings it changed, type “take back everything SYNAPSE changed”. It shows them and asks first. " + by_hand)
+
+
+def words(done, plan, left=()) -> str:
+    """What was undone, and what is still there. ``left``: nodes the requests made that are there all the same."""
+    if done.how == record.STOPPED:
+        text = "Houdini stopped partway. %s undone" % ("No step is" if not done.steps else "%d of %s are" % (done.steps, _steps(len(plan.labels))))
+        text += ": all of %s." % _names(done.requests) if done.requests else "."
+        if done.part:
+            text += " %s may be half undone, so the scene can be between two states." % _named(done.part)
+        return text + "\n\nLook at the next step under Edit > Undo in Houdini and go on from there. Edit > Redo brings back what was undone."
+    steps = len(plan.labels) - plan.selecting
+    parts = ["Undid %s, for %s:\n%s" % (_steps(steps), _count(len(done.requests), "request"), _lines(done.requests, plan.steps))]
+    if left:
+        parts.append("Still there: %s. Check %s." % (", ".join(left[:_SHOWN]) + (" and %d more" % (len(left) - _SHOWN) if len(left) > _SHOWN else ""), "it" if len(left) == 1 else "them"))
+    elif plan.all:
+        parts.append("That was everything SYNAPSE changed since this scene was opened.")
+    parts += _stays(plan)
+    parts.append("Edit > Redo in Houdini brings it back, %s, until the next edit." % ("one step" if done.steps == 1 else "%d times for all of it" % done.steps))
+    return "\n\n".join(parts)
+
+
+# -- the order, and the yes --------------------------------------------------------------------------
+
+def _hou():
+    from synapse.panel import undo_request
+    return undo_request._hou()
+
+
+def _blocked(panel) -> str:
+    """Why it can't be done now, or ""."""
+    if getattr(panel, "_spatial_running", False) or getattr(panel, "_recipe_running", False):
+        return "A task is still running. Wait for it to finish, or stop it. Nothing was changed."
+    from synapse.sims import cache_control
+    writing = cache_control.writing()                # its network can't go meanwhile: Houdini can hang on that
+    if writing:
+        return ("A cache is being written on %s. Wait for it, or type “stop the cache”. Nothing was changed." % ", ".join(writing[:_SHOWN]))
+    return ""
+
+
+def offer(panel, line: str, heard: bool = False) -> bool:
+    """Say what would go, and ask. ``heard``: the line is on screen already."""
+    from synapse.panel import prompt_drive
+    from synapse.prompts.conversation import Question
+    plan = record.reach(getattr(_hou(), "undos", None))
+    stop = _blocked(panel) or (_nothing(plan) if plan.how != record.TAKEN else "")
+    prompt_drive.went_on(panel)
+    panel._hide_turn_receipt()
+    if not heard:
+        record.heard()
+        prompt_drive._heard(panel, line)
+    if stop:
+        prompt_drive.say(panel, stop)
+        return True
+    prompt_drive.ask(panel, Question(ACTION, {"plan": plan}, line=line))
+    return True
+
+
+@contextmanager
+def _no_cooking(hou):
+    """Nothing cooks between two undo steps, in the artist's own update mode again afterwards."""
+    try:
+        mode = hou.updateModeSetting()
+        hou.setUpdateMode(hou.updateMode.Manual)
+    except Exception:  # noqa: BLE001 -- then it is only slower
+        logger.debug("the update mode was not changed", exc_info=True)
+        mode = None
+    try:
+        yield
+    finally:
+        if mode is not None:
+            hou.setUpdateMode(mode)
+
+
+def run(panel, values, line: str) -> bool:
+    """The yes: exactly the steps the question showed, or a new question."""
+    from synapse.host.panel_workers import active_workers
+    from synapse.panel import decision_action, prompt_drive, undo_request
+    plan, hou = values["plan"], _hou()
+    stop = _blocked(panel)
+    if stop:
+        prompt_drive.say(panel, stop)
+        return True
+    admission = active_workers.reserve()             # no other panel's task may add a step meanwhile
+    if admission is None:
+        prompt_drive.say(panel, "Another task is running. Wait for it to finish, or stop it. Nothing was changed.")
+        return True
+    try:
+        with _no_cooking(hou):
+            done = record.take_back_all(getattr(hou, "undos", None), plan)
+    finally:
+        active_workers.release_reservation(admission)
+    if done.how == record.NEWER:
+        prompt_drive.say(panel, "Something changed since that question, so nothing was undone.")
+        return offer(panel, line, heard=True)
+    left = list(dict.fromkeys(path for request in done.requests for path in _left(hou, request))) if done.how == record.TAKEN else []
+    text = words(done, plan, left)
+    stands = next(filter(None, (decision_action.still_stands(panel, request) for request in done.requests)), "")
+    text += "\n\n" + stands if stands else ""
+    panel._hide_turn_receipt()
+    panel._chat.append_synapse_message(text, signed=undo_request.SIGNED)
+    panel._spatial_remember(text, ask=line)
+    return True
+
+
+def read(line: str, waiting):
+    """Only a plain yes is one."""
+    from synapse.prompts import reply as R
+    from synapse.prompts.world import World
+    bare = re.sub(r"[\s.!]+$", "", " ".join((line or "").lower().split()))
+    if re.fullmatch(r"(?:yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|please do|confirm|y)(?:,? (?:please|pls|thanks|thank you|do it|go ahead|undo it|undo them|undo everything))*", bare):
+        return R.Reply(R.CONFIRM)
+    said = R._read(line, waiting, World(read=False), own=False)
+    return said if said.kind == R.CANCEL else R.Reply(R.OTHER)
