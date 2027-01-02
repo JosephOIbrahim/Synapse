@@ -69,6 +69,7 @@ WRITERS = {
     "touched/layer.py": (7, HANDLE, "the artist's own prompt: wires, and the switch"),
     "touched/usd_history.py": (1, HANDLE, "the artist's own prompt; the node is recorded in inline"),
     "touched/request_code.py": (1, HANDLE, "strip, on the artist's own yes: the records go in the same step"),
+    "touched/wiring.py": (3, HANDLE, "take back, inside back.py's undo step; the scene is compared before and after"),
     "touched/back.py": (4, HANDLE, "take back, which rewrites the records itself"),
     "worldlabs/importer.py": (23, STEP, "panel import"),
     "core/floor_gate.py": (1, NOT_SCENE, "context variable"),

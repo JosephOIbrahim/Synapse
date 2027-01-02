@@ -5,7 +5,8 @@ undo step, and changes nothing when the scene has moved on in between.
 
 A setting is unwound from its newest record: only while what is typed now is what that record says SYNAPSE
 typed, and only records this computer's log vouches for. So a value typed since is never replaced. A node SYNAPSE
-made stays, with the settings it was made with: other work may hang on it.
+made stays, with the settings it was made with: other work may hang on it. Only for everything since the scene was
+opened (OPENED), the nodes, wires and flags that wiring.py vouches for go back too, in the same undo step.
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core import undo_record
 from ..core.errors import SynapseUserError
-from . import capture, ledger, read, record
+from . import capture, ledger, read, record, wiring
 
 _log = logging.getLogger(__name__)
 
@@ -47,6 +48,11 @@ class Plan:
     left: List[Tuple[str, str]] = field(default_factory=list)      # (node/setting, why it stays)
     steps: int = 0                  # what SYNAPSE ran and didn't itemise
     mine: List[Item] = field(default_factory=list)      # OPENED: changed after SYNAPSE, so each needs a yes of its own
+    rest: wiring.Plan = field(default_factory=wiring.Plan)      # OPENED: nodes, wires and flags
+
+    @property
+    def any(self) -> bool:
+        return bool(self.items or self.rest.backs or self.rest.nodes)
 
 
 # -- what would change -----------------------------------------------------------------------------
@@ -63,10 +69,26 @@ def plan(hou: Any, node: Any = None, window: str = ALL, now: Optional[datetime] 
     wanted = _wanted(ctx, lines, window)
     for home in [node] if node is not None else _homes(ctx, [ln for ln in lines if ln["id"] in wanted], out):
         _plan_node(ctx, home, wanted, out)
+    if window == OPENED and node is None:
+        _join(out, hou)
     made = {path for path, why in out.left if why == _MADE}
     out.left[:] = [(path, why) for path, why in out.left        # a setup is one line, not one a node
                    if why != _MADE or not any(path.startswith(above + "/") for above in made)]
     return out
+
+
+def _join(out: Plan, hou: Any) -> None:
+    """What wiring.py can take back goes along. A node that goes takes its settings with it, and one that stays has
+    wiring's reason."""
+    out.rest = rest = wiring.plan(hou, out.items)
+    goes = {path for path, _ in rest.nodes}
+
+    def inside(path, among):
+        return any(path == above or path.startswith(above + "/") for above in among)
+    out.items[:] = [i for i in out.items if not inside(i.path, goes)]
+    out.mine[:] = [i for i in out.mine if not inside(i.path, goes)]
+    out.left[:] = [(path, why) for path, why in out.left
+                   if not inside(path, goes) and not (why == _MADE and inside(path, rest.made))] + rest.left
 
 
 _MADE = "SYNAPSE made it, and other work may use it. Delete it by hand if you don't want it"
@@ -286,18 +308,59 @@ def do(wanted: Plan, hou: Any) -> Tuple[List[Item], List[Tuple[str, str]]]:
             raise SynapseUserError("%s on %s changed after the list was made. Nothing was taken back. Ask again for a new list."
                                    % (item.label, item.path))
         parms.append((node, parm, item))
+    more = bool(wanted.rest.backs or wanted.rest.nodes)
+    if more and not _same(wiring.plan(hou, wanted.items), wanted.rest):
+        raise SynapseUserError("The nodes or wires changed after the list was made. Nothing was taken back. Ask again for a new list.")
+    before = undo_record.labels(hou.undos)
     done, left = [], []
-    with undo_record.build(UNDO_LABEL, hou.undos):
-        for node, parm, item in parms:
-            try:
-                _put(parm, item.then, hou)
-                done.append(item)
-            except Exception:  # noqa: BLE001 -- this one gets its value back, and is named
-                _log.debug("take back: %s/%s", item.path, item.setting, exc_info=True)
-                left.append(("%s/%s" % (item.path, item.setting), _undo_one(parm, item, hou)))
-        for path in dict.fromkeys(item.path for item in done):
-            _forget(hou.node(path), [i for i in done if i.path == path], hou)
+    try:
+        with undo_record.build(UNDO_LABEL, hou.undos):
+            for node, parm, item in parms:
+                try:
+                    _put(parm, item.then, hou)
+                    done.append(item)
+                except Exception:  # noqa: BLE001 -- this one gets its value back, and is named
+                    _log.debug("take back: %s/%s", item.path, item.setting, exc_info=True)
+                    left.append(("%s/%s" % (item.path, item.setting), _undo_one(parm, item, hou)))
+            if more and left and not _same(wiring.plan(hou, done), wanted.rest):
+                left.append(("The nodes, wires and flags", "one of them is used by a setting that didn't go back"))
+                wanted.rest = wiring.Plan()
+            elif more:
+                _rest(wanted.rest, hou)
+            for path in dict.fromkeys(item.path for item in done):
+                _forget(hou.node(path), [i for i in done if i.path == path], hou)
+    except _Unlike as exc:
+        raise SynapseUserError(_all_back(hou, before)) from exc
     return done, left
+
+
+class _Unlike(Exception):
+    """The scene didn't become what the list says."""
+
+
+def _same(a: wiring.Plan, b: wiring.Plan) -> bool:
+    return a.backs == b.backs and a.nodes == b.nodes
+
+
+def _rest(rest: wiring.Plan, hou: Any) -> None:
+    try:
+        wiring.do(rest, hou)
+    except Exception as exc:  # noqa: BLE001 -- all of it is undone then
+        _log.warning("take back: the nodes and wires didn't go back as planned", exc_info=True)
+        raise _Unlike() from exc
+
+
+def _all_back(hou: Any, before: Any) -> str:
+    """Undo the step that went wrong, only if it is the newest one. Says what is so now."""
+    try:
+        now = undo_record.labels(hou.undos)
+        if now is not None and before is not None and now[1:] == before[:len(now) - 1] and undo_record.plain(now[0]) == UNDO_LABEL:
+            hou.undos.performUndo()
+            if undo_record.labels(hou.undos) == now[1:]:
+                return "Houdini didn't take it back the way the list said, so SYNAPSE undid that step. Nothing was taken back."
+    except Exception:  # noqa: BLE001 -- the artist is told to do it
+        _log.warning("take back: the step could not be undone", exc_info=True)
+    return "Houdini didn't take it back the way the list said. Press Edit > Undo once in Houdini to get the scene from before this."
 
 
 def _undo_one(parm: Any, item: Item, hou: Any) -> str:

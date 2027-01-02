@@ -4,7 +4,7 @@ import contextlib
 import copy
 
 from synapse.core import undo_record
-from synapse.touched import wiring
+from synapse.touched import back, wiring
 
 
 class Living:
@@ -12,6 +12,7 @@ class Living:
         self.scene, self.hou, self.list, self.redo, self.open = scene, scene.hou, [], [], 0
         wiring.forget()
         undo_record.forget()
+        monkeypatch.setattr(undo_record, "watcher", lambda undos: wiring.around(self.hou))
         undos = scene.hou.undos
         for name, value in (("group", self.group), ("undoLabels", lambda: tuple(label for label, _ in reversed(self.list))),
                             ("redoLabels", lambda: tuple(label for label, _ in reversed(self.redo))), ("performUndo", self.undo)):
@@ -93,12 +94,13 @@ class Living:
                 for n in self.scene._all_nodes()}
 
     def take(self):
-        """What the yes does, without the settings."""
-        plan = wiring.plan(self.hou)
-        if plan.backs or plan.nodes:
-            with self.scene.building(), wiring.around(self.hou), self.group(undo_record.PUT_BACK):
-                wiring.do(plan, self.hou)
-        return plan
+        """What the yes does, without settings."""
+        with self.scene.building():
+            plan = back.plan(self.hou, None, back.OPENED)
+            plan.items.clear()
+            if plan.any:
+                back.do(plan, self.hou)
+        return plan.rest
 
     def why(self, plan=None):
         return dict((plan or wiring.plan(self.hou)).left)

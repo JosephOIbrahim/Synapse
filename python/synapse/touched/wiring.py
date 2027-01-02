@@ -233,26 +233,33 @@ def around(hou: Any):
     """Around one edit of SYNAPSE's. Inside another one it does nothing: the outer one sees it all. Never raises of
     its own, and adds no undo step."""
     global _depth, _first
+    from ..server.main_thread import MainThreadTimeout
     with _lock:
         _depth += 1
         outer = _depth == 1
     if outer:
         _first = _try(lambda: _look(hou))
+    late = False
     try:
         yield
+    except MainThreadTimeout:
+        late = True                         # Houdini is busy, and it may still be at work on this
+        raise
     finally:
         with _lock:
             _depth = max(0, _depth - 1)
             last, first = _depth == 0, _first
             if last:
                 _first = None
-        if last:
+        if last and late:
+            _now().missed += 1
+        elif last:
             _try(lambda: _keep(hou, first))
 
 
 def _try(work: Any) -> Any:
     try:
-        return capture._on_main(work)
+        return capture._on_main(work, "touched:look")
     except Exception:  # noqa: BLE001 -- the edit goes on, and counts as one that wasn't seen
         _log.debug("wiring: no picture of the scene", exc_info=True)
         return None

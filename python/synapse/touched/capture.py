@@ -404,9 +404,9 @@ def step(tool: str, paths: Iterable, hou: Any, busy: bool = False) -> None:
         _log.warning("touched: a step was lost", exc_info=True)
 
 
-def _on_main(fn):
+def _on_main(fn, label="touched:step"):
     from ..server.main_thread import run_on_main
-    return run_on_main(fn, timeout=2.0, record_stall=False, record_wait=False, label="touched:step")
+    return run_on_main(fn, timeout=2.0, record_stall=False, record_wait=False, label=label)
 
 
 def _log_step(hou, body) -> None:

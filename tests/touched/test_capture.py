@@ -177,7 +177,7 @@ def test_a_command_that_timed_out_counts_without_waiting_again(scene, run, monke
     waited = []
     monkeypatch.setattr(main_thread, "run_on_main", lambda *a, **k: waited.append(k.get("label")))
     assert not run("execute_vex", snippet="1;").success
-    assert "touched:step" not in waited and capture.unlogged(scene.hou) == 1
+    assert "touched:step" not in waited and waited.count("touched:look") == 1 and capture.unlogged(scene.hou) == 1
     monkeypatch.undo()
 
 

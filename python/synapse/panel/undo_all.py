@@ -245,7 +245,7 @@ def run(panel, values, line: str) -> bool:
     text = words(done, plan, left, panel, _unlike(hou) if done.how == record.TAKEN and plan.all and not left else None)
     if done.how == record.TAKEN and not plan.all and _more_settings(hou):
         # said and not asked: a second yes sent by mistake would answer it
-        text += "\n\nSome settings that SYNAPSE changed before that can still go back. Type “undo the rest” to see them first."
+        text += "\n\nSome of what SYNAPSE did before that can still go back. Type “undo the rest” to see them first."
     _tell_others(panel, done)
     stands = next(filter(None, (decision_action.still_stands(panel, request) for request in done.requests)), "")
     text += "\n\n" + stands if stands else ""
@@ -273,7 +273,7 @@ def _more_settings(hou) -> bool:
     from synapse.touched import back
     try:
         got = back.plan(hou, None, back.OPENED)
-        return bool(got.items or got.mine)
+        return bool(got.any or got.mine)
     except Exception:  # noqa: BLE001
         logger.debug("the records were not read", exc_info=True)
         return False

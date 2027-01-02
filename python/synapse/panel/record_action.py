@@ -47,13 +47,16 @@ def _plan_back(values, hou):
     got = back.plan(hou, node, values.get("window") or back.ALL)
     where = (" on %s" % node.path() if node is not None else "") + _SPAN[got.window]
     opened = got.window == back.OPENED
-    if not got.items and got.mine:
+    if not got.any and got.mine:
         return "", {"mine": got.mine}, "\n\n".join(p for p in (_stays(got.left), _only_settings(got)) if p)
-    if not got.items:
+    if not got.any:
         said = "There is nothing SYNAPSE set%s that can be taken back." % where
         return "", {}, "\n\n".join(p for p in (said, _stays(got.left), _only_settings(got) if opened else _steps(got.steps)) if p)
-    text = ["Take back %s SYNAPSE set%s? It is one undo step." % (_count(len(got.items), "setting"), where),
+    text = ["Take back %s%s? It is one undo step." % (_taken(got), where),
+            _nodes(got.rest), _wires(got.rest, hou),
             _rows(["- %s: %s goes from %s back to %s" % (i.path, i.label, _value(i.now), _value(i.then)) for i in got.items]),
+            got.rest.nodes and "I found nothing of yours that uses %s, but I can't see every kind of use." % (
+                "that node" if len(got.rest.nodes) == 1 else "those nodes"),
             got.mine and "%s changed after SYNAPSE%s. %s, and I'll ask about %s after this." % (
                 _count(len(got.mine), "more setting") + (" was" if len(got.mine) == 1 else " were"), "" if all(i.sure for i in got.mine) else ", or its log can't tell", *(("It stays", "it") if len(got.mine) == 1 else ("They stay", "them"))),
             _stays(got.left), _only_settings(got) if opened else _steps(got.steps)]
@@ -61,9 +64,50 @@ def _plan_back(values, hou):
 
 
 def _only_settings(got) -> str:
-    """This way puts back settings. What it can't touch is said every time, also when nothing of it is known."""
-    return "This puts back settings only. Nodes SYNAPSE made or deleted, wires, flags and what scripts changed stay%s." % (
-        " (%s without a list)" % _count(got.steps, "step") if got.steps else "")
+    """What this way can't touch is said every time, also when nothing of it is known."""
+    rest = got.rest
+    return " ".join(p for p in (
+        "Nodes SYNAPSE deleted stay deleted%s, and settings that scripts changed stay%s." % (
+            " (%d of them)" % rest.deleted if rest.deleted else "", " (%s without a list)" % _count(got.steps, "step") if got.steps else ""),
+        rest.missed and "For %s I can't tell which nodes, wires and flags %s changed. Those stay too." % (
+            _count(rest.missed, "edit"), "it" if rest.missed == 1 else "they")) if p)
+
+
+def _taken(got) -> str:
+    """ "3 settings SYNAPSE set, 2 wires or flags it changed, and delete 2 nodes it made" """
+    flips = [b for b in got.rest.backs if _seen(b)]
+    parts = [got.items and "%s SYNAPSE set" % _count(len(got.items), "setting"),
+             flips and "what SYNAPSE did to the wires and flags of %s" % _count(len({b.path for b in flips}), "node")]
+    parts = [p for p in parts if p]
+    nodes = got.rest.nodes and "%s SYNAPSE made" % _count(len(got.rest.nodes), "node")
+    return " and ".join(parts) + (", and delete %s" % nodes if parts and nodes else nodes or "")
+
+
+def _seen(back) -> bool:
+    """A change of its own, not one that comes with a node that goes."""
+    return not back.by_itself and not (back.kind == "shows" and back.then is None)
+
+
+def _nodes(rest) -> str:
+    """Each one: a node is never deleted without its name in the question."""
+    from synapse.touched.read import safe
+    return "\n".join("- %s, which SYNAPSE made, is deleted" % safe(path, 200) for path, _ in rest.nodes)
+
+
+def _wires(rest, hou) -> str:
+    from synapse.touched.read import safe
+
+    def name(source):
+        node = hou.nodeBySessionId(source[1]) if source[0] == "node" else None
+        return safe(node.name()) if node is not None else "an input of its network"
+
+    def row(b):
+        if b.kind == "wires":
+            return "gets its input%s back: %s" % ("" if len(b.then) == 1 else "s", ", ".join(name(w[1]) for w in b.then)) if b.then else "has nothing wired in again"
+        if b.kind == "shows":
+            return "shows %s again" % name(("node", b.then))
+        return ("is bypassed again" if b.then else "is no longer bypassed") if b.kind == "bypass" else "is shown again" if b.then else "is hidden again"
+    return _rows(["- %s %s" % (safe(b.path, 200), row(b)) for b in rest.backs if _seen(b)])
 
 
 def conflicts(items, line: str = "", after_yes: bool = True):
@@ -120,7 +164,8 @@ def _take_back(values, hou) -> str:
         done, left = back.do(values["plan"], hou)
     except SynapseUserError as exc:
         return str(exc)
-    said = ("Took back %s, as one undo step." % _count(len(done), "setting")) if done else "Nothing was taken back."
+    got = back.Plan(back.OPENED, items=done, rest=values["plan"].rest)
+    said = ("Took back %s, as one undo step." % _taken(got).replace(", and delete", ", and deleted")) if done or got.any else "Nothing was taken back."
     return "\n\n".join(p for p in (said, _stays(left, "Not taken back:")) if p)
 
 
