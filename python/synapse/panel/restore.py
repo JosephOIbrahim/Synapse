@@ -75,6 +75,15 @@ def _whence(row) -> str:
     return "%s%s: “%s”%s" % (head, " in `%s`" % file if file else "", spoken(row["decision"]), ". Why: %s" % spoken(row["why"]) if row["why"] else "")
 
 
+def _left_over(values) -> list:
+    """What the line said beyond the order, and the way on to the model."""
+    aside = values.get("aside")
+    if not aside and not values.get("loose"):
+        return []
+    return [("Not acted on: %s. " % ", ".join("“%s”" % a for a in aside) if aside else "This is all that SYNAPSE took from your line. ")
+            + "Type “send it” to give the whole line to the model instead."]
+
+
 def question(q) -> str:
     """The question in words, or "" for another one."""
     if q.action != ACTION:
@@ -82,8 +91,8 @@ def question(q) -> str:
     rows = q.values["rows"]
     if q.asks:
         lines = ["%d. %s" % (i, _step(row, rows)) + ("  \n   %s" % _whence(row)) for i, row in enumerate(rows, 1)]
-        return "%s\n\n%s\n\nType its number or its name. SYNAPSE puts back one setting at a time, and asks before it does." % (
-            "More than one decided setting fits. Which one first?", "\n".join(lines))
+        return "\n\n".join(["More than one decided setting fits. Which one first?", "\n".join(lines), *_left_over(q.values),
+                            "Type its number or its name. SYNAPSE puts back one setting at a time, and asks before it does."])
     row = rows[q.values["row"]]
     beside = row.get("beside")
     parts = ["**%s.**" % " · ".join([_step(row), *(["%s stays %s" % (_title(beside["key"]), _num(beside["value"]))] if beside else [])])]
@@ -92,8 +101,7 @@ def question(q) -> str:
         parts.append("This goes into the take %s." % row["take"])
     if row.get("over"):
         parts.append(row["over"])
-    if q.values.get("aside"):
-        parts.append("Not acted on: %s. Type “send it” to give the whole line to the model instead." % ", ".join("“%s”" % a for a in q.values["aside"]))
+    parts.extend(_left_over(q.values))
     parts.append("Set it back? Type yes or no.")
     return "\n\n".join(parts)
 
@@ -188,21 +196,23 @@ def take(panel, line: str) -> "bool | None":
     heard = restore_order.hear(line, things)
     if heard is None:
         return None
+    groups = [set(g) for g in heard.nodes] or [None]
+    mine = _newest(row for row in rows if any(_fits(row, heard, paths) for paths in groups))
+    if heard.loose and (found.get("error") or not any(_ready(row) and _off(row) for row in mine)):
+        return None                                     # freer words count only when there is something to offer
     if found.get("error"):
         return _answer(panel, line, "The saved decisions could not be read, so nothing was changed. %s" % str(found["error"]).rstrip(".")[:300] + ".")
     if heard.missing:
         return _answer(panel, line, "No light or camera here is called %s, so nothing was changed." % heard.missing)
-    groups = [set(g) for g in heard.nodes] or [None]
-    mine = _newest(row for row in rows if any(_fits(row, heard, paths) for paths in groups))
     if not mine:
         others = _newest(row for row in rows if any(paths is None or row["node"] in paths for paths in groups)) if heard.nodes else []
         more = " What was decided there: %s." % ", ".join("%s %s" % (_what(r, others), _said(r)) for r in others[:_MOST]) if others else ""
         return _answer(panel, line, "No saved decision gives a value for %s, so nothing was changed.%s%s" % (
             _subject(heard, things), more, _in_words_only(heard, things, found.get("words") or ())))
-    return _offer(panel, line, mine, aside=heard.aside)
+    return _offer(panel, line, mine, aside=heard.aside, loose=heard.loose)
 
 
-def _offer(panel, line: str, mine: list, lead: str = "", aside: tuple = ()) -> bool:
+def _offer(panel, line: str, mine: list, lead: str = "", aside: tuple = (), loose: bool = False) -> bool:
     """``lead``: this follows a yes, which is on screen already, so only what is new goes there."""
     from synapse.panel import prompt_drive
     from synapse.prompts.conversation import Question
@@ -229,7 +239,7 @@ def _offer(panel, line: str, mine: list, lead: str = "", aside: tuple = ()) -> b
     one = len(able) == 1
     if one:
         able = [{**able[0], "over": _covered(able[0])}]
-    prompt_drive.ask(panel, Question(ACTION, {"rows": tuple(able), "row": 0 if one else None, "aside": aside}, None if one else "row",
+    prompt_drive.ask(panel, Question(ACTION, {"rows": tuple(able), "row": 0 if one else None, "aside": aside, "loose": loose}, None if one else "row",
                                      () if one else tuple(_what(row, able) for row in able), line=line))
     return True
 

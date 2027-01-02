@@ -270,6 +270,30 @@ def test_the_whole_line_can_go_to_the_model_instead(shot):
     assert not [c for c in shot.tool.calls]
 
 
+@pytest.mark.parametrize("line", [
+    "wind the key back to the approved exposure",
+    "revert the key to what dailies were approved with",
+    "key should be at the agreed value, bring it home"])
+def test_freer_words_lead_to_the_same_question(shot, line):
+    shot._send(line)
+    assert "Exposure 3 → 5.5" in shot.said[-1] and "Type “send it”" in shot.said[-1]
+    assert not shot.tool.calls
+
+
+def test_freer_words_go_to_the_model_when_there_is_nothing_to_put_back(shot):
+    values(shot)["exposure"] = 5.5
+    assert restore.take(shot, "wind the key back to the approved exposure") is None
+    assert restore.take(shot, "wind the fill back to the approved exposure") is None
+
+
+@pytest.mark.parametrize("tail", [
+    "the scene is broken fix it", ", the render is failing, fix it", ", and all lights", ", but not yet", ", then render it",
+    ", never", ", lights off", ", the sup is still deciding", " after lunch", ", make it warmer", ", and add a new light"])
+@pytest.mark.parametrize("order", ["wind the key back to the approved exposure", "revert the key to what dailies were approved with"])
+def test_freer_words_take_no_second_job(order, tail):
+    assert heard(order) and heard(order + (tail if tail[0] in " ," else " " + tail)) is None
+
+
 @pytest.mark.parametrize("line, left", [
     ("put the key back to approved, it drifted in the merge", ["it drifted in the merge"]),
     ("It's too hot now. Put the Key back to what we approved because the merge wrecked it", ["It's too hot now", "because the merge wrecked it"]),

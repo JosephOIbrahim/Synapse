@@ -26,6 +26,7 @@ class Heard:
     kinds: frozenset = frozenset()          # "light", "camera", where only the kind was named
     missing: str = ""                       # a light or camera that isn't there
     aside: "tuple[str, ...]" = ()           # the parts of the line that nothing is done about, in the artist's words
+    loose: bool = False                     # not every word was understood: only worth a question when something is off
 
 
 # -- the words ------------------------------------------------------------------------------
@@ -100,7 +101,7 @@ def _fold(line: str) -> str:
 def maybe(line: str) -> bool:
     """Worth reading the saved decisions for."""
     low = _fold(line)
-    return 0 < len(low) <= LONGEST and bool(_MAYBE.search(low) and _GOES.search(low))
+    return 0 < len(low) <= LONGEST and bool(_MAYBE.search(low) and _GOES.search(low) or re.search(r"\b(?:restor\w+|reinstate|sign off|cleared|%s (?:\w+ )?(?:version|number|values?|settings?|look|level|figure|pick|choice|call|one|lock))\b" % _PEOPLE, low))
 
 
 def points_back(line: str) -> bool:
@@ -276,12 +277,115 @@ def _adjectives(clause: str) -> str:
     return _ADJECTIVE.sub(swap, clause)
 
 
+# -- the looser reading ---------------------------------------------------------------------
+
+_BACK_VERB = r"(?:roll|bring|put|set|take|wind|swap|change|dial|snap|pull|get|turn|switch|kick|pop|drop|move|push|flip|drag|throw|walk|step|crank|send|have|go|come|slide|nudge|tune|ease|lower|raise|dim)"
+_DECIDED_WORD = r"(?:approved|agreed|decided|signed|locked|settled|cleared|confirmed|chosen|okayed|«[pPaS]»)"
+#: An order to go back, in any words around it.
+_GO_BACK = re.compile(
+    r"\b(?:restore|reinstate|revert|reset|return|undo|recover|reapply|back out|roll ?back|%(verb)s (?:\S+ ){0,6}?(?:back|home))\b"
+    r"|\b(?:needs?|has|have|ought|got|supposed) to (?:\S+ ){0,3}?(?:back|return|match)\b|\b(?:needs?|has|have|ought|supposed|should|must)(?: to)? (?:be|match|sit|read) (?:at|on|back|to|what|where|how|as|the|like|«P»)|^(?:\S+ ){0,4}?back (?:to|at|on|where|how|as|the way)\b"
+    r"|\b(?:go|get|put|set|bring|take|dial|snap) (?:\S+ ){0,4}?to (?:\S+ ){0,2}?%(done)s|\buse (?:\S+ ){0,2}?%(done)s|\bmatch\b|^(?:please )?(?:fix|correct|sort) (?:it|that|this)\b"
+    r"|^(?:the |my |our )?«n\d+»(?: «s\d+»)? to (?:\S+ ){0,3}?%(done)s" % {"verb": _BACK_VERB, "done": _DECIDED_WORD})
+#: A clause that tells what happened or what somebody said, and orders nothing.
+_TOLD = re.compile(r"(?:(?:and|so|but|because|since|ok|well) )*(?:i|we|he|she|they|it|someone|somebody|nobody|who|whoever|everyone|everybody|nothing|there|that|this|(?:\S+ ){1,4}?(?:is|are|was|were) (?:\S+ )?back|imagine|suppose|say|%s|(?:the |my |our )?(?:«\w+» )*(?:is|was|isn't|isnt|wasn't|went|got|has been|came|stays?))\b(?!'| to\b)" % _PEOPLE)
+_DECIDED_THING = re.compile(r"\b(?:approv\w*|agreed|decided|decision|settled|signed|locked|the lock|okayed|ok'd|confirmed|chosen|picked|chose|cleared|%s (?:\w+ )?(?:version|number|value|setting|settings|look|level|figure|pick|choice|call|one|notes?|number))\b|«[pPaS]»" % _PEOPLE)
+#: What makes such a clause something else than an order to go back, or more than one.
+_ELSE = re.compile(
+    r"\d|\b(?:if|unless|until|till|except|but|though|although|however|half|halfway|partly|partway|almost|nearly|slightly|a (?:bit|touch|little|hair|tad|notch)|than|also|then|plus|too|as well|instead|or|and|maybe|perhaps|wait|later|yet|"
+    r"after|once|when|whenever|while|why|how come|who|which|whether|compare\w*|difference|between|versus|vs|like|same as|copy|paste|tonight|tomorrow|next|on \w+day|nobody|nothing|never|not|no|without|don't|dont|new|another|different|second|"
+    r"remember|save|note|tell|show|explain|list|find|see|check|make sure|render\w*|delete|remove|add|create|duplicate|rename|hide|mute|solo|disable|enable|bypass|publish|export|cache|bake|animate|keyframe|warm\w*|cool\w*|soft\w*|sharp\w*|"
+    r"brighten|brighter|darken|darker|hotter|increase|decrease|reduce|double|halve|keep|leave|hold|stays?|good|great|fine|nice|perfect|right|left|behind|front|better|past|beyond|above|below|over|under|away|off|from|"
+    r"file|hip|folder|texture|material|shader|sim|comp|edit|plate|animation|spot|place|position|dead|broken|failing|ready|list|minus|up from|approve|approving|agree|decide|lock)\b")
+#: After the decision, the order goes on with something else and no comma: "… to approved the client reversed it".
+_RUNS_ON = re.compile(r"\b(?:it|it's|i|i'm|im|we|they|he|she|there|is|are|was|were|been|be|has|had|decided|decision|approval|client|director|sup|lead|dp)\b")
+_WHERE_IT_STOOD = re.compile(r"\b(?:move|walk|slide|pull|push|drag|step)\b.*\b(?:where|spot|place|from)\b")
+#: "The fill went off the client number": what is wrong, told against what was decided.
+_OFF_FROM = re.compile(r"(?:\S+ )*?(?:is|isn't|isnt|are|aren't|was|went|got|has|wandered|drifted|moved|changed|slipped|strayed|crept|off|whole rig is)\b.*\b(?:off|from|not|isn't|isnt|without|away|past|different)\b.*")
+#: Small words that say nothing more about the order.
+_FILLER = frozenset("quick one real right just now asap again immediately exactly fully properly straight all way what was were is are be been it its that them this these to of on in at with by for as per we i our my the a an please "
+                    "original previous last earlier old figure number reference target same where how state mark point position's standard spec official figure amount one current good known there here so out changes".split())
+
+
+def _unknown(clause: str) -> int:
+    """How many words of it nobody has an idea of."""
+    return sum(1 for w in re.sub(r"«[^»]*»", " ", _DECIDED_THING.sub(" ", clause)).split()
+               if w not in _FILLER and w not in _CLASS and w not in _KIND_WORDS and not re.fullmatch(_BACK_VERB + "|" + _PEOPLE + "|needs?|should|must|match|supposed|fix", w))
+
+
+def _loosely(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
+    """The order in words that the strict reading doesn't know: "wind the camera back to the approved lens". Only the
+    clause that orders may be in other words, two at most. Every other clause has to be a reason. The question it leads
+    to says how the line was read, and comes only when something is off. Anything else goes where it went before."""
+    text = _fold(line)
+    wish = r"\b(?:can|could|would|will) you (?:please |pls |just |quickly )*"
+    parts = [p for p in re.split(r"(?<=\?)\s*", text) if p.strip()]
+    if any("?" in p and not re.search(wish, p) for p in parts):
+        return None
+    text = re.sub(wish + r"|\b(?:please|pls|plz|thanks|thank you|thx|ok|okay|hey|quick one|asap|for me)\b|\bi(?:'d| would) like (?:you )?to\b|\bi (?:want|need) (?:you )?to\b|\blet's\b|\blets\b", " ", text.replace("?", " . ").rstrip(" !."))
+    text = re.sub(r"\bsign off\b", "signed off", " ".join(text.split()))
+    if re.search(r"\b(?:after|later|tonight|tomorrow|not yet|skip|cancel|abort|stop|forget|ignore|old|older)\b|\bback from (?:the |our |its )?%s\b|\b(?:move|walk|slide|pull|push|drag|step)\b.*\b(?:where|spot|place)\b" % _DECIDED_WORD, text):
+        return None
+    text, marks, _missing = _named(text, things)
+    text, settings = _settings(text)
+    joined = re.sub(_POINT, lambda hit: (" «P» " if re.match(r"(?:what|where|how|the way|as|like|to|per|with|match)\b", hit.group()) else " «p» ") + _inside(hit.group()), text)
+    orders, aside, decided = [], [], False
+    for clause in _clauses(joined):
+        bare = _inside_out(clause)
+        shape = _shape(" ".join(_TAIL.sub(" ", " " + _adjectives(bare)).split()))
+        known = shape is not None and not re.search(r"\bfrom (?:the )?«[pPa]»", bare)
+        ordered = _GO_BACK.search(bare) and not _TOLD.match(bare) and not _WHERE_IT_STOOD.search(bare)
+        if re.fullmatch("y*", shape or "-"):
+            continue
+        if re.fullmatch(r"(?:all |the )*(?:lights?|lamps?|rig|lighting) off", bare) or re.search(r"\b(?:undo|reset|revert|return|recover)\b (?:(?!to\b)\S+ ){0,3}?%s" % _DECIDED_WORD, bare):
+            return None                                 # "reset the approved exposure" can mean either way
+        if re.match(r"(?:fix|correct|sort) ", bare) and not any(_OFF_FROM.fullmatch(_inside_out(c)) and _DECIDED_THING.search(c) for c in aside):
+            return None
+        if known and ("i" in shape or "x" in shape) and _REMARK.fullmatch(shape) and not ordered:
+            aside.append(clause)
+        elif ordered and (known and not ("i" in shape or "x" in shape) or not _ELSE.search(_TAIL.sub(" ", " " + re.sub(r"«[^»]*»", " ", _DECIDED_THING.sub(" ", bare)))) and _unknown(_TAIL.sub(" ", " " + bare)) <= 2):
+            if _RUNS_ON.search(re.split(r"«[pP]»", clause)[-1] if re.search("«[pP]»", clause) else re.split(_DECIDED_WORD, clause, maxsplit=1)[-1] if re.search(_DECIDED_WORD, clause) else ""):
+                return None
+            if len(re.findall("«[pP]»", clause)) > 1:
+                return None
+            orders.append(clause)
+        elif known and _BESIDE.fullmatch(shape) or _OFF_FROM.fullmatch(bare) and _DECIDED_THING.search(bare) and not _ORDERS_MORE.search(bare) and not re.search(r"\d(?!\d*»)|\b(?:if|but|new|approves?|better|now it)\b", bare):
+            aside.append(clause)
+        elif re.fullmatch(r"not (?:what|how|where|the way) (?:it|this|that) is(?: now| today| right now)?", bare) or _only_a_reason(" ".join(bare.split())):
+            aside.append(clause)
+        else:
+            return None
+        decided = decided or bool(_DECIDED_THING.search(clause))
+    if not orders or len(orders) > 2 or not (decided or re.search(r"\b(?:restore|reinstate)\b", " ".join(orders))):
+        return None
+    numbers = _numbers(" ".join(orders)) or _numbers(" ".join(aside))
+    if len({marks[n] for n in numbers}) > 1 or any(not marks[n] for n in numbers) or any(marks[n] and marks[n] != marks[numbers[0]] for n in _numbers(" ".join(aside)) if numbers):
+        return None
+    free = re.sub(r"«[^»]*»", " ", " ".join(orders + aside))
+    kinds = {"camera"} if re.search(r"\b(?:camera|cam)\b", free) else {"light"} if re.search(r"\b(?:lights|lighting)\b", free) else set()
+    if numbers and kinds == {"camera"} and not all("cam" in t["name"].lower() or t.get("kind") == "camera" for t in things if t["path"] in marks[numbers[0]]):
+        return None
+    if numbers and re.search(r"\b(?:lights|lighting|everything|rig|all)\b", re.sub(r"«[^»]*»", " ", " ".join(orders + aside))) or not decided and not numbers:
+        return None
+    keys = [int(n) for c in orders for n in re.findall(r"(?<=[«~ ])s(\d+)(?=[» ])", c)]
+    if not numbers and not kinds and not keys and not re.search(r"\b(?:looks?|rig|setup|everything|all|values?|settings?|levels?)\b", free):
+        return None                                     # nothing says what should go back
+    if not numbers and not kinds and any(_unknown(c) for c in orders):
+        return None                                     # "put the chair back to the approved color"
+    return Heard((marks[numbers[0]],) if numbers else (), frozenset(k for n in keys for k in settings[n]), frozenset(kinds) if not numbers else frozenset(), "", _as_typed(line, aside), True)
+
+
 def hear(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
+    """What a line orders to go back, or None. Read word by word first, and more loosely only after that."""
+    if not maybe(line) or "\n" in (line or "").strip() or re.search("[«»~]", line):
+        return None
+    return _word_by_word(line, things) or _loosely(line, things)
+
+
+def _word_by_word(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
     """``things``: ``{"name", "path"}`` of every light and camera, and of every node that something was
     decided about. None: this isn't such an order, or not every word of the order itself is understood.
     A reason beside it ("somebody cranked it") may be in any words."""
-    if not maybe(line) or "\n" in (line or "").strip() or re.search("[«»~]", line):
-        return None
     text = _fold(line)
     sentences = [part for part in re.split(r"(?<=\?)\s+", text.rstrip(" ?!.") + ("?" if text.rstrip().endswith("?") else "")) if part]
     if any("?" in part and not _POLITE.search(part) and not re.match(r"(?:(?:please|hey|ok|can you|could you|would you|will you) )*(?:restore|reset|revert|put|set|bring|roll)\b", part) for part in sentences[:-1]):
