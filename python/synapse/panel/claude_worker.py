@@ -1486,6 +1486,7 @@ class ClaudeWorker(QThread):
                     for _line in (_ask("_check_claimed_actions", completed, ledger, _told),
                                   _ask("_check_claimed_entries", completed, _told),
                                   _ask("_starting_brightness", completed),
+                                  _ask("_say_camera_stayed"),
                                   _other,
                                   _ask("_say_what_was_read", completed),
                                   _ask("_say_not_looked", completed, _told, "Check:" in (_other or "")),
@@ -1643,6 +1644,17 @@ class ClaudeWorker(QThread):
             tool_input, left_out = exposure_hold.for_a_new_light(self, tool_input)
             if left_out is not None:
                 return exposure_hold.say_left_out(self, self._execute_tool_block({**block, "input": tool_input}), left_out)
+        # "70mm on shot_cam" changes the lens, and no camera that was there moves for it.
+        from synapse.panel import lens_hold
+        sent, held = lens_hold.fit(self, tool_name, tool_input)
+        if held and sent is None:
+            self.tool_status.emit(tool_name, "error", "You asked for the lens, so the camera wasn't moved.")
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps(lens_hold.refused(self, held), sort_keys=True)}
+        if held:
+            tool_input.clear()                  # the record of this turn says what was sent, not what the model tried
+            tool_input.update(sent)
+            return lens_hold.say_held(self, self._execute_tool_block(block), held)
         # A decided value was stated when it was decided, so going back to it is no guess.
         if not decision_hold.brings_back(tool_name, tool_input, getattr(self, "_order_typed", "")) and (
                 exposure_hold.blocks(self, tool_name, tool_input)):
@@ -2258,6 +2270,11 @@ class ClaudeWorker(QThread):
         except Exception:  # noqa: BLE001 -- the reply stands without the line
             logger.debug("starting brightness not checked", exc_info=True)
             return ""
+
+    def _say_camera_stayed(self):
+        """What the model tried to move on a request for a lens (panel/lens_hold.py), or ""."""
+        from synapse.panel.lens_hold import note
+        return note(self)
 
     def _record_turn_check(self, ledger):
         """Build the turn's self-check record from the ledger row as the turn
