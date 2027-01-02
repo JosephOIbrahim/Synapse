@@ -4,7 +4,6 @@ from types import SimpleNamespace
 import pytest
 
 from synapse.panel import denied_change
-from synapse.panel.claude_worker import ClaudeWorker
 from synapse.scene_recipes.contract import Change
 from synapse.server import handler_helpers as H
 
@@ -72,6 +71,8 @@ def _turn(failed, result="{}"):
 @pytest.mark.parametrize("failed, lines, result", [(False, 1, "{}"), (True, 0, "{}"), (False, 0, '{"unchanged": "It held this value already."}')])
 def test_the_worker_says_it_and_keeps_it_with_the_reply(failed, lines, result):
     """With no write of SYNAPSE's that landed, what changed is the artist's own doing and the reply is right."""
+    pytest.importorskip("PySide6")
+    from synapse.panel.claude_worker import ClaudeWorker
     from synapse.panel.history_view import lines_of
     worker, shown = SimpleNamespace(_messages=_turn(failed, result)), []
     ClaudeWorker._say_it_changed(worker, SimpleNamespace(changes=MOVED), shown.append)
