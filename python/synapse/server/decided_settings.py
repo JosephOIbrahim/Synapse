@@ -148,18 +148,22 @@ def about(hou, rows: List[Dict[str, Any]], unsaid: Callable[[str], bool]) -> Dic
     confirmed by nobody, and where two decisions aren't settled neither value is to be used."""
     from ..panel.prompt_world import _nodes
     marked = [] if hou is None else _marked(hou, _nodes(hou)[0])
-    return {d["id"]: "" if d.get("typed") is not True or d.get("unsettled") else _about(hou, marked, d, unsaid) for d in rows}
+    decided = {(t.get("node"), key_of(str(t.get("parm") or ""))) for d in rows if d.get("typed") is True for t in d.get("guards") or () if isinstance(t, dict)}
+    return {d["id"]: "" if d.get("typed") is not True or d.get("unsettled") else _about(hou, marked, d, unsaid, decided) for d in rows}
 
 
-def _about(hou, marked: List[tuple], row: Dict[str, Any], unsaid: Callable[[str], bool]) -> str:
+def _about(hou, marked: List[tuple], row: Dict[str, Any], unsaid: Callable[[str], bool], decided: set) -> str:
     guards = [t for t in row.get("guards") or () if isinstance(t, dict) and t.get("node")]
     if not guards:
         return ("The artist hasn't said which setting its number is for. Ask, and set nothing from it."
                 if unsaid(row.get("decision") or "") else "")
     from ..panel.decision_action import _settings
-    out, left = [], []
+    out, left, other_node = [], [], []
     for path, name, value, those in _settings(guards)[:_TOLD]:
-        nodes = [] if hou is None else [node.path() for node in _holders(hou, marked, path)[0]]
+        held, found = ([], "") if hou is None else _holders(hou, marked, path)
+        nodes = [node.path() for node in held]
+        if found == "path":
+            other_node.append(path)
         where = " and ".join(nodes[:3]) or path + " (not in this scene now)"
         if not name:
             out.append("everything on %s" % where)
@@ -167,12 +171,14 @@ def _about(hou, marked: List[tuple], row: Dict[str, Any], unsaid: Callable[[str]
         key = key_of(str(those[0].get("parm") or "")) or name.replace("_", " ")
         out.append("the %s of %s, %s" % (key, where, value))
         for other in _BESIDE.get(key, ())[:1]:
-            if not any(t["node"] == path and key_of(str(t.get("parm") or "")) == other for t in guards):
+            if (path, other) not in decided:        # another decision may be about that one
                 left.append("the %s of %s" % (other, where))
     more = len(_settings(guards)) - _TOLD
-    return "It is about %s%s.%s" % (
+    unsure = (" %s carries no mark of that decision, so it may be another node that has the name now. Ask before you set it." % " and ".join(dict.fromkeys(other_node))
+              if other_node else "")
+    return "It is about %s%s.%s%s" % (
         "; ".join(out), "; and %d more" % more if more > 0 else "",
-        " It says nothing about %s: leave that as it is, unless the artist asks for it." % " or ".join(left) if left else "")
+        " It says nothing about %s: leave that as it is, unless the artist asks for it." % " or ".join(left) if left else "", unsure)
 
 
 _TOLD = 4       # settings of one decision that are named

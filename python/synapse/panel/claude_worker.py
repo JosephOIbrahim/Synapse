@@ -2207,7 +2207,9 @@ class ClaudeWorker(QThread):
             from synapse.panel.claim_check import _may_have_changed, _message_text, _receipt_call, request_calls
             from synapse.panel.history_view import keep_line
             last = self._messages[-1] if self._messages else {}
-            if last.get("role") != "assistant" or not any(_may_have_changed(_receipt_call(c)) for c in request_calls(self._messages)):
+            if last.get("role") != "assistant" or not any(
+                    _may_have_changed(call) and not (isinstance(call.get("result"), dict) and call["result"].get("unchanged"))
+                    for call in map(_receipt_call, request_calls(self._messages))):
                 return          # what changed is the artist's own work then
             line = denied_change.line(_message_text(last), getattr(watch, "changes", ()))
             if line:

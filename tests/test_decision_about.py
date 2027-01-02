@@ -86,3 +86,19 @@ def test_the_trial_hands_it_over_with_an_order(moved, monkeypatch):    # noqa: F
     monkeypatch.setattr(decision_action, "_about_nearby", lambda p, line: (real(p, line), hints.append(p._decision_hint))[0])
     moved._send("put the approved level back on the key")
     assert hints and "It is about the exposure of /stage/key, 5.5" in hints[-1] and "nothing about the intensity" in hints[-1]
+
+
+def test_two_decisions_on_one_light_dont_contradict_each_other(moved):    # noqa: F811
+    """One of them told the model to leave the intensity, and the other to leave the exposure."""
+    moved._send("the key exposure stays at 5.5")
+    moved._send("the key intensity stays at 1")
+    told = _about(moved)
+    assert len(told) == 2 and not any("says nothing" in one for one in told)
+
+
+def test_another_node_with_the_name_isnt_given_as_the_decided_one(moved, monkeypatch):    # noqa: F811
+    from synapse.server import decided_nodes
+    moved._send("the key exposure stays at 5.5")
+    assert "carries no mark" not in _about(moved)[0]
+    monkeypatch.setattr(decided_nodes, "_names", lambda node: [])
+    assert _about(moved)[0].endswith("/stage/key carries no mark of that decision, so it may be another node that has the name now. Ask before you set it.")
