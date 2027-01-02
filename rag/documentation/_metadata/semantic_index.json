@@ -1080,6 +1080,189 @@
     "reference_file": "vex_functions",
     "summary": "VEX function reference: 150+ signatures across geometry, math, noise, strings, channels, arrays"
   },
+  "vex_howto_attributes": {
+    "description": "Make attributes and choose their type, read them from other points or primitives, use a fallback for a missing one, write a detail attribute, fill a group.",
+    "keywords": [
+      "vex",
+      "attribute",
+      "attrib",
+      "setdetailattrib",
+      "haspointattrib",
+      "pointprims",
+      "prefix",
+      "detail",
+      "group",
+      "binding",
+      "fallback",
+      "missing"
+    ],
+    "reference_file": "vex_howto_attributes",
+    "summary": "How to: Attributes in VEX"
+  },
+  "vex_howto_building": {
+    "description": "Add points, lines, curves and faces, draw trails, delete points or a random share of faces.",
+    "keywords": [
+      "vex",
+      "addpoint",
+      "addprim",
+      "addvertex",
+      "removepoint",
+      "removeprim",
+      "polyline",
+      "trail",
+      "build"
+    ],
+    "reference_file": "vex_howto_building",
+    "summary": "How to: Making and deleting geometry in VEX"
+  },
+  "vex_howto_color": {
+    "description": "Color by height or by speed, paint inside a mask, shift the hue, vary the brightness.",
+    "keywords": [
+      "vex",
+      "cd",
+      "rgbtohsv",
+      "hsvtorgb",
+      "gradient",
+      "hue",
+      "speed",
+      "tint",
+      "brightness",
+      "color",
+      "colour"
+    ],
+    "reference_file": "vex_howto_color",
+    "summary": "How to: Color in VEX"
+  },
+  "vex_howto_loops": {
+    "description": "Repeat work with for, foreach and while, stop early, count points, gather values into an array.",
+    "keywords": [
+      "vex",
+      "for",
+      "foreach",
+      "while",
+      "loop",
+      "break",
+      "array",
+      "append",
+      "len",
+      "avg",
+      "npoints",
+      "nprimitives"
+    ],
+    "reference_file": "vex_howto_loops",
+    "summary": "How to: Loops and lists in VEX"
+  },
+  "vex_howto_neighbors": {
+    "description": "Count and average nearby points, measure the gap to the closest one, blur positions, smooth a mesh.",
+    "keywords": [
+      "vex",
+      "nearpoints",
+      "pcfind",
+      "pcopen",
+      "pcfilter",
+      "pciterate",
+      "pcimport",
+      "neighbours",
+      "neighbors",
+      "nearby",
+      "proximity",
+      "cloud",
+      "smooth"
+    ],
+    "reference_file": "vex_howto_neighbors",
+    "summary": "How to: Nearby and connected points in VEX"
+  },
+  "vex_howto_noise": {
+    "description": "Bumps, layered and moving noise, curl noise, a random value for each point or piece.",
+    "keywords": [
+      "vex",
+      "noise",
+      "snoise",
+      "curlnoise",
+      "rand",
+      "random",
+      "bumps",
+      "swirl",
+      "turbulence",
+      "octaves"
+    ],
+    "reference_file": "vex_howto_noise",
+    "summary": "How to: Noise and random values in VEX"
+  },
+  "vex_howto_rotation": {
+    "description": "Set N, up and orient for copies, spin them, aim them, blend rotations, turn geometry around a pivot.",
+    "keywords": [
+      "vex",
+      "orient",
+      "quaternion",
+      "slerp",
+      "dihedral",
+      "qmultiply",
+      "maketransform",
+      "rotate",
+      "rotation",
+      "spin",
+      "aim",
+      "pivot"
+    ],
+    "reference_file": "vex_howto_rotation",
+    "summary": "How to: Rotation and orient in VEX"
+  },
+  "vex_howto_shaping": {
+    "description": "Waves, bulge, bend, twist, taper and a soft falloff, some shaped by a ramp.",
+    "keywords": [
+      "vex",
+      "ripple",
+      "sin",
+      "cos",
+      "bend",
+      "twist",
+      "taper",
+      "bulge",
+      "deform",
+      "falloff",
+      "chramp",
+      "ramp"
+    ],
+    "reference_file": "vex_howto_shaping",
+    "summary": "How to: Bending and shaping in VEX"
+  },
+  "vex_howto_surfaces": {
+    "description": "Snap to a surface, sample it, follow a moving mesh, drop points onto the ground, place points by UV.",
+    "keywords": [
+      "vex",
+      "minpos",
+      "xyzdist",
+      "primuv",
+      "intersect",
+      "uvsample",
+      "ray",
+      "snap",
+      "project",
+      "closest"
+    ],
+    "reference_file": "vex_howto_surfaces",
+    "summary": "How to: Working with a second surface in VEX"
+  },
+  "vex_howto_vectors": {
+    "description": "Dot and cross products, distance, remapping with fit and clamp, moving between spaces, primitive area.",
+    "keywords": [
+      "vex",
+      "dot",
+      "cross",
+      "normalize",
+      "fit",
+      "clamp",
+      "lerp",
+      "relbbox",
+      "getbbox",
+      "invert",
+      "matrix",
+      "primintrinsic"
+    ],
+    "reference_file": "vex_howto_vectors",
+    "summary": "How to: Vector math in VEX"
+  },
   "vex_fundamentals": {
     "description": "VEX fundamentals for wrangle nodes. Execution contexts: SOP (Attribute Wrangle), DOP (Gas Field Wrangle), CHOP (Channel Wrangle), COP (Pixel Wrangle). Run-over modes: Points (default, @ptnum), Primitives (@primnum), Vertices (@vtxnum), Detail (single pass). Data types: int, float, vector2, vector, vector4, matrix2, matrix3, matrix, string, arrays. Type prefixes for @-binding: f@=float, i@=int, v@=vector, u@=vector2, p@=vector4, s@=string, 2@/3@/4@=matrices. Control flow: if/else, for, foreach, while, ternary. Inputs: 4 geometry inputs accessed by index (0-3). User-defined functions with semicolon type separators. Preprocessor: #include, #define. VEX vs HScript: VEX is compiled/parallel for heavy processing, HScript for simple parameter expressions.",
     "keywords": [

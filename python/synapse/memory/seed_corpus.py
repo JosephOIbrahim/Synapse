@@ -51,7 +51,7 @@ _SEMANTIC_INDEX = _REPO_ROOT / "rag" / "documentation" / "_metadata" / "semantic
 
 def _short_topic(key: str) -> str:
     """Human tag from an index key: vex_corpus_noise_patterns -> noise_patterns."""
-    for prefix in ("vex_corpus_", "joy_of_vex_", "rag_"):
+    for prefix in ("vex_corpus_", "vex_howto_", "rag_"):
         if key.startswith(prefix):
             return key[len(prefix):]
     return key

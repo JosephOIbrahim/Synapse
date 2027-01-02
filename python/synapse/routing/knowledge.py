@@ -105,7 +105,7 @@ _ARTISTS_SAY = {
     "render_farm": "machines overnight",
     "vex_performance": "sluggish crawling",
     "houdini_expressions": "automatically",
-    "vex_patterns": "neighbour nearest closest nearpoints",
+    "vex_howto_neighbors": "neighbour nearest closest nearpoints",
     "vex_functions": "chramp",
 }
 
