@@ -198,7 +198,7 @@ def test_render_ready_bad_product_dir(tmp_path):
 @pytest.mark.parametrize("on_settings", [False, True])
 def test_a_picture_path_with_a_frame_in_it_is_a_path(tmp_path, on_settings):
     """Karma writes it as one value a frame. Read without a frame it is empty, and the shot was said to have none."""
-    from pxr import Sdf
+    Sdf = pytest.importorskip("pxr.Sdf")
     stage = _build_render_stage(tmp_path)
     product = next(p for p in stage.Traverse() if p.GetTypeName() == "RenderProduct")
     path = str(tmp_path / "beauty.0001.exr")

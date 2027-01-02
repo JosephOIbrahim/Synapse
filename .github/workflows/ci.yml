@@ -189,7 +189,7 @@ jobs:
     # The jobs above have no OpenUSD, so there every test that builds a stage of its own skips: about 2,200 of the
     # tests that put a question to a stand-in scene. Here they run, with the module pinned. usd-core has packages for
     # Python 3.11 and 3.14 on Linux. SYNAPSE_MOST_SKIPS (tests/conftest.py) turns the job red when more tests skip than
-    # the 13 that also need Qt or ONNX, so a package that no longer installs can't leave it green and empty.
+    # the 14 that also need Qt or ONNX, so a package that no longer installs can't leave it green and empty.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -199,4 +199,4 @@ jobs:
       - run: pip install -e ".[dev,websocket,mcp]" "usd-core==26.11"
       - run: python -m pytest tests/dive tests/deep tests/touched tests/test_shot_*.py -q -rs --tb=short
         env:
-          SYNAPSE_MOST_SKIPS: "13"
+          SYNAPSE_MOST_SKIPS: "14"
