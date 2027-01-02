@@ -11,15 +11,46 @@ import pytest
 
 pytest.importorskip("PySide6")
 from synapse.memory import decision_links as links                                          # noqa: E402
-from synapse.panel import decision_hold, prompt_drive                                       # noqa: E402
+from synapse.panel import decision_hold, decision_used, exposure_hold, prompt_drive                                       # noqa: E402
 from test_decision_hold import KEY, _use                                                    # noqa: E402
 from test_decisions_said import EXPOSURE, INTENSITY, studio                                 # noqa: E402,F401
 from test_prompt_panel import panel                                                         # noqa: E402,F401
-from test_go_back_and_again import FILL, bare_turn, turn                                    # noqa: E402,F401
-from test_task_history import provider                                                      # noqa: E402
+from test_go_back_and_again import FILL, REAL                                               # noqa: E402
+from test_task_history import provider, results                                                      # noqa: E402
 
 CONTROL = "xn__inputsintensity_control_jeb"
 TO_8 = {"node": KEY, "parm": INTENSITY, "value": 8}
+
+
+@pytest.fixture
+def bare_turn(studio, monkeypatch):      # noqa: F811
+    """One worker turn over the real saved decisions, for a line the artist typed: whether the write ran, and the answer to it."""
+    from synapse.panel import claude_worker
+    calls = []
+    monkeypatch.setattr(claude_worker, "try_mcp_tool_call", lambda name, given: calls.append(dict(given)) or {"ok": True})
+    monkeypatch.setattr(claude_worker, "unpack_tool_result", lambda r: (r, False))
+
+    def go(line, given, name="houdini_set_parm"):
+        del calls[:]
+        script = iter([("tool_use", [_use("a", name, given)]), ("end_turn", [{"type": "text", "text": "Done."}])])
+        worker = claude_worker.ClaudeWorker([{"role": "user", "content": line}], tools=[], provider=provider(lambda _: next(script)))
+        worker._order_typed, worker._asks_before_undoing = line, True
+        studio._order_used = None
+        decision_used.beside(studio, line)
+        exposure_hold.bind(worker, line)
+        worker.run()
+        return bool(calls), json.loads(results(worker._messages)[0]["content"])
+    return go
+
+
+@pytest.fixture
+def turn(bare_turn, studio):        # noqa: F811
+    def decide(said):                       # as the panel saves what the artist typed
+        return studio.bridge.handle_memory_decide({"source": "user", **said})
+    decide({"decision": "Key light exposure stays at 5.5", "targets": [{"node": KEY, "parm": REAL, "value": 5.5}]})
+    decide({"decision": "Fill light exposure stays at 2", "targets": [{"node": FILL, "parm": REAL, "value": 2}]})
+    bare_turn.decide = decide
+    return bare_turn
 
 
 def ran(turn, line, given=TO_8, **kw):      # noqa: F811
