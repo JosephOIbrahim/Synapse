@@ -62,6 +62,14 @@ def without_the_answer_of_its_own(monkeypatch):
         monkeypatch.setattr(restore, "take", lambda panel, line: None)
 
 
+@pytest.fixture(autouse=True)
+def without_the_setting_beside_it(monkeypatch):
+    """A lookup names the setting that a decision is about now (test_decision_about.py). All the rest of it is compared here."""
+    if not RECORD:
+        from synapse.session.tracker import SynapseBridge
+        monkeypatch.setattr(SynapseBridge, "_about", lambda self, rows: {})
+
+
 # -- the named differences ------------------------------------------------------------------------
 
 REPLACES = "\"Does this replace ...?\" is asked, so both decisions stand, and a model that gets them is told that it isn't settled"

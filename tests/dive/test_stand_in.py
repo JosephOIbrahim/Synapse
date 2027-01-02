@@ -108,7 +108,7 @@ def test_unknown_names_raise(scene):
     with pytest.raises(AttributeError, match="not in the Houdini"):
         box.parm("sizex").references()
     with pytest.raises(AttributeError, match="does not provide it yet"):
-        box.asCode()
+        box.cookPathNodes()
     with pytest.raises(AttributeError):
         scene.hou.cookAll
     with pytest.raises(scene.hou.OperationFailed, match="no Sop node type"):

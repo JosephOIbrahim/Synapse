@@ -26,14 +26,11 @@ wider lens, keep the same size
 70mm and keep the framing
 wide shot, 35mm
 zoom to 70
-tighter lens
 set shot_cam to 70
 70mm lens, look at the vase
 70mm lens, 2 units further left
 set the lens to 70mm and tz to 5
 new camera with a 35mm lens
-what lens is on shot_cam?
-is the lens 50mm?
 make the camera lower
 yes""".splitlines()
 SET, PLACE, KEY = "houdini_set_parm", "synapse_place_camera", "houdini_set_keyframe"

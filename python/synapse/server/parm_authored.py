@@ -1025,6 +1025,22 @@ def _check_expect(targets, expect) -> None:
                     code="parm.precondition_failed")
 
 
+#: A model that sends the same write again is told so, and the artist's undo list gets no step for it.
+SAME_VALUE = "It held this value already, so nothing was written and there is no new undo step. Don't send it again."
+
+
+def _holds_already(parms, values) -> bool:
+    """Every setting is at the number asked for, to the last digit. Text isn't compared: what it
+    evaluates to isn't what is written there."""
+    def number(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    try:
+        held = [parm.eval() for parm in parms]  # noqa: S307
+    except _READ_ERRORS:
+        return False
+    return bool(held) and len(held) == len(values) and all(number(a) and number(b) and a == b for a, b in zip(held, values))
+
+
 def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
                       request=None, frame=None, queued=False,
                       expect=None, keep_links=False) -> Dict[str, Any]:
@@ -1128,11 +1144,14 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
     # Snapshot every target before the first write. A tuple write commits each
     # component in turn, so a value the last component refuses must not cost
     # the earlier ones their value or their animation.
+    same = not alone and plain and _holds_already(parms, values)
     target_parms = [target for target, action in targets if action != "keep"]
     snapshots = [_snapshot(parm) for parm in target_parms]
     applied = 0
     try:
-        if parm_tuple is not None and len(parms) > 1 and plain:
+        if same:
+            pass
+        elif parm_tuple is not None and len(parms) > 1 and plain:
             # Nothing to unwrap or clear: keep the tuple write as one call, the
             # shape the handler has always used.
             parm_tuple.set(values)
@@ -1206,6 +1225,7 @@ def author_parm_write(parms, values, mode: str = "refuse", parm_tuple=None,
     return {
         **({"left_alone": {parms[at].name(): "still driven by " + drives[:200] for at, drives in alone.items()}}
            if alone else {}),
+        **({"unchanged": SAME_VALUE} if same else {}),
         "value": _values(values),
         "observed": readback["observed"],
         "authored": {

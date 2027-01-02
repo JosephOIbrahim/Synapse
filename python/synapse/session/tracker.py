@@ -885,12 +885,38 @@ class SynapseBridge:
         if not self._synapse:
             return {"decisions": [], "error": "Memory not available"}
         only, store = payload.get("only"), getattr(self._synapse, "store", None)
-        open_ = self._unsettled()
-        found = {"storage_dir": str(self._synapse.storage_dir), "decisions": [
-            {**self._decision_row(m), **({"unsettled": open_[m.id]} if m.id in open_ else {})} for m in self._synapse.standing_decisions() if only is None or m.id in only]}
+        found = {"storage_dir": str(self._synapse.storage_dir), "decisions": self._standing_rows(only)}
         if getattr(store, "is_degraded", False) is True:
             found["damaged"] = str(getattr(store, "degraded_reason", "") or "its file is damaged")
+        if payload.get("about") is True:
+            told = self._about(found["decisions"])
+            for row in found["decisions"]:
+                row["about"] = told.get(row["id"], "")
         return found
+
+    def _standing_rows(self, only=None) -> List[Dict]:
+        open_ = self._unsettled()
+        return [{**self._decision_row(m), **({"unsettled": open_[m.id]} if m.id in open_ else {})}
+                for m in self._synapse.standing_decisions() if only is None or m.id in only]
+
+    def _about(self, rows: List[Dict]) -> Dict[str, str]:
+        """Which setting each of these decisions is about, as a model is told it (server/decided_settings.py)."""
+        if not any(d.get("typed") is True and not d.get("unsettled") for d in rows):
+            return {}
+        from ..memory.store import _read_on_main
+        from ..server.decided_settings import about
+
+        def unsaid(decision: str) -> bool:
+            if not HOU_AVAILABLE:
+                return False
+            from ..server.decision_guard import in_scene
+            guard = in_scene(hou, decision)
+            return bool(guard.could_be) and not guard.targets
+        try:
+            return _read_on_main(lambda: about(hou if HOU_AVAILABLE else None, rows, unsaid), label="memory:decision_about")
+        except Exception:  # noqa: BLE001 -- the decisions go out in their own words, and the guard still holds
+            logger.warning("Which settings the decisions are about was not read", exc_info=True)
+            return {}
 
     @staticmethod
     def _decision_row(m) -> Dict:
@@ -1246,6 +1272,10 @@ class SynapseBridge:
         open_ = self._open_words(given)
         if open_:
             out["answer_rule"] += " " + open_
+        if given:
+            rows = self._standing_rows(given)
+            told = self._about(rows)
+            out["answer_rule"] += "".join(" \"%s\": %s" % (d["decision"], told[d["id"]]) for d in rows if told.get(d["id"]))
         return out
 
 

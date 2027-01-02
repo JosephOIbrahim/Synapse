@@ -13,6 +13,7 @@ returns an empty report immediately.
 
 from __future__ import annotations
 
+from synapse.core import undo_record
 from synapse.panel.designsystem import tokens as _ds
 from synapse.touched import capture
 
@@ -654,7 +655,7 @@ def apply_fixes(issues: list) -> dict:
     result["skipped"] = len(issues) - len(fixable)
 
     if _HOU_AVAILABLE:
-        with hou.undos.group("SYNAPSE Scene Doctor Fixes"):
+        with undo_record.writes(hou.undos, "SYNAPSE Scene Doctor Fixes"):
             for issue in fixable:
                 try:
                     issue.fix_fn()

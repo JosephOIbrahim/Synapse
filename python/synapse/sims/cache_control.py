@@ -824,7 +824,7 @@ def go_live(node_path: str, live: bool = True, *, hou_module=None) -> Dict[str, 
     hou = _hou(hou_module)
     try:
         node = _node(node_path, hou)
-        with J.undo_group(hou, "SYNAPSE: " + ("play the live sim" if live else "play the cache")):
+        with undo_record.writes(getattr(hou, "undos", None), "SYNAPSE: " + ("play the live sim" if live else "play the cache")):
             J.set_parm(node, "loadfromdisk", 0 if live else 1)
             capture.step("sim_cache", [node.path()], hou)
     except J.CacheRefusal as exc:

@@ -1519,6 +1519,9 @@ class ClaudeWorker(QThread):
 
         try:
             ledger["outcome"] = _run_turns()
+            _tell_the_camera = getattr(self, "_tell_the_camera", None)
+            if callable(_tell_the_camera):
+                _tell_the_camera(_emit_token)
             _own_layer = getattr(self, "_own_layer", None)
             if callable(_own_layer):
                 _own_layer()
@@ -1537,6 +1540,9 @@ class ClaudeWorker(QThread):
             if _receipt:
                 from synapse.scene_recipes.panel_turn import with_shot as _with_shot
                 _receipt = _with_shot(_receipt, _shot)
+                _say_it_changed = getattr(self, "_say_it_changed", None)
+                if callable(_say_it_changed):       # above the list that shows it
+                    _say_it_changed(recipe_watch, _emit_token)
                 _emit_token("\n\n" + _receipt)
                 ledger["scene_receipt"] = True
                 from synapse.panel.history_view import keep_turn_receipt
@@ -1554,6 +1560,11 @@ class ClaudeWorker(QThread):
                 from synapse.panel.history_view import keep_line as _keep_line
                 _keep_line(self._messages, _seen)
                 ledger["sight"] = True
+        except Exception:
+            _tell_the_camera = getattr(self, "_tell_the_camera", None)
+            if callable(_tell_the_camera):
+                _tell_the_camera(_emit_token)
+            raise
         finally:
             sight = getattr(self, "_sight", None)
             if sight is not None:
@@ -1644,17 +1655,26 @@ class ClaudeWorker(QThread):
             tool_input, left_out = exposure_hold.for_a_new_light(self, tool_input)
             if left_out is not None:
                 return exposure_hold.say_left_out(self, self._execute_tool_block({**block, "input": tool_input}), left_out)
+        # "Move shot_cam 2 units to the left" goes left, and 2 units.
+        from synapse.panel import camera_direction
+        other_way = camera_direction.wrong(self, tool_name, tool_input)
+        if other_way:
+            self.tool_status.emit(tool_name, "error", "That was another way than you asked for, so it wasn't done.")
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps(camera_direction.refused(other_way), sort_keys=True)}
         # "70mm on shot_cam" changes the lens, and no camera that was there moves for it.
         from synapse.panel import lens_hold
         sent, held = lens_hold.fit(self, tool_name, tool_input)
         if held and sent is None:
-            self.tool_status.emit(tool_name, "error", "You asked for the lens, so the camera wasn't moved.")
+            self.tool_status.emit(tool_name, "error", "You asked for %s, so the camera wasn't moved." % ("the lens" if self._lens_line else "something else"))
             return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
                     "content": json.dumps(lens_hold.refused(self, held), sort_keys=True)}
         if held:
             tool_input.clear()                  # the record of this turn says what was sent, not what the model tried
             tool_input.update(sent)
             return lens_hold.say_held(self, self._execute_tool_block(block), held)
+        if getattr(self, "_camera_perhaps", None):
+            return lens_hold.goes(self, block)
         # "Another camera on the vase" makes one: the camera that was there isn't turned for it.
         from synapse.panel import new_camera_hold
         sent, kept = new_camera_hold.fit(self, tool_name, tool_input)
@@ -1666,6 +1686,14 @@ class ClaudeWorker(QThread):
             tool_input.clear()                  # as above: the record says what was sent
             tool_input.update(sent)
             return new_camera_hold.say_kept(self._execute_tool_block(block), kept)
+        # "On the rim of the vase" is about its rim, also when the model sends the vase.
+        from synapse.panel import camera_part
+        if tool_name == camera_part.TOOL and not getattr(self, "_camera_part_read", False):
+            named, self._camera_part_read = camera_part.fit(self, tool_name, tool_input), True
+            try:
+                return camera_part.say(self, tool_input, named, self._execute_tool_block(block))
+            finally:
+                self._camera_part_read = False
         # A decided value was stated when it was decided, so going back to it is no guess.
         if not decision_hold.brings_back(tool_name, tool_input, getattr(self, "_order_typed", "")) and (
                 exposure_hold.blocks(self, tool_name, tool_input)):
@@ -1878,7 +1906,7 @@ class ClaudeWorker(QThread):
                 self._last_tool_misses = len(misses)
                 # L4: a write that landed and changed nothing (server/stage_noop.py).
                 self._last_tool_noop = bool(isinstance(mcp_result, dict)
-                                            and mcp_result.get("noop_warning"))
+                                            and (mcp_result.get("noop_warning") or mcp_result.get("unchanged")))
                 self._last_tool_changed = _scene_changed(mcp_result)
                 self._emit_landed(tool_name, summary, mcp_result, misses)
                 self._note_request_effects(tool_name, tool_input, mcp_result)
@@ -2044,7 +2072,7 @@ class ClaudeWorker(QThread):
             misses = result_misses(request.result)
             self._last_tool_misses = len(misses)
             self._last_tool_noop = bool(isinstance(request.result, dict)
-                                        and request.result.get("noop_warning"))
+                                        and (request.result.get("noop_warning") or request.result.get("unchanged")))
             self._last_tool_changed = _scene_changed(request.result)
             self._emit_landed(tool_name, summary, request.result, misses)
             self._note_request_effects(tool_name, tool_input, request.result)
@@ -2171,6 +2199,25 @@ class ClaudeWorker(QThread):
             logger.warning("the reply's menu settings were not checked", exc_info=True)
             return ""
 
+    def _say_it_changed(self, watch, emit):
+        """The line for a reply that says nothing was changed when a call of this turn did
+        change the scene (panel/denied_change.py). Never raises."""
+        try:
+            from synapse.panel import denied_change
+            from synapse.panel.claim_check import _may_have_changed, _message_text, _receipt_call, request_calls
+            from synapse.panel.history_view import keep_line
+            last = self._messages[-1] if self._messages else {}
+            if last.get("role") != "assistant" or not any(
+                    _may_have_changed(call) and not (isinstance(call.get("result"), dict) and call["result"].get("unchanged"))
+                    for call in map(_receipt_call, request_calls(self._messages))):
+                return          # what changed is the artist's own work then
+            line = denied_change.line(_message_text(last), getattr(watch, "changes", ()))
+            if line:
+                emit("\n\n" + line)
+                keep_line(self._messages, line)
+        except Exception:  # noqa: BLE001 -- the list of changes below is right without the line
+            logger.warning("the reply was not compared with what changed", exc_info=True)
+
     def _asked(self):
         """The artist's newest message, or ""."""
         from synapse.panel.claim_check import _message_text, _request_start
@@ -2283,9 +2330,20 @@ class ClaudeWorker(QThread):
             return ""
 
     def _say_camera_stayed(self):
-        """What the model tried to move on a request for a lens (panel/lens_hold.py), or ""."""
-        from synapse.panel.lens_hold import note
-        return note(self)
+        """What the model tried to move on a request for a lens (panel/lens_hold.py), and which part of a thing a camera
+        couldn't be aimed at (panel/camera_part.py), or ""."""
+        from synapse.panel import camera_part, lens_hold
+        line = lens_hold.note(self) + camera_part.note(self)
+        self._lens_held, self._camera_moved, self._camera_part = None, None, None     # said once
+        return line
+
+    def _tell_the_camera(self, emit):
+        """The same line where a turn ended without a last reply: cut off, stuck, a recipe, an error."""
+        line = self._say_camera_stayed()
+        if line:
+            emit(line)
+            from synapse.panel.history_view import keep_line
+            keep_line(self._messages, line)
 
     def _record_turn_check(self, ledger):
         """Build the turn's self-check record from the ledger row as the turn

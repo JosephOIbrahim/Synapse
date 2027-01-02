@@ -464,12 +464,20 @@ def _record_success():
 def quiet_history(hou):
     """A context in which nothing is recorded in Houdini's undo list.
 
-    For reads, and for the few writes that leave nothing behind once an earlier step is
-    undone, as a place and a colour go with their node. Any other edit made inside it could
+    For reads. ``quiet_write`` is for the few writes that leave nothing behind once an earlier step is
+    undone, as a place and a colour go with their node. Any other edit made inside either could
     not be undone. A no-op where ``hou.undos.disabler`` is missing. Never hold it open
     across the event loop: an artist's edit in between would not be recorded."""
     disabler = getattr(getattr(hou, "undos", None), "disabler", None)
     return disabler() if callable(disabler) else contextlib.nullcontext()
+
+
+@contextlib.contextmanager
+def quiet_write(hou):
+    """``quiet_history`` for the few writes, which are then known as SYNAPSE's own."""
+    from ..core import undo_record
+    with undo_record.writes(getattr(hou, "undos", None)), quiet_history(hou):
+        yield
 
 
 def run_on_main(fn, timeout=_DEFAULT_TIMEOUT, record_stall=True, record_wait=True,

@@ -175,7 +175,7 @@ def test_set_parm_group_literal_survives_the_wiring():
         text = fh.read()
     body = re.search(r"\n    def _handle_set_parm\(.*?(?=\n    def )", text, re.S).group(0)
     assert body.count('hou.undos.group("synapse_set_parm")') == 3
-    assert body.count('undo_receipt("synapse_set_parm")') == 3
+    assert body.count("_step_of(applied)") == 3 and text.count('undo_receipt("synapse_set_parm")') == 1
 
 
 # ── the panel side ──────────────────────────────────────────────────

@@ -45,11 +45,19 @@ def test_a_setting_write_leaves_a_record_the_log_knows(scene, run):
     assert steps(scene) == 0 and not scene.loose
 
 
-def test_a_value_that_did_not_change_is_named_but_has_no_old_and_new(scene, run):
+def test_a_value_that_was_there_already_leaves_no_record(scene, run):
+    """Nothing happened, and a record on the node would be a step in the artist's undo list."""
     key = key_light(scene)
     assert set_exposure(run, 3.0).success
-    [change] = changes(key)
-    assert change["set"] == {} and change["same"] == [EXPOSURE] and steps(scene) == 0
+    assert changes(key) == [] and steps(scene) == 0
+
+
+def test_beside_a_change_it_is_named_but_has_no_old_and_new(scene, run):
+    with scene.building():
+        box = scene.node(scene.geo(), "box", "a")
+    assert run("set_parm", node=box.path(), parm="size", value=[2.0, 1.0, 1.0]).success
+    [change] = changes(box)
+    assert change["set"] == {"sizex": [1.0, 2.0]} and change["same"] == ["sizey", "sizez"]
 
 
 def test_recording_changes_neither_the_reply_nor_the_receipt(scene, run, monkeypatch):
@@ -177,7 +185,7 @@ def test_a_command_that_timed_out_counts_without_waiting_again(scene, run, monke
     waited = []
     monkeypatch.setattr(main_thread, "run_on_main", lambda *a, **k: waited.append(k.get("label")))
     assert not run("execute_vex", snippet="1;").success
-    assert "touched:step" not in waited and capture.unlogged(scene.hou) == 1
+    assert "touched:step" not in waited and waited.count("touched:look") == 1 and capture.unlogged(scene.hou) == 1
     monkeypatch.undo()
 
 

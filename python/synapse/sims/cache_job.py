@@ -324,7 +324,7 @@ class CacheJob:
         version_parm = self.node.parm("version")
         old_version: Optional[int] = None
         try:
-            with undo_group(self.hou, undo_record.START_CACHE):
+            with undo_record.writes(getattr(self.hou, "undos", None)), undo_group(self.hou, undo_record.START_CACHE):
                 if self.plan.version is not None and version_parm.eval() != self.plan.version:
                     if version_parm.keyframes():
                         raise CacheRefusal(f"The version on {self.node_path} is driven by an "
@@ -505,7 +505,7 @@ class CacheJob:
             os.remove(copy)
         undos = getattr(self.hou, "undos", None)
         # Housekeeping, off the undo list: this can run while the artist is working.
-        with contextlib.suppress(Exception), \
+        with contextlib.suppress(Exception), undo_record.writes(undos), \
                 (undos.disabler() if undos is not None else contextlib.nullcontext()):
             set_parm(self._fetch, "useexternalhip", 0)
             set_parm(self._fetch, "externalhip", "")

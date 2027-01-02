@@ -852,6 +852,8 @@ def _noop_annotate(payload: Dict, result, before, node_path):
     parm (the whole tuple's value after the write)."""
     if not isinstance(result, dict) or not node_path:
         return result
+    if result.get("unchanged"):
+        before = None           # it held that value already, so the stage has no reason to move
     try:
         from . import stage_noop
         from .main_thread import run_on_main
@@ -874,6 +876,11 @@ def _noop_annotate(payload: Dict, result, before, node_path):
     except Exception as exc:  # noqa: BLE001 -- observation only
         _log.debug("set_parm: no-op check skipped: %s", exc)
     return result
+
+
+def _step_of(applied):
+    """The undo step of a setting, or nothing where nothing was written."""
+    return {} if applied.get("unchanged") else undo_receipt("synapse_set_parm")
 
 
 def _vector(value, parm_tuple):
@@ -1083,10 +1090,11 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 # Imported here, like the line above: tests load this method on its own.
                 from ..touched import capture as touched
                 try:
-                    result = observe_operation(cmd_type, command.payload, lambda: self._registry.invoke(
-                        cmd_type, command.payload,
-                        ctx=FloorContext(session=self._session_id, origin="handler"),
-                    ))
+                    with touched.around(cmd_type, command.payload):
+                        result = observe_operation(cmd_type, command.payload, lambda: self._registry.invoke(
+                            cmd_type, command.payload,
+                            ctx=FloorContext(session=self._session_id, origin="handler"),
+                        ))
                 except Exception as exc:
                     touched.note(cmd_type, command.payload, error=exc)
                     raise
@@ -1121,7 +1129,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=_with_near_node(failure_text(e)),
+                error=_with_near_node(failure_text(e), command.payload),
                 sequence=command.sequence,
             )
         except ValueError as e:
@@ -1135,7 +1143,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                 id=command.id,
                 success=False,
                 data=_failure_receipt_data(e),
-                error=_with_near_node(failure_text(e)),
+                error=_with_near_node(failure_text(e), command.payload),
                 sequence=command.sequence,
             )
         except SynapseServiceError as e:
@@ -2216,14 +2224,14 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                                 request=request_context, frame=frame,
                                 queued=queued, expect=expect, keep_links=keep_links)
                         return {"node": node_path, "parm": parm_name,
-                                **applied, **undo_receipt("synapse_set_parm")}
+                                **applied, **_step_of(applied)}
                 shorter = multiparm.cut(node, [parm], [value])
                 with hou.undos.group("synapse_set_parm"):
                     applied = parm_write.write(
                         node, [parm], [value], mode, request=request_context,
                         frame=frame, queued=queued, expect=expect, keep_links=keep_links)
                 result = {"node": node_path, "parm": parm_name,
-                          **applied, **undo_receipt("synapse_set_parm")}
+                          **applied, **_step_of(applied)}
                 if shorter:
                     result["warning"] = " ".join(map(multiparm.cut_note, shorter))
                 code_check.after_write(result, node, [parm_name], hou)
@@ -2258,7 +2266,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                         request=request_context, frame=frame, queued=queued,
                         expect=expect, keep_links=keep_links)
                 result = {"node": node_path, "parm": parm_name,
-                          **applied, **undo_receipt("synapse_set_parm")}
+                          **applied, **_step_of(applied)}
                 # Lighting Law: soft warning when intensity > 1.0 on light nodes
                 if ("intensity" in parm_name.lower()
                         and isinstance(value, (int, float)) and value > 1.0):
@@ -2483,9 +2491,10 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                     raise
             if raised:
                 applied.setdefault("also_set", {}).update({c.name(): c.eval() for c, _before in raised})
+                applied.pop("unchanged", None)
             result = {"node": node_path, "parm": [r[0] for r in resolved],
                       "parms": {r[0]: v for r, (_n, v) in zip(resolved, entries)},
-                      **applied, **undo_receipt("synapse_set_parm")}
+                      **applied, **_step_of(applied)}
             if shorter:
                 result["warning"] = " ".join(map(multiparm.cut_note, shorter))
             code_check.after_write(result, node, [r[0] for r in resolved], hou)

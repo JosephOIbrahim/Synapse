@@ -72,7 +72,7 @@ def _is_wire(target) -> bool:
 
 def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
     """Leave the note on the nodes of a new decision. Adds no step to the undo list."""
-    from .main_thread import quiet_history
+    from .main_thread import quiet_write
     ends = [p for t in targets for p in (t.get("node"), t.get("value") if _is_wire(t) else None)]
     for path in dict.fromkeys(p for p in ends if isinstance(p, str)):
         try:
@@ -82,7 +82,7 @@ def mark(hou, targets: Iterable[Dict[str, Any]]) -> None:
             known = [] if _is_copy(hou, node) else _names(node)
             if path in known and _note(node).get("session") == node.sessionId():
                 continue
-            with quiet_history(hou):
+            with quiet_write(hou):
                 node.setUserData(KEY, json.dumps({"session": node.sessionId(), "names": known + [path] * (path not in known)}))
         except Exception as exc:  # noqa: BLE001 -- the decision itself is saved
             logger.warning("%s can't be followed through a rename: %s", path, exc)
@@ -96,13 +96,13 @@ def marked(hou) -> Dict[int, Any]:
 def release(hou, known) -> Dict[str, str]:
     """Take the notes off nodes that aren't in ``known``: a merge brought them in, and a decision of
     this scene is not about them. Returns {path a decision has there: path here}."""
-    from .main_thread import quiet_history
+    from .main_thread import quiet_write
     moved: Dict[str, str] = {}
     for session, node in marked(hou).items():
         if session in known:
             continue
         moved.update(dict.fromkeys(_names(node), node.path()))
-        with quiet_history(hou):
+        with quiet_write(hou):
             node.destroyUserData(KEY)
     return moved
 

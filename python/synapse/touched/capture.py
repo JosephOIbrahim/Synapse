@@ -13,10 +13,11 @@ import logging
 import os
 import time
 import uuid
+from contextlib import nullcontext
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.farm_contract import FARM_CONTROL_COMMANDS
-from ..core import request_scope
+from ..core import request_scope, undo_record
 from ..core.aliases import resolve_param_with_default
 from ..core.protocol import normalize_command_type
 from . import ledger, record
@@ -91,6 +92,8 @@ def watch(hou: Any) -> None:
                 _log.warning("touched: a scene event was not followed", exc_info=True)
         hou.hipFile.addEventCallback(noticed)
         _watching = True
+        from . import wiring
+        undo_record.watcher = lambda undos: wiring.around(hou) if undos is hou.undos else nullcontext()
         _find_homes(hou, late=True)
     except Exception:  # noqa: BLE001
         _log.debug("touched: opening a scene is not noticed", exc_info=True)
@@ -287,6 +290,8 @@ def after(token: Optional[dict], tool: str, hou: Any) -> None:
         if changed:
             together = record.new_id() if len(changed) > 1 else ""
             for path, (node, settings, same) in changed.items():
+                if not settings:
+                    continue                # nothing happened: a record would be a step in the artist's undo list
                 if not _record(node, settings, False, tool, hou, same, together):
                     lost.append(path)
         if lost:
@@ -401,9 +406,9 @@ def step(tool: str, paths: Iterable, hou: Any, busy: bool = False) -> None:
         _log.warning("touched: a step was lost", exc_info=True)
 
 
-def _on_main(fn):
+def _on_main(fn, label="touched:step"):
     from ..server.main_thread import run_on_main
-    return run_on_main(fn, timeout=2.0, record_stall=False, record_wait=False, label="touched:step")
+    return run_on_main(fn, timeout=2.0, record_stall=False, record_wait=False, label=label)
 
 
 def _log_step(hou, body) -> None:
@@ -454,18 +459,33 @@ def _flush(hou, scene: str) -> None:
         _log.debug("touched: steps still wait to be logged", exc_info=True)
 
 
-def unlogged(hou: Any) -> int:
-    """Steps in the open scene that are only in memory: add these to the log's count."""
+def unlogged(hou: Any, but: tuple = ()) -> int:
+    """Steps in the open scene that are only in memory: add these to the log's count. ``but``: tools that don't count."""
     try:
         scene = record.scene(hou)
         file = hou.hipFile.path()
-        return sum(1 for e in _waiting if _here(e, file, scene and scene["id"]))
+        return sum(1 for e in _waiting if e[2].get("tool") not in but and _here(e, file, scene and scene["id"]))
     except Exception:  # noqa: BLE001
         _log.debug("touched: the scene could not be read, so every waiting step counts", exc_info=True)
         return len(_waiting)
 
 
 # -- what the command handler calls ---------------------------------------------------------------
+
+def around(command: str, payload: Any):
+    """Around a command: what it makes, wires and switches is seen (wiring.py). Nothing is, around one that leaves the
+    scene alone."""
+    try:
+        from ..server import handlers  # it imports this module
+        from . import wiring
+        command = normalize_command_type(command)
+        if handlers.HOU_AVAILABLE and command not in handlers._READ_ONLY_COMMANDS and command not in FARM_CONTROL_COMMANDS \
+                and (command not in NOT_STEPPED or command == "batch_commands"):
+            return wiring.around(handlers.hou)
+    except Exception:  # noqa: BLE001
+        _log.warning("touched: a command's wires were not followed", exc_info=True)
+    return nullcontext()
+
 
 def note(command: str, payload: Any, result: Any = None, error: Optional[BaseException] = None,
          unknown: bool = False) -> None:

@@ -134,6 +134,14 @@ def _nothing(plan) -> str:
     return why
 
 
+def _by_itself(plan) -> str:
+    """Ahead of an offer that goes around the step in the way. What of the artist's goes along is said in the offer."""
+    if plan.how != record.NEWER or plan.stop == record.PUT_BACK:
+        return ""
+    return "%s is newer than SYNAPSE's steps, and Houdini's Undo would take it back first. So what SYNAPSE did goes back by itself, as one new step." % (
+        "A cache that SYNAPSE started" if plan.stop == record.START_CACHE else "“%s”, which isn't a step of SYNAPSE's," % plan.stop)
+
+
 def words(done, plan, left=(), panel=None, unlike=None) -> str:
     """What was undone, and what is still there. ``left``: nodes the requests made that are there all the same.
     ``unlike``: how many settings SYNAPSE's records name, and those that don't read as before."""
@@ -190,7 +198,7 @@ def offer(panel, line: str, heard: bool = False) -> bool:
         record.heard()
         prompt_drive._heard(panel, line)
     if stop:
-        if plan.how not in (record.NOTHING, record.OFF) and not _blocked(panel) and _settings(panel, line, stop):
+        if plan.how not in (record.NOTHING, record.OFF) and not _blocked(panel) and _settings(panel, line, _by_itself(plan) or stop):
             return True
         prompt_drive.say(panel, stop + " Nothing was changed.")
         return True
@@ -245,7 +253,7 @@ def run(panel, values, line: str) -> bool:
     text = words(done, plan, left, panel, _unlike(hou) if done.how == record.TAKEN and plan.all and not left else None)
     if done.how == record.TAKEN and not plan.all and _more_settings(hou):
         # said and not asked: a second yes sent by mistake would answer it
-        text += "\n\nSome settings that SYNAPSE changed before that can still go back. Type “undo the rest” to see them first."
+        text += "\n\nSome of what SYNAPSE did before that can still go back. Type “undo the rest” to see them first."
     _tell_others(panel, done)
     stands = next(filter(None, (decision_action.still_stands(panel, request) for request in done.requests)), "")
     text += "\n\n" + stands if stands else ""
@@ -273,7 +281,7 @@ def _more_settings(hou) -> bool:
     from synapse.touched import back
     try:
         got = back.plan(hou, None, back.OPENED)
-        return bool(got.items or got.mine)
+        return bool(got.any or got.mine)
     except Exception:  # noqa: BLE001
         logger.debug("the records were not read", exc_info=True)
         return False

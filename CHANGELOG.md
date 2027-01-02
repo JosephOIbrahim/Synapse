@@ -2,6 +2,18 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.118.0 - Your work stays
+
+Evidence and limits: [docs/releases/v5.118.0.md](docs/releases/v5.118.0.md).
+
+- **Undo everything.** Nodes, wires and display, render and bypass flags go back too, under the artist's own later work. What the
+  artist changed or uses stays, with the reason. One yes, one undo step, and the whole scene is compared afterwards.
+- **Camera.** A camera that was there is held for a line about something else. On an open line the move goes and the reply names it.
+  A plain direction is checked against where the camera was and how it looks.
+- **Parts.** A new camera on the rim of a vase aims at its top when the rim has no prim of its own, and the reply says so.
+- **Decisions.** `synapse_recall` and the note beside an order hand over the setting that the artist confirmed.
+- **Repaired.** A camera wish that names "the base" or "the back" of a thing no longer gets a card for the whole. "Would love a warm sun" is an order, a repeated write leaves no undo step, and a reply that denies a change is contradicted.
+
 ## v5.117.0 - The way back
 
 Evidence and limits: [docs/releases/v5.117.0.md](docs/releases/v5.117.0.md).

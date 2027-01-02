@@ -34,7 +34,7 @@ def shot(panel, monkeypatch):  # noqa: F811
 def test_under_the_artists_step_the_settings_are_offered(panel, shot):  # noqa: F811
     assert panel._send(LINE) is True
     asked = panel.asked[-1]
-    assert "goes from 6 back to" in asked and "since this scene was opened" in asked and "settings only" in asked
+    assert "goes from 6 back to" in asked and "since this scene was opened" in asked and "scripts changed stay" in asked
     assert shot.parm.eval() == 6.0
     panel._send("yes")
     assert shot.parm.eval() == shot.was and "everything" not in panel.said[-1].lower()
