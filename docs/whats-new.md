@@ -4,6 +4,19 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.118.0
+
+**Your work stays.** You can take back what SYNAPSE did after you kept working, and your camera stays where you put it unless you ask for a move.
+
+- **Undo everything:** nodes, wires and flags go back as well as settings. What you changed or use stays, and the list before your yes names it.
+- **The camera:** it is held when your line is about something else. When the line leaves it open, the reply names the move and how to have it back.
+- **Left is left:** `move shot_cam 2 units to the left` is checked against how the camera looks before anything is written.
+- **Decisions:** your model reads which setting you confirmed, and no longer only your sentence.
+
+**Limits.** SYNAPSE can miss a use of its node in Python, VEX or behind a wildcard, so read the list before you say yes. Nodes that it deleted don't come back. A local model can still make up a decision, so compare its answer with your list.
+
+[Full notes and limits](releases/v5.118.0.md).
+
 ## 5.117.0
 
 **The way back.** You can have an approved setting back, and you can take back everything SYNAPSE did. Both show what will change first and wait for your yes.
