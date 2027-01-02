@@ -54,7 +54,7 @@ _TAG = re.compile(r"\b" + _WHAT_YOU_THINK + r"\W*$")
 _SHORT = ("yes", "yeah", "no", "ok", "okay", "right", "normal")
 _ASKS = re.compile(
     _FILLER + r"(?:"
-    r"(?:should|shouldn't|shouldnt|shall|would|wouldn't|wouldnt|might|could|couldn't|couldnt|can|can't|is|isn't|isnt|are|aren't|arent|was|does|doesn't|doesnt|did|didn't|has|am i|will) (?!be\b|use\b|do with\b)\w"
+    r"(?:should|shouldn't|shouldnt|shall|would|wouldn't|wouldnt|might|could|couldn't|couldnt|can|can't|is|isn't|isnt|are|aren't|arent|was|does|doesn't|doesnt|did|didn't|has|am i|will) (?!be\b|use\b|do with\b|(?:really |absolutely |also |so |just |still )*(?:love|like|prefer|appreciate|kill for|(?:want|need|fancy)(?! to)) (?!to (?:know|see (?:if|why|what|how|whether)|hear|understand|find out)\b|(?:it|that|this|they|these|those)\b)|do (?:a|an|some)\b(?!.*\?))\w"
     r"|do (?:you|u|we|i|they|these|those|the|my|our|all|any|both)\b|don't you\b|dont you\b|have (?:i|we|you)\b"
     r"|(?:i )?wonder(?:ing)?\b|(?:i'm |im |i am )?(?:not (?:sure|convinced|certain|sold)|unsure|torn|curious|undecided|debating|on the fence|worried)\b|i can't (?:tell|decide)\b|i cant (?:tell|decide)\b|"
     r"i (?:feel|guess|suspect)\b|(?:my )?gut (?:says|feeling)\b|(?:it )?feels like\b|(?:what|how) (?:do|would|should) (?:you|u|we|i)\b|what's (?:your|better|best)\b|which\b|any (?:thoughts|opinion|reason|chance (?!you\b|we\b|i\b|of\b|to\b|for\b))\b|(?:you|u) (?:think|reckon)\b|(?:overall|dose)\b.*(?:\?|\bor\b)|thoughts\b|"

@@ -119,3 +119,16 @@ def test_an_offer_with_a_number_that_is_only_asked_about_is_shown():
     talk.ask(exposure_offer.first("make the key brighter", lights()))
     step = talk.take("should it be 3.5?", SCENE)
     assert step.kind != RUN
+
+
+@pytest.mark.parametrize("line", ["would love a warm sun from the left", "would really like a soft rim on the hero", "would prefer a low sun", "could do a spot on the sign", "might need a fill on the shadow side"])
+def test_a_wish_without_its_i_is_no_question(line):
+    """The light tool was refused on one of these: "The artist asked a question"."""
+    from synapse.panel.read_first import only_asks
+    assert not opinion.asks(line) and not only_asks(line)
+
+
+@pytest.mark.parametrize("line", ["would love to know why the sun is so hot", "would like to hear if the rim works", "could do a second fill, or is that too much?", "would a warm sun help?", "could the sun be warmer?", "would that need a fill?"])
+def test_a_question_that_starts_like_one_stays_a_question(line):
+    from synapse.panel.read_first import only_asks
+    assert only_asks(line)
