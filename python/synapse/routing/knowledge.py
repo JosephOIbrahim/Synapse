@@ -23,15 +23,21 @@ from typing import Callable, Dict, List, Optional, Any, Tuple
 
 try:
     from . import solaris_recipes as _solaris_recipes
+    from .node_notes import notes_for
 except ImportError:
     # Loaded as a standalone file (tests/test_knowledge.py spec-loads this module
-    # without its package): load the sibling recipe table by path. It has no
-    # imports of its own beyond the stdlib.
+    # without its package): load the two sibling tables by path. They have no
+    # imports of their own beyond the stdlib.
     import importlib.util as _ilu
-    _rspec = _ilu.spec_from_file_location(
-        "solaris_recipes", Path(__file__).with_name("solaris_recipes.py"))
-    _solaris_recipes = _ilu.module_from_spec(_rspec)
-    _rspec.loader.exec_module(_solaris_recipes)
+
+    def _sibling(name):
+        spec = _ilu.spec_from_file_location(name, Path(__file__).with_name(name + ".py"))
+        module = _ilu.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    _solaris_recipes = _sibling("solaris_recipes")
+    notes_for = _sibling("node_notes").notes_for
 
 logger = logging.getLogger(__name__)
 
@@ -519,6 +525,7 @@ class KnowledgeIndex:
         (W4-KNOW Target 5). The old path returned only the first 12 LABELS - 51%
         of entries exceed 12 params, and a label alone cannot set a parm. Here
         every parameter carries its internal id(s) and channel(s)."""
+        own = notes_for(ctx, entry.get("type") or "")
         params: List[Dict[str, Any]] = []
         for p in (entry.get("parameters") or []):
             if not isinstance(p, dict):
@@ -529,7 +536,7 @@ class KnowledgeIndex:
                 "label": p.get("label") or p.get("name") or "",
                 "ids": ids,
                 "channels": channels,
-                "description": p.get("description") or "",
+                "description": next((own[i].line for i in ids + [p.get("live_matched_name")] if i in own), p.get("description") or ""),
             })
 
         lines = []
@@ -540,7 +547,8 @@ class KnowledgeIndex:
                 line += "  channels: %s" % ", ".join(p["channels"])
             lines.append(line)
 
-        summary = entry.get("summary") or ""
+        title = "%s, %s/%s" % (entry.get("label") or entry.get("type"), ctx, entry.get("type"))
+        summary = own[""].line if "" in own else entry.get("summary") or title
         answer = summary
         if params:
             answer = "%s\n\nParameters (%d) - internal name(s) to set each:\n%s" % (

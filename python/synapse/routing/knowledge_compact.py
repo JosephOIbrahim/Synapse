@@ -11,13 +11,12 @@ type, menu items and a one-line note. With no words, or no match, it returns a
 names-only index under the same cap, and a hint to ask again with words.
 
 Where each fact comes from:
-  * names, labels, parm types, menu tokens and labels, and short help: the live
+  * names, labels, parm types, menu tokens and labels: the live
     node catalogue ``rag/catalog/<build>/<Category>.json``, dumped from the
     running build. It is the authority on names.
-  * the longer doc notes: the H22 node corpus ``rag/corpus/h22_nodes.json``
-    (help pages). Its ids are not trusted for names: they are missing for
-    assignmaterial and stale for domelight::3.0. A note is joined to a parm by
-    an id the catalogue also has, or else by a label that is unique on both sides.
+  * the one-line notes: ``node_notes.py``, SYNAPSE's own words, for the nodes
+    that are asked about most. SideFX's help is not shipped. Only SideFX Labs
+    nodes have a short help in the catalogue, which their license allows.
 
 A bare type name resolves the way ``createNode`` does: to the newest version
 when versioned types exist (``domelight`` -> ``domelight::3.0``). The reply says
@@ -36,6 +35,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .knowledge import SENTENCE_WORDS, is_a_sentence, plain_names
+from .node_notes import notes_for
 
 logger = logging.getLogger(__name__)
 
@@ -238,34 +238,6 @@ def _note(text: str, limit: int = 110) -> str:
     return t
 
 
-def _corpus_docs(entry: Optional[dict], parms: List[dict]) -> Dict[str, str]:
-    """Catalogue parm name -> the corpus entry's full doc text for it."""
-    if not entry:
-        return {}
-    names = {p.get("name") for p in parms}
-    label_count: Dict[str, int] = {}
-    for p in parms:
-        lab = str(p.get("label") or "").lower()
-        label_count[lab] = label_count.get(lab, 0) + 1
-    by_label = {str(p.get("label") or "").lower(): p.get("name") for p in parms}
-    corpus_labels: Dict[str, int] = {}
-    for cp in entry.get("parameters") or []:
-        lab = str(cp.get("label") or "").lower()
-        corpus_labels[lab] = corpus_labels.get(lab, 0) + 1
-    notes: Dict[str, str] = {}
-    for cp in entry.get("parameters") or []:
-        desc = cp.get("description")
-        if not desc:
-            continue
-        target = next((i for i in (cp.get("ids") or []) if i in names), None)
-        lab = str(cp.get("label") or "").lower()
-        if target is None and label_count.get(lab) == 1 and corpus_labels.get(lab) == 1:
-            target = by_label.get(lab)
-        if target and target not in notes:
-            notes[target] = " ".join(str(desc).split())
-    return notes
-
-
 def _settable_name(name: str) -> str:
     """A multiparm template name (``matspecmethod#``) as the first instance."""
     return name.replace("#", "1")
@@ -333,32 +305,6 @@ def _visible_parms(parms: List[dict]) -> Tuple[List[dict], int]:
         out.append(p)
     return out, skipped
 
-
-# Notes for parms verified by hand on 2026-12-09, where the catalogue has no
-# help and the corpus note's first sentence misses the point. Each is a
-# paraphrase of the SideFX node page in the docs snapshot
-# D:/Houdini_AI_Reference/upstream_sidefx/snapshot-2026-10-04/docs/nodes/lop/.
-# They are shown, and searched, ahead of any other note for the parm.
-CURATED_NOTES = {
-    # sopcreate.md:105-106; the reference block (:73-:106) applies "only when
-    # Load As Reference is on" (:74, :89).
-    ("sopcreate", "primpath"):
-        "Prim path the referenced geometry attaches to; used only in Load As "
-        "Reference mode.",
-    # sopcreate.md:31, :130-:133 (default /$OS, a root prim named after the node).
-    ("sopcreate", "pathprefix"):
-        "Root prim path for imported geometry that has no absolute path "
-        "attribute; default /$OS.",
-    # karmarendersettings.md:57-58.
-    ("karmarendersettings", "samplesperpixel"):
-        "Pixel samples when Engine Settings is CPU.",
-    # karmarendersettings.md:63-64.
-    ("karmarendersettings", "pathtracedsamples"):
-        "Pixel samples when Engine Settings is XPU (path-traced convergence).",
-    # assignmaterial.md:107-118.
-    ("assignmaterial", "matspecmethod#"):
-        "path: set Material Path to the material prim; vexpr or cvex compute it.",
-}
 
 # A match ranks by, in order: the artist's words as a phrase in the label;
 # every word in the label; the words (two or more) as a phrase in the doc
@@ -518,11 +464,11 @@ def _wires_line(category: str, ntype: str, build: str) -> str:
 
 
 def node_answer(root: Path, category: str, ntype: str, others: List[str],
-                words: str, corpus_entry: Optional[dict], build: str,
+                words: str, build: str,
                 running: Optional[str] = None,
-                notes_build: Optional[str] = None, lead_in: str = "") -> Dict[str, Any]:
+                lead_in: str = "") -> Dict[str, Any]:
     """The compact answer for one resolved node type, after ``lead_in``. ``build`` is where the names
-    come from, ``notes_build`` where the explanations do."""
+    come from."""
     parms = _signature(root, category, ntype) or []
     ctx = _CATEGORY_TO_CTX.get(category, category.lower())
     visible, companions = _visible_parms(parms)
@@ -543,20 +489,11 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
 
     stems = [[_stem(w)] + ([_stem(_SHORTHAND[w])] if w in _SHORTHAND else [])
              for w in _words(words) if w not in _STOP]
-    docs: Dict[str, str] = {}
-    if stems:
-        try:
-            docs = _corpus_docs(corpus_entry, visible)
-        except Exception as exc:  # noqa: BLE001 - notes are a bonus, never a failure
-            logger.debug("compact lookup: corpus notes for %s skipped: %s", ntype, exc)
-            docs = {}
-    curated = {pname: text for (t, pname), text in CURATED_NOTES.items()
-               if t == ntype}
+    own = notes_for(ctx, ntype)
 
     def doc_of(p):
-        pname = p.get("name")
-        return " ".join(x for x in (curated.get(pname), p.get("help"),
-                                    docs.get(pname)) if x)
+        note = own.get(p.get("name"))
+        return "%s %s" % note if note else str(p.get("help") or "")
 
     scored = []
     if stems:
@@ -579,11 +516,10 @@ def node_answer(root: Path, category: str, ntype: str, others: List[str],
     notes = {}
     for p in visible:
         pname = p.get("name")
-        text = curated.get(pname) or p.get("help") or docs.get(pname)
-        if text:
-            notes[pname] = curated.get(pname) or _note(text)
-    if notes and notes_build and notes_build != build:
-        footer.append("Explanations come from Houdini %s." % notes_build)
+        if pname in own:
+            notes[pname] = own[pname].line
+        elif p.get("help"):
+            notes[pname] = _note(p["help"])
     total = len(scored)
     matched = [p for _, _, p in scored[:MAX_MATCHES]]
     header.append("Parms matching '%s', best first, label -> name [type]:" % words)
@@ -714,8 +650,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
                    words: Optional[str] = None) -> Dict[str, Any]:
     """The compact reply for ``knowledge_lookup``: a node type's matching parms,
     a names-only index, a short disambiguation, or the ordinary lookup's answer
-    cut to the cap. ``index_obj`` is the KnowledgeIndex (for the corpus notes and
-    the fallback lookup); it may be None."""
+    cut to the cap. ``index_obj`` is the KnowledgeIndex (for the
+    fallback lookup); it may be None."""
     query = str(query or "").strip()
     words = str(words or "").strip()
     if not query:
@@ -725,7 +661,6 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
     rag_root = getattr(index_obj, "_rag_root", None)
     build = str(getattr(index_obj, "_corpus_build", None) or "22.0.400")
     root = catalog_root(rag_root, build)
-    notes_build = build
     build, running = _builds(root, build)
 
     if root is not None and root.is_dir():
@@ -798,12 +733,8 @@ def compact_lookup(index_obj, query: str, context: Optional[str] = None,
         category, ntype, others = resolved
         if not words:
             words = " ".join(t for t in rest if t not in _CONTEXT_WORDS)
-        ctx_id = _CATEGORY_TO_CTX.get(category, category.lower())
-        entry = None
-        nodes = getattr(index_obj, "_h22_nodes", None) or {}
-        entry = nodes.get((ctx_id, ntype))
-        return node_answer(root, category, ntype, others, words, entry, build,
-                           running, notes_build, elsewhere)
+        return node_answer(root, category, ntype, others, words, build,
+                           running, elsewhere)
 
     # Not a node type in the catalogue: the ordinary lookup, cut to the cap.
     if index_obj is None:

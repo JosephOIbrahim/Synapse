@@ -96,9 +96,9 @@ def test_specify_material_names_the_matspecmethod_menu(index):
     assert "vexpr=Vexpression" in line
 
 
-def test_a_doc_note_rides_on_a_matched_parm(index):
+def test_a_note_rides_on_a_matched_parm(index):
     answer = _ask(index, "assignmaterial", "material path")["answer"]
-    assert "When Specify Material Using is Explicit path" in _line(answer, "matspecpath1")
+    assert "which material gets applied" in _line(answer, "matspecpath1")
 
 
 def test_no_words_gives_a_names_only_index(index):
@@ -173,7 +173,7 @@ def test_the_handler_routes_compact_and_keeps_the_full_reply():
         full = h._handle_knowledge_lookup({"query": "sopcreate"})
     assert compact["compact"] is True and "pathprefix" in compact["answer"]
     assert len(json.dumps(compact)) <= kc.COMPACT_CAP
-    assert len(full["parameters"]) > 50 and full["serve_bytes"] > 20000
+    assert len(full["parameters"]) > 50 and full["serve_bytes"] > 15000
 
 
 def test_the_registry_passes_parm_and_compact_to_the_handler():
@@ -283,11 +283,23 @@ def test_matches_are_capped_with_a_count_of_the_rest(index):
     assert "more matches; ask with narrower words." in answer
 
 
-def test_curated_notes_cite_existing_parms(index):
-    """Every curated note names a parm the catalogue has on that node."""
+@pytest.mark.parametrize("build", ["22.0.400", "22.0.508"])
+def test_our_own_notes_name_existing_parms(build):
+    """Every note names a parameter that the catalogue has on that node, and fits a reply."""
+    from synapse.routing.node_notes import NOTES, notes_for
     from synapse.validation.catalog import Catalog
-    root = kc.catalog_root(RAG, "22.0.400")
-    for (ntype, pname), note in kc.CURATED_NOTES.items():
-        names = {p["name"] for p in Catalog(root).signature("Lop", ntype)}
-        assert pname in names, (ntype, pname)
-        assert len(note) <= 110
+    root = kc.catalog_root(RAG, build)
+    types = kc._type_index(root)
+    for node, notes in NOTES.items():
+        ntype = kc._resolve(types, node, "lop")[1]
+        names = {p["name"] for p in Catalog(root).signature("Lop", ntype)} | {""}
+        assert not set(notes) - names, (node, set(notes) - names)
+        assert all(0 < len(note.line) <= 110 and "->" not in note.line for note in notes.values())
+        assert notes_for("lop", ntype).items() >= notes.items()
+    assert notes_for("sop", "xform") == {}
+
+
+def test_a_note_is_found_by_words_the_label_lacks(index):
+    line = next(x for x in _ask(index, "karmarendersettings", "firefly speckles")["answer"].splitlines()
+                if "-> colorlimit " in x)
+    assert "removes fireflies" in line and "speckles" not in line
