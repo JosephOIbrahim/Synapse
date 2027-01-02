@@ -134,6 +134,14 @@ def _nothing(plan) -> str:
     return why
 
 
+def _by_itself(plan) -> str:
+    """Ahead of an offer that leaves the step in the way alone: Houdini's Undo can't pass it, and the offer needn't."""
+    if plan.how != record.NEWER or plan.stop == record.PUT_BACK:
+        return ""
+    return "%s is newer than SYNAPSE's steps, and Houdini's Undo would take it back first. It can stay: what SYNAPSE did goes back by itself, as one new step." % (
+        "A cache that SYNAPSE started" if plan.stop == record.START_CACHE else "“%s”, which isn't a step of SYNAPSE's," % plan.stop)
+
+
 def words(done, plan, left=(), panel=None, unlike=None) -> str:
     """What was undone, and what is still there. ``left``: nodes the requests made that are there all the same.
     ``unlike``: how many settings SYNAPSE's records name, and those that don't read as before."""
@@ -190,7 +198,7 @@ def offer(panel, line: str, heard: bool = False) -> bool:
         record.heard()
         prompt_drive._heard(panel, line)
     if stop:
-        if plan.how not in (record.NOTHING, record.OFF) and not _blocked(panel) and _settings(panel, line, stop):
+        if plan.how not in (record.NOTHING, record.OFF) and not _blocked(panel) and _settings(panel, line, _by_itself(plan) or stop):
             return True
         prompt_drive.say(panel, stop + " Nothing was changed.")
         return True

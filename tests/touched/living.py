@@ -15,7 +15,7 @@ class Living:
         undo_record.forget()
         monkeypatch.setattr(undo_record, "watcher", lambda undos: wiring.around(self.hou))
         undos = scene.hou.undos
-        for name, value in (("group", self.group), ("undoLabels", lambda: tuple(label for label, _ in reversed(self.list))),
+        for name, value in (("group", self.group), ("disabler", self.quietly), ("undoLabels", lambda: tuple(label for label, _ in reversed(self.list))),
                             ("redoLabels", lambda: tuple(label for label, _ in reversed(self.redo))), ("performUndo", self.undo)):
             monkeypatch.setitem(undos.__dict__, name, value)
         from stand_in import node as N
@@ -61,7 +61,7 @@ class Living:
     def own(node):
         """All there is to a node by itself, its children's names included."""
         d = node.__dict__
-        return (d["_name"], d.get("_bypass"), d.get("_display"), d.get("_render"), tuple((i, id(s), o) for i, (s, o) in sorted(d["_wires"].items())),
+        return (d["_name"], d.get("_bypass"), d.get("_display"), d.get("_render"), tuple((i, id(s), o) for i, (s, o) in sorted(d["_wires"].items())), tuple(node._looks()),
                 tuple(id(c) for c in d["_children"]), tuple((k, p.value, p.expression) for k, p in sorted(d["_parms"].items())))
 
     @contextlib.contextmanager
@@ -106,6 +106,12 @@ class Living:
             if not self.open:
                 self.list.append((label, was))
                 del self.redo[:]
+
+    @contextlib.contextmanager
+    def quietly(self):
+        """No step, but the events come."""
+        with self.telling():
+            yield
 
     def undo(self):
         label, was = self.list.pop()

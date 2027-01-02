@@ -52,8 +52,8 @@ def _plan_back(values, hou):
     if not got.any:
         said = "There is nothing SYNAPSE set%s that can be taken back." % where
         return "", {}, "\n\n".join(p for p in (said, _stays(got.left), _only_settings(got) if opened else _steps(got.steps)) if p)
-    text = ["Take back %s%s? It is one undo step." % (_taken(got), where),
-            _nodes(got.rest), _wires(got.rest, hou),
+    text = ["Take back %s%s? It is one undo step." % (_taken(got, _made(got.rest, hou)), where),
+            _nodes(got.rest, hou), _wires(got.rest, hou),
             _rows(["- %s: %s goes from %s back to %s" % (i.path, i.label, _value(i.now), _value(i.then)) for i in got.items]),
             got.rest.nodes and "I found nothing of yours that uses %s, but I can't see every kind of use." % (
                 "that node" if len(got.rest.nodes) == 1 else "those nodes"),
@@ -73,13 +73,13 @@ def _only_settings(got) -> str:
             _count(rest.missed, "edit"), "it" if rest.missed == 1 else "they")) if p)
 
 
-def _taken(got) -> str:
+def _taken(got, made) -> str:
     """ "3 settings SYNAPSE set, 2 wires or flags it changed, and delete 2 nodes it made" """
     flips = [b for b in got.rest.backs if _seen(b)]
     parts = [got.items and "%s SYNAPSE set" % _count(len(got.items), "setting"),
              flips and "what SYNAPSE did to the wires and flags of %s" % _count(len({b.path for b in flips}), "node")]
     parts = [p for p in parts if p]
-    nodes = got.rest.nodes and "%s SYNAPSE made" % _count(len(got.rest.nodes), "node")
+    nodes = got.rest.nodes and "%s SYNAPSE made" % _count(made, "node")
     return " and ".join(parts) + (", and delete %s" % nodes if parts and nodes else nodes or "")
 
 
@@ -88,10 +88,29 @@ def _seen(back) -> bool:
     return not back.by_itself and not (back.kind in ("shows", "renders") and back.then is None)
 
 
-def _nodes(rest) -> str:
+_INSIDE = 30
+
+
+def _within(hou, id_) -> list:
+    """The nodes inside one that goes, which go with it. Not what is inside an asset."""
+    node = hou.nodeBySessionId(id_)
+    return list(node.allSubChildren(True, False)) if node is not None else []
+
+
+def _made(rest, hou) -> int:
+    """How many nodes go, with those inside. Counted before they do."""
+    return sum(1 + len(_within(hou, id_)) for _, id_ in rest.nodes)
+
+
+def _nodes(rest, hou) -> str:
     """Each one: a node is never deleted without its name in the question."""
     from synapse.touched.read import safe
-    return "\n".join("- %s, which SYNAPSE made, is deleted" % safe(path, 200) for path, _ in rest.nodes)
+    rows = []
+    for path, id_ in rest.nodes:
+        names = [safe(node.path()[len(path) + 1:], 200) for node in _within(hou, id_)]
+        names = names[:_INSIDE] + (["%d more" % (len(names) - _INSIDE)] if len(names) > _INSIDE else [])
+        rows.append("- %s, which SYNAPSE made, is deleted%s" % (safe(path, 200), names and ", with what is in it: %s" % ", ".join(names) or ""))
+    return "\n".join(rows)
 
 
 def _wires(rest, hou) -> str:
@@ -169,12 +188,13 @@ def put_mine_back(values, hou) -> str:
 def _take_back(values, hou) -> str:
     from synapse.core.errors import SynapseUserError
     from synapse.touched import back
+    made = _made(values["plan"].rest, hou)
     try:
         done, left = back.do(values["plan"], hou)
     except SynapseUserError as exc:
         return str(exc)
     got = back.Plan(back.OPENED, items=done, rest=values["plan"].rest)
-    said = ("Took back %s, as one undo step." % _taken(got).replace(", and delete", ", and deleted")) if done or got.any else "Nothing was taken back."
+    said = ("Took back %s, as one undo step." % _taken(got, made).replace(", and delete", ", and deleted")) if done or got.any else "Nothing was taken back."
     return "\n\n".join(p for p in (said, _stays(left, "Not taken back:")) if p)
 
 

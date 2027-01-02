@@ -545,6 +545,9 @@ class NodeBase(S.Strict):
         self._comment = comment
         self._scene._undo(f"comment {self.path()}")
 
+    def color(self):
+        return self.__dict__.get("_color") or self._scene.hou.Color((0.8, 0.8, 0.8))
+
     def setColor(self, color):
         self._scene._mutating(f"setColor {self.path()}")
         self._color = color
@@ -552,6 +555,7 @@ class NodeBase(S.Strict):
 
     def setGenericFlag(self, flag, value):
         self._scene._mutating(f"setGenericFlag {self.path()}")
+        self._generic = {**self.__dict__.get("_generic", {}), str(flag): bool(value)}
         self._scene._undo(f"flag {self.path()}")
 
     # -- sticky notes ---------------------------------------------------------------------------
@@ -655,7 +659,7 @@ _BASE = ("relativePathTo name path parent sessionId type children allSubChildren
          "setNextInput setNamedInput createNode destroy setName setPosition move "
          "moveToGoodPosition layoutChildren setSelected setComment setUserData "
          "destroyUserData stickyNotes createStickyNote networkBoxes createNetworkBox "
-         "parentNetworkBox setColor setGenericFlag").split()
+         "parentNetworkBox color setColor setGenericFlag").split()
 for _name in _BASE:
     assert f"hou.Node.{_name}" in S.SYMBOLS, _name
 
@@ -733,6 +737,13 @@ class OpNodeBase(NodeBase):
                      if p._node is not self and self in p._referenced_nodes()) + tuple(
                          p for p in map(self.parm, own) if p is not None)
 
+    def _looks(self):
+        """Colour, comment and the small flags, each only once it was set."""
+        d = self.__dict__
+        colour = d.get("_color")
+        return [pair for pair in (("setColor", colour and tuple(colour)), ("setComment", d.get("_comment")),
+                                  ("setGenericFlag", tuple(sorted(d.get("_generic", {}).items())))) if pair[1]]
+
     def asCode(self, brief=False, recurse=False):
         """Not Houdini's text, but it holds what that one does: a line for each thing about the node, the two flags included."""
         out = ["# Code for %s" % self.path(), "hou_node = hou_parent.createNode(%r, %r)" % (self._type, self._name),
@@ -742,6 +753,7 @@ class OpNodeBase(NodeBase):
                 for n, p in sorted(self._parms.items())]
         out += ["hou_node.setUserData(%r, %r)" % pair for pair in sorted(self._user.items())]
         out += ["hou_node.setInput(%d, hou_parent.node(%r), %d)" % (i, src.name(), at) for i, (src, at) in sorted(self._wires.items())]
+        out += ["hou_node.%s(%r)" % (name, look) for name, look in self._looks()]
         for child in self._children if recurse else ():
             out += child.asCode(brief, True).splitlines()
         return "\n".join(out)

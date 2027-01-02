@@ -21,6 +21,7 @@ Everything runs on the main thread. The hou calls have only run against fakes.
 """
 from __future__ import annotations
 
+from ..core import undo_record
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .flow_untangle import MAX_WIRES, cost, least_tangled
@@ -267,7 +268,7 @@ def set_wires(native, parent_path, smooth) -> dict:
         raise SynapseUserError("this Houdini build can't set a network's wire style from here")
     if parent.connectionDrawStyle() == style:
         return {"status": "unchanged", "network": parent_path}
-    with native.undos.group(UNDO_PREFIX + ("Smooth wires" if smooth else "Straight wires")):
+    with undo_record.writes(native.undos, UNDO_PREFIX + ("Smooth wires" if smooth else "Straight wires")):
         parent.setConnectionDrawStyle(style)
     return {"status": "updated", "network": parent_path}
 
@@ -313,7 +314,7 @@ def apply_flow(native, parent_path, node_paths, direction, *, compact=False, smo
     smoothed = rounded is not None and parent.connectionDrawStyle() != rounded
     if not moved and not smoothed:
         return {"status": "unchanged", "moved": []}
-    with native.undos.group(UNDO_PREFIX + ("Compact" if compact else direction.title())):
+    with undo_record.writes(native.undos, UNDO_PREFIX + ("Compact" if compact else direction.title())):
         if smoothed:
             parent.setConnectionDrawStyle(rounded)
         if moved:

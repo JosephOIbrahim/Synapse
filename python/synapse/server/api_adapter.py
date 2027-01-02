@@ -55,6 +55,7 @@ from ..core.protocol import PROTOCOL_VERSION
 from ..core.aliases import resolve_param, resolve_param_with_default
 from ..session.tracker import get_bridge
 from .node_placement import place_node
+from ..core import undo_record
 from ..touched import capture, ledger
 
 
@@ -106,6 +107,11 @@ def _log_action(cmd_type: str):
 # reviewed decision at this call site instead of an inherited accident; if the
 # handler budget ever moves, this one should be re-argued, not silently dragged.
 _MAIN_THREAD_TIMEOUT = 10.0
+
+
+def _writing(what):
+    """This API doesn't pass the command handler, so its edits are named as SYNAPSE's here: one undo step each."""
+    return undo_record.writes(getattr(hou, "undos", None), "SYNAPSE: %s" % what)
 
 
 def _on_main_thread(fn):
@@ -218,6 +224,7 @@ if HWEBSERVER_AVAILABLE:
         """Create a node.  Dispatched to main thread via hdefereval."""
         _ensure_session()
 
+        @_writing("create_node")
         def _create():
             parent_node = hou.node(parent)
             if parent_node is None:
@@ -243,6 +250,7 @@ if HWEBSERVER_AVAILABLE:
         """Delete a node.  Dispatched to main thread via hdefereval."""
         _ensure_session()
 
+        @_writing("delete_node")
         def _delete():
             n = hou.node(node)
             if n is None:
@@ -268,7 +276,8 @@ if HWEBSERVER_AVAILABLE:
         if target_node is None:
             raise hwebserver.APIError(f"Target node not found: {target}")
 
-        target_node.setInput(int(target_input), source_node, int(source_output))
+        with _writing("connect_nodes"):
+            target_node.setInput(int(target_input), source_node, int(source_output))
         capture.step("connect_nodes", [source, target], hou)
         _log_action("connect_nodes")
         return {
@@ -324,17 +333,19 @@ if HWEBSERVER_AVAILABLE:
 
         p = n.parm(parm)
         if p is not None:
-            p.set(value)
+            with _writing("set_parm"):
+                p.set(value)
             capture.step("set_parm", [node], hou)
             _log_action("set_parm")
             return {"node": node, "parm": parm, "value": value}
 
         pt = n.parmTuple(parm)
         if pt is not None:
-            if isinstance(value, (list, tuple)):
-                pt.set(value)
-            else:
-                pt.set([value] * len(pt))
+            with _writing("set_parm"):
+                if isinstance(value, (list, tuple)):
+                    pt.set(value)
+                else:
+                    pt.set([value] * len(pt))
             capture.step("set_parm", [node], hou)
             _log_action("set_parm")
             return {"node": node, "parm": parm, "value": value}
@@ -391,7 +402,8 @@ if HWEBSERVER_AVAILABLE:
         compiled = compile(code, "<synapse_api>", "exec")
         # Standard DCC automation pattern -- not shell execution
         try:
-            _run_in_namespace(compiled, exec_globals, exec_locals)
+            with _writing("execute_python"):
+                _run_in_namespace(compiled, exec_globals, exec_locals)
         finally:
             capture.step("execute_python", [], hou)     # a script that failed may have changed things
 

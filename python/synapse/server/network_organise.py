@@ -31,7 +31,7 @@ from ..core.created_nodes import warn_partial
 from ..core.errors import NodeNotFoundError, SynapseUserError
 from ..core.layout_direction import DIRECTIONS
 from .handlers_network_layout import _same_color
-from .main_thread import quiet_history
+from .main_thread import quiet_write
 from .network_flow import in_a_chain, stack_sections, step_aside, top_left
 from .node_placement import (
     TILE, _items, _rect, another_took_its_place, drawn_rect, position_at, staying_rects)
@@ -355,7 +355,7 @@ def apply_organise(native, parent_path, node_paths, direction, studio_map, recei
                                              notes_by_name, deleted, metadata))
     changed, changed_meta = set(), False
     try:
-        with quiet_history(native) if quiet else _tidy_step(native.undos):
+        with quiet_write(native) if quiet else _tidy_step(native.undos):
             _write(native, parent, nodes, plan, seats, boxes, owned_boxes,
                    notes_by_name, deleted, metadata, changed)
             # Nothing unrecorded goes on the network itself: it stays when the nodes go. What

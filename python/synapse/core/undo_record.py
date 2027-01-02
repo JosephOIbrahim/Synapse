@@ -204,6 +204,16 @@ class _Step:
 
 
 @contextmanager
+def writes(undos, label=""):
+    """Around everything SYNAPSE writes into the scene outside ``step``: a button, the tidying after a turn, a repair.
+    What isn't inside one of the two counts as the artist's own work afterwards, and "undo everything" leaves it and
+    says that they changed it. ``label``: its undo step. Without one the caller opens its own, or leaves none."""
+    with watcher(undos) if watcher is not None and undos is not None else nullcontext():
+        with undos.group(label) if label and undos is not None else nullcontext():
+            yield
+
+
+@contextmanager
 def step(label, undos):
     """``_step``, seen by the watcher."""
     with (watcher(undos) if watcher is not None else nullcontext()), _step(label, undos) as made:

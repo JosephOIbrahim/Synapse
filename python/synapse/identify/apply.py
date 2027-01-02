@@ -25,6 +25,7 @@ from __future__ import annotations
 from contextlib import nullcontext
 import logging
 
+from ..core import undo_record
 from . import compose
 
 _log = logging.getLogger(__name__)
@@ -95,7 +96,7 @@ def clean_legacy(items) -> int:
             targets.append((node, comment, what_lines))
     if not targets:
         return 0
-    group = hou.undos.group(UNDO_LABEL) if hou is not None else nullcontext()
+    group = undo_record.writes(hou.undos, UNDO_LABEL) if hou is not None else nullcontext()
     with group:
         for node, comment, what_lines in targets:
             artist = strip_legacy(comment, what_lines)

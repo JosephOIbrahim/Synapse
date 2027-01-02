@@ -702,6 +702,13 @@ class _HipFile(S.Strict):
         self._tell(self._scene.hou.hipFileEventType.AfterSave)
 
 
+class Color(tuple):
+    """hou.Color, which compares by its numbers."""
+
+    def rgb(self):
+        return tuple(self)
+
+
 class FakeHou(S.Strict):
     _hou = "hou"
 
@@ -727,7 +734,7 @@ class FakeHou(S.Strict):
             "ObjectWasDeleted": S.ObjectWasDeleted, "PermissionError": S.PermissionError,
             "LoadWarning": S.LoadWarning, "undos": _Undos(scene), "hipFile": _HipFile(scene),
             "hipFileEventType": S.hipFileEventType,
-            "Color": tuple, "Vector2": lambda *v: tuple(v if len(v) > 1 else v[0]), "nodeFlag": types.SimpleNamespace(DisplayComment="DisplayComment"),
+            "Color": Color, "Vector2": lambda *v: tuple(v if len(v) > 1 else v[0]), "nodeFlag": types.SimpleNamespace(DisplayComment="DisplayComment"),
         }
         for name, value in members.items():
             if f"hou.{name}" not in S.SYMBOLS:

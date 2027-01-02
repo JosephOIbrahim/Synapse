@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import re
 
+from ..core import undo_record
 from ..core.parm_code import refuse_backticks
 from .client import WorldLabsError
 from ..touched import capture
@@ -375,7 +376,7 @@ def _import_native(info, metadata):
     label = str(metadata.get('display_name') or Path(info['path']).stem)
     name = 'worldlabs_' + (re.sub(r'[^A-Za-z0-9_]+', '_', label).strip('_')[:42] or 'world')
     made = []
-    with hou.undos.group('Import World Labs Gaussian splat'):
+    with undo_record.writes(hou.undos, 'Import World Labs Gaussian splat'):
         try:
             geo = obj.createNode('geo', name)
             made.append(geo)
