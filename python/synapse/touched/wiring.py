@@ -44,6 +44,7 @@ REPLACED = "nodes that weren't SYNAPSE's went into it, or went when it was made"
 SHUT = "it is inside an asset"
 BUNDLED = "it is in a node bundle"
 SHOWN = "that network shows or renders it, and has nothing else to go back to"
+RENAMED = "SYNAPSE gave it this name. It was %s before, and a name isn't put back"
 TAKE = "another take changes it, or something in it"
 ALONE = "no other node had it before"
 WIRED = "%s is wired to it"
@@ -101,6 +102,7 @@ class Edit:
     renders: Dict[int, tuple] = field(default_factory=dict)
     bypass: Dict[int, tuple] = field(default_factory=dict)
     shown: Dict[int, tuple] = field(default_factory=dict)
+    name: Dict[int, tuple] = field(default_factory=dict)        # only said, never put back
     taken: Dict[tuple, Step] = field(default_factory=dict)      # (kind, node) -> the step that took it back
 
 
@@ -328,17 +330,17 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
         return
     was, prints = first[1], first[2]
     made, gone = pic.rows.keys() - was.rows.keys(), was.rows.keys() - pic.rows.keys()
-    wires, bypass, shown = (_changed({i: getattr(r, k) for i, r in was.rows.items()}, {i: getattr(r, k) for i, r in pic.rows.items()})
-                            for k in ("wires", "bypass", "shown"))
+    wires, bypass, shown, name = (_changed({i: getattr(r, k) for i, r in was.rows.items()}, {i: getattr(r, k) for i, r in pic.rows.items()})
+                            for k in ("wires", "bypass", "shown", "name"))
     flags = []
     for old, new in ((was.shows, pic.shows), (was.renders, pic.renders)):
         networks = (old.keys() | new.keys()) & was.rows.keys() & pic.rows.keys()
         flags.append(_changed({i: old.get(i) for i in networks}, {i: new.get(i) for i in networks}))
-    edit = Edit(Step((), ()), wires, *flags, bypass, shown)
+    edit = Edit(Step((), ()), wires, *flags, bypass, shown, {id_: pair for id_, pair in name.items() if id_ not in seen.born})
     step = _new_labels(was.labels, pic.labels)
     if step is None or not all(map(undo_record.ours, step.labels)):
         # the artist worked while this ran, or it left steps that can't be told from theirs
-        seen.missed += bool(made or gone or any(getattr(edit, kind) for kind in KINDS))
+        seen.missed += bool(made or gone or edit.name or any(getattr(edit, kind) for kind in KINDS))
         return
     if step.labels:
         _settle(seen, was.labels)
@@ -356,7 +358,7 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
             for kind in KINDS:
                 if id_ in made or id_ in getattr(edit, kind):
                     seen.ours.setdefault((kind, id_), set()).add(_at(pic, kind, id_))
-        if any(getattr(edit, kind) for kind in KINDS):
+        if edit.name or any(getattr(edit, kind) for kind in KINDS):
             seen.edits.append(edit)
         if len(seen.edits) > MOST_EDITS:
             del seen.edits[0]
@@ -425,6 +427,12 @@ class _Planner:
                 out.backs.append(Back(kind, self.path(id_), id_, now, then, alone))
             if why and not self._as_before(kind, id_, then, why):
                 out.left.append((self.path(id_) + {"wires": ", its wires", "bypass": ", its bypass flag", "renders": ", the render flag"}.get(kind, ", the display flag"), why))
+        for id_ in sorted({key for edit in self.seen.edits for key in edit.name} & self.pic.rows.keys()):
+            at = now = self.pic.rows[id_].name
+            for edit, _ in self._edits("name", id_):
+                at = edit.name[id_][0] if edit.name[id_][1] == at else at
+            if at != now:
+                out.left.append((self.path(id_), RENAMED % at))
         out.left += sorted((self.nodes[id_].path(), why) for id_, why in self.why.items())
         return out
 

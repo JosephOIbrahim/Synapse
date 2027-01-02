@@ -201,3 +201,17 @@ def test_going_back_to_what_the_artist_had_set_does_not_make_it_synapses(live):
     with live.artist():
         live.geo.node("user").destroy()
     assert mine.isBypassed() and not [p for p, _ in wiring.plan(live.hou).nodes if p == mine.path()]
+
+
+def test_a_name_that_synapse_gave_is_said(live):
+    with live.synapse():
+        live.a.setName("first")
+    with live.synapse():
+        live.a.setName("second")
+    assert live.why() == {live.a.path(): wiring.RENAMED % "a"} and not wiring.plan(live.hou).backs
+    with live.artist():
+        live.b.setName("mine")
+    assert list(live.why()) == [live.a.path()]
+    with live.artist():
+        live.a.setName("a")
+    assert not live.why()
