@@ -598,6 +598,14 @@ class UsdHandlerMixin:
                     "value": value,
                 }
                 result.update(_wire_display(py_lop, node, set_display))
+                from ..core import lens
+                if attr_name in lens.NAMES:
+                    made = py_lop.stage()
+                    mm = lens.millimetres(made.GetPrimAtPath(prim_path), attr_name, value) if made is not None else None
+                    if mm is not None and mm != value:
+                        result["millimetres"] = mm
+                        result["note"] = (f"USD stores a lens in tenths of a scene unit. {value:g} here is {mm:g} mm. "
+                                          f"For {value:g} mm set {lens.stored(made.GetPrimAtPath(prim_path), value):g}, or the camera node's own setting, which is in mm.")
                 if isinstance(value, (list, tuple)):
                     result["advisory"] = (
                         f"The value is a {type(value).__name__} with {len(value)} elements. "

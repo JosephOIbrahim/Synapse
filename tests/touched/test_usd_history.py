@@ -214,3 +214,14 @@ def test_strip_takes_the_node_out(shot):
     path = usd_history.keep(shot.hou).path()
     got = strip.strip(shot.hou)
     assert path in got["cleared"] and usd_history.nodes(shot.hou) == [] and shot.out.isDisplayFlagSet()
+
+
+def test_a_changed_lens_is_noted_in_usds_own_numbers(shot):
+    s = shot
+    cam = s.node("/stage", "camera", "cam", s.key, primpath="/cam", focalLength=50.0)
+    s.out = s.node("/stage", "null", "OUT2", cam)
+    s.display(s.out)
+    changed(s, cam, {"focalLength": 85.0})
+    (where, _), note = next(iter(written(s, s.out, cam).items()))
+    now = s.out.stage().GetPrimAtPath("/cam").GetAttribute("focalLength").Get()
+    assert where == "/cam.focalLength" and note["to"] == pytest.approx(now) and note["from"] / note["to"] == pytest.approx(50 / 85, rel=1e-4)

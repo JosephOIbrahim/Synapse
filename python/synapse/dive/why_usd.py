@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from ..core import lens
 from . import walk
 from .measured import READ
 from .walk import ask
@@ -41,7 +42,23 @@ def _plain(value: Any) -> Any:
         return str(value)
 
 
+class Millimetres(float):
+    """A camera's lens value as its setting shows it. ``stored`` is USD's own number, 0.85 for 85 mm in a scene in metres."""
+    stored: float = 0.0
+
+
+def _in_mm(prim: Any, name: str, value: Any, time: Any) -> Any:
+    found = lens.millimetres(prim, name, value, time)
+    if found is None:
+        return value
+    out = Millimetres(found)
+    out.stored = value
+    return out
+
+
 def show(value: Any) -> str:
+    if isinstance(value, Millimetres):
+        return f"{float(value):.4g} mm"
     if isinstance(value, float):
         return f"{value:.4g}"
     if isinstance(value, tuple):
@@ -90,7 +107,7 @@ def read_prim(stage: Any, path: str, frame: Any, only: Optional[Sequence[str]] =
             continue
         if not attr.HasAuthoredValue() and only is None:
             continue
-        out.values[name] = _plain(attr.Get(time))
+        out.values[name] = _in_mm(prim, name, _plain(attr.Get(time)), time)
         stack = attr.GetPropertyStack(time)
         layer = stack[0].layer if stack else None
         out.files[name] = str(layer.realPath) if layer is not None and layer.realPath else ""
@@ -257,13 +274,18 @@ def _typed(node: Any, attr: str, value: Any) -> Any:
     if not group or not all(walk.works_alone(p, follow=False) for p in group):
         return None
     held = tuple(ask(p, "eval") for p in group)
+    # A camera node holds millimetres, a node that edits any USD value holds USD's own number.
+    either = (value, value.stored) if isinstance(value, Millimetres) else (value,)
+    return group[0] if any(_holds(held, one) for one in either) else None
+
+
+def _holds(held: tuple, value: Any) -> bool:
     wanted = value if isinstance(value, tuple) else (value,)
     try:
-        same = len(held) == len(wanted) and all(abs(float(a) - float(b)) < 1e-5 * max(1.0, abs(float(b)))
+        return len(held) == len(wanted) and all(abs(float(a) - float(b)) < 1e-5 * max(1.0, abs(float(b)))
                                                 for a, b in zip(held, wanted))
     except (TypeError, ValueError):
-        same = held == wanted
-    return group[0] if same else None
+        return held == wanted
 
 
 @dataclass

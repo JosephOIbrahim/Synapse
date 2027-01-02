@@ -28,3 +28,8 @@ def millimetres(prim: Any, name: str, value: Any, when: Any = None) -> "float | 
     if str(prim.GetTypeName()) != "Camera":
         return None
     return round(value * factor(prim, when), 4)
+
+
+def stored(prim: Any, value: float, when: Any = None) -> float:
+    """The number USD keeps for ``value`` mm on this camera."""
+    return round(value / factor(prim, when), 6)

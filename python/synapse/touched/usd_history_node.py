@@ -29,6 +29,14 @@ def number(value):
     return isinstance(value, (bool, int, float)) and abs(value) < 2 ** 63 and math.isfinite(value)
 
 
+def scales(stage, prim, name):
+    """What a setting may be multiplied by on its way to USD: a camera node holds its lens in millimetres, USD in tenths of a scene unit."""
+    if prim.GetTypeName() != "Camera" or not (name == "focalLength" or "Aperture" in name):
+        return (1,)
+    metres = stage.GetMetadata("metersPerUnit") or 0.01
+    return (1, 0.01 / metres, 0.01)                     # the last: a stage that doesn't say its units
+
+
 def used(node):
     """The nodes above that have a say in what comes out: no bypassed one, and only the input a Switch picks."""
     out, seen, waiting = [], set(), [node]
@@ -80,11 +88,12 @@ def notes(nodes, scene, stage):
                         and not attribute.GetNumTimeSamples() and not attribute.HasAuthoredConnections()):
                     continue
                 now = attribute.Get()                           # USD keeps fewer digits than the setting
-                if not number(now) or not math.isclose(now, values[1], rel_tol=1e-6):
+                size = next((s for s in scales(stage, prim, name) if number(now) and math.isclose(now, values[1] * s, rel_tol=1e-6)), None)
+                if size is None:
                     continue
-                note = {"to": values[1]}
+                note = {"to": values[1] if size == 1 else round(values[1] * size, 6)}
                 if number(values[0]):
-                    note["from"] = values[0]
+                    note["from"] = values[0] if size == 1 else round(values[0] * size, 6)
                 if re.fullmatch("[0-9]{4}-[0-9]{2}-[0-9]{2}", change["when"][:10]):
                     note["date_utc"] = change["when"][:10]
                 if change["by"] in BY:
