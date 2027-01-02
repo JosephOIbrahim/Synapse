@@ -144,28 +144,7 @@ Subscribe a noop callback, capture the return value, immediately unsubscribe. No
   thisown = <property object at 0x000000007F82D0D0>
 ```
 
-**__doc__:**
-```
-hou.hipFileEventType
-
-Enumeration of the hip file event types that can be handled by callback
-functions.
-
-See hou.hipFile.addEventCallback.
-
-VALUES
-
-
-    BeforeClear
-        This event is triggered immediately before the current .hip file
-        is cleared. For example, when selecting File -> New in the main
-        menu bar.
-
-    AfterClear
-        This event is triggered immediately after the current .hip file
-        is cleared. For example, when selecting File -> New in the main
-        men...[truncated]
-```
+**__doc__ (in our words):** the kinds of scene-file events a callback can receive; the values are listed above.
 
 ---
 
@@ -331,20 +310,7 @@ the underlying API would happily double-register.
 **Type:** ``hipFile``
 **Repr:** ``<module 'hou.hipFile'>``
 
-**__doc__:**
-```
-hou.hipFile
-
-Functions for working with the current scene (.hip) file.
-
-
-NOTE
-    Houdini inherits the current directory (sometimes called the current
-    working directory) from the environment where you run it. Some
-    functions return or accept paths relative to the current directory.
-    You can check Houdini's current directory by calling os.getcwd(),
-    and change it by calling os.chdir.
-```
+**__doc__ (in our words):** the module for the open scene file. Relative paths depend on the folder Houdini was started in (os.getcwd()).
 
 **dir() — 27 attributes:**
 ```
@@ -387,14 +353,7 @@ NOTE
 
 **Signature:** ``() -> 'std::string'``
 
-**__doc__:**
-```
-path() -> str
-
-    Return the absolute file path of the current scene file. Remember
-    that a file may not exist at this path if the current scene hasn't
-    been saved yet.
-```
+**__doc__ (in our words):** gives the full path of the open scene, also before that file exists on disk.
 
 **dir() — 1 attributes:**
 ```
@@ -437,33 +396,7 @@ path() -> str
 
 **Signature:** ``<no signature: builtin_function_or_method>``
 
-**__doc__:**
-```
-hou.applicationVersionString
-
-Returns the application's version number as a string.
-
-USAGE
-  applicationVersionString() -> string
-
-The format of the string is 'major_version.minor_version.build_version'.
-If this method is executed in python, then it returns the hou module's
-version number.
-
-RELATED
-
-  * hou.applicationCompilationDate
-
-  * hou.applicationName
-
-  * hou.applicationVersion
-
-  * hou.applicationPlatformInfo
-
-  * hou.licenseCategory
-
-  * hou.isApprentice
-```
+**__doc__ (in our words):** gives major.minor.build as text; called from plain Python, it is the version of the hou module.
 
 **dir() — 1 attributes:**
 ```

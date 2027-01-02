@@ -562,7 +562,7 @@ This extends the repository’s audited execution model; it must not create a se
 
 At the target build, validate these contracts in a live Houdini assay:
 
-- `hou.OpNode.lastCookTime()` returns the last cook time in milliseconds;
+- `hou.OpNode.lastCookTime()` tells how many milliseconds the latest cook took;
 - `hou.OpNode.needsToCook()` reports dirty/cook-needed state;
 - `hou.OpNode.isTimeDependent(for_last_cook=True)` reports time dependence using the last cook;
 - `hou.OpNode.cookCount()` exposes cook count;

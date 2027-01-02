@@ -115,11 +115,11 @@ Three properties make it the frontier rather than just a backlog:
 
 Each of these was read. Two of them narrow the problem; two of them widen it.
 
-**`ml/train_solutions`** — *"Trainable solutions provide several specialized, domain-specific training pipelines."* Named: `mldeformer`, `ml_trainneuralcellularautomata`, reachable from the tab menu as ML *recipes*.
+**`ml/train_solutions`** — ready-made training setups, each for one kind of task. Named: `mldeformer`, `ml_trainneuralcellularautomata`, reachable from the tab menu as ML *recipes*.
 
 This is the shape of AI that H22 actually shipped: **task-specific trainable pipelines inside the node graph**, not an assistant. An assistant that can *drive* those pipelines — set up a training, wedge its parameters, read its outputs — is complementary to what SideFX built rather than competing with it. That is a strategically distinct position and it is currently unoccupied.
 
-**`shade/glsl.json`** — *"Custom GLSL shaders aren't supported for Vulkan. Instead, use MaterialX."* A deprecation with a named replacement, in a file an assistant would reach for when asked about viewport shaders. Exactly the class of fact that a stale corpus gets wrong and that gets an artist stuck.
+**`shade/glsl.json`** — under Vulkan, GLSL shaders of your own don't work, and MaterialX is the way to go. A deprecation with a named replacement, in a file an assistant would reach for when asked about viewport shaders. Exactly the class of fact that a stale corpus gets wrong and that gets an artist stuck.
 
 **`vex/contexts/cop2.json`** — 5 KB, five context functions. The *legacy* COP2 surface, and its smallness is the finding: the VEX vocabulary an assistant needs for images now lives in Copernicus, not here.
 

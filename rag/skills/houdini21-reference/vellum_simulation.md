@@ -93,7 +93,7 @@ collider prepared with a VDB Collider SOP first.
 
 ## Solver quality: substeps, iterations, wind
 Stretchy cloth: raise `niter` first (cheaper), then `substeps`. Fast motion needs substeps.
-A starting guess for `niter` is the number of edges between the farthest points of the mesh.
+To pick a first `niter`, count the edges from one end of the mesh to the other.
 
 Node: `vellumsolver`
 | Parameter | What it does | Default |

@@ -560,8 +560,8 @@ Every factual error found in the originating plan, each with the deciding citati
     deprecates `hou.ui.mainQtWindow`→`hou.qt.mainWindow`, `hou.ui.createQtIcon`→`hou.qt.createIcon`,
     `hou.ui.qtStyleSheet`→`hou.qt.styleSheet`. The shims install **only under `isUIAvailable()`**,
     so headless CI never sees the warning — silent divergence from the artist's session.
-22. **`hou.InterruptableOperation(timeout_ms=…)` will not bound `node.render()`.** H22 docstring:
-    *"the timeout is usually only checked when you call the updateProgress() method."* No
+22. **`hou.InterruptableOperation(timeout_ms=…)` will not bound `node.render()`.** By the H22
+    docstring the time limit is looked at mostly when updateProgress() is called. No
     preemption. The parameter is identical in H21.0.773 (`hou.py:65017`) and did not prevent the
     confirmed freeze. Do not lean on it as an H22 improvement.
 23. **HOM already auto-marshals ~130 functions** — `houpythonportion/ui.py:1283-1417`

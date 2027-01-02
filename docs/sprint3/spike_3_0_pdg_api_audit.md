@@ -816,15 +816,7 @@ Python bindings for the PDG library.
 #### `hou.topNodeTypeCategory`
 **STATUS:** RESOLVED · **Type:** ``function`` · **Repr:** ``<function topNodeTypeCategory at 0x...>``
 
-**__doc__:**
-```
-hou.topNodeTypeCategory
-
-Return the NodeTypeCategory instance for Houdini task (top) nodes.
-
-USAGE
-  topNodeTypeCategory() -> NodeTypeCategory
-```
+**__doc__ (in our words):** gives the category that TOP node types belong to; takes no arguments.
 
 Sketch's call shape (``hou.topNodeTypeCategory()``) is correct — function, not attribute.
 

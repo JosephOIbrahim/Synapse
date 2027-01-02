@@ -351,7 +351,7 @@ evidence its agent gathered; `verification_status` is the agent's own claim abou
 
 - shared/bridge.py:1716-1723 — `await _marshal_await(_rom, lambda: top_node.dirtyAllTasks(remove_files=remove_files), 30.0,); dirtied = True; except Exception as _rb_exc: rollback_note = f" Rollback (dirtyAllTasks) failed: {_rb_exc}."`
 - harness/notes/h22_compat_ledger.json:197 (repo's own live probe) — "shared/bridge.py:1718 calls top_node.dirtyAllTasks(remove_files=remove_files). The live 22.0.368 signature is dirtyAllTasks(self, remove_outputs). Keywords ARE accepted but only under the real name, so this raises TypeError on EVERY invocation ... Settled by inspect.Signature.bind - nothing was invoked."
-- harness/notes/h22_compat_ledger_v2.json:102 — hom.zip reader returns `dirtyAllTasks(self, remove_outputs)` plus verbatim deprecation notice 'This method is deprecated in favor of [Hom:hou.TopNode#dirtyAllWorkItems].'
+- harness/notes/h22_compat_ledger_v2.json:102 — hom.zip reader returns `dirtyAllTasks(self, remove_outputs)` plus a deprecation notice that points to `hou.TopNode.dirtyAllWorkItems`.
 - Reachability: shared/bridge.py:1350-1351 — `if operation.operation_type == "cook_pdg_chain": return await self._execute_pdg_deferred(operation, integrity)`; python/synapse/panel/bridge_adapter.py:110-132 maps tops_batch_cook / tops_cook_and_validate / tops_multi_shot / cops_batch_cook onto cook_pdg_chain
 - git log --oneline -3 -- shared/bridge.py → 607fc73, baaf371, b26372c (no fix since the defect was documented in docs/RELEASE_NOTES_v5.35.0.md:86)
 

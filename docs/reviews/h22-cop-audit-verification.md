@@ -160,8 +160,8 @@ Raw JSON outputs (byte-complete) retained at scratchpad cop_audit_probe.out / co
 
 | Candidate | Verdict | Verbatim evidence (22.0.368) |
 |---|---|---|
-| hou.imageResolution | **PASS** (provisional-headless) | type -> "function"; live call hou.imageResolution($HFS/houdini/pic/Mandril.pic) -> (256, 256); doc head -> "Return the resolution of an image in a file." |
-| hou.imageDepth | **PASS as enum ONLY — QUARANTINE any use as a header-reader** | exists, but type -> "type" (enum): members Float16/Float32/Int16/Int32/Int8; doc -> "Enumeration of image depths (data formats) for representing the pixels"; calling it hou.imageDepth(path) -> RAISED AttributeError: No constructor defined |
+| hou.imageResolution | **PASS** (provisional-headless) | type -> "function"; live call hou.imageResolution($HFS/houdini/pic/Mandril.pic) -> (256, 256); doc head -> gives the size of an image file |
+| hou.imageDepth | **PASS as enum ONLY — QUARANTINE any use as a header-reader** | exists, but type -> "type" (enum): members Float16/Float32/Int16/Int32/Int8; doc -> the number formats a pixel can be stored in; calling it hou.imageDepth(path) -> RAISED AttributeError: No constructor defined |
 | hou._imagePlanes | **PASS-exists, PRIVATE-API flag** | underscore-private function; live call hou._imagePlanes(Mandril.pic) -> ("C",) [one-plane tuple]. Exists and works, but private surface — do NOT emit in production without SCOUTMASTER ruling; no public plane-listing equivalent exists on this build |
 | hou.loadImageDataFromFile | **PASS-exists** (pixel read, NOT header-only) | type -> "function"; docstring empty. Reads full image data — heavier than a header probe; usable fallback only if pixel data is wanted anyway |
 | hou.saveImageDataToFile | exists (builtin_function_or_method) | write path, out of scope for header reading |

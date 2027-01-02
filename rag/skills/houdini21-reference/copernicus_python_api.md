@@ -380,9 +380,8 @@ if cable is not None and cable.wireCount() > 0:
 ```
 
 > **`allBufferElements()` reinterpretation — HDK-grounded (doc cross-check 2026-07-16).**
-> `hou.ImageLayer.allBufferElements()` returns a `hou.BinaryString` that SideFX's own
-> HOM docs describe as *"efficiently re-interpreted and handled by numpy or tensor
-> packages"* — a raw byte buffer, not pixel tuples. The reinterpretation parameters
+> `hou.ImageLayer.allBufferElements()` returns a `hou.BinaryString`: a raw byte buffer, not pixel tuples.
+> numpy and tensor libraries can read it in place. The reinterpretation parameters
 > are pinned by the HDK, not guessed:
 > - **dtype width** ← `storageType()`. The HDK `PXL_Common.h` format enum (`PXL_FLOAT32 /
 >   FLOAT16 / INT8 / INT16 / INT32`) plus `PXLformatDepth()` (bytes-per-component)
