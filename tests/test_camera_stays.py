@@ -171,3 +171,11 @@ def test_a_move_is_named_however_the_turn_ends(h, ends):  # noqa: F811
     worker.token_received.emit.side_effect = said.append
     worker.run()
     assert "".join(said).count("also moved /stage/shot_cam (tz)") == 1
+
+
+def test_the_next_line_still_knows_where_the_camera_was():
+    """"Put the camera back": the tool's answer says the place from before under the name that the history keeps."""
+    from synapse.panel import history_view
+    from synapse.server import handlers_place
+    assert '"value_before": was' in Path(handlers_place.__file__).read_text("utf-8")
+    assert "tz" in history_view._value_before('{"node": "/stage/shot_cam", "value_before": {"ry": 0.0, "tz": 12.0}, "looks": "level"}')

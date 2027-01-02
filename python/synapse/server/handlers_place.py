@@ -139,7 +139,7 @@ class PlaceHandlerMixin:
         written = self._handle_set_parm({"node": node.path(), "parms": parms})      # type: ignore[attr-defined]
         if isinstance(written, dict) and written.get("status") in ("refused", "error"):
             return {**written, "camera": prim, "node": node.path()}
-        return {"status": "changed", "camera": prim, "node": node.path(), "moved": moved, "set": parms, "was": was, "focal_length": focal,
+        return {"status": "changed", "camera": prim, "node": node.path(), "moved": moved, "set": parms, "value_before": was, "focal_length": focal,
                 "distance": placing.number(round(math.dist(place, centre), 4)), "looks": _looks(placing.tilt(place, centre, up)),
                 **{k: written[k] for k in ("undo", "undo_label", "undo_group") if isinstance(written, dict) and k in written}}
 
