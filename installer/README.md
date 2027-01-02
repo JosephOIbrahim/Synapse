@@ -12,7 +12,7 @@ the commands below reproduce a build.
 
 ## Current line
 
-v5.116.0 publishes a Setup and changes no installer code. As of v5.115.0, `build_windows.py` can give a test build a name of its own with `--label`;
+v5.117.0 publishes a Setup and changes no installer code. As of v5.115.0, `build_windows.py` can give a test build a name of its own with `--label`;
 a published Setup has none ([5.115.0 notes](../docs/releases/v5.115.0.md)).
 v5.111.0 also published a Setup and changed no installer code
 ([5.111.0 notes](../docs/releases/v5.111.0.md)).

@@ -2,6 +2,21 @@
 
 The full version-by-version history and per-tool capability detail. The [README](README.md) keeps the artist-facing essentials; this is the deep record.
 
+## v5.117.0 - The way back
+
+Evidence and limits: [docs/releases/v5.117.0.md](docs/releases/v5.117.0.md).
+
+- **Approved settings.** An order to go back to a decided setting shows both values, and one yes writes the decided one.
+- **Undo everything.** All of SYNAPSE's steps since the scene was opened, after one yes. Settings also go back under the
+  artist's own later work; nodes and wires then stay and are named.
+- **"No, the other one."** Right after a change to one node, this bare line takes it back at once and hands the request to the model for the thing that was meant.
+- **Camera and light.** `synapse_place_camera` and `synapse_place_light` measure the scene (139 tools become 141). An exposure
+  that nobody gave is left out of a new light, and the answer says so.
+- **Overnight.** Renders with a time and a disk limit that keep and check each finished frame. Windows with Houdini 22.0.508 only, up to 120 frames, 2048 pixels a side and 128 samples.
+- **Repaired.** Ranges with a minus sign, old values on nodes with many edits, a lens in a scene in metres, a new light that a
+  build leaves out of the picture without a word.
+- **Reference pages.** SideFX's help text is out. The pages say it in our own words.
+
 ## v5.116.0 - Two Houdinis, one memory
 
 Evidence and limits: [docs/releases/v5.116.0.md](docs/releases/v5.116.0.md).

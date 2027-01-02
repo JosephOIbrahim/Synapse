@@ -5,15 +5,17 @@
   </picture>
 </p>
 
+> The true measure of SYNAPSE is how much creative intent survives the thousand decisions between an artist’s first idea and the final published frame.
+
 # An AI assistant that runs inside Houdini 22.
 
 Describe a task in plain words. SYNAPSE builds real nodes that you can inspect and edit.
 
 <br>
 
-<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
+<a href="https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/SYNAPSE-5.117.0-Setup.exe"><img src="assets/readme/download-windows.svg" alt="Download for Windows" height="64"></a>
 
-<sub>v5.116.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.116.0 is Latest</sub>
+<sub>v5.117.0 · Houdini 22.0.508 and 22.0.429 · Python 3.13 runtime<br>tags: v5.117.0 is Latest</sub>
 
 <br>
 
@@ -44,15 +46,15 @@ Describe a task in plain words. SYNAPSE builds real nodes that you can inspect a
 
 **1. Download and check**
 
-Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
+Get [Setup](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/SYNAPSE-5.117.0-Setup.exe). In the folder you saved it to, open PowerShell and run:
 
 ```powershell
-Get-FileHash -LiteralPath ".\SYNAPSE-5.116.0-Setup.exe"
+Get-FileHash -LiteralPath ".\SYNAPSE-5.117.0-Setup.exe"
 ```
 
-If your browser saved it under another name, such as `SYNAPSE-5.116.0-Setup (1).exe`, use that name.
+If your browser saved it under another name, such as `SYNAPSE-5.117.0-Setup (1).exe`, use that name.
 
-Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SHA256SUMS.txt). Stop if they don't match.
+Compare the result with the release's [SHA-256 checksum](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/SHA256SUMS.txt). Stop if they don't match.
 
 <br>
 
@@ -94,13 +96,13 @@ Follow [source installation](docs/getting-started/installation.md#source-install
 ```shell
 git clone https://github.com/JosephOIbrahim/Synapse
 cd Synapse
-git checkout v5.116.0
+git checkout v5.117.0
 ```
 
 To see which commit the tag points at:
 
 ```shell
-git rev-parse 'v5.116.0^{commit}'
+git rev-parse 'v5.117.0^{commit}'
 ```
 
 </details>
@@ -110,7 +112,7 @@ git rev-parse 'v5.116.0^{commit}'
 
 <br>
 
-**The panel.** Setup includes the panel as of v5.116.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
+**The panel.** Setup includes the panel as of v5.117.0, including `/spatial`, the Render footer row and the scene-reading Scatter recipe.
 
 **A key.** In the default local mode SYNAPSE listens on this machine only.
 
@@ -292,17 +294,19 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ## 05 Reference
 
-### New in 5.116.0
+### New in 5.117.0
 
-**Two Houdinis can share a folder.** Both keep what they save. In a test, 5.115.0 lost 260 of 276 notes that way, and 5.116.0 lost none of 142.
+**An approved setting comes back.** `put the key back to the approved exposure` shows the value now and the one you decided. One yes writes exactly that one.
 
-**It asks before a decision ends.** When a new decision may replace an older one, SYNAPSE asks.
+**Everything SYNAPSE did can go.** `undo everything you did since I opened the scene` lists it, and one yes takes it back. Your own work stays.
 
-**It asks which setting you mean.** `the key stays at 5.5` names none. If the key isn't at 5.5 now, SYNAPSE asks whether you mean its exposure or its intensity, and then asks before it goes against that value.
+**A camera and a light land where you meant them.** SYNAPSE measures where the subject is, so the camera looks at it. With a local model it isn't always right, so look at the shot.
 
-**Your model can still get a decision wrong.** It doesn't get every decision along with your line, and for "the approved level" it can set the wrong setting. Give the setting and the number, and look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.116.0.md#limits).
+**A render can run overnight.** `render this overnight, stop after 6 hours` keeps and checks each finished frame. Windows with Houdini 22.0.508 only, up to 120 frames, 2048 pixels a side and 128 samples.
 
-[What's new](docs/releases/v5.116.0.md) · [Earlier releases](docs/whats-new.md)
+**SYNAPSE doesn't hear every wording.** In three tests it understood 25, 7 and 21 of 30 ways to ask for an approved setting. Look at the line that says what changed before you rely on it. [All limits](docs/releases/v5.117.0.md#limits).
+
+[What's new](docs/releases/v5.117.0.md) · [Earlier releases](docs/whats-new.md)
 
 <br>
 
@@ -311,7 +315,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 | Page | What it holds |
 |:---|:---|
 | **[Current limits](docs/status.md)** | What works, what was tested and what wasn't |
-| **[Latest release notes](docs/releases/v5.116.0.md)** | Every change and limit in this version |
+| **[Latest release notes](docs/releases/v5.117.0.md)** | Every change and limit in this version |
 | **[Versions and tags](TAGS.md)** | Which build is which |
 | **[SideFX help library](docs/studio/SIDEFX_LIBRARY.md)** | Connect Houdini's own help |
 | **[Project memory](docs/architecture/overview.md#project-and-scene-memory)** | What SYNAPSE remembers, and what it doesn't |
@@ -324,7 +328,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 **141 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
 
-CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.116.0.md) before relying on it.
+CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.117.0.md) before relying on it.
 
 [Architecture, checks and memory](docs/developers.md) · [MCP setup](docs/mcp/SETUP.md) · [Contributing](CONTRIBUTING.md) · [CI runs](https://github.com/JosephOIbrahim/Synapse/actions/workflows/ci.yml)
 

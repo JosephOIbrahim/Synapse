@@ -2,18 +2,18 @@
 
 [Back to README](../README.md) · [Architecture](architecture/overview.md) · [Latest release](https://github.com/JosephOIbrahim/Synapse/releases/latest)
 
-**This page describes SYNAPSE v5.116.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.116.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
+**This page describes SYNAPSE v5.117.0.** It runs in Houdini 22.0.508 and 22.0.429 with Houdini's own Python 3.13. The [release note](releases/v5.117.0.md) has what changed and the full list of limits. [Older tags and commits](../TAGS.md) are listed separately.
 
 ## What was tested
 
-These results are from the [v5.116.0 note](releases/v5.116.0.md#evidence), for that release.
+These results are from the [v5.117.0 note](releases/v5.117.0.md#evidence), for that release.
 
 | Where | What ran |
 |---|---|
 | Cloud, on stand-ins for Houdini | The full test suite. Its result is on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
 | Windows | The full test suite ran after this page was written. Its result is in the verification file on the [release page](https://github.com/JosephOIbrahim/Synapse/releases/latest). |
-| Houdini 22.0.508, 22.0.429 and 22.0.400 | Two Houdinis on one folder, on an earlier build of this version. [Details](releases/v5.116.0.md). |
-| Everything else in Houdini | Checked for 5.115.0, not again. [Details](releases/v5.115.0.md#evidence). |
+| Houdini 22.0.508 and 22.0.429 | Undoing everything, the camera and light tools, approved settings and the lens in a scene in metres. [Details](releases/v5.117.0.md#evidence). |
+| Everything else in Houdini | Checked for 5.115.0 or 5.116.0, not again. [Details](releases/v5.115.0.md#evidence). |
 
 Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 
@@ -26,6 +26,9 @@ Cloud tests use stand-ins for Houdini. They are not proof of what Houdini does.
 - **The setups are starting points.** Fur suits short fur, the cloth isn't a measured fabric, and the checks for fur, meshes and shots name what they didn't look at.
 - **SYNAPSE can cancel a TOP cook, but not pause or resume it,** and it can't set up a frame range or several shots in TOPs from one request. Use the panel's Render window for a frame range.
 - **Your model doesn't get every decision along with a line. It can miss one, use an outdated one, or set the wrong setting for it.** SYNAPSE asks before it goes against a value it can guard. For "the approved level", give the setting and the number.
+- **"Undo everything" depends on Houdini's undo list.** Opening or merging a scene empties it. With your own work in between, only settings go back, and the reply names what stays.
+- **An approved setting comes back only when SYNAPSE hears the order.** In three tests it understood 25, 7 and 21 of 30 wordings. The rest go to your model.
+- **With a local model a camera can move when you asked only for its lens,** and a new light or a turned camera isn't always what you asked for. [The numbers](releases/v5.117.0.md#limits). Look at the shot after the change.
 - **Two Houdinis on one folder both keep what they save.** An older version of SYNAPSE beside this one still overwrites notes.
 - **Stop ends the panel's current turn.** So does opening another scene, or File > New: the request adds nothing to the new scene. Stop does not end a cook or render already running. [Three ways to stop](../README.md#three-ways-to-stop).
 

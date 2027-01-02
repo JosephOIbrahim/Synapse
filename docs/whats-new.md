@@ -4,6 +4,19 @@
 
 Newest first. Each block is the short version. The linked note has the detail and every limit.
 
+## 5.117.0
+
+**The way back.** You can have an approved setting back, and you can take back everything SYNAPSE did. Both show what will change first and wait for your yes.
+
+- **Approved settings:** `put the key back to the approved exposure` writes exactly the value you decided, also after the scene was saved and opened again.
+- **Undo everything:** `undo everything you did since I opened the scene` lists the requests and steps. Your own work stays. `no, the other one` takes the last change back at once, without asking, and hands your request to the model for the thing you meant.
+- **Camera and light:** SYNAPSE measures where the subject is and frames it. A sun is a distant light, and a sky is a dome light.
+- **Overnight:** `render this overnight, stop after 6 hours, at most 80 gb` keeps and checks each finished frame. Windows with Houdini 22.0.508 only, up to 120 frames, 2048 pixels a side and 128 samples.
+
+**Limits.** SYNAPSE doesn't hear every wording for an approved setting: 25, 7 and 21 of 30 in three tests. Opening or merging a scene empties Houdini's undo list. Files on disk aren't undone.
+
+[Full notes and limits](releases/v5.117.0.md).
+
 ## 5.116.0
 
 **Two Houdinis, one memory.** Two Houdinis on one shot folder both keep what they save. In a test, 5.115.0 lost 260 of 276 notes that way, and this version none of 142. Decisions that one lost to the other before come back.
