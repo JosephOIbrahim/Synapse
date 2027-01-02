@@ -71,11 +71,12 @@ def done(panel, **worker):
 
 
 @pytest.mark.parametrize("line", [ORDER, "bring the key back to the approved level for this shot", "set the key back to the approved level", "make the key feel like late afternoon"])
-def test_the_model_gets_the_decisions_in_the_artists_words_and_no_value(ordered, line):
+def test_the_model_gets_the_decisions_in_the_artists_words_with_the_setting_they_confirmed(ordered, line):
     ordered._send(line)
     assert ordered.said[-1] == NO_MODEL                     # it went on to the model
     (told,) = decision_action.context(ordered)
-    assert told == decision_action.NEAR % ("\u201c%s (decided by client)\u201d" % DECIDED)
+    assert told == decision_action.NEAR % ("\u201c%s (decided by client)\u201d (It is about the exposure of %s, 5.5. It says nothing about the "
+                                           "intensity of %s: leave that as it is, unless the artist asks for it)" % (DECIDED, KEY, KEY))
 
 
 def test_a_decided_value_that_was_stopped_is_shown_with_its_decision_and_a_yes_sets_exactly_it(ordered):

@@ -171,6 +171,7 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
         raise
     if opened is not None and opened["before"] != opened["entry"]:
         applied["also_set"] = {opened["menu"].name(): choice(opened["menu"]).get("choice", opened["entry"])}
+        applied.pop("unchanged", None)          # the menu is another one now
     applied.update(_value_before(parms, before, kwargs.get("parm_tuple") is not None))
     capture.after(token, "set_parm", hou)
     named = {p.name(): c["choice"] for p, c in ((p, choice(p)) for p in parms) if c}

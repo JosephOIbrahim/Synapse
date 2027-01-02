@@ -236,7 +236,8 @@ def test_a_real_change_clears_both_counts(claude_worker_module, ledger_path, mon
 @pytest.mark.parametrize("payload", [
     {"status": "ok", "noop_warning": {"stage_unchanged": True, "inactive_parms": [],
                                       "note": "the write landed but the stage did not change"}},
-], ids=["noop"])
+    {"status": "ok", "unchanged": "It held this value already, so nothing was written."},
+], ids=["noop", "held it already"])
 def test_a_write_that_changed_nothing_is_not_progress(claude_worker_module, ledger_path, monkeypatch,
                                                       payload):
     cw = claude_worker_module
@@ -244,6 +245,14 @@ def test_a_write_that_changed_nothing_is_not_progress(claude_worker_module, ledg
     worker, ran, _ = _run(cw, monkeypatch, script, {"houdini_set_parm": payload})
     assert len(ran) == 4 and _row(ledger_path)["outcome"] == "no_progress"
     assert "changed nothing it was meant to" in _text(worker) or "ran with misses" in _text(worker)
+
+
+def test_the_same_write_again_and_again_ends_the_turn(claude_worker_module, ledger_path, monkeypatch):
+    """A local model sent one houdini_set_parm four times, and each was its own undo step."""
+    answers = iter([{"status": "ok"}] + [{"status": "ok", "unchanged": "It held this value already."}] * 9)
+    _, ran, _ = _run(claude_worker_module, monkeypatch, [_write(1) for _ in range(9)] + [_ANSWER],
+                     {"houdini_set_parm": lambda _given: next(answers)})
+    assert len(ran) <= 4 and _row(ledger_path)["outcome"] == "no_progress"
 
 
 def test_a_failed_write_is_not_progress(claude_worker_module, ledger_path, monkeypatch):

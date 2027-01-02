@@ -1903,7 +1903,7 @@ class ClaudeWorker(QThread):
                 self._last_tool_misses = len(misses)
                 # L4: a write that landed and changed nothing (server/stage_noop.py).
                 self._last_tool_noop = bool(isinstance(mcp_result, dict)
-                                            and mcp_result.get("noop_warning"))
+                                            and (mcp_result.get("noop_warning") or mcp_result.get("unchanged")))
                 self._last_tool_changed = _scene_changed(mcp_result)
                 self._emit_landed(tool_name, summary, mcp_result, misses)
                 self._note_request_effects(tool_name, tool_input, mcp_result)
@@ -2069,7 +2069,7 @@ class ClaudeWorker(QThread):
             misses = result_misses(request.result)
             self._last_tool_misses = len(misses)
             self._last_tool_noop = bool(isinstance(request.result, dict)
-                                        and request.result.get("noop_warning"))
+                                        and (request.result.get("noop_warning") or request.result.get("unchanged")))
             self._last_tool_changed = _scene_changed(request.result)
             self._emit_landed(tool_name, summary, request.result, misses)
             self._note_request_effects(tool_name, tool_input, request.result)

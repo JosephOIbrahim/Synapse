@@ -137,3 +137,42 @@ def read(hou, decisions: List[Dict[str, Any]], doubted: Callable[[Dict, str], bo
             things[node.path()] = {"name": node.name(), "path": node.path(), "kind": kind}
     words = [d["decision"] for d in decisions if d.get("typed") is True and not d.get("guards")]
     return {"rows": rows, "things": list(things.values()), "words": words}
+
+
+def about(hou, rows: List[Dict[str, Any]], unsaid: Callable[[str], bool]) -> Dict[str, str]:
+    """{id: which setting a typed decision is about}, for a model that is given the artist's sentence, or "".
+
+    "The key stays at 5.5" names no setting. The artist said which one it is when SYNAPSE asked, and
+    without that answer a model wrote the number of an Exposure into the Intensity. ``unsaid``: whether
+    these words leave it open which setting their number is for. What the model saved itself was
+    confirmed by nobody, and where two decisions aren't settled neither value is to be used."""
+    from ..panel.prompt_world import _nodes
+    marked = [] if hou is None else _marked(hou, _nodes(hou)[0])
+    return {d["id"]: "" if d.get("typed") is not True or d.get("unsettled") else _about(hou, marked, d, unsaid) for d in rows}
+
+
+def _about(hou, marked: List[tuple], row: Dict[str, Any], unsaid: Callable[[str], bool]) -> str:
+    guards = [t for t in row.get("guards") or () if isinstance(t, dict) and t.get("node")]
+    if not guards:
+        return ("The artist hasn't said which setting its number is for. Ask, and set nothing from it."
+                if unsaid(row.get("decision") or "") else "")
+    from ..panel.decision_action import _settings
+    out, left = [], []
+    for path, name, value, those in _settings(guards)[:_TOLD]:
+        nodes = [] if hou is None else [node.path() for node in _holders(hou, marked, path)[0]]
+        where = " and ".join(nodes[:3]) or path + " (not in this scene now)"
+        if not name:
+            out.append("everything on %s" % where)
+            continue
+        key = key_of(str(those[0].get("parm") or "")) or name.replace("_", " ")
+        out.append("the %s of %s, %s" % (key, where, value))
+        for other in _BESIDE.get(key, ())[:1]:
+            if not any(t["node"] == path and key_of(str(t.get("parm") or "")) == other for t in guards):
+                left.append("the %s of %s" % (other, where))
+    more = len(_settings(guards)) - _TOLD
+    return "It is about %s%s.%s" % (
+        "; ".join(out), "; and %d more" % more if more > 0 else "",
+        " It says nothing about %s: leave that as it is, unless the artist asks for it." % " or ".join(left) if left else "")
+
+
+_TOLD = 4       # settings of one decision that are named

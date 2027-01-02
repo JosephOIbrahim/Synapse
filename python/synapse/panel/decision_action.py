@@ -33,8 +33,9 @@ LIST = ("%s: %s. If the line asks what was decided, give the one that is meant i
         "that nothing was decided; if it asks something else, leave them out. They are not what the scene holds now")
 #: A trial, off by default. "0": as in 5.115.0. SYNAPSE answers a question from the saved decisions, or the chat model gets
 #: up to three that share words with the line. "1": more ways to name a thing are known, and an order gets those that share
-#: a thing or a setting. "all": every standing one goes along, up to ALL_OF_THEM. Off because the model got the artist's
+#: a thing or a setting. "all": every standing one goes along, up to ALL_OF_THEM. Off since the model got the artist's
 #: sentence and not their answer to "Which setting?": with "the key stays at 5.5" meant as exposure, it set the intensity.
+#: The answer stands beside the decision now (server/decided_settings.about). It stays off until the local model ran on that.
 NEARBY = os.environ.get("SYNAPSE_DECISIONS_NEARBY", "0")
 ALL_OF_THEM = 12
 NEAR = "what the artist decided earlier for this scene, newest first: %s"
@@ -855,7 +856,7 @@ def _told_of(d: dict, dated: bool = True) -> str:
     return "\u201c%s\u201d" % (spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
                                 + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) + "".join(
         " (not settled: %s \u201c%s\u201d, so say both)" % ("maybe replaced by" if o["newer"] else "it may replace", spoken(o["decision"]))
-        for o in d.get("unsettled") or ()) + (
+        for o in d.get("unsettled") or ()) + (" (%s)" % d["about"].rstrip(".") if d.get("about") else "") + (
         " on %s" % d["date"] if dated and d["date"] else "")
 
 
@@ -905,7 +906,7 @@ def _about_nearby(panel, line: str):
     """:func:`about` for the trial. A decision is given as the answer only when it has every word of the question, and
     an order takes the decisions near it along."""
     asked = N.read(line)
-    found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
+    found = _asked(lambda bridge: bridge.handle_decisions_standing({"about": True}))
     rows = found.get("decisions") or []
     if rows and (asked is None or decision_used.U.points_back(line)):
         near = beside(line, rows)

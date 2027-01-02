@@ -198,7 +198,7 @@ SMALL_PATH_MAX_TOKENS = 32_768
 _PRIORITY_KEYS = (
     "complete", "synapse_reported_misses", "error", "success", "status", "not_in_the_picture", "outcome", "name",
     "path", "node", "type", "parm", "value", "observed", "value_before", "parms", "tuple_values",
-    "noop_warning", "orphaned_upstream", "mismatch", "issues", "found", "shader_nodes", "connections",
+    "noop_warning", "unchanged", "orphaned_upstream", "mismatch", "issues", "found", "shader_nodes", "connections",
     "bypass", "display_node", "display_kept", "display", "display_was", "input", "choice", "also_set",
     "settings_not_read", "left_alone",
 )
