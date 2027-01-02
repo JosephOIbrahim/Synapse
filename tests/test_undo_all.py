@@ -102,7 +102,7 @@ def test_it_goes_down_to_the_artists_step_and_names_what_stays(chat, hou):  # no
     select(hou)
     chat._send("undo everything you did since I opened the scene")
     asked = chat.shown[-1]
-    assert "for 2 requests" in asked and "“Move node”, which has no mark of a request to SYNAPSE. SYNAPSE doesn't undo past it." in asked and "One older request: \"make a\"" in asked
+    assert "for 2 requests" in asked and "“Move node”, which isn't a step of SYNAPSE's. SYNAPSE doesn't undo past it." in asked and "One older request: \"make a\"" in asked
     assert "another program" not in asked
     assert "everything SYNAPSE changed" not in asked
     chat._send("yes")
@@ -170,11 +170,88 @@ def test_work_without_a_step_is_named(hou, ask, what):  # noqa: F811
     assert not plan.all and "Part of \"make b\": it left no undo step" in " ".join(undo_all._stays(plan))
 
 
-def test_another_programs_change_is_named(hou, ask):  # noqa: F811
-    ask("x").call("houdini_create_node", "create_node", outside=True, parent="/stage", type="null")
-    three(ask)
+def outside(ask, name="o"):  # noqa: F811
+    ask("x").call("houdini_create_node", "create_node", outside=True, parent="/stage", type="null", name=name)
+
+
+def test_another_programs_change_goes_too_and_is_named(chat, hou):  # noqa: F811
+    outside(chat.ask)
+    three(chat.ask)
     plan = record.reach(hou.undos)
-    assert len(plan.requests) == 3 and not plan.all and "such as another program" in " ".join(undo_all._stays(plan))
+    assert len(plan.requests) == 3 and len(plan.labels) == 4 and not plan.stop
+    chat._send("undo everything")
+    assert "no request, but a button or another program: “SYNAPSE: houdini_create_node" in chat.shown[-1]
+    chat._send("yes")
+    assert not hou.node("/stage").children()
+
+
+def test_another_programs_change_that_fell_off_the_list_is_named(hou, ask):  # noqa: F811
+    outside(ask)
+    three(ask)
+    del hou.undos._undo[0]
+    plan = record.reach(hou.undos)
+    assert not plan.all and "another program's" in " ".join(undo_all._stays(plan))
+
+
+@pytest.mark.parametrize("label", ["SYNAPSE: Flow \u00b7 Down", "Import World Labs Gaussian splat", "SYNAPSE Identify cleanup"])
+def test_a_buttons_step_is_synapses(chat, hou, label):  # noqa: F811
+    own(hou, "button", label)
+    chat._send("undo everything you did since I opened the scene")
+    assert "a button or another program: “%s” (1 step)" % label in chat.shown[-1] and "That is everything" not in chat.shown[-1]
+    chat._send("yes")
+    assert hou.own_work == []
+
+
+def test_begun_again_after_a_redo(hou, ask):  # noqa: F811
+    """A call that leaves no step keeps the redo list, so the first change can still come back."""
+    ask("make a").make("/stage", "null", name="a")
+    hou.undos.performUndo()
+    ask("look").call("synapse_sim_cache", "sim_cache", action="status", node="/stage")
+    hou.undos.performRedo()
+    ask("make b").make("/stage", "null", name="b")
+    assert record.reach(hou.undos).all
+    del hou.undos._undo[0]
+    assert not record.reach(hou.undos).all
+
+
+def test_a_look_at_a_cache_is_no_change(hou, ask):  # noqa: F811
+    ask("make a").make("/stage", "null", name="a")
+    ask("how far is the cache").call("synapse_sim_cache", "sim_cache", action="status", node="/stage")
+    plan = record.reach(hou.undos)
+    assert plan.all and not plan.loose
+
+
+def test_work_with_undo_off_has_its_own_reason(hou, ask):  # noqa: F811
+    hou.undos.on = False
+    ask("make a").make("/stage", "null", name="a")
+    hou.undos.on = True
+    plan = record.reach(hou.undos)
+    assert plan.how == record.NO_STEP and "left no step" in undo_all._nothing(plan)
+
+
+def test_asked_again_when_all_of_it_is_gone(chat, hou):  # noqa: F811
+    own(hou)
+    three(chat.ask)
+    chat._send("undo everything")
+    chat._send("yes")
+    chat._send("undo everything you did since I opened the scene")
+    assert "None of SYNAPSE's steps is in Houdini's undo list now" in chat.shown[-1]
+
+
+@pytest.mark.parametrize("count", [1, 3])
+@pytest.mark.parametrize("line", ["undo everything but make a", "undo everything but the camera", "undo everything except a", "undo everything you did but not the light"])
+def test_an_exception_undoes_nothing(chat, hou, line, count):  # noqa: F811
+    for i in range(count):
+        chat.ask("make a camera and a light").make("/stage", "null", name="n%d" % i)
+    chat._send(line)
+    assert len(hou.undos.undoLabels()) == count and "Undo it?" not in "".join(chat.shown)
+
+
+def test_a_part_of_it_is_not_all_of_it(chat, hou):  # noqa: F811
+    three(chat.ask)
+    chat.ask("scatter rocks").make("/stage", "null", name="rocks")
+    chat._send("undo everything you did to the rocks")
+    assert len(hou.undos.undoLabels()) == 4 and "Undo it?" not in "".join(chat.shown)
 
 
 def test_all_of_it_undone_by_hand_and_begun_again(hou, ask):  # noqa: F811
@@ -222,8 +299,19 @@ def test_houdini_stops_partway(chat, hou, monkeypatch):  # noqa: F811
     monkeypatch.setattr(hou.undos, "performUndo", undo, raising=False)
     chat._send("yes")
     said = chat.shown[-1]
-    assert "2 of 3 steps are undone: all of \"make c\", \"make b\"" in said and "\"make a\" may be half undone" in said
+    assert "2 of 3 steps are undone: all of \"make c\", \"make b\"" in said and "half undone" not in said
     assert len(hou.undos.undoLabels()) == 1 and not hou.undos._depth
+
+
+def test_a_request_left_half_undone_is_named(chat, hou, monkeypatch):  # noqa: F811
+    turn = chat.ask("make two")
+    turn.make("/stage", "null", name="a")
+    turn.make("/stage", "null", name="b")
+    chat._send("undo everything you did today")
+    real, count = hou.undos.performUndo, []
+    monkeypatch.setattr(hou.undos, "performUndo", lambda: (count.append(1), real() if len(count) == 1 else 1 / 0), raising=False)
+    chat._send("yes")
+    assert "1 of 2 steps are undone. \"make two\" may be half undone" in chat.shown[-1]
 
 
 def test_a_step_that_adds_a_step_of_its_own_is_noticed(hou, ask, monkeypatch):  # noqa: F811
@@ -232,7 +320,7 @@ def test_a_step_that_adds_a_step_of_its_own_is_noticed(hou, ask, monkeypatch):  
     plan, real = record.reach(hou.undos), hou.undos.performUndo
     monkeypatch.setattr(hou.undos, "performUndo", lambda: (real(), own(hou, "echo", "Callback")), raising=False)
     done = record.take_back_all(hou.undos, plan)
-    assert done.how == record.STOPPED and done.steps == 0 and done.part is plan.requests[0]
+    assert done.how == record.STOPPED and done.steps == 0 and done.part is None
 
 
 def test_nothing_cooks_meanwhile_and_the_mode_comes_back(hou):  # noqa: F811

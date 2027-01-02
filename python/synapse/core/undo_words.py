@@ -16,6 +16,7 @@ class Order:
     rest: str = ""              # something new in the same line, as typed
     everything: bool = False    # "undo everything": more than one request, perhaps
     named: bool = True          # it says undo, or what was done. "Cancel that" alone may mean what was said last
+    scoped: bool = False        # "everything you did to the rocks": not every request
     undo: bool = True           # the word undo itself, or its like, is in it
 
 
@@ -105,7 +106,7 @@ class _Reader:
     def __init__(self, requests):
         self.last = requests[-1] if requests else ""
         self.earlier = requests[:-1]
-        self.everything, self.named, self.asked = False, True, False
+        self.everything, self.scoped, self.named, self.asked = False, False, True, False
 
     def about(self, words, more=frozenset()):
         """Every word says "what you did" or names what the last request was about."""
@@ -122,6 +123,7 @@ class _Reader:
                 all(_names(word, request) for word in named) for request in self.earlier):
             return False
         self.everything = self.everything or only
+        self.scoped = self.scoped or only and bool(named)
         return True
 
     def as_before(self, words):
@@ -287,6 +289,8 @@ def read(line, requests) -> "Order | None":
                 return None
             ordered = True
             continue
+        if ordered and reader.everything and (joined == "but" or words[0] in _KEEP | {"save", "apart", "other"}):
+            return None                         # "undo everything but the key light"
         if ordered and (reader.as_before(words) or set(words) & _set("last just") and reader.about(words)):
             continue
         if not ordered and (_THEY_DID.search(parts[at]) or words[0] in ("should", "in", "assuming", "suppose", "provided")):
@@ -306,8 +310,8 @@ def read(line, requests) -> "Order | None":
                 return None                     # "undo the light and the camera"
             if _ONLY_IF.search(parts[at]):
                 return None
-            return Order(_typed_from(line, parts, at), reader.everything, reader.named or "UNDO" in text, "UNDO" in text)
-    return Order("", reader.everything, reader.named or "UNDO" in text, "UNDO" in text) if ordered else None
+            return Order(_typed_from(line, parts, at), reader.everything, reader.named or "UNDO" in text, reader.scoped, "UNDO" in text)
+    return Order("", reader.everything, reader.named or "UNDO" in text, reader.scoped, "UNDO" in text) if ordered else None
 
 
 def _typed_from(line, parts, at):

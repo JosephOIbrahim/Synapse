@@ -38,6 +38,8 @@ _SELECTING = frozenset({
     "Clear selection",                           # a click on empty space
     "Clear DopeSheet Selection",                 # a click in the timeline's menu area
 })
+#: The labels of SYNAPSE's own steps that don't start with its name.
+_OURS = frozenset({"Import World Labs Gaussian splat"})
 _lock = threading.Lock()
 _requests: "list[Request]" = []
 _older: "list[Request]" = []                     # beyond _KEPT: too old for "undo that", and part of "undo everything"
@@ -66,6 +68,11 @@ class Request:
 def plain(label):
     """The label without the mark."""
     return _MARK.sub("", label) if isinstance(label, str) else label
+
+
+def own(label) -> bool:
+    """A step of SYNAPSE's that no request in a panel made: a button, or a call from another program."""
+    return _owner(label) is None and label != START_CACHE and (label.lower().startswith("synapse") or label in _OURS)
 
 
 def _owner(label):
@@ -185,12 +192,13 @@ def step(label, undos):
     global _first, _outside
     with _lock:
         request = _requests[-1] if _requests and _panel_call.get() else None
-    if _first and _first in (_labels(undos, "redoLabels") or ()):
-        _first = ""                              # all of it was undone, and the next step empties the redo list
+    undone = bool(_first) and _first in (_labels(undos, "redoLabels") or ())
     made = _Step(request, label)
     try:
         yield made
     finally:
+        if undone and not {_first} & {*(_labels(undos) or (_first,)), *(_labels(undos, "redoLabels") or ())}:
+            _first = ""                          # all of it was undone by hand, and this step emptied the redo list
         if request is None:
             _outside += bool(made.ran and not made.refused)
         else:
@@ -300,12 +308,13 @@ class Reach:
     requests: tuple = ()                         # those that would go, the newest first, each with all its steps
     labels: tuple = ()                           # the steps to undo, the newest first
     selecting: int = 0                           # changes of selection among them
+    others: tuple = ()                           # steps among them that no request made: a button's, or another program's
     stop: str = ""                               # the step in the way below them, or "" at the end of the list
     cut: "Request | None" = None                 # the next request can't go whole: that step is in it, or the list is shorter
     stay: tuple = ()                             # older requests with steps still in the list, the newest first
     all: bool = False                            # nothing SYNAPSE did since the scene was opened lies outside it
     loose: tuple = ()                            # requests that did something without an undo step
-    outside: bool = False                        # other programs changed the scene through SYNAPSE
+    outside: bool = False                        # so may work that no request made
     files: bool = False                          # files may have been written
 
     def steps(self, request) -> int:
@@ -317,11 +326,11 @@ def reach(undos) -> Reach:
     theirs. Changes nothing."""
     with _lock:
         since = [r for r in (*_older, *_requests) if r.steps or r.silent]
-        first, outside = _first, bool(_outside)
+        first, outside = _first, _outside
     loose = tuple(r for r in reversed(since) if r.silent or r.unlisted)
     labels = _labels(undos)
     if labels is None:
-        return Reach(OFF, loose=loose, outside=outside)
+        return Reach(OFF, loose=loose, outside=bool(outside))
     known = {r.id: r for r in since if r.steps}
     where: dict = {}
     for at, label in enumerate(labels):
@@ -334,10 +343,13 @@ def reach(undos) -> Reach:
             continue
         request = known.get(_owner(labels[at]))
         if request is None:
+            if own(labels[at]):
+                at = end = at + 1
+                continue
             stop = plain(labels[at])
             break
         mine = where[request.id]
-        between = [i for i in range(at, mine[-1]) if i not in mine and labels[i] not in _SELECTING]
+        between = [i for i in range(at, mine[-1]) if i not in mine and labels[i] not in _SELECTING and not own(labels[i])]
         there = [labels[i] for i in reversed(mine)]
         if between or there != request.steps[:len(there)]:
             stop, cut = plain(labels[between[0]]) if between else "", request
@@ -346,10 +358,13 @@ def reach(undos) -> Reach:
         at = end = mine[-1] + 1
     taken, below = labels[:end], labels[end:]
     stay = tuple(r for r in reversed(since) if r not in went and r.id in where)
-    unmarked = any(not _owner(label) and label.lower().startswith("synapse") for label in below)
-    how = TAKEN if went else NOTHING if not since else NEWER if stop else CUT if cut else GONE
-    return Reach(how, tuple(went), taken, sum(label in _SELECTING for label in taken), stop, cut, stay,
-                 first in taken and not (stay or loose or outside or unmarked), loose, outside or unmarked,
+    others = tuple(label for label in taken if own(label))
+    missed = outside > len(others) or any(own(label) or label == START_CACHE for label in below)
+    theirs = bool(where) or any(map(own, labels))        # something of SYNAPSE's is in the list at all
+    how = (TAKEN if taken else NOTHING if not (since or outside or theirs) else CUT if cut and not stop else
+           NEWER if theirs else NO_STEP if not known else GONE)
+    return Reach(how, tuple(went), taken, sum(label in _SELECTING for label in taken), others, stop, cut, stay,
+                 first in taken and not (stay or loose or missed), loose, missed,
                  any(r.files for r in since))
 
 
@@ -384,4 +399,5 @@ def take_back_all(undos, plan: Reach) -> Undone:
         request.over = True
     if whole:
         return Undone(TAKEN, full, steps=done)
-    return Undone(STOPPED, full, next((r for r in plan.requests if r not in full), None), done)
+    part = next((r for r in plan.requests if r not in full and any(_owner(label) == r.id for label in gone)), None)
+    return Undone(STOPPED, full, part, done)

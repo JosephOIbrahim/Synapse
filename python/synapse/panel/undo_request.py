@@ -190,7 +190,7 @@ def take(panel, line):
         record.heard()                           # "cancel that" is about what was said last
         return None
     if order.everything and len(known) > 1:
-        if not prompt_drive.enabled():           # no yes can be typed
+        if order.scoped or not prompt_drive.enabled():       # a part of it, or no yes can be typed
             _say(panel, line, "SYNAPSE takes back one request at a time, and it made changes for %d of yours. "
                  "The last was %s. Type \"undo that\" to take it back. Nothing was changed." % (len(known), _named(known[-1])))
             return True

@@ -15,7 +15,7 @@ import re
 from contextlib import contextmanager
 
 from synapse.core import undo_record as record
-from synapse.panel.undo_request import _SHOWN, _left, _named, _steps
+from synapse.panel.undo_request import _SHOWN, _elsewhere, _left, _named, _steps
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +48,17 @@ def _count(number, word):
     return "1 %s" % word if number == 1 else "%d %ss" % (number, word)
 
 
-def _lines(requests, steps) -> str:
-    rows = ["- %s: %s" % (_named(r), _steps(steps(r))) for r in requests[:_SHOWN]]
-    more = len(requests) - _SHOWN
-    return "\n".join(rows + (["- and %s before them" % _count(more, "request")] if more > 0 else []))
+def _what(plan, panel, requests=None) -> str:
+    """ "7 steps in Houdini, for 3 requests:" and the list."""
+    went = plan.requests if requests is None else requests
+    rows = ["- %s: %s%s" % (_named(r), _steps(plan.steps(r)), ", asked in another SYNAPSE panel" if _elsewhere(panel, r) else "") for r in went[:_SHOWN]]
+    more = len(went) - _SHOWN
+    rows += ["- and %s before them" % _count(more, "request")] if more > 0 else []
+    names = list(dict.fromkeys("“%s”" % label for label in plan.others))
+    if names:
+        rows.append("- no request, but a button or another program: %s%s (%s)" % (
+            ", ".join(names[:_SHOWN]), " and %d more" % (len(names) - _SHOWN) if len(names) > _SHOWN else "", _steps(len(plan.others))))
+    return "%s in Houdini%s:\n%s" % (_steps(len(plan.labels) - plan.selecting), ", for %s" % _count(len(went), "request") if went else "", "\n".join(rows))
 
 
 def _names(requests) -> str:
@@ -63,7 +70,7 @@ def _in_the_way(plan) -> str:
     """The step SYNAPSE doesn't go past."""
     if plan.stop == record.START_CACHE:
         return "a cache that SYNAPSE started, which is written in the background"
-    return "“%s”, which has no mark of a request to SYNAPSE" % plan.stop
+    return "“%s”, which isn't a step of SYNAPSE's" % plan.stop
 
 
 def _stays(plan) -> list:
@@ -81,11 +88,11 @@ def _stays(plan) -> list:
     if plan.loose:
         out.append("Part of %s: it left no undo step." % _names(plan.loose))
     if plan.outside:
-        out.append("Changes SYNAPSE made for something else than a request in the panel, such as another program.")
+        out.append("Other changes by SYNAPSE that no request in the panel made, such as a button's or another program's.")
     if not plan.all and not out:
         out.append("Perhaps older changes: the list doesn't reach back to SYNAPSE's first one since this scene was opened.")
     if plan.files:
-        out.append("Files on disk, such as renders and caches.")
+        out.append("Any files it wrote, such as renders and caches.")
     return ["\n".join(["**What stays:**", *("- " + row for row in out)])] if out else []
 
 
@@ -94,8 +101,7 @@ def question(q) -> str:
     if q.action != ACTION:
         return ""
     plan = q.values["plan"]
-    steps = len(plan.labels) - plan.selecting
-    parts = ["**Undo %s in Houdini, for %s:**\n%s" % (_steps(steps), _count(len(plan.requests), "request"), _lines(plan.requests, plan.steps))]
+    parts = ["Undo " + q.values["what"]]
     if plan.all:
         parts.append("That is everything SYNAPSE changed since this scene was opened. Your own work from before its first change stays.")
     parts += _stays(plan)
@@ -109,6 +115,8 @@ def _nothing(plan) -> str:
     by_hand = "Nothing was changed."
     if plan.how == record.OFF:
         return "Undo is switched off in Houdini, or can't be read right now. " + by_hand
+    if plan.how == record.NO_STEP:
+        return "What SYNAPSE did since this scene was opened left no step in Houdini's undo list, so it can't be undone this way. " + by_hand
     if plan.how == record.NOTHING:
         return "SYNAPSE has changed nothing since this scene was opened that it could undo. " + by_hand
     if plan.how == record.NEWER and not plan.cut:
@@ -122,7 +130,7 @@ def _nothing(plan) -> str:
     return why + (" To put back only the settings it changed, type “take back everything SYNAPSE changed”. It shows them and asks first. " + by_hand)
 
 
-def words(done, plan, left=()) -> str:
+def words(done, plan, left=(), panel=None) -> str:
     """What was undone, and what is still there. ``left``: nodes the requests made that are there all the same."""
     if done.how == record.STOPPED:
         text = "Houdini stopped partway. %s undone" % ("No step is" if not done.steps else "%d of %s are" % (done.steps, _steps(len(plan.labels))))
@@ -130,8 +138,7 @@ def words(done, plan, left=()) -> str:
         if done.part:
             text += " %s may be half undone, so the scene can be between two states." % _named(done.part)
         return text + "\n\nLook at the next step under Edit > Undo in Houdini and go on from there. Edit > Redo brings back what was undone."
-    steps = len(plan.labels) - plan.selecting
-    parts = ["Undid %s, for %s:\n%s" % (_steps(steps), _count(len(done.requests), "request"), _lines(done.requests, plan.steps))]
+    parts = ["Undid " + _what(plan, panel)]
     if left:
         parts.append("Still there: %s. Check %s." % (", ".join(left[:_SHOWN]) + (" and %d more" % (len(left) - _SHOWN) if len(left) > _SHOWN else ""), "it" if len(left) == 1 else "them"))
     elif plan.all:
@@ -173,7 +180,7 @@ def offer(panel, line: str, heard: bool = False) -> bool:
     if stop:
         prompt_drive.say(panel, stop)
         return True
-    prompt_drive.ask(panel, Question(ACTION, {"plan": plan}, line=line))
+    prompt_drive.ask(panel, Question(ACTION, {"plan": plan, "what": _what(plan, panel)}, line=line))
     return True
 
 
@@ -215,13 +222,27 @@ def run(panel, values, line: str) -> bool:
         prompt_drive.say(panel, "Something changed since that question, so nothing was undone.")
         return offer(panel, line, heard=True)
     left = list(dict.fromkeys(path for request in done.requests for path in _left(hou, request))) if done.how == record.TAKEN else []
-    text = words(done, plan, left)
+    text = words(done, plan, left, panel)
+    _tell_others(panel, done)
     stands = next(filter(None, (decision_action.still_stands(panel, request) for request in done.requests)), "")
     text += "\n\n" + stands if stands else ""
     panel._hide_turn_receipt()
     panel._chat.append_synapse_message(text, signed=undo_request.SIGNED)
     panel._spatial_remember(text, ask=line)
     return True
+
+
+def _tell_others(panel, done) -> None:
+    """A chat that goes on as if its work were still there would mislead the artist and the model."""
+    there: dict = {}
+    for request in (*done.requests, *([done.part] if done.part else ())):
+        if _elsewhere(panel, request):
+            other = request.panel()
+            there.setdefault(id(other), (other, []))[1].append(request)
+    for other, requests in there.values():
+        said = "Undone from another SYNAPSE panel: %s." % _names(requests)
+        other._chat.append_system_message(said)
+        other._spatial_remember(said, ask="Undo what you did for these requests.")
 
 
 def read(line: str, waiting):

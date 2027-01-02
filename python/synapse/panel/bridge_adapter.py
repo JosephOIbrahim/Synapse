@@ -477,7 +477,7 @@ def _note_step(step, tool_name, payload, responses, op_kwargs) -> None:
         from synapse.core.request_scope import created_paths_from_result
         data = getattr(responses[-1], "data", None) if responses else None
         step.refused = bool(responses) and not getattr(responses[-1], "success", False)
-        step.files = step.ran and not step.refused and tool_name in _MAY_WRITE_FILES and (
+        step.files = step.ran and tool_name in _MAY_WRITE_FILES and (
             tool_name not in _DISK_WRITING_TOOLS or "touches_disk" in op_kwargs)
         made = created_paths_from_result(tool_name, data) if isinstance(data, dict) else []
         step.made = [(path, _session_id(path)) for path in made]
@@ -593,7 +593,7 @@ def execute_through_bridge(
         # Suppress the live-path envelope for this NESTED handle() call: the
         # bridge's _finalize records this op, so a live block on top would
         # double-count in the shared process trail.
-        step.ran = True
+        step.ran = not no_write                  # a look at a cache leaves nothing that could be undone
         with _bridge_routed_cm():
             response = handler.handle(command)
         handler_response.append(response)
