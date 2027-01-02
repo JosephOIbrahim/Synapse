@@ -18,6 +18,12 @@ logger = logging.getLogger(__name__)
 _BESIDE = {"exposure": ("intensity", "light_intensity"), "intensity": ("exposure", "light_exposure")}
 
 
+def _home(key: str) -> str:
+    """The kind of node that has this setting, for one that isn't there to be asked."""
+    from ..prompts.decision_uses import _HOME
+    return next((kind for kind in ("camera", "light") if key in _HOME[kind]), "")
+
+
 def _ask(thing: Any, method: str, default: Any = None) -> Any:
     try:
         return getattr(thing, method)()
@@ -113,7 +119,7 @@ def read(hou, decisions: List[Dict[str, Any]], doubted: Callable[[Dict, str], bo
                     "take": take, "hip": hip, **{k: t[k] for k in ("value", "low", "high") if k in t}}
             if not nodes:
                 leaf = t["node"].rsplit("/", 1)[-1]
-                rows.append({**base, "found": "", "node": t["node"], "name": leaf, "parm": name, "kind": "", "session": None, "now": None, "beside": None, "stop": "", "doubt": False})
+                rows.append({**base, "found": "", "node": t["node"], "name": leaf, "parm": name, "kind": _home(base["key"]), "session": None, "now": None, "beside": None, "stop": "", "doubt": False})
                 things.setdefault(t["node"], {"name": leaf, "path": t["node"]})
                 continue
             for node in nodes:

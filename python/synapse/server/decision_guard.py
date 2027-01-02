@@ -383,6 +383,8 @@ def _from_to(low: str, key: str) -> Optional[Dict[str, Any]]:
     if not said:
         return None
     a, unit_a, b, unit_b = said.groups()
+    if "%" in (unit_a, unit_b) and unit_a != unit_b and any(0 < abs(float(n)) <= 1 for n, u in ((a, unit_a), (b, unit_b)) if u != "%"):
+        return {}                               # "from 0.2 to 40%": two scales
     a, b = sorted((float(a), float(b)))
     units = {u.rstrip("s") for u in (unit_a, unit_b) if u}
     told = _clause(low, said.start())

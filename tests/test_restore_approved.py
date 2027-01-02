@@ -82,6 +82,21 @@ put the key back to approved, a new light behind the car
 put the key back to approved, i changed my mind
 put the key back to approved, not really
 is the key right? put the fill back to approved
+put the key back to what the client approved and render
+put the key back to approved, it's ready to render now render it
+put the key back to approved, the render is failing, fix it
+put the key back to approved before i ask you to delete the old cache
+put the key back to approved and then the camera
+put the key back to approved, the lens is wrong too
+put the key back to approved, the client reversed it
+put the key back to approved, the approval was withdrawn
+put the key back to approved, that decision is dead
+put the key back to approved, i'm only asking
+put the key back to approved, the exposure is fine
+put the key back to approved after lunch
+put the key back to approved, after the render
+put the camera back to the key's approved value
+put the key back to approved «n7»
 go back to the approved version
 move shotcam back to where we agreed""".split("\n"))
 def test_anything_else_goes_where_it_went(line):
@@ -229,6 +244,20 @@ def test_memory_that_cannot_be_read_writes_nothing(shot, monkeypatch):
     assert not shot.tool.calls
 
 
+def test_a_light_that_is_gone_is_said_when_only_its_kind_was_named(shot):
+    del shot.scene.nodes["/stage/Key"]
+    shot._send("put the lights back to approved")
+    assert "is not in this scene any more" in shot.said[-1] and "Key" in shot.said[-1]
+
+
+def test_a_remark_beside_the_order_is_named_as_one(shot):
+    shot._send("somebody cranked it, put the key back to what we approved")
+    assert "Exposure 3 → 5.5" in shot.said[-1] and "read as a remark" in shot.said[-1]
+    shot._send("no")
+    shot._send(ASK)
+    assert "remark" not in shot.said[-1]
+
+
 def test_as_decided_already_asks_nothing(shot):
     shot.scene.nodes["/stage/Key"].values[EXPOSURE] = 5.5
     shot._send(ASK)
@@ -308,7 +337,8 @@ BACK = "get the key looking the way the client approved it again, exposure back 
 
 
 @pytest.mark.parametrize("line", ["put the key back to the approved exposure", "put the key back to the approved level and soften the fill", BACK,
-                                  "put the key back to the approved 5.5"])
+                                  "put the key back to the approved 5.5", "put the key back to what the client approved and render",
+                                  "put the key where the client liked it and render"])
 @pytest.mark.parametrize("name, given", [
     ("houdini_set_parm", {"node": "/stage/Key", "parm": "intensity", "value": 5.5}),
     ("houdini_set_parm", {"node": "/stage/Key", "parm": INTENSITY, "value": 5.5}),
@@ -326,6 +356,12 @@ def test_an_intensity_with_its_number_still_goes_through(line, value):
     worker = SimpleNamespace()
     exposure_hold.bind(worker, line)
     assert not exposure_hold._goes_on_intensity(worker, "houdini_set_parm", {"node": "/stage/Key", "parm": "intensity", "value": value})
+
+
+def test_an_intensity_asked_for_in_its_own_words_is_not_touched():
+    worker = SimpleNamespace()
+    exposure_hold.bind(worker, "the client approved the key, lower the fill intensity a bit")
+    assert not exposure_hold._goes_on_intensity(worker, "houdini_set_parm", {"node": "/stage/Fill", "parm": "intensity", "value": 0.8})
 
 
 @pytest.mark.parametrize("line, node, same", [("put key2 back", "/stage/Key", False), ("put key2 back", "/stage/Key2", True), ("put key back", "/stage/Key", True),

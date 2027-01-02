@@ -25,6 +25,7 @@ class Heard:
     keys: frozenset = frozenset()           # "exposure", "focal length"; empty: no setting was named
     kinds: frozenset = frozenset()          # "light", "camera", where only the kind was named
     missing: str = ""                       # a light or camera that isn't there
+    aside: bool = False                     # the line says more, which was taken for a reason
 
 
 # -- the words ------------------------------------------------------------------------------
@@ -38,7 +39,10 @@ _TIME = (r"(?:already|originally|last (?:week|night|time|friday|monday|tuesday|w
          r"(?:mon|tues|wednes|thurs|fri|satur|sun)?(?:day|dailies|reviews?|meeting|session|calls?|rounds?|notes?|review notes|playblast|walkthrough|standup|sync|approval|render(?: queue)?|test|change|edit|pass|tweak|commit|merge|week|night|lunch|handoff|delivery))")
 _WHEN = r"(?: %s)*" % _TIME
 #: "... before the render", "from last week's dailies": when, and never what.
-_TAIL = re.compile(r" (?:%s|(?:before|so) (?:we|i|the) (?!.*«).*|across the (?:board|scene|shot)|by mistake|by accident|wise)(?![\w'])" % _TIME)
+_TAIL = re.compile(r" (?:(?:in|from|during) (?:(?:the|our|last|latest|client|yesterdays?|todays?|team|lookdev|lighting|that|this) ){0,3}(?:mon|tues|wednes|thurs|fri|satur|sun)?(?:day|dailies|reviews?|meeting|session|calls?|rounds?|notes?|walkthrough|week)"
+                   r"|before (?:(?:the|our|this) )?(?:noon |next |client |final )?(?:reviews?|render queue|renders?|delivery|handoff|dailies|meeting|lunch)"
+                   r"|before (?:we|i) (?:render|send|submit|deliver|ship|start|wrap|leave|go|(?:send|deliver|submit) (?:the |this )?(?:shot|it)|do anything else)"
+                   r"|across the (?:board|scene|shot)|by mistake|by accident|wise)(?![\w'])")
 _ADVERB = r"(?:(?:have|had|has|all|both|already|originally|finally) )*"
 #: What was decided can stand for a thing, a setting or a value.
 _HEAD = r"(?:«[ns]\d*»|one|ones|number|value|values|look|looks|amount|setting|settings|stuff|things?|version|state|setup|everything|all|ones?)"
@@ -97,6 +101,12 @@ def maybe(line: str) -> bool:
     """Worth reading the saved decisions for."""
     low = _fold(line)
     return 0 < len(low) <= LONGEST and bool(_MAYBE.search(low) and _GOES.search(low))
+
+
+def points_back(line: str) -> bool:
+    """It speaks of going back to something decided, whether or not the rest of the line can be read."""
+    low = _fold(line)
+    return bool(_MAYBE.search(low)) and bool(re.search(r"\b(?:back|again|restor\w*|reinstat\w*|reset|revert|return|undo)\b", low) or _POINT.search(low))
 
 
 def spoken(name: str) -> str:
@@ -188,7 +198,7 @@ _ORDER = re.compile(
     r"|q(?=.*x)[dknstlxbo]*"                                        # undo the drift on the dome
     r"|[vrw]?[dt]*b[to]*)y*")
 _REMARK = re.compile(r"(?:y*[dknstlpaPh]*i*x[dknstlpaoPixb]*|S)y*")
-_BESIDE = re.compile(r"[dknslpPya]*|l[dt]*|y*[rvg]ty*")
+_BESIDE = re.compile(r"[dknslpPya]*|l[dt]*|y*[rv]ty*")
 
 
 #: A reason beside the order may be in any words, as long as it can't be a second job, a condition or a "but".
@@ -200,15 +210,26 @@ _TELLS = re.compile(r"(?:(?:because|cause|cuz|coz|bc|since|as|so|sorry|and|now|o
                     r"|(?:it's|its|that's|they're|i'm|we're) .*|no idea .*|ignore the (?:experiments?|tests?|tweaks?)|(?:and )?(?:nothing else|just that))")
 _MORE_THAN_A_REASON = re.compile(
     r"\d(?!\d*»)|\b(?:if|unless|until|till|instead|except|but|though|although|however|half|halfway|partly|than|also|then|next|please|pls|can|could|should|would|will|must|want|wants|wanted|wanna|need|needs|like to|let's|lets|"
-    r"prefer|rather|maybe|perhaps|wait|waiting|hold|later|yet|first|once|when|whenever|or|either|which|what|how|why|who|whether|i'll|we'll|they'll|he'll|she'll|gonna|going|to do|goes|gets|becomes?|moves|meant|mean|mind|a new|new one|another|scrap|forget|cancel\w*|never ?mind|kidding|"
+    r"prefer|rather|maybe|perhaps|wait|waiting|hold|later|yet|first|once|when|whenever|or|either|which|what|how|why|who|whether|i'll|we'll|they'll|he'll|she'll|gonna|going|to do|goes|gets|becomes?|moves|meant|mean|mind|a new|new one|another|scrap|forget|cancel\w*|never ?mind|kidding|revers\w+|revok\w+|withdr\w+|unapprov\w+|retract\w+|reject\w+|den(?:y|ied)|declin\w+|expired|obsolete|outdated|dead|void|moot|superseded|replaced|better|shown|a few|one|two|three|four|five|six|seven|eight|nine|ten|zero|deciding|debat\w+|asking|wondering|testing you|"
+    r"not (?:doing|sure|ready|approved yet|final)|(?:is|are|was|looks?|it's|its) (?:\w+ )?(?:fine|good|great|ok|okay|perfect|right|correct|better|nice)|ready|asked|told|said|says|only for|just for|"
     r"new (?:value|number|decision|exposure|level)|approves|approving|decide|agree|stays?|keep|keeps|leave|plus|too please|as well|no longer|anymore|changed (?:his|her|their|my|our) minds?)\b")
 _HANDS_OFF = re.compile(r"(?:and )?(?:don't|dont|do not|leave|not|without) (?:touch(?:ing)?|chang(?:e|ing)|mov(?:e|ing)|mess(?:ing)? with)?[dthe ]*(?:«n\d+»|anything else|the rest|the others?|others?|any other|lights?|camera| |,|or|and|the|alone)+")
 
 
+#: A verb in its plain form orders something, unless a small word makes it a noun: "the last change", "in a test".
+_ORDERS_MORE = re.compile(
+    r"(?<!\bthe )(?<!\ba )(?<!\ban )(?<!\blast )(?<!\bthis )(?<!\bthat )(?<!\bmy )(?<!\bour )(?<!\bhis )(?<!\bher )(?<!\btheir )(?<!\bin )(?<!\bsome )(?<!» )(?<!\bcamera )(?<!\bcam )(?<!\bhdri )(?<!\bprevious )(?<!\bfix )(?<!\blatest )(?<!\bwrong )(?<!\bnew )(?<!\bold )"
+    r"\b(?:fix|render|delete|save|lock|add|make|set|turn|move|bring|raise|lower|match|copy|create|remove|switch|change|check|try|use|apply|run|cook|bake|export|open|close|load|import|place|swap|replace|tell|show|give|"
+    r"build|hide|mute|solo|kill|disable|enable|bypass|rename|duplicate|link|unlock|unlink|publish|submit|send|start|stop|undo|redo|restore|reset|revert|return|warm|cool|soften|sharpen|brighten|darken|dim|lift|drop|push|pull|rotate|"
+    r"scale|aim|point|animate|key it|keyframe|increase|decrease|reduce|double|halve|boost|bump|tweak|adjust|update|reload|refresh|cache|sim|simulate|explain|find|list|compare|take|get|do|go|come)\b")
+_LOOKS_LIKE_ONE = re.compile(r"\b(?:didn't|don't|doesn't|did not|to) (?:check|test|see|try|like)\b|\bput\b|\bnever reset\b")
+
+
 def _only_a_reason(clause: str) -> bool:
-    if re.fullmatch(r"(?:%s|not (?:the|this|that) (?:new|current|latest|other)(?: (?:one|value|look|version|setting))?)" % _TIME, clause):
+    if re.fullmatch(r"(?:since (?:the )?(?:last |this )?\w+|not (?:the|this|that) (?:new|current|latest|other)(?: (?:one|value|look|version|setting))?)", clause):
         return True
-    return bool(_HANDS_OFF.fullmatch(clause)) or bool(_TELLS.fullmatch(clause)) and not _MORE_THAN_A_REASON.search(clause)
+    return bool(_HANDS_OFF.fullmatch(clause)) or bool(_TELLS.fullmatch(clause)) and not _MORE_THAN_A_REASON.search(clause) and not (
+        _ORDERS_MORE.search(_LOOKS_LIKE_ONE.sub(" ", clause)) or re.search(r"\btoo$", clause))
 
 
 def _shape(clause: str) -> "str | None":
@@ -253,11 +274,11 @@ def hear(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
     """``things``: ``{"name", "path"}`` of every light and camera, and of every node that something was
     decided about. None: this isn't such an order, or not every word of the order itself is understood.
     A reason beside it ("somebody cranked it") may be in any words."""
-    if not maybe(line) or "\n" in (line or "").strip():
+    if not maybe(line) or "\n" in (line or "").strip() or re.search("[«»~]", line):
         return None
     text = _fold(line)
     sentences = [part for part in re.split(r"(?<=\?)\s+", text.rstrip(" ?!.") + ("?" if text.rstrip().endswith("?") else "")) if part]
-    if any("?" in part and not _POLITE.search(part) and not re.match(r"(?:please |hey |ok )?(?:restore|reset|revert|put|set|bring|roll)\b", part) for part in sentences[:-1]):
+    if any("?" in part and not _POLITE.search(part) and not re.match(r"(?:(?:please|hey|ok|can you|could you|would you|will you) )*(?:restore|reset|revert|put|set|bring|roll)\b", part) for part in sentences[:-1]):
         return None                                     # "is the key right? put it back" asks first
     asks = text.rstrip().endswith("?") and not _POLITE.search(sentences[-1])
     text = _POLITE.sub(" please ", text.rstrip(" ?!.").replace("?", " . "))
@@ -327,10 +348,14 @@ def hear(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
         elif word in _LIGHTS and word != "rig":
             kinds.add("light")
     nodes = tuple(dict.fromkeys(marks[n] for n in numbers))
+    if numbers and re.search(r"(?:^|\W)(?:(?:all|the|every|other|both|and) )*(?:lights|lighting|rig|cameras?|cams?|everything|scene)\b", plain):
+        cameras = {t["path"] for t in things if t.get("kind") == "camera" or "cam" in t["name"].lower()}
+        if not all(set(marks[n]) <= cameras for n in numbers) or re.search(r"\b(?:lights|lighting|rig|everything)\b", plain):
+            return None                                 # "the key and the camera", "the camera to the key's approved value"
     if len(nodes) > 1 and not listed:
         return None                                     # "the fill to the key's approved level"
     lost = missing if any(not marks[n] for n in numbers) else ""
-    return Heard(() if lost else nodes, frozenset(keys), frozenset(kinds) if not nodes else frozenset(), lost)
+    return Heard(() if lost else nodes, frozenset(keys), frozenset(kinds) if not nodes else frozenset(), lost, bool(told_only))
 
 
 def _inside(phrase: str) -> str:

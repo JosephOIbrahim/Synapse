@@ -66,6 +66,7 @@ def test_what_else_the_line_says(said, guard):
 
 @pytest.mark.parametrize("said", [
     "the key exposure never goes from 2 to 3", "the key exposure from 10 to 12 is banned", "the key exposure was 10 to 12",
+    "the key intensity stays from 0.2 to 40%", "the key intensity stays from 0.5 to 100%",
     "the lens was 35mm to 50mm", "the lens goes from 35 to minus 50 mm", "the lens is locked from 35 to 50 mm, approved 12/14",
     "client on 12/14: the lens stays from 35 to 50 mm", "the key exposure stays from 10 to 12, ideally 11",
     "the key exposure stays from 2 to 3, never above 4", "the key exposure stays from 10 to 12 or 14",

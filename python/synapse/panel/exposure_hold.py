@@ -590,7 +590,8 @@ def bind(worker, request, panel=None):
     worker._exposure_dim = new or bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
     worker._exposure_refused = None
     # "Put the key back to what was approved": an Exposure of 5.5 stops must not land on its Intensity.
-    worker._exposure_back = not _question(text) and (goes_back(request) or restore_order.maybe(request or ""))
+    # Questions too: "put the key back to what we agreed and render" can read as one.
+    worker._exposure_back = goes_back(request) or ("intensity" not in text and restore_order.points_back(request or ""))
     worker._intensity_said = bool(_INTENSITY_IS.search(text))
     unclear = related and not kept and not worker._exposure_value_turn and not _question(text) and (
         not _orders_a_change(text) or _only_tells(text))

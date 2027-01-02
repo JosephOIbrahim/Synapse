@@ -91,6 +91,8 @@ def question(q) -> str:
         parts.append("This goes into the take %s." % row["take"])
     if row.get("over"):
         parts.append(row["over"])
+    if q.values.get("aside"):
+        parts.append("The rest of your line was read as a remark, not as another order.")
     parts.append("Set it back? Type yes or no.")
     return "\n\n".join(parts)
 
@@ -193,10 +195,10 @@ def take(panel, line: str) -> "bool | None":
         more = " What was decided there: %s." % ", ".join("%s %s" % (_what(r, others), _said(r)) for r in others[:_MOST]) if others else ""
         return _answer(panel, line, "No saved decision gives a value for %s, so nothing was changed.%s%s" % (
             _subject(heard, things), more, _in_words_only(heard, things, found.get("words") or ())))
-    return _offer(panel, line, mine)
+    return _offer(panel, line, mine, aside=heard.aside)
 
 
-def _offer(panel, line: str, mine: list, lead: str = "") -> bool:
+def _offer(panel, line: str, mine: list, lead: str = "", aside: bool = False) -> bool:
     """``lead``: this follows a yes, which is on screen already, so only what is new goes there."""
     from synapse.panel import prompt_drive
     from synapse.prompts.conversation import Question
@@ -223,7 +225,7 @@ def _offer(panel, line: str, mine: list, lead: str = "") -> bool:
     one = len(able) == 1
     if one:
         able = [{**able[0], "over": _covered(able[0])}]
-    prompt_drive.ask(panel, Question(ACTION, {"rows": tuple(able), "row": 0 if one else None}, None if one else "row",
+    prompt_drive.ask(panel, Question(ACTION, {"rows": tuple(able), "row": 0 if one else None, "aside": aside}, None if one else "row",
                                      () if one else tuple(_what(row, able) for row in able), line=line))
     return True
 
