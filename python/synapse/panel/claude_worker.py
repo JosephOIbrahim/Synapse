@@ -1655,6 +1655,17 @@ class ClaudeWorker(QThread):
             tool_input.clear()                  # the record of this turn says what was sent, not what the model tried
             tool_input.update(sent)
             return lens_hold.say_held(self, self._execute_tool_block(block), held)
+        # "Another camera on the vase" makes one: the camera that was there isn't turned for it.
+        from synapse.panel import new_camera_hold
+        sent, kept = new_camera_hold.fit(self, tool_name, tool_input)
+        if kept and sent is None:
+            self.tool_status.emit(tool_name, "error", "You asked for a new camera, so the old one wasn't changed.")
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps(new_camera_hold.refused(kept), sort_keys=True)}
+        if kept:
+            tool_input.clear()                  # as above: the record says what was sent
+            tool_input.update(sent)
+            return new_camera_hold.say_kept(self._execute_tool_block(block), kept)
         # A decided value was stated when it was decided, so going back to it is no guess.
         if not decision_hold.brings_back(tool_name, tool_input, getattr(self, "_order_typed", "")) and (
                 exposure_hold.blocks(self, tool_name, tool_input)):
