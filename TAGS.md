@@ -1,12 +1,13 @@
 # Versions and release tags
 
-[README](README.md) · [User instructions](INSTRUCTIONS.md) · [Release notes](docs/releases/v5.116.0.md)
+[README](README.md) · [User instructions](INSTRUCTIONS.md) · [Release notes](docs/releases/v5.117.0.md)
 
-🏷️ **Current release: [v5.116.0](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.116.0)**. Installation into a seat is a separate action.
+🏷️ **Current release: [v5.117.0](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.117.0)**. Installation into a seat is a separate action.
 
 | Tag | Commit identity | Downloads |
 |---|---|---|
-| [v5.116.0](https://github.com/JosephOIbrahim/Synapse/tree/v5.116.0) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.public-build.json); compare the tag target | [Minor release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.116.0) |
+| [v5.117.0](https://github.com/JosephOIbrahim/Synapse/tree/v5.117.0) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/SYNAPSE-5.117.0-Setup.public-build.json); compare the tag target | [Minor release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.117.0) |
+| [v5.116.0](https://github.com/JosephOIbrahim/Synapse/tree/v5.116.0) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.public-build.json); compare the tag target | [Unchanged release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.116.0) |
 | [v5.115.0](https://github.com/JosephOIbrahim/Synapse/tree/v5.115.0) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.115.0/SYNAPSE-5.115.0-Setup.public-build.json); compare the tag target | [Unchanged release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.115.0) |
 | [v5.111.0](https://github.com/JosephOIbrahim/Synapse/tree/v5.111.0) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.111.0/SYNAPSE-5.111.0-Setup.public-build.json); compare the tag target | [Unchanged release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.111.0) |
 | [v5.110.0](https://github.com/JosephOIbrahim/Synapse/tree/v5.110.0) | Exact source revision in the [public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.110.0/SYNAPSE-5.110.0-Setup.public-build.json); compare the tag target | [Unchanged release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.110.0) |
@@ -39,16 +40,16 @@
 | [v5.97.5](https://github.com/JosephOIbrahim/Synapse/tree/v5.97.5) | [`6a8d97b2d8052592c18e01bb68beb01e5f166e29`](https://github.com/JosephOIbrahim/Synapse/commit/6a8d97b2d8052592c18e01bb68beb01e5f166e29) | [Unchanged release and five assets](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.97.5) |
 | [v5.97.4](https://github.com/JosephOIbrahim/Synapse/tree/v5.97.4) | [`20d742c5d036392f6938ab88b2d55e27462df55b`](https://github.com/JosephOIbrahim/Synapse/commit/20d742c5d036392f6938ab88b2d55e27462df55b) | [Previous release](https://github.com/JosephOIbrahim/Synapse/releases/tag/v5.97.4) |
 
-## Verify 5.116.0
+## Verify 5.117.0
 
-- [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SHA256SUMS.txt) binds downloadable assets.
-- [Public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/SYNAPSE-5.116.0-Setup.public-build.json) records the exact source commit, toolchain, native input and Setup/payload hashes.
-- [Installer verification](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.116.0/installer-verification.json) states final-byte qualification and remaining gaps. Its `ci` block names the CI run on the tagged commit, [Actions run 52515555724](https://github.com/JosephOIbrahim/Synapse/actions/runs/52515555724).
+- [SHA256SUMS.txt](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/SHA256SUMS.txt) binds downloadable assets.
+- [Public build record](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/SYNAPSE-5.117.0-Setup.public-build.json) records the exact source commit, toolchain, native input and Setup/payload hashes.
+- [Installer verification](https://github.com/JosephOIbrahim/Synapse/releases/download/v5.117.0/installer-verification.json) states final-byte qualification and remaining gaps. Its `ci` block names the CI run on the tagged commit, [Actions run 53295609646](https://github.com/JosephOIbrahim/Synapse/actions/runs/53295609646).
 - Its native input is published beside the release as `moneta-native-0.1.0-win64-clean-h508.zip`, so the native artifact can be checked against the pin rather than taken on trust.
-- `git rev-parse 'v5.116.0^{commit}'` resolves the annotated tag to its source commit — `723950de195d90383eebcc5fa1a22929f30414ed`, tag object `4e18af5cd80df1adc4606185a89c8f5d209722b7`. Never substitute a later default-branch HEAD.
+- `git rev-parse 'v5.117.0^{commit}'` resolves the annotated tag to its source commit — `8e2a82f85cf96a3e128a3b9c13cd44dc6bbb058b`, tag object `7e59f61e5a68e496eb000085e5b14d1913582fbe`. Never substitute a later default-branch HEAD.
 
 Setup remains **unsigned** because the inspected local signing setup has no configured publisher identity. Fresh supported-host native activation requires pinned artifacts plus actual execution; explicit OFF and legacy default-OFF remain OFF. Source-script installation has a separate policy.
 
 ## Preserved releases
 
-The annotated v5.97.5 tag object is `d08b27d3eccfcb18e39479b144b386c964c4df6e`, targeting `6a8d97b2d8052592c18e01bb68beb01e5f166e29`. Its [six-job CI](https://github.com/JosephOIbrahim/Synapse/actions/runs/39439531389) and five assets remain unchanged. That Setup has no native wheel. The v5.97.6, v5.97.7, v5.98.0, v5.99.0, v5.100.0, v5.101.0, v5.101.1, v5.102.0, v5.104.0, v5.104.1, v5.104.2, v5.105.0, v5.105.1, v5.105.2, v5.105.3, v5.105.4, v5.105.5, v5.105.6, v5.105.7, v5.105.8, v5.105.9, v5.106.0, v5.107.0, v5.108.0, v5.109.0, v5.110.0, v5.111.0 and v5.115.0 tags and their assets, and the v5.103.0 tag, are likewise preserved by v5.116.0. Documentation commits after a tag do not replace the tagged code.
+The annotated v5.97.5 tag object is `d08b27d3eccfcb18e39479b144b386c964c4df6e`, targeting `6a8d97b2d8052592c18e01bb68beb01e5f166e29`. Its [six-job CI](https://github.com/JosephOIbrahim/Synapse/actions/runs/39439531389) and five assets remain unchanged. That Setup has no native wheel. The v5.97.6, v5.97.7, v5.98.0, v5.99.0, v5.100.0, v5.101.0, v5.101.1, v5.102.0, v5.104.0, v5.104.1, v5.104.2, v5.105.0, v5.105.1, v5.105.2, v5.105.3, v5.105.4, v5.105.5, v5.105.6, v5.105.7, v5.105.8, v5.105.9, v5.106.0, v5.107.0, v5.108.0, v5.109.0, v5.110.0, v5.111.0, v5.115.0 and v5.116.0 tags and their assets, and the v5.103.0 tag, are likewise preserved by v5.117.0. Documentation commits after a tag do not replace the tagged code.
