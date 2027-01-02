@@ -102,3 +102,15 @@ def test_another_node_with_the_name_isnt_given_as_the_decided_one(moved, monkeyp
     assert "carries no mark" not in _about(moved)[0]
     monkeypatch.setattr(decided_nodes, "_names", lambda node: [])
     assert _about(moved)[0].endswith("/stage/key carries no mark of that decision, so it may be another node that has the name now. Ask before you set it.")
+
+
+def test_nor_when_the_light_was_renamed_between_them(monkeypatch):
+    """Each decision keeps the path that it was typed for, and both are about one node."""
+    from synapse.server import decided_settings
+    light = type("Light", (), {"path": lambda self: "/stage/hero"})()
+    monkeypatch.setattr("synapse.panel.prompt_world._nodes", lambda hou: ([light], False))
+    monkeypatch.setattr(decided_settings, "_marked", lambda hou, listed: [(light, ["/stage/key", "/stage/hero"])])
+    rows = [{"id": one, "typed": True, "decision": "it stays", "guards": [{"node": at, "parm": parm, "value": value}]}
+            for one, at, parm, value in (("a", "/stage/key", EXPOSURE, 2.0), ("b", "/stage/hero", INTENSITY, 5.0))]
+    told = decided_settings.about(type("Hou", (), {"node": lambda self, path: light if path == "/stage/hero" else None})(), rows, lambda words: False)
+    assert told["a"] == "It is about the exposure of /stage/hero, 2." and told["b"] == "It is about the intensity of /stage/hero, 5."

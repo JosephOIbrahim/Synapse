@@ -183,7 +183,8 @@ def test_the_next_line_still_knows_where_the_camera_was():
 
 @pytest.mark.parametrize("line", [
     "render from shot_cam", "render the scene through the camera", "can you render a still from shot_cam", "render a preview with shot_cam", "make the floor darker in the shot", "make the lamp brighter in the frame",
-    "tx 3 on the cube", "set ty to 2 on the vase", "translate the sphere to 0 2 0", "rotate the vase 20 degrees"])
+    "tx 3 on the cube", "set ty to 2 on the vase", "translate the sphere to 0 2 0", "rotate the vase 20 degrees", "tx 2 on that cube",
+    "render from the shot camera", "render it with the main cam", "softer shadows in the shot"])
 def test_another_things_place_or_look_moves_no_camera(line):
     assert reads(line) == STAY
 
@@ -195,7 +196,8 @@ def test_it_may_be_meant_either_way_so_the_reply_names_it(line):
 
 @pytest.mark.parametrize("line", [
     "set tx to 3 on shot_cam", "tx 3 on the camera", "translate the camera 2 units left", "ty 2 on it", "translate it 2 on x", "the camera should look down", "the shot should look down at them",
-    "render it from above", "center the vase", "make the vase fill the frame", "put the vase in the middle of the frame", "move shot_cam left, then render from it"])
+    "render it from above", "center the vase", "make the vase fill the frame", "put the vase in the middle of the frame", "move shot_cam left, then render from it", "translate a bit to the left", "rotate a little to the right", "rotate a touch",
+    "translate this up", "translate this 2 units left", "translate the whole thing left", "tx 2 on top of that", "tx 2 on both", "ty 2 on all of them", "render from a lower camera angle"])
 def test_what_asks_for_the_camera_still_does(line):
     assert reads(line) == MOVE
 

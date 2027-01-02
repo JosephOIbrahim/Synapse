@@ -148,7 +148,10 @@ def about(hou, rows: List[Dict[str, Any]], unsaid: Callable[[str], bool]) -> Dic
     confirmed by nobody, and where two decisions aren't settled neither value is to be used."""
     from ..panel.prompt_world import _nodes
     marked = [] if hou is None else _marked(hou, _nodes(hou)[0])
-    decided = {(t.get("node"), key_of(str(t.get("parm") or ""))) for d in rows if d.get("typed") is True for t in d.get("guards") or () if isinstance(t, dict)}
+    decided = set()                                     # by the place that was saved and by the node that it is now: one light may have been renamed between two decisions
+    for t in (t for d in rows if d.get("typed") is True for t in d.get("guards") or () if isinstance(t, dict) and t.get("node")):
+        held = [] if hou is None else _holders(hou, marked, t["node"])[0]
+        decided.update((place, key_of(str(t.get("parm") or ""))) for place in (t["node"], *(node.path() for node in held)))
     return {d["id"]: "" if d.get("typed") is not True or d.get("unsettled") else _about(hou, marked, d, unsaid, decided) for d in rows}
 
 
@@ -171,7 +174,7 @@ def _about(hou, marked: List[tuple], row: Dict[str, Any], unsaid: Callable[[str]
         key = key_of(str(those[0].get("parm") or "")) or name.replace("_", " ")
         out.append("the %s of %s, %s" % (key, where, value))
         for other in _BESIDE.get(key, ())[:1]:
-            if (path, other) not in decided:        # another decision may be about that one
+            if not any((place, other) in decided for place in (path, *nodes)):        # another decision may be about that one
                 left.append("the %s of %s" % (other, where))
     more = len(_settings(guards)) - _TOLD
     unsure = (" %s carries no mark of that decision, so it may be another node that has the name now. Ask before you set it." % " and ".join(dict.fromkeys(other_node))
