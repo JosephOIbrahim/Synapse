@@ -879,7 +879,7 @@ def about(panel, line: str):
     asked = Q.read(line)
     if asked is None:
         return None
-    found = _asked(lambda bridge: bridge.handle_decisions_standing({}))
+    found = _asked(lambda bridge: bridge.handle_decisions_standing({"about": True}))
     rows = found.get("decisions") or []
     fit = Q.match(asked.words, [(" ".join([d["decision"], d["decided_by"], *(
         "%s %s" % (node.rsplit("/", 1)[-1], name) for node, name, _, _ in _settings(d["guards"]))]), d) for d in rows])
@@ -892,12 +892,13 @@ def about(panel, line: str):
 
 
 def _hinted(rows: list) -> str:
-    """What the model is told, or "". It is 5.115.0's, and names the decisions of which it isn't settled which holds."""
+    """What the model is told, or "". It is 5.115.0's, with the setting that the artist
+    confirmed beside each, and it names the decisions of which it isn't settled which holds."""
     if not rows:
         return ""
     told = HINT % "; ".join("\u201c%s\u201d" % (
         spoken(d["decision"]) + (" (why: %s)" % spoken(d["reasoning"]) if d["reasoning"] else "")
-        + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) for d in rows)
+        + (" (decided by %s)" % d["decided_by"] if d["decided_by"] else "")) + (" (%s)" % d["about"].rstrip(".") if d.get("about") else "") for d in rows)
     open_ = {d["id"] for d in rows if d.get("unsettled")}
     return told + (". " + _asked(lambda bridge: {"words": bridge._open_words(open_)})["words"] if open_ else "")
 

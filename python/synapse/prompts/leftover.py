@@ -65,6 +65,8 @@ def says(line: str, action: str, values: Dict[str, Any], world: World, asks: str
         return beyond
     if action == "material":
         return _material(low, values, named) or _first(_PARTS, low) or _first(_CHANGES, low) or _noun(line, action, world, asks)
+    if action == "camera" and _first(_ONE_PART, low):       # "base" and "back" are also said of other things, so they are no unknown nouns
+        return _first(_ONE_PART, low)
     if action == "light_rig":
         low = re.sub(r"\btoo (?:dark|black|dim)\b", " ", low)
         there = _LIGHTS_HERE.search(low)
@@ -72,6 +74,9 @@ def says(line: str, action: str, values: Dict[str, Any], world: World, asks: str
             return there.group()
     odd = next((m.group() for m in re.finditer(r"\b%s\b" % _COLOR, low) if m.group() not in named | {"black"} and not _tells(low, m.start())), "")
     return odd or _first(_CHANGES, low) or _noun(line, action, world, asks)
+
+
+_ONE_PART = re.compile(r"\b(?:at|on|near|of|to|by|see|and|around) the (?:base|back)\b(?! (?:of the )?(?:wall|ground|scene|set|stage|room|light))|\b(?!(?:it|let|that|he|she|what|who|there|here)')\w+'s? (?:base|back)\b(?! (?:to|at|in|on|off|from|with)\b)")
 
 
 def _first(words_: "re.Pattern[str]", low: str) -> str:
