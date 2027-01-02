@@ -281,7 +281,7 @@ def test_freer_words_lead_to_the_same_question(shot, line):
 
 
 def test_freer_words_go_to_the_model_when_there_is_nothing_to_put_back(shot):
-    values(shot)["exposure"] = 5.5
+    shot.scene.nodes["/stage/Key"].values[EXPOSURE] = 5.5
     assert restore.take(shot, "wind the key back to the approved exposure") is None
     assert restore.take(shot, "wind the fill back to the approved exposure") is None
 
