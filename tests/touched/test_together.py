@@ -54,17 +54,14 @@ def test_a_count_no_number_can_hold_is_not_a_record(scene, light):
 
 def test_writing_the_value_that_was_there_doesnt_name_an_author(scene, run, light):
     set_it(run, light, 1.0)                     # the default
-    answer = read.who(light, "sizex", scene.hou)
-    assert answer.verdict == read.CANNOT_TELL and "already had that value" in answer.says
-    assert "changed no value" in read.who(light, "", scene.hou).says
+    assert read.who(light, "sizex", scene.hou).verdict == read.NOT_RECORDED
     set_it(run, light, 5.0)
     set_it(run, light, 5.0)
     assert read.who(light, "sizex", scene.hou).verdict == read.SYNAPSE_HOLDS
     with scene.building():
         light.parm("sizex").set(8.0)
     set_it(run, light, 8.0)
-    answer = read.who(light, "sizex", scene.hou)
-    assert answer.verdict == read.CANNOT_TELL and "wrote it again" in answer.says
+    assert read.who(light, "sizex", scene.hou).verdict == read.CHANGED_SINCE      # the 8 is the artist's
     with scene.building():
         light.parm("sizex").set(9.0)
     assert read.who(light, "sizex", scene.hou).verdict == read.CHANGED_SINCE

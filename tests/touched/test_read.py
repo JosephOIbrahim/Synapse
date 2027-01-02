@@ -185,7 +185,7 @@ def test_a_setting_name_somebody_typed_is_never_said_back(scene, box):
 
 
 def test_a_value_written_unchanged_and_then_changed(scene, run, box):
-    assert run("set_parm", node=box.path(), parm="sizex", value=1.0).success
+    assert run("set_parm", node=box.path(), parm="size", value=[1.0, 2.0, 1.0]).success
     with scene.building():
         box.parm("sizex").set(7.0)
     a = ask(scene, box, "sizex")

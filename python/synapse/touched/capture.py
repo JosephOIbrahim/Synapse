@@ -290,6 +290,8 @@ def after(token: Optional[dict], tool: str, hou: Any) -> None:
         if changed:
             together = record.new_id() if len(changed) > 1 else ""
             for path, (node, settings, same) in changed.items():
+                if not settings:
+                    continue                # nothing happened: a record would be a step in the artist's undo list
                 if not _record(node, settings, False, tool, hou, same, together):
                     lost.append(path)
         if lost:

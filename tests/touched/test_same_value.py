@@ -50,3 +50,12 @@ def test_an_inactive_setting_is_still_named(scene, run, size, monkeypatch):
     set_size(run, size, 3.0)
     again = set_size(run, size, 3.0)
     assert again["unchanged"] and "sizex" in str(again["noop_warning"])
+
+
+def test_it_leaves_no_step_and_no_record(scene, run, size):
+    """Houdini's own undo list: the record on the node was a step of its own although the setting wasn't written."""
+    set_size(run, size, 3.0)
+    del scene.loose[:]
+    held = dict(size.userDataDict())
+    assert set_size(run, size, 3.0)["unchanged"]
+    assert scene.loose == [] and dict(size.userDataDict()) == held

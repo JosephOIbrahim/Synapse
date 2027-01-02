@@ -38,6 +38,7 @@ UNSURE = "Houdini's undo list no longer shows whether that step still stands"
 GONE = "what it had before is gone"
 DOT = "it ran through a dot before"
 KEEPS = "going back all the way would cut off a node that stays"
+STAYS = "the node stays"                # said with the node, not with its wires
 CLOSES = "its inputs close up when one goes, so I can't tell which is which"
 TOUCHED = "you changed it, or something in it"
 TOO_MANY = "SYNAPSE made more nodes than it keeps an eye on"
@@ -140,7 +141,8 @@ class _Seen:
     def __init__(self):
         self.run, self.edits, self.made, self.born = capture.RUN, [], {}, set()
         self.ours: Dict[tuple, set] = {}        # (kind, node) -> what SYNAPSE gave a node of its own
-        self.missed = self.deleted = 0
+        self.missed = 0
+        self.deleted: List[tuple] = []      # (step, the nodes of others that SYNAPSE deleted in it)
         # What is known of a made node is read again only when Houdini said that it changed, when the undo list isn't
         # as SYNAPSE left it, or when SYNAPSE gave a node another name, so that an edit doesn't get slower with each light there is.
         self.code: Dict[int, str] = {}
@@ -451,7 +453,9 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
         _settle(seen, was.labels)
     clean = {id_ for id_, text in prints.items() if text in seen.made[id_].prints}
     if taking is None:
-        seen.deleted += len([i for i in gone if i not in seen.born and was.rows[i].parent not in gone])
+        lost = [i for i in gone if i not in seen.born and was.rows[i].parent not in gone]
+        if lost:
+            seen.deleted.append((step, lost))
         edit.step = step
         for id_ in made:
             if pic.rows[id_].parent in made or _inside(pic, pic.rows[id_].parent, clean) is not None:
@@ -489,13 +493,15 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
 def plan(hou: Any, items: Any = ()) -> Plan:
     """``items``: the settings that go back in the same step (touched/back.py). Reads only."""
     seen = _now()
-    out = Plan(missed=seen.missed, deleted=seen.deleted)
-    if not (seen.edits or seen.made):
+    out = Plan(missed=seen.missed)
+    if not (seen.edits or seen.made or seen.deleted):
         return out
     pic = picture(hou)
     if pic is None:
         out.missed += 1
+        out.deleted = sum(len(ids) for _, ids in seen.deleted)
         return out
+    out.deleted = sum(i not in pic.rows for step, ids in seen.deleted if step.stands(pic.labels) is not False for i in ids)
     return _Planner(hou, seen, pic, items, out).run()
 
 
@@ -536,7 +542,7 @@ class _Planner:
             now = self._value(kind, id_)
             if then != now:
                 out.backs.append(Back(kind, self.path(id_), id_, now, then, alone))
-            if why and not self._as_before(kind, id_, then, why):
+            if why and why != STAYS and not self._as_before(kind, id_, then, why):
                 out.left.append((self.path(id_) + {"wires": ", its wires", "bypass": ", its bypass flag", "renders": ", the render flag"}.get(kind, ", the display flag"), why))
         for id_ in sorted({key for edit in self.seen.edits for key in edit.name} & self.pic.rows.keys()):
             at = now = self.pic.rows[id_].name
@@ -695,6 +701,8 @@ class _Planner:
         if kind != "wires":
             return ""
         had, has = {w[1] for w in at}, {w[1] for w in then}
+        if id_ in self.why and had - has:
+            return STAYS                    # what hangs on a node that stays may get its data through this wire
         if any(what == "node" and i in self.held for what, i in had - has):
             return KEEPS
         for what, i in has:

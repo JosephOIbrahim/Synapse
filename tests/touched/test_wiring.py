@@ -292,3 +292,55 @@ def test_a_name_that_synapse_changes_doesnt_make_its_other_nodes_the_artists(liv
         (net if how == "its network" else up).setName("up2")
     plan = live.take()
     assert not plan.left and live.look() == was
+
+
+def wired_in_steps(live, name="x"):
+    """As the tools do it: the node, its input and the wire out of it are three edits."""
+    with live.synapse():
+        new = live.geo.createNode("xform", name)
+    with live.synapse():
+        new.setInput(0, live.a)
+    with live.synapse():
+        live.b.setInput(0, new)
+    return new
+
+
+def test_a_node_that_stays_keeps_what_feeds_it(live):
+    """The input was SYNAPSE's own edit, and taking it back cut the artist's b off from a."""
+    new = wired_in_steps(live)
+    with live.artist():
+        new.parm("tx").set(3.0)
+    there = live.look()
+    plan = live.take()
+    assert live.look() == there and new.input(0) is live.a and live.b.input(0) is new
+    assert new.path() + ", its wires" not in live.why(plan) and live.why(plan)[new.path()] == wiring.TOUCHED
+
+
+@pytest.mark.parametrize("how", ["wired", "named", "tuned"])
+def test_a_source_that_feeds_a_node_that_stays_stays_too(live, how):
+    with live.synapse():
+        src = live.geo.createNode("box", "src")
+    with live.synapse():
+        kept = live.geo.createNode("xform", "t")
+    with live.synapse():
+        kept.setInput(0, src)
+    with live.artist():
+        if how == "wired":
+            live.geo.createNode("xform", "mine").setInput(0, kept)
+        elif how == "named":
+            live.geo.createNode("attribwrangle", "w").parm("snippet").set('f@a = point("op:../t", "P", 0).x;')
+        else:
+            kept.parm("tx").set(2.0)
+    plan = live.take()
+    assert not plan.nodes and kept.input(0) is src and "/t is wired to it" in live.why(plan)[src.path()]
+
+
+def test_a_deletion_that_was_undone_isnt_counted(live):
+    c = live.scene.node(live.geo, "box", "c")
+    with live.synapse():
+        live.geo.createNode("box", "z")
+    with live.synapse():
+        c.destroy()
+    assert wiring.plan(live.hou).deleted == 1
+    live.undo()
+    assert live.geo.node("c") is not None and wiring.plan(live.hou).deleted == 0
