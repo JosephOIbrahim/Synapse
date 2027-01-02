@@ -22,12 +22,12 @@ class Living:
 
         def gone(node, *args, **kwargs):
             parent, after = node._parent, [n for n in node._parent._children if any(src is node for src, _ in n._wires.values())]
-            shown = node.__dict__.get("_display") and node._category != "Object"
+            flags = [flag for flag in ("_display", "_render") if node.__dict__.get(flag) and node._category != "Object"]
             destroy(node, *args, **kwargs)
             for other in after:
                 self.close(other)
-            if shown and parent._children:
-                parent._children[-1].__dict__["_display"] = True
+            for flag in flags if parent._children else ():
+                parent._children[-1].__dict__[flag] = True
 
         def wired(node, index, item, output=0):
             wire(node, index, item, output)
@@ -89,7 +89,7 @@ class Living:
         def source(item):
             return item.sessionId() if hasattr(item, "sessionId") else item.path()
         return {n.sessionId(): (n.name(), n._parent and n._parent.sessionId(), tuple((i, source(s), o) for i, (s, o) in sorted(n._wires.items())),
-                                n.__dict__.get("_bypass"), n.__dict__.get("_display"),
+                                n.__dict__.get("_bypass"), (n.__dict__.get("_display"), n.__dict__.get("_render")),
                                 tuple((k, p.value, p.expression) for k, p in sorted(n._parms.items()) if p.value != p.default or p.expression))
                 for n in self.scene._all_nodes()}
 

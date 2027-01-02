@@ -183,3 +183,21 @@ def test_a_command_is_seen_and_a_read_is_not(live, run, monkeypatch):
         assert run("create_node", parent=live.geo.path(), type="box", name="made").success
         run("get_scene_info")
     assert [p for p, _ in wiring.plan(live.hou).nodes] == [live.geo.path() + "/made"] and not wiring._seen.missed
+
+
+def test_going_back_to_what_the_artist_had_set_does_not_make_it_synapses(live):
+    with live.synapse():
+        alone = live.geo.createNode("box", "alone")
+        mine = live.geo.createNode("xform", "mine")
+    with live.artist():
+        live.scene.node(live.geo, "xform", "user", mine)
+        mine.bypass(True)
+    with live.synapse():
+        mine.bypass(False)
+    live.take()                                     # it is used, so it stays, bypassed by the artist again
+    assert mine.isBypassed()
+    live.undo()
+    live.undo()
+    with live.artist():
+        live.geo.node("user").destroy()
+    assert mine.isBypassed() and not [p for p, _ in wiring.plan(live.hou).nodes if p == mine.path()]

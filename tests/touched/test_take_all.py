@@ -40,7 +40,7 @@ def test_the_question_names_all_of_it_and_one_undo_brings_it_back(work):
     live = work  # noqa: F811
     said, values, _ = ask(live)
     assert said.startswith("Take back 1 setting SYNAPSE set and what SYNAPSE did to the wires and flags of 1 node, and delete 1 node SYNAPSE made")
-    for words in ("/x, which SYNAPSE made, is deleted", "/b gets its input back: a", "/b is no longer bypassed", "goes from 7 back to", "can't see every kind of use"):
+    for words in ("/x, which SYNAPSE made, is deleted", "/b: input 1 goes from x back to a", "/b is no longer bypassed", "goes from 7 back to", "can't see every kind of use"):
         assert words in said
     assert "These stay" not in said
     there, steps = live.look(), len(live.list)
@@ -130,3 +130,82 @@ def test_a_plan_made_by_hand_still_raises_for_the_caller(work):
         work.b.setInput(0, None)
     with work.scene.building(), pytest.raises(SynapseUserError):
         back.do(plan, work.hou)
+
+
+@pytest.mark.parametrize("word", ["p.setPosition((0, 0, 0))", "hou_node.setUserData('a', 'b')", "# Code for me", "# Code"])
+def test_rewritten_code_is_seen_whatever_it_says(work, word):
+    with work.synapse():
+        code = work.geo.createNode("attribwrangle", "code")
+        code.parm("snippet").set(word)
+    with work.artist():
+        code.parm("snippet").set(word + "\n// an hour of work")
+    assert "/code" not in "".join(path for path, _ in back.plan(work.hou, None, back.OPENED).rest.nodes)
+
+
+def test_moved_or_selected_is_no_touch(work):
+    with work.artist():
+        work.x.setPosition((4, 4))
+    assert back.plan(work.hou, None, back.OPENED).rest.nodes
+
+
+def test_a_node_with_a_setting_on_another_take_stays(work):
+    work.scene.add_take("red", parms=(work.x.parmTuple("t"),))
+    said, _, _ = ask(work)
+    assert "another take changes it" in said and "is deleted" not in said
+
+
+def test_the_render_flag_goes_back_and_is_named(live):  # noqa: F811
+    with live.scene.building():
+        live.b.setRenderFlag(True)
+    with live.synapse():
+        live.a.setRenderFlag(True)
+    with live.artist():
+        live.b.parm("tx").set(1.0)
+    said, values, _ = ask(live)
+    assert "renders b again" in said
+    yes(live, values)
+    assert live.b.isRenderFlagSet() and not live.a.isRenderFlagSet()
+
+
+def test_only_the_inputs_that_change_are_named(live):  # noqa: F811
+    with live.scene.building():
+        both = live.scene.node(live.geo, "boolean", "both", live.a)
+        other = live.scene.node(live.geo, "box", "other")
+    with live.synapse():
+        both.setInput(1, other)
+    said, values, _ = ask(live)
+    assert "/both: input 2 goes from other back to nothing" in said and "input 1" not in said
+
+
+def test_an_edit_that_could_not_be_looked_at_is_counted(live, monkeypatch):  # noqa: F811
+    real = capture._on_main
+    for turns in ((False, True), (True, False)):
+        left = list(turns)
+
+        def busy(work, label="", left=left):
+            if left and left.pop(0) is False:
+                raise TimeoutError("busy")
+            return real(work, label)
+        was = wiring.plan(live.hou).missed
+        monkeypatch.setattr(capture, "_on_main", busy)
+        put_between(live, "n%d" % turns[0])
+        monkeypatch.setattr(capture, "_on_main", real)
+        assert wiring.plan(live.hou).missed == was + 1
+    assert "I can't tell which nodes, wires and flags they changed" in ask(live)[2]
+
+
+def test_when_houdini_left_no_step_nobody_presses_undo(work, monkeypatch):
+    _, values, _ = ask(work)
+    newest = work.hou.undos.undoLabels
+    monkeypatch.setattr(wiring, "do", lambda *a: (_ for _ in ()).throw(ValueError("no")))
+    monkeypatch.setitem(work.hou.undos.__dict__, "undoLabels", lambda: newest()[-4:])
+    assert "Nothing was taken back" in yes(work, values) and "Press" not in yes(work, values)
+
+
+@pytest.mark.parametrize("text, uses", [("../x*", True), ("../*", True), ("/obj/geo1/?", True), ("x* other", True), ("wall*", False),
+                                        ("a * b /* x\n of */", False), ("*", False)])
+def test_a_pattern_that_fits_the_name_is_a_use(work, text, uses):
+    with work.artist():
+        user = work.geo.createNode("attribwrangle", "user")
+        user.parm("snippet").set(text.replace("/* x", "/* y"))
+    assert bool(back.plan(work.hou, None, back.OPENED).rest.nodes) is not uses

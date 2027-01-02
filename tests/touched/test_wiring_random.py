@@ -21,6 +21,7 @@ class Work:
                 for i in range(rng.randint(1, 4)):
                     last = live.scene.node(net, "xform", "start%d" % i, *([last] if last else []))
                 last.setDisplayFlag(True)
+                last.setRenderFlag(True)
         self.m = {"made": set(), "touched": set(), "value": {}, "named": {}}
         self.left, self.prints = {}, {}         # what SYNAPSE ever left, also when it was undone since
         self.m["value"] = {key: (v, "artist", [v], False) for key, v in self.values().items()}
@@ -31,6 +32,7 @@ class Work:
         out = {}
         for net in self.all(nets=True):
             out["shows", net.sessionId()] = next((c.sessionId() for c in net._children if c.__dict__.get("_display")), None)
+            out["renders", net.sessionId()] = next((c.sessionId() for c in net._children if c.__dict__.get("_render")), None)
         for node in self.all():
             out["wires", node.sessionId()] = tuple((i, s.sessionId(), o) for i, (s, o) in sorted(node._wires.items()))
             out["bypass", node.sessionId()] = node._bypass
@@ -82,7 +84,7 @@ class Work:
     # -- what either of them does
     def step(self, who):
         rng, nodes = self.rng, self.all()
-        what = rng.choice(("make", "make", "insert", "insert", "wire", "cut", "bypass", "show", "set", "rename", "delete", "name", "undo", "redo"))
+        what = rng.choice(("make", "make", "insert", "insert", "wire", "cut", "bypass", "show", "render", "set", "rename", "delete", "name", "undo", "redo"))
         if what in ("undo", "redo") and who == "synapse":
             what = "insert"
         net = rng.choice(self.all(nets=True))
@@ -139,6 +141,10 @@ class Work:
         elif what == "show" and inside:
             node = rng.choice(inside)
             self.work(who, lambda: node.setDisplayFlag(True))
+            self.inner(who, net)
+        elif what == "render" and inside:
+            node = rng.choice(inside)
+            self.work(who, lambda: node.setRenderFlag(True))
             self.inner(who, net)
         elif what == "set" and nodes:
             node = rng.choice(nodes)
@@ -198,7 +204,7 @@ class Work:
         for key, value in after.items():
             now, last, chain, same = self.m["value"][key]
             assert now == before[key], "the model is wrong"
-            empty = key[0] == "shows" and not self.hou.nodeBySessionId(key[1]).children()
+            empty = key[0] in wiring.FLAGS and not self.hou.nodeBySessionId(key[1]).children()
             if empty or same:
                 continue
             if last == "artist":

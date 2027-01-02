@@ -354,6 +354,8 @@ def _all_back(hou: Any, before: Any) -> str:
     """Undo the step that went wrong, only if it is the newest one. Says what is so now."""
     try:
         now = undo_record.labels(hou.undos)
+        if now is not None and now == before:
+            return "Houdini didn't take it back the way the list said. Nothing was taken back."
         if now is not None and before is not None and now[1:] == before[:len(now) - 1] and undo_record.plain(now[0]) == UNDO_LABEL:
             hou.undos.performUndo()
             if undo_record.labels(hou.undos) == now[1:]:

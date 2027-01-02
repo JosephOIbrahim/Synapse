@@ -17,6 +17,7 @@ import re
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..core import undo_record
@@ -27,6 +28,8 @@ _log = logging.getLogger(__name__)
 MOST_NODES = 3000       # beyond it no picture is taken
 MOST_MADE = 40          # a print of a light takes about 4 ms, and each edit takes two
 MOST_EDITS = 1000
+FLAGS = ("shows", "renders")            # one node in a network has it
+KINDS = ("wires", *FLAGS, "bypass", "shown")
 _MANY = 100             # a node with more inputs than this closes up when one goes, as a Merge does
 
 SINCE = "it was changed since"
@@ -40,7 +43,8 @@ TOO_MANY = "SYNAPSE made more nodes than it keeps an eye on"
 REPLACED = "nodes that weren't SYNAPSE's went into it, or went when it was made"
 SHUT = "it is inside an asset"
 BUNDLED = "it is in a node bundle"
-SHOWN = "that network shows it, and has nothing else to go back to"
+SHOWN = "that network shows or renders it, and has nothing else to go back to"
+TAKE = "another take changes it, or something in it"
 ALONE = "no other node had it before"
 WIRED = "%s is wired to it"
 NAMED = "%s uses it by name"
@@ -61,6 +65,7 @@ class Row:
 class Picture:
     rows: Dict[int, Row]
     shows: Dict[int, Optional[int]]     # network -> the node with its display flag. Objects have one each instead
+    renders: Dict[int, Optional[int]]   # network -> the node with its render flag
     labels: Optional[tuple]             # Houdini's undo list
 
 
@@ -93,6 +98,7 @@ class Edit:
     step: Step
     wires: Dict[int, tuple] = field(default_factory=dict)       # node -> (before, after)
     shows: Dict[int, tuple] = field(default_factory=dict)
+    renders: Dict[int, tuple] = field(default_factory=dict)
     bypass: Dict[int, tuple] = field(default_factory=dict)
     shown: Dict[int, tuple] = field(default_factory=dict)
     taken: Dict[tuple, Step] = field(default_factory=dict)      # (kind, node) -> the step that took it back
@@ -107,9 +113,9 @@ class Made:
 
 @dataclass(frozen=True)
 class Back:
-    """One wire list or flag that goes back. ``kind``: wires, shows, bypass or shown."""
+    """One wire list or flag that goes back. ``kind``: one of KINDS."""
     kind: str
-    path: str                   # the node, or for ``shows`` the network
+    path: str                   # the node, or for FLAGS the network
     id: int
     now: Any
     then: Any
@@ -129,6 +135,7 @@ class Plan:
 class _Seen:
     def __init__(self):
         self.run, self.edits, self.made, self.born = capture.RUN, [], {}, set()
+        self.ours: Dict[tuple, set] = {}        # (kind, node) -> what SYNAPSE gave a node of its own
         self.missed = self.deleted = 0
 
 
@@ -185,7 +192,7 @@ def picture(hou: Any) -> Optional[Picture]:
     nodes = root.allSubChildren(True, False)
     if len(nodes) > MOST_NODES:
         return None
-    rows, shows = {root.sessionId(): Row("", None, (), None, None)}, {}
+    rows, shows, renders = {root.sessionId(): Row("", None, (), None, None)}, {}, {}
     for node in nodes:
         parent = node.parent().sessionId()
         shown = _ask(node, "isDisplayFlagSet")
@@ -194,18 +201,22 @@ def picture(hou: Any) -> Optional[Picture]:
                                      _ask(node, "isBypassed"), shown if alone else None)
         if shown is not None and not alone:
             shows[parent] = node.sessionId() if shown else shows.get(parent)
-    return Picture(rows, shows, undo_record.labels(hou.undos))
+        rendered = None if alone else _ask(node, "isRenderFlagSet")
+        if rendered is not None:
+            renders[parent] = node.sessionId() if rendered else renders.get(parent)
+    return Picture(rows, shows, renders, undo_record.labels(hou.undos))
 
 
-_PASSING = re.compile(r"setPosition|\.move\(|# *Code|setUserData|\.setSelected\(|\.setCurrent\(")
+#: Statements of ``asCode`` about the node itself. The same words in a setting, such as an artist's code, are not.
+_PASSING = re.compile(r"\s*(?:hou_node\.(?:setPosition|move|setUserData|setSelected|setCurrent)\(|# Code (?:for|to) )")
 
 
 def _print(node: Any, row: Row) -> str:
     """Everything an artist could have changed in the node. Not where it lies, SYNAPSE's records on it, and the two
     flags that leave it when another node gets them."""
-    lines = [line for line in node.asCode(recurse=True).splitlines() if not _PASSING.search(line)]
+    lines = [line for line in node.asCode(recurse=True).splitlines() if not _PASSING.match(line)]
     for flag in ("setDisplayFlag(", "setRenderFlag("):          # the first is the node's own, the others are inside
-        at = next((i for i, line in enumerate(lines) if flag in line), None)
+        at = next((i for i, line in enumerate(lines) if line.lstrip().startswith("hou_node." + flag)), None)
         if at is not None:
             del lines[at]
     text = "\n".join([repr((row.name, row.parent, row.wires, row.bypass, row.shown)), *lines])
@@ -214,6 +225,12 @@ def _print(node: Any, row: Row) -> str:
 
 def _prints(hou: Any, seen: _Seen, pic: Picture) -> Dict[int, str]:
     return {id_: _print(hou.nodeBySessionId(id_), pic.rows[id_]) for id_, made in seen.made.items() if made.prints and id_ in pic.rows}
+
+
+def _at(pic: Picture, kind: str, id_: int) -> Any:
+    if kind in FLAGS:
+        return getattr(pic, kind).get(id_)
+    return getattr(pic.rows[id_], kind) if id_ in pic.rows else None
 
 
 def _inside(pic: Picture, id_: Optional[int], among: Any) -> Optional[int]:
@@ -254,7 +271,8 @@ def around(hou: Any):
         if last and late:
             _now().missed += 1
         elif last:
-            _try(lambda: _keep(hou, first))
+            if not _try(lambda: (_keep(hou, first),)):
+                _now().missed += 1          # Houdini was too busy to be looked at
 
 
 def _try(work: Any) -> Any:
@@ -312,13 +330,15 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
     made, gone = pic.rows.keys() - was.rows.keys(), was.rows.keys() - pic.rows.keys()
     wires, bypass, shown = (_changed({i: getattr(r, k) for i, r in was.rows.items()}, {i: getattr(r, k) for i, r in pic.rows.items()})
                             for k in ("wires", "bypass", "shown"))
-    networks = (was.shows.keys() | pic.shows.keys()) & was.rows.keys() & pic.rows.keys()
-    shows = _changed({i: was.shows.get(i) for i in networks}, {i: pic.shows.get(i) for i in networks})
-    edit = Edit(Step((), ()), wires, shows, bypass, shown)
+    flags = []
+    for old, new in ((was.shows, pic.shows), (was.renders, pic.renders)):
+        networks = (old.keys() | new.keys()) & was.rows.keys() & pic.rows.keys()
+        flags.append(_changed({i: old.get(i) for i in networks}, {i: new.get(i) for i in networks}))
+    edit = Edit(Step((), ()), wires, *flags, bypass, shown)
     step = _new_labels(was.labels, pic.labels)
     if step is None or not all(map(undo_record.ours, step.labels)):
         # the artist worked while this ran, or it left steps that can't be told from theirs
-        seen.missed += bool(made or gone or edit.wires or edit.shows or edit.bypass or edit.shown)
+        seen.missed += bool(made or gone or any(getattr(edit, kind) for kind in KINDS))
         return
     if step.labels:
         _settle(seen, was.labels)
@@ -332,7 +352,11 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
             keep = len(seen.made) < MOST_MADE
             seen.made[id_] = Made({_print(hou.nodeBySessionId(id_), pic.rows[id_])} if keep else set(), replaced=bool(gone - seen.born))
         seen.born |= made
-        if edit.wires or edit.shows or edit.bypass or edit.shown:
+        for id_ in seen.born & pic.rows.keys():
+            for kind in KINDS:
+                if id_ in made or id_ in getattr(edit, kind):
+                    seen.ours.setdefault((kind, id_), set()).add(_at(pic, kind, id_))
+        if any(getattr(edit, kind) for kind in KINDS):
             seen.edits.append(edit)
         if len(seen.edits) > MOST_EDITS:
             del seen.edits[0]
@@ -340,6 +364,8 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
     else:
         for old, key in taking:
             old.taken[key] = step
+            if _at(pic, *key) not in seen.ours.get(key, ()):        # it went back to what the artist had set
+                clean.discard(_inside(pic, key[1], clean))
     for id_, text in _prints(hou, seen, pic).items():
         if id_ in clean:
             seen.made[id_].prints.add(text)
@@ -398,7 +424,7 @@ class _Planner:
             if then != now:
                 out.backs.append(Back(kind, self.path(id_), id_, now, then, alone))
             if why and not self._as_before(kind, id_, then, why):
-                out.left.append((self.path(id_) + {"wires": ", its wires", "bypass": ", its bypass flag"}.get(kind, ", the display flag"), why))
+                out.left.append((self.path(id_) + {"wires": ", its wires", "bypass": ", its bypass flag", "renders": ", the render flag"}.get(kind, ", the display flag"), why))
         out.left += sorted((self.nodes[id_].path(), why) for id_, why in self.why.items())
         return out
 
@@ -414,6 +440,8 @@ class _Planner:
             return TOO_MANY
         if text not in made.prints or _ask(node, "isRenderFlagSet") and not made.rendered:
             return TOUCHED
+        if _on_a_take(node, self.hou):
+            return TAKE
         if _shut(node):
             return SHUT
         for bundle in _ask(self.hou, "nodeBundles", default=()) or ():
@@ -439,8 +467,9 @@ class _Planner:
                     self._use(id_, other.sessionId(), NAMED)
         for other in self.hou.node("/").allSubChildren(True, False):
             text = self._texts(other)
+            stars = _stars(text)
             for id_ in goes if text else ():
-                if names[id_].search(text):
+                if names[id_].search(text) or any(fnmatchcase(self.nodes[id_].name(), star) for star in stars):
                     self._use(id_, other.sessionId(), NAMED)
                 elif id_ in prims and prims[id_].search(text):
                     self._use(id_, other.sessionId(), PRIM)
@@ -483,7 +512,7 @@ class _Planner:
 
     # -- wires and flags, from the newest edit down
     def _value(self, kind: str, id_: int) -> Any:
-        return self.pic.shows.get(id_) if kind == "shows" else getattr(self.pic.rows[id_], kind)
+        return _at(self.pic, kind, id_)
 
     def _edits(self, kind: str, id_: int) -> list:
         """The edits of this one that still stand, the newest first: (edit, whether it is sure)."""
@@ -510,9 +539,9 @@ class _Planner:
 
     def _unwind_all(self) -> None:
         self.backs, goes = {}, self._goes()
-        for kind in ("wires", "shows", "bypass", "shown"):
+        for kind in KINDS:
             for id_ in {key for edit in self.seen.edits for key in getattr(edit, kind)}:
-                home = id_ if kind == "shows" or id_ not in self.pic.rows else self.pic.rows[id_].parent
+                home = id_ if kind in FLAGS or id_ not in self.pic.rows else self.pic.rows[id_].parent
                 if _inside(self.pic, home, self.why) is not None:
                     continue                # inside a setup that stays, everything stays
                 if id_ in self.pic.rows and _inside(self.pic, id_, goes) is None and self._edits(kind, id_):
@@ -528,18 +557,18 @@ class _Planner:
                 break
             at = then
         node = self.hou.nodeBySessionId(id_)
-        if at != now and _shut(node if kind != "shows" else self.hou.nodeBySessionId(at or now)):
+        if at != now and _shut(node if kind not in FLAGS else self.hou.nodeBySessionId(at or now)):
             return now, SHUT, False
         if kind == "wires" and at != now and _closes_up(node):
             rest = [w[1:] for w in now if w[1] not in {("node", g) for g in goes}]
             return (at, why, True) if rest == [w[1:] for w in at] else (now, CLOSES, False)
-        if kind == "shows" and at is None and now is not None and now not in goes:
+        if kind in FLAGS and at is None and now is not None and now not in goes:
             return now, why or ALONE, False
         return at, why, False
 
     def _barred(self, kind: str, id_: int, at: Any, then: Any) -> str:
         """Why it can't go from ``at`` back to ``then``."""
-        if kind == "shows":
+        if kind in FLAGS:
             if at in self.held:
                 return KEEPS
             row = self.pic.rows.get(then)
@@ -569,10 +598,10 @@ class _Planner:
             for _, (what, source), _ in wires:
                 if what == "node" and source in goes:
                     self.why.setdefault(source, WIRED % self.path(id_))
-        for network, now in self.pic.shows.items():
+        for kind, network, now in [(kind, *pair) for kind in FLAGS for pair in getattr(self.pic, kind).items()]:
             if _inside(self.pic, network, goes) is not None:
                 continue
-            then = self.backs.get(("shows", network), (now,))[0]
+            then = self.backs.get((kind, network), (now,))[0]
             stay = any(row.parent == network and id_ not in goes for id_, row in self.pic.rows.items())
             if stay and now in goes and (then is None or then in goes):
                 self.why.setdefault(now, SHOWN)
@@ -583,6 +612,26 @@ class _Planner:
 def _shut(node: Any) -> bool:
     from ..server import deep_hands
     return deep_hands.is_shut(node) or capture._in_asset(node)
+
+
+_PATH = re.compile(r"(?:\.{1,2}/|/\w+/)[^\s\"';,]*")
+_WORDS = re.compile(r"[\w*?^ ]+")
+
+
+def _stars(text: str) -> set:
+    """What may stand for several nodes at once: ``../wall*``, or ``wall*`` where a setting holds nothing but names."""
+    found = {path.rsplit("/", 1)[1] for path in _PATH.findall(text)}
+    for line in text.splitlines():
+        if _WORDS.fullmatch(line):
+            found |= {word.lstrip("^") for word in line.split() if re.search(r"\w", word)}
+    return {word for word in found if "*" in word or "?" in word}
+
+
+def _on_a_take(node: Any, hou: Any) -> bool:
+    """A take holds values that don't show while another one is on."""
+    takes = [take for take in _ask(getattr(hou, "takes", None), "takes", default=()) or () if _ask(take, "parent") is not None]
+    return bool(takes) and any(_ask(take, "hasParmTuple", parms) for one in (node, *node.allSubChildren(True, False))
+                               for parms in one.parmTuples() for take in takes)
 
 
 def _at_default(parm: Any) -> bool:
@@ -633,8 +682,8 @@ def do(wanted: Plan, hou: Any) -> None:
         node = hou.nodeBySessionId(back.id)
         if back.kind == "wires" and not back.by_itself:
             _rewire(node, back, hou)
-        elif back.kind == "shows" and back.then is not None:
-            hou.nodeBySessionId(back.then).setDisplayFlag(True)
+        elif back.kind in FLAGS and back.then is not None:
+            getattr(hou.nodeBySessionId(back.then), "setDisplayFlag" if back.kind == "shows" else "setRenderFlag")(True)
         elif back.kind == "bypass":
             node.bypass(back.then)
         elif back.kind == "shown":
@@ -677,8 +726,8 @@ def _check(wanted: Plan, was: Picture, is_: Optional[Picture], gone: set) -> Non
                 raise ValueError("%s of %s isn't as it should be" % (kind, row.name))
         if (new.name, new.parent) != (row.name, row.parent):
             raise ValueError("%s was renamed or moved" % row.name)
-    for network, now in was.shows.items():
-        back = backs.get(("shows", network))
+    for kind, network, now in [(kind, *pair) for kind in FLAGS for pair in getattr(was, kind).items()]:
+        back = backs.get((kind, network))
         then = back.then if back else now
-        if network in is_.rows and then is not None and then not in gone and is_.shows.get(network) != then:
-            raise ValueError("the display flag in %s isn't where it should be" % was.rows[network].name)
+        if network in is_.rows and then is not None and then not in gone and getattr(is_, kind).get(network) != then:
+            raise ValueError("%s: %s isn't where it should be" % (was.rows[network].name, kind))

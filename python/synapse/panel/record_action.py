@@ -85,7 +85,7 @@ def _taken(got) -> str:
 
 def _seen(back) -> bool:
     """A change of its own, not one that comes with a node that goes."""
-    return not back.by_itself and not (back.kind == "shows" and back.then is None)
+    return not back.by_itself and not (back.kind in ("shows", "renders") and back.then is None)
 
 
 def _nodes(rest) -> str:
@@ -95,19 +95,28 @@ def _nodes(rest) -> str:
 
 
 def _wires(rest, hou) -> str:
+    from synapse.touched import wiring
     from synapse.touched.read import safe
 
-    def name(source):
-        node = hou.nodeBySessionId(source[1]) if source[0] == "node" else None
-        return safe(node.name()) if node is not None else "an input of its network"
+    def name(wire):
+        if wire is None:
+            return "nothing"
+        (what, which), output = wire
+        if what == "inside":
+            return "input %d of its network" % (which + 1)
+        node = hou.nodeBySessionId(which) if what == "node" else None
+        text = "the dot %s" % safe(which.rsplit("/", 1)[-1]) if what == "dot" else safe(node.name()) if node is not None else "a node that is gone"
+        return text + (" (output %d)" % (output + 1) if output else "")
 
     def row(b):
         if b.kind == "wires":
-            return "gets its input%s back: %s" % ("" if len(b.then) == 1 else "s", ", ".join(name(w[1]) for w in b.then)) if b.then else "has nothing wired in again"
-        if b.kind == "shows":
-            return "shows %s again" % name(("node", b.then))
-        return ("is bypassed again" if b.then else "is no longer bypassed") if b.kind == "bypass" else "is shown again" if b.then else "is hidden again"
-    return _rows(["- %s %s" % (safe(b.path, 200), row(b)) for b in rest.backs if _seen(b)])
+            now, then = ({w[0]: w[1:] for w in wires} for wires in (b.now, b.then))
+            return ": " + ", ".join("input %d goes from %s back to %s" % (i + 1, name(now.get(i)), name(then.get(i)))
+                                    for i in sorted(now.keys() | then.keys()) if now.get(i) != then.get(i))
+        if b.kind in wiring.FLAGS:
+            return " %s %s again" % (b.kind, name((("node", b.then), 0)))
+        return (" is bypassed again" if b.then else " is no longer bypassed") if b.kind == "bypass" else " is shown again" if b.then else " is hidden again"
+    return _rows(["- %s%s" % (safe(b.path, 200), row(b)) for b in rest.backs if _seen(b)])
 
 
 def conflicts(items, line: str = "", after_yes: bool = True):
