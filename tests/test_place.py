@@ -144,12 +144,34 @@ def test_two_prims_of_one_name_are_asked_about(hou, place):
         place("camera", subject=["rock"])
 
 
-@pytest.mark.parametrize("name", ["/world/rock/top", "rock_top", "rockTop", "top of the rock", "rock's edge"])
+@pytest.mark.parametrize("name", ["/world/rock/edge", "rock_side", "rockEdge", "middle of the rock", "rock's edge"])
 def test_a_part_without_a_prim_stands_for_its_whole_and_says_so(hou, place, name):
     for what, given in (("camera", {}), ("light", {"kind": "area"})):
         done = place(what, subject=[name], **given)
         assert done["status"] == "created" and "whole of /world/rock" in done["part_note"] and name in done["part_note"]
     assert "part_note" not in place("camera", subject=["rock"])
+
+
+@pytest.mark.parametrize("name,low,high", [("rim of the rock", 5.1, 6), ("rock_top", 5.1, 6), ("/world/rock/base", 0, .9)])
+@pytest.mark.parametrize("framing", ["close", None])
+def test_a_part_at_an_end_gets_the_camera_there(hou, place, name, low, high, framing):
+    done = place("camera", subject=[name], side="front", **({"framing": framing} if framing else {}))
+    aim_, axis = looks(hou, done["camera"])
+    along = [a + (5 - aim_[2]) / axis[2] * d for a, d in zip(aim_, axis)]                # where it looks, in the rock's middle
+    assert low <= along[1] <= high and "no prim of its own, so the camera is aimed at the" in done["part_note"] and "not_whole_in_picture" not in done
+    assert done["distance"] < place("camera", subject=["rock"])["distance"] and done["aimed_at"].startswith(("the top of /world/rock", "the bottom of /world/rock"))
+
+
+def test_a_wheels_rim_is_no_top(hou, place):
+    shape(hou, "tire", (0, 1, 0), (1, 1, .2), "/car/tire")
+    assert "the whole of /car/tire" in place("camera", subject=["rim of the tire"])["part_note"]
+
+
+def test_a_part_with_a_prim_of_its_own_is_that_prim(hou, place):
+    shape(hou, "vase", (0, 1, 0), (1, 1, 1), "/world/vase/body"), shape(hou, "vase_rim", (0, 2, 0), (1, .1, 1), "/world/vase/rim")
+    for name in ("rim of the vase", "vase_rim", "/world/vase/rim"):
+        done = place("camera", subject=[name])
+        assert done["subject"] == ["/world/vase/rim"] and "part_note" not in done
 
 
 @pytest.mark.parametrize("name", ["rock_lamp", "/world/rock/lamp", "table", "top", "/world/stone/top", "rock_ground_edge"])

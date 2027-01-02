@@ -65,6 +65,10 @@ class PlaceHandlerMixin:
         camera, parts = resolve_param(payload, "camera", required=False), {}
         subject, left_out = _subject(payload, facts, None if camera else parts)     # an approved camera isn't turned to a guess
         facts, bounds = _measured(facts, subject)
+        end = _end_of(parts, subject)                       # the rim of a vase is at its top, whether it is a prim or not
+        if end and bounds is not None and placing.measure(bounds) is not None:
+            bounds = _slice(bounds, end, "Z" if facts.up_axis == "Z" else "Y")
+            given["framing"] = None if given["framing"] == "close" else given["framing"]     # it is a close one already
         if bounds is None or placing.measure(bounds) is None:
             raise SynapseUserError("Nothing was made or moved: %s has no size that could be measured." % (
                 _list(subject) or "what is on the stage"), suggestion="Name a prim with visible geometry as subject.")
@@ -73,9 +77,12 @@ class PlaceHandlerMixin:
         else:
             result = self._built(placing.prepare_camera(facts, given, bounds), payload)
         result["subject"] = subject if subject and not left_out else ["everything on the stage" + (", without %s" % _list(left_out) if left_out else "")]
-        result.update(_sees(facts.parent, result["camera"], subject, given["aspect"]))
+        if end:
+            result["aimed_at"] = "the %s of %s. The rest of it may be cut off, as a shot of a part does." % (end, subject[0])
+        else:
+            result.update(_sees(facts.parent, result["camera"], subject, given["aspect"]))
         result["frame_checked"] = hou.frame()
-        result.update(_part_note(parts))
+        result.update(_part_note(parts, end))
         return result
 
     def _turn_camera(self, camera: str, given, facts, stage, bounds) -> Dict:
@@ -191,7 +198,36 @@ class PlaceHandlerMixin:
         return {k: v for k, v in out.items() if v is not None}
 
 
-def _part_note(parts: Dict[str, str]) -> Dict:
+#: Parts that are at one end of nearly everything that has them. A wheel's rim goes round it, and a face's lip is in the middle.
+_ENDS = {**dict.fromkeys("rim lip top lid cap roof".split(), "top"), **dict.fromkeys("base foot feet bottom".split(), "bottom")}
+_ROUND_THINGS = re.compile(r"wheel|tire|tyre|head|face|hoop|ring|plate|glasses", re.I)
+_SHARE = .15            # of the height
+
+
+def _end_of(parts: Dict[str, str], subject) -> Optional[str]:
+    """"top" or "bottom" when the one thing that was asked for is a part that sits there."""
+    if len(parts) != 1 or len(subject) != 1:
+        return None
+    (name, whole), = parts.items()
+    said = {_ENDS.get(w.lower()) for w in re.split(r"[\W_]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.rsplit("/", 1)[-1])) if w.lower() in _PARTS}
+    return said.pop() if len(said) == 1 and not _ROUND_THINGS.search(whole.rsplit("/", 1)[-1]) else None
+
+
+def _slice(bounds, end: str, up: str):
+    """The top or the bottom of a box."""
+    low, high = (list(map(float, corner)) for corner in bounds)
+    at = "XYZ".index(up)
+    thick = _SHARE * (high[at] - low[at])
+    if end == "top":
+        low[at] = high[at] - thick
+    else:
+        high[at] = low[at] + thick
+    return tuple(low), tuple(high)
+
+
+def _part_note(parts: Dict[str, str], end: Optional[str] = None) -> Dict:
+    if end:
+        return {"part_note": "%s has no prim of its own, so the camera is aimed at the %s of %s. Say so." % (*next(iter(parts.items()))[:1], end, next(iter(parts.values())))}
     return {"part_note": "%s. Say so." % "; ".join("%s has no prim of its own, so this is for the whole of %s" % one for one in parts.items())} if parts else {}
 
 
@@ -328,6 +364,15 @@ def _whole_of(name: str, held, shapes) -> Optional[str]:
     return same[0] if len(same) == 1 else None
 
 
+def _part_prim(name: str, whole: str, held) -> Optional[str]:
+    """/vase/rim for "rim of the vase", when there is one."""
+    words = [w.lower() for w in re.split(r"[\W_]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.rsplit("/", 1)[-1])) if w.lower() in _PARTS]
+    leaf = _fold(whole.rsplit("/", 1)[-1])
+    own = [p for p in held if p.startswith(whole + "/") and _fold(p.rsplit("/", 1)[-1]) in ("".join(words), leaf + "".join(words))]
+    own = [p for p in own if not any(p.startswith(o + "/") for o in own)]
+    return own[0] if len(own) == 1 else None
+
+
 def _subject(payload, facts, parts: Optional[Dict[str, str]] = None) -> "tuple[List[str], List[str]]":
     """``(the prims to look at, what was left out of everything)``. A name is looked up on the stage. A part without a
     prim of its own stands for its whole when ``parts`` is given, and is put in there; else the whole is only named."""
@@ -351,6 +396,9 @@ def _subject(payload, facts, parts: Optional[Dict[str, str]] = None) -> "tuple[L
         same = [p.path for p in prims if _fold(p.path.rsplit("/", 1)[-1]) == _fold(name.rsplit("/", 1)[-1]) and p.path in held]
         same = [p for p in same if not any(p.startswith(o + "/") for o in same)]        # /rock, not /rock/rock beside it
         whole = None if same else _whole_of(name, held, shapes)
+        own = _part_prim(name, whole, held) if whole else None
+        if own:
+            same, whole = [own], None
         if whole and parts is not None:
             parts[name] = whole
             same = [whole]
