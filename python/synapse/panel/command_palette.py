@@ -345,7 +345,7 @@ RECIPE_TITLES: dict[str, str] = {
     "copernicus_stamp_scatter": "Copernicus stamp scatter",
     "tops_diagnose_recipe": "Find out why a TOP node failed",
 }
-_STALE = "its saved recipe sets nodes or parameters Houdini 22.0.508 doesn't have"
+_STALE = "its saved recipe hasn't been built in Houdini 22.0.508 since its old names were repaired"
 _SETUP = "'Build a Solaris setup' builds this without a model"
 _NO_HDA = "the panel doesn't let a model create asset files"
 _NO_RUN = "the panel doesn't let a model start a render or a TOP cook; the render workspace does that"

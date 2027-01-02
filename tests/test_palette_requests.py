@@ -94,9 +94,11 @@ def test_no_listed_recipe_uses_a_node_or_parameter_this_build_lacks(node_types):
     assert not wrong, wrong
 
 
-def test_the_check_does_find_the_stale_ones(node_types):
-    found = {r.name for r in RecipeRegistry().recipes if _recipe_problems(r, node_types)}
-    assert {"rbd_destruction", "ocean_setup", "render_turntable_production", "destruction_sequence"} <= found
+def test_the_check_does_find_a_stale_one(node_types):
+    from types import SimpleNamespace as Made
+    code = "sea = p.createNode('oceanspectrum')\nsea.parm('speed').set(15)\nsea.parm('windspeed').set(15)"
+    stale = Made(steps=[Made(action="execute_python", payload_template={"code": code})])
+    assert _recipe_problems(stale, node_types) == ["oceanspectrum.speed"]
 
 
 def test_the_recipe_books_use_nodes_this_build_has(node_types):

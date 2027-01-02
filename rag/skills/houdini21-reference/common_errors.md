@@ -251,16 +251,16 @@ def fix_fireflies(karma_node_path):
                         print(f"  WARNING: {prim.GetPath()} intensity={intensity.Get()} > 1.0")
 
     # Increase pixel samples
-    if node.parm("karma_samples"):
-        current = node.evalParm("karma_samples")
+    if node.parm("samplesperpixel"):
+        current = node.evalParm("samplesperpixel")
         new_val = min(current * 2, 256)
-        node.parm("karma_samples").set(new_val)
+        node.parm("samplesperpixel").set(new_val)
         print(f"Increased pixel samples: {current} -> {new_val}")
 
     # Clamp indirect contribution
-    if node.parm("karma_pixelfilterclamp"):
-        node.parm("karma_pixelfilterclamp").set(10.0)
-        print("Set pixel filter clamp to 10.0")
+    if node.parm("colorlimit"):
+        node.parm("colorlimit").set(10.0)
+        print("Set the color limit to 10.0")
 ```
 
 ```python

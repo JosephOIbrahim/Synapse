@@ -12,6 +12,8 @@ Idempotent: an existing component is verified against its expected child
 chain before answering already_exists; a half-built one reports "incomplete".
 """
 
+import os
+import re
 from typing import Any, Dict, List, Optional
 
 try:
@@ -55,6 +57,8 @@ from .builder_guards import missing_child_names
 
 
 # -- Provenance --
+#: A path in one of the scene's own networks, not a file.
+_NODE_PATH = re.compile(r"/(?:obj|stage|mat|out|img|shop|tasks|ch)/")
 _SOURCE_PATTERN = "SOLARIS_P2_COMPONENT_BUILDER"
 _TOOL_NAME = "synapse_solaris_component_builder"
 
@@ -274,6 +278,9 @@ def execute(params: Dict) -> Dict:
     parent = hou.node(parent_path)
     if parent is None:
         raise NodeNotFoundError(parent_path, suggestion="Check that /stage exists")
+    if geometry_source and _NODE_PATH.match(geometry_source) and hou.node(geometry_source) is None \
+            and not os.path.exists(geometry_source):
+        raise NodeNotFoundError(geometry_source, suggestion="Nothing was built. Give the path of a SOP, or of a file on disk")
 
     # -- Idempotency guard --
     # A name alone is not proof of a whole component: a failed earlier run
@@ -351,13 +358,19 @@ def execute(params: Dict) -> Dict:
 
             # -- Configure Component Geometry --
             if geo_node and geometry_source:
-                # If it's a SOP path, the componentgeometry node handles
-                # SOP-level operations internally. Set the soppath parm if available.
-                soppath_parm = geo_node.parm("soppath")
-                if soppath_parm:
-                    soppath_parm.set(geometry_source)
-                else:
-                    note_missing(parms_missed, geo_node, "soppath")
+                # Source: 2 reads another SOP, 1 a file on disk. Each has its own setting.
+                source = hou.node(geometry_source)
+                if source is not None and source.type().category().name() == "Object":
+                    source = source.displayNode() or source  # /obj/geo1 stands for what it shows
+                picks = [("sourceinput", 1), ("source", geometry_source)]
+                if source is not None:
+                    picks = [("sourceinput", 2), ("sourcesop", source.path())]
+                for name, value in picks:
+                    source_parm = geo_node.parm(name)
+                    if source_parm:
+                        source_parm.set(value)
+                    else:
+                        note_missing(parms_missed, geo_node, name)
 
             # -- Configure Component Output --
             if out_node:
@@ -367,11 +380,11 @@ def execute(params: Dict) -> Dict:
                 else:
                     note_missing(parms_missed, out_node, "name")
                 if export_path:
-                    filepath_parm = out_node.parm("filepath")
-                    if filepath_parm:
-                        filepath_parm.set(export_path)
+                    file_parm = out_node.parm("lopoutput")
+                    if file_parm:
+                        file_parm.set(export_path)
                     else:
-                        note_missing(parms_missed, out_node, "filepath")
+                        note_missing(parms_missed, out_node, "lopoutput")
 
             # -- Layout --
             arrange_children(comp)

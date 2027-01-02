@@ -50,27 +50,30 @@ HDA_RECIPES = {
     "fracture": {
         "category": "Sop",
         "nodes": [
-            {"type": "voronoifracture", "name": "fracture1", "parms": {"npts": 20}},
-            {"type": "assemble", "name": "assemble1", "parms": {"create_packed": 1}},
+            {"type": "scatter", "name": "scatter1", "parms": {"npts": 20}},
+            {"type": "voronoifracture", "name": "fracture1", "parms": {}},
+            {"type": "assemble", "name": "assemble1", "parms": {"pack_geo": 1}},
             {"type": "null", "name": "OUT", "parms": {}},
         ],
         "connections": [
+            ["__input0", "scatter1", "0"],
             ["__input0", "fracture1", "0"],
+            ["scatter1", "fracture1", "1"],
             ["fracture1", "assemble1", "0"],
             ["assemble1", "OUT", "0"],
         ],
         "promoted_parms": [
-            {"node": "fracture1", "parm": "npts", "label": "Fracture Pieces"},
-            {"node": "fracture1", "parm": "seed", "label": "Random Seed"},
-            {"node": "assemble1", "parm": "create_packed", "label": "Pack Pieces"},
+            {"node": "scatter1", "parm": "npts", "label": "Fracture Pieces"},
+            {"node": "scatter1", "parm": "seed", "label": "Random Seed"},
+            {"node": "assemble1", "parm": "pack_geo", "label": "Pack Pieces"},
         ],
     },
 
     "deform": {
         "category": "Sop",
         "nodes": [
-            {"type": "mountain", "name": "mountain1", "parms": {"height": 0.5, "freq": 2.0}},
-            {"type": "smooth", "name": "smooth1", "parms": {"iterations": 10}},
+            {"type": "mountain", "name": "mountain1", "parms": {"height": 0.5, "elementsize": 0.5}},
+            {"type": "smooth", "name": "smooth1", "parms": {"strength": 10}},
             {"type": "null", "name": "OUT", "parms": {}},
         ],
         "connections": [
@@ -80,8 +83,8 @@ HDA_RECIPES = {
         ],
         "promoted_parms": [
             {"node": "mountain1", "parm": "height", "label": "Noise Amplitude"},
-            {"node": "mountain1", "parm": "freq", "label": "Noise Frequency"},
-            {"node": "smooth1", "parm": "iterations", "label": "Smooth Iterations"},
+            {"node": "mountain1", "parm": "elementsize", "label": "Noise Size"},
+            {"node": "smooth1", "parm": "strength", "label": "Smooth Strength"},
         ],
     },
 
@@ -89,7 +92,7 @@ HDA_RECIPES = {
         "category": "Sop",
         "nodes": [
             {"type": "uvflatten", "name": "uvflatten1", "parms": {}},
-            {"type": "uvlayout", "name": "uvlayout1", "parms": {"padding": 0.005}},
+            {"type": "uvlayout", "name": "uvlayout1", "parms": {"padding": 5}},
             {"type": "null", "name": "OUT", "parms": {}},
         ],
         "connections": [
@@ -108,7 +111,7 @@ HDA_RECIPES = {
             {
                 "type": "light::2.0", "name": "key_light",
                 "parms": {
-                    "lighttype": "distant",
+                    "lighttype": "UsdLuxDistantLight",
                     _P_INTENSITY: 1.0,
                     _P_EXPOSURE: 1.0,
                     _P_EXPOSURE_CTRL: "set",
@@ -117,7 +120,7 @@ HDA_RECIPES = {
             {
                 "type": "light::2.0", "name": "fill_light",
                 "parms": {
-                    "lighttype": "distant",
+                    "lighttype": "UsdLuxDistantLight",
                     _P_INTENSITY: 1.0,
                     _P_EXPOSURE: -0.585,
                     _P_EXPOSURE_CTRL: "set",

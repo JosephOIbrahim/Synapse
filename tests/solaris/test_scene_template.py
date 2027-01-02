@@ -91,7 +91,7 @@ class TestSceneTemplatePlan:
         assert cam_ops[0]["params"]["primpath"] == "/shot/cam/$OS"
 
         mat_ops = [o for o in ops if o.get("node_type") == "materiallibrary"]
-        assert mat_ops[0]["params"]["primpath"] == "/shot/MTL/$OS"
+        assert mat_ops[0]["params"]["matpathprefix"] == "/shot/MTL/"
 
         sky_ops = [o for o in ops if o.get("node_type") == "karmaphysicalsky"]
         assert sky_ops[0]["params"]["primpath"] == "/shot/LGT/$OS"

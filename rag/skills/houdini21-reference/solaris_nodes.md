@@ -438,27 +438,26 @@ krp = stage.createNode("karmarendersettings", "karma_settings")
 
 # --- Sample counts ---
 # Preview: 16-32 samples. Production: 128-256.
-krp.parm("karma:global:pathtracedsamples").set(128)    # max samples
-krp.parm("karma:global:minpathtracedsamples").set(16)  # min samples
+krp.parm("pathtracedsamples").set(128)    # max samples
+krp.parm("oracle_minsamples").set(16)  # min samples
 
 # Pixel oracle: "uniform" = fixed samples, "variance" = adaptive (cleaner, slower)
-krp.parm("karma:global:pixeloracle").set("variance")
-krp.parm("karma:global:convergencethreshold").set(0.01)   # lower = cleaner (0.001 for hero)
+krp.parm("oracle").set("variance")
+krp.parm("oracle_variance").set(0.01)   # lower = cleaner (0.001 for hero)
 
 # --- Ray bounce limits ---
-krp.parm("karma:global:diffuselimit").set(4)    # diffuse bounces (production: 4-6)
-krp.parm("karma:global:reflectlimit").set(6)    # specular/reflect bounces
-krp.parm("karma:global:refractionlimit").set(6) # refraction bounces
+krp.parm("diffuselimit").set(4)    # diffuse bounces (production: 4-6)
+krp.parm("reflectionlimit").set(6)    # specular/reflect bounces
+krp.parm("refractionlimit").set(6) # refraction bounces
 
 # --- Volumes ---
-krp.parm("karma:global:volumesteprate").set(0.5)   # 0.25=fast, 0.5-1.0=production
+krp.parm("volumesteprate").set(0.5)   # 0.25=fast, 0.5-1.0=production
 
 # --- Denoiser ---
-krp.parm("karma:global:enabledenoise").set(1)   # 0=off, 1=OIDN (Intel Open Image Denoise)
+krp.parm("denoiser").set("oidn")   # "off", "oidn" (Intel) or "optix" (NVIDIA)
 
 # --- Motion blur ---
-krp.parm("karma:global:shutteropen").set(-0.25)
-krp.parm("karma:global:shutterclose").set(0.25)
+krp.parm("enablemblur").set(1)   # the shutter itself is on the camera
 
 # --- Engine: XPU (GPU) vs CPU ---
 # XPU is GPU-accelerated; use CPU for complex nested dielectrics, volumes with many events
@@ -466,12 +465,12 @@ krp.parm("engine").set("xpu")   # "xpu" or "cpu"
 
 # Preview (fast iteration) settings
 def set_preview_quality(krp_node):
-    krp_node.parm("karma:global:pathtracedsamples").set(16)
-    krp_node.parm("karma:global:minpathtracedsamples").set(1)
-    krp_node.parm("karma:global:pixeloracle").set("uniform")
-    krp_node.parm("karma:global:diffuselimit").set(1)
-    krp_node.parm("karma:global:reflectlimit").set(2)
-    krp_node.parm("karma:global:enabledenoise").set(0)
+    krp_node.parm("pathtracedsamples").set(16)
+    krp_node.parm("oracle_minsamples").set(1)
+    krp_node.parm("oracle").set("uniform")
+    krp_node.parm("diffuselimit").set(1)
+    krp_node.parm("reflectionlimit").set(2)
+    krp_node.parm("denoiser").set("off")
     krp_node.parm("engine").set("xpu")
 
 set_preview_quality(krp)
@@ -703,9 +702,9 @@ cam_path = cam.parm("primpath").eval()
 
 # 7. Karma render settings (preview quality)
 krp = stage.createNode("karmarendersettings", "karma")
-krp.parm("karma:global:pathtracedsamples").set(32)
-krp.parm("karma:global:pixeloracle").set("uniform")
-krp.parm("karma:global:diffuselimit").set(2)
+krp.parm("pathtracedsamples").set(32)
+krp.parm("oracle").set("uniform")
+krp.parm("diffuselimit").set(2)
 krp.parm("engine").set("xpu")
 
 # 8. Merge all branches

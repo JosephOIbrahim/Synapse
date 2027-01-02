@@ -998,7 +998,7 @@ TOOL_DEFS: list[tuple] = [
          "proxy_reduction": {"type": "number", "minimum": 0.0, "maximum": 1.0,
                              "description": "PolyReduce percentage for proxy/simproxy (0.0-1.0, default: 0.05)"},
          "import_materials": {"type": "boolean",
-                              "description": "Import materials via Reference LOP /materials/* trick (default: true)"},
+                              "description": "Import the file's /materials with a Reference LOP (default: true)"},
          "export_path": {"type": "string",
                          "description": "File path for the exported .usd asset. If omitted, sets up but doesn't export."},
          "parent_path": {"type": "string", "description": "LOP network path (default: /stage)"},

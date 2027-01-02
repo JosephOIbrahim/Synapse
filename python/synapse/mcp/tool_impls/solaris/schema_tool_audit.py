@@ -64,7 +64,7 @@ TOOL_AUDIT = {
         "new_tool": "synapse_solaris_import_megascans",
         "rationale": (
             "Full Megascans pipeline: SOP↔LOP bridge with material Reference trick. "
-            "Scale 0.01, Match Size, PolyReduce, /materials/* wildcard."
+            "Scale 0.01, Match Size, PolyReduce, the file's /materials."
         ),
     },
     "P7_ASSET_GALLERY_TOPS": {

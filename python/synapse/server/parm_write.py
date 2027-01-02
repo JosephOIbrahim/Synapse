@@ -157,7 +157,8 @@ def write(node, parms, values, mode: str = "refuse", **kwargs) -> Dict[str, Any]
             lock = _SIZE_LOCKS.get(node.type().name().split("::")[0])
             first = (" Set %s to %s first." % lock[:2] if lock and set(still) <= set(lock[2])
                      and node.parm(lock[0]).evalAsString() != lock[1]
-                     else " Another setting on the node, or whoever locked it, decides its value.")
+                     else " Another setting on the node, or whoever locked it, decides its value: "
+                          "change that one, or ask the artist to unlock it.")
             raise write_refusal(
                 "%s on %s is locked.%s Nothing was written." % (" and ".join(still), node.path(), first),
                 code="parm.locked", request=kwargs.get("request"), mode=mode, values=values,

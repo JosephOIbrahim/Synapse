@@ -1041,33 +1041,44 @@ def _apply_section_boxes(parent_node, id_to_hou: Dict[str, Any],
 
 #: hou.OperationFailed's own description: names no cause on its own.
 _GENERIC_HOU_FAILURE = "The attempted operation failed."
-_MISSING_NODE = re.compile(r"Couldn't find a node at '?(/[\w./-]*\w)'?")
+_MISSING_NODE = re.compile(r"Couldn't find (?:a node at '?(/[\w./-]*\w)'?|([\w.-]+) inside (/[\w./-]*))")
+#: Names a missing-node error lists when none is close to the one asked for.
+_NAMES_SHOWN = 8
 
 
 def with_near_node(message: str) -> str:
     """A missing-node error, with the closest real paths beside it so one retry
     can fix it. Any trouble reading the network leaves the message as it was."""
     found = _MISSING_NODE.search(message)
-    if not found or "did you mean" in message or "Children at that path" in message:
+    if not found or "did you mean" in message.lower() or "Children at that path" in message:
         return message
-    parent_path, name = found.group(1).rsplit("/", 1)
+    if found.group(1):
+        parent_path, name = found.group(1).rsplit("/", 1)
+    else:
+        name, parent_path = found.group(2), found.group(3).rstrip("/")
 
     def look():
-        parent = hou.node(parent_path or "/")
-        names = [child.name() for child in parent.children()] if parent is not None else []
-        return difflib.get_close_matches(name, [n for n in names if isinstance(n, str)], 3, 0.6)
+        parent, base = hou.node(parent_path or "/"), parent_path
+        while parent is None and base:
+            base = base.rpartition("/")[0]
+            parent = hou.node(base or "/")
+        names = [n for n in (child.name() for child in parent.children()) if isinstance(n, str)]
+        near = difflib.get_close_matches(name, names, 3, 0.6) if base == parent_path else []
+        return base, near, names
 
     try:
         from .main_thread import run_on_main
-        near = run_on_main(look, timeout=2.0, record_stall=False, record_wait=False,
-                           label="errors:near-node")
-        near = ["%s/%s" % (parent_path, n) for n in near]
+        base, near, names = run_on_main(look, timeout=2.0, record_stall=False, record_wait=False,
+                                        label="errors:near-node")
     except Exception:  # noqa: BLE001 -- a hint is never worth a second error
         logger.debug("near node names unavailable", exc_info=True)
         return message
-    if not near:
-        return message
-    return "%s. Close names there: %s." % (message.rstrip(". "), ", ".join(near))
+    if near:
+        return "%s. Close names there: %s." % (message.rstrip(". "), ", ".join("%s/%s" % (base, n) for n in near))
+    if not names:
+        return "%s. %s is empty." % (message.rstrip(". "), base or "/")
+    more = " and %d more" % (len(names) - _NAMES_SHOWN) if len(names) > _NAMES_SHOWN else ""
+    return "%s. In %s there are: %s%s." % (message.rstrip(". "), base or "/", ", ".join(names[:_NAMES_SHOWN]), more)
 
 
 _SNAG_ARG_KEYS = ("node", "path", "parm", "source", "target", "parent", "type")

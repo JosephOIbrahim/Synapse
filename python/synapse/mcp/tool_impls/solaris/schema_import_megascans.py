@@ -9,12 +9,12 @@ Full Megascans/Fab .usdc import pipeline:
   Inside Component Geometry (SOPs):
     USD Import (unpack=ON) → Transform (0.01) → Match Size (Y min) → PolyReduce (5%)
   Separate Reference LOP for materials:
-    Same .usdc → /materials/* wildcard → save to asset/mtl/
+    Same .usdc → its /materials → /ASSET/mtl
   Then: Component Material → Component Output → export
 
 Key trick: Materials and geometry live in the same .usdc but must be imported
 separately. Geometry via USD Import in SOPs, materials via Reference LOP with
-/materials/* wildcard targeting.
+its /materials brought to /ASSET/mtl.
 """
 
 from typing import Dict, Optional
@@ -27,7 +27,7 @@ TOOL_NAME = "synapse_solaris_import_megascans"
 TOOL_DESCRIPTION = (
     "Import a Megascans/Fab .usdc asset into a Component Builder with proper "
     "unit scaling, grounding, proxy generation, and material extraction. "
-    "Handles the material import trick: Reference LOP with /materials/* wildcard "
+    "Handles the material import trick: a Reference LOP "
     "imports materials separately from geometry. Scale 0.01 converts Unreal "
     "centimeters to Houdini meters."
 )
@@ -69,7 +69,7 @@ TOOL_SCHEMA = {
         },
         "import_materials": {
             "type": "boolean",
-            "description": "Import materials via Reference LOP /materials/* trick (default: true).",
+            "description": "Import the file's /materials with a Reference LOP (default: true).",
             "default": True,
         },
         "export_path": {
@@ -140,7 +140,7 @@ SOP_SEQUENCE = [
 MATERIAL_IMPORT = {
     "node_type": "reference",
     "filepath": "<same .usdc as geometry>",
-    "primpath": "/materials/*",
-    "destpath": "asset/mtl/",
+    "from": "/materials",
+    "to": "/ASSET/mtl",
     "note": "Use Paste Relative Reference for path consistency",
 }

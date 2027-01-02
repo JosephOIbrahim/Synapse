@@ -195,6 +195,24 @@ def test_render_ready_bad_product_dir(tmp_path):
     assert rep["clauses"]["output_path"] == "fail"
 
 
+@pytest.mark.parametrize("on_settings", [False, True])
+def test_a_picture_path_with_a_frame_in_it_is_a_path(tmp_path, on_settings):
+    """Karma writes it as one value a frame. Read without a frame it is empty, and the shot was said to have none."""
+    from pxr import Sdf
+    stage = _build_render_stage(tmp_path)
+    product = next(p for p in stage.Traverse() if p.GetTypeName() == "RenderProduct")
+    path = str(tmp_path / "beauty.0001.exr")
+    if on_settings:
+        settings = next(p for p in stage.Traverse() if p.GetTypeName() == "RenderSettings")
+        product.GetAttribute("productName").Clear()
+        settings.CreateAttribute("productName", Sdf.ValueTypeNames.Token).Set(path, 1)
+    else:
+        product.GetAttribute("productName").Clear()
+        product.GetAttribute("productName").Set(path, 1)
+    rep = t._assess_stage(stage)
+    assert rep["clauses"]["output_path"] == "pass" and rep["details"]["product_paths"] == [path]
+
+
 def test_render_ready_no_aovs(tmp_path):
     rep = t._assess_stage(_build_render_stage(tmp_path, aov=False))
     assert rep["clauses"]["aovs"] == "fail"

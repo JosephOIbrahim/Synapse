@@ -72,6 +72,9 @@ class _FakeParm:
     def set(self, value):
         self.value = value
 
+    def pressButton(self):
+        pass
+
 
 class _FakeType:
     def __init__(self, name):

@@ -20,6 +20,8 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Dict, Optional
 
+from ..core.errors import SynapseUserError
+
 _log = logging.getLogger(__name__)
 
 #: Nodes walked upstream before the display is left alone.
@@ -311,6 +313,35 @@ def input_facts(target, index: int) -> Dict[str, Any]:
         return {}
     text = "%d %s" % (index, name or label)
     return {"input": text + (" (%s)" % label if name and label and label != name else "")}
+
+
+def input_paths(target) -> Optional[list]:
+    """What each input holds, or None when it can't be read."""
+    try:
+        wired = target.inputs()
+    except Exception as exc:  # noqa: BLE001 -- unread isn't dropped
+        _log.debug("inputs unavailable: %s", exc)
+        return None
+    return [n.path() if n is not None else None for n in wired] if isinstance(wired, (tuple, list)) else None
+
+
+def kept_at(source, target, index: int, before) -> int:
+    """The input that holds the wire just made, read back from ``target``.
+
+    A Merge closes gaps, so it can be a lower one than was asked for. ``before`` is what
+    :func:`input_paths` gave before the wire. Raises when Houdini dropped it without an error."""
+    paths = input_paths(target)
+    if paths is None:
+        return index
+    if index < len(paths) and paths[index] == source.path():
+        return index
+    if paths.count(source.path()) > (before or []).count(source.path()):
+        return paths.index(source.path())
+    holds = paths[index] if index < len(paths) else None
+    raise SynapseUserError(
+        "Houdini didn't keep the wire from %s to input %d of %s: %s." % (
+            source.path(), index, target.path(), "that input holds %s" % holds if holds else "that input is empty"),
+        suggestion="Check which inputs %s has with inspect_node, then wire one of those." % target.name())
 
 
 def source_at(target, index: int) -> Optional[str]:

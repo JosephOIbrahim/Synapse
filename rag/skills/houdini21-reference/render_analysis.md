@@ -86,29 +86,29 @@ adjust_light_exposure("/stage/fill_light", 0.5)
 import hou
 
 NOISE_TYPES = {
-    "general":  {"fix": "Increase max samples (128 -> 256)", "parm": "karma:global:pathtracedsamples"},
-    "shadow":   {"fix": "Increase min samples, use variance oracle", "parm": "karma:global:minpathtracedsamples"},
-    "specular": {"fix": "Enable clamping, increase specular bounces", "parm": "karma:global:reflectlimit"},
-    "volume":   {"fix": "Increase volume step rate (0.5 -> 1.0)", "parm": "karma:global:volumesteprate"},
+    "general":  {"fix": "Increase max samples (128 -> 256)", "parm": "pathtracedsamples"},
+    "shadow":   {"fix": "Increase min samples, use variance oracle", "parm": "oracle_minsamples"},
+    "specular": {"fix": "Enable clamping, increase specular bounces", "parm": "reflectionlimit"},
+    "volume":   {"fix": "Increase volume step rate (0.5 -> 1.0)", "parm": "volumesteprate"},
     "caustic":  {"fix": "Enable caustics with higher samples, or disable caustics", "parm": None},
 }
 
 QUALITY_PRESETS = {
     "preview": {
-        "karma:global:pathtracedsamples": 32,
-        "karma:global:pixeloracle": "uniform",
+        "pathtracedsamples": 32,
+        "oracle": "uniform",
     },
     "lookdev": {
-        "karma:global:pathtracedsamples": 64,
-        "karma:global:minpathtracedsamples": 4,
-        "karma:global:pixeloracle": "variance",
-        "karma:global:convergencethreshold": 0.01,
+        "pathtracedsamples": 64,
+        "oracle_minsamples": 4,
+        "oracle": "variance",
+        "oracle_variance": 0.01,
     },
     "production": {
-        "karma:global:pathtracedsamples": 256,
-        "karma:global:minpathtracedsamples": 16,
-        "karma:global:pixeloracle": "variance",
-        "karma:global:convergencethreshold": 0.005,
+        "pathtracedsamples": 256,
+        "oracle_minsamples": 16,
+        "oracle": "variance",
+        "oracle_variance": 0.005,
     },
 }
 
@@ -119,16 +119,16 @@ def diagnose_noise(karma_props_path):
     if not node:
         return []
     issues = []
-    samples = node.evalParm("karma:global:pathtracedsamples") if node.parm("karma:global:pathtracedsamples") else 0
+    samples = node.evalParm("pathtracedsamples") if node.parm("pathtracedsamples") else 0
     if samples < 64:
         issues.append(f"Low max samples ({samples}) -- increase to 128+ for clean result")
-    min_samples = node.evalParm("karma:global:minpathtracedsamples") if node.parm("karma:global:minpathtracedsamples") else 0
+    min_samples = node.evalParm("oracle_minsamples") if node.parm("oracle_minsamples") else 0
     if min_samples < 4:
         issues.append(f"Low min samples ({min_samples}) -- increase to 4+ to reduce shadow noise")
-    oracle = node.evalParm("karma:global:pixeloracle") if node.parm("karma:global:pixeloracle") else ""
+    oracle = node.evalParm("oracle") if node.parm("oracle") else ""
     if oracle != "variance":
         issues.append(f"Pixel oracle is '{oracle}' -- use 'variance' for adaptive sampling")
-    threshold = node.evalParm("karma:global:convergencethreshold") if node.parm("karma:global:convergencethreshold") else 0
+    threshold = node.evalParm("oracle_variance") if node.parm("oracle_variance") else 0
     if threshold > 0.01:
         issues.append(f"High convergence threshold ({threshold}) -- lower to 0.005 for production")
 
@@ -282,14 +282,13 @@ def configure_iteration_stage(rop_path, karma_props_path, stage_name):
     rop.parm("res_user2").set(stage["height"])
 
     # Samples
-    if props.parm("karma:global:pathtracedsamples"):
-        props.parm("karma:global:pathtracedsamples").set(stage["samples"])
-    if props.parm("karma:global:pixeloracle"):
-        props.parm("karma:global:pixeloracle").set(stage["oracle"])
+    if props.parm("pathtracedsamples"):
+        props.parm("pathtracedsamples").set(stage["samples"])
+    if props.parm("oracle"):
+        props.parm("oracle").set(stage["oracle"])
 
     # Enable denoiser only for lookdev+
-    if props.parm("karma:global:enabledenoise"):
-        props.parm("karma:global:enabledenoise").set(1 if stage_name != "blocking" else 0)
+    props.parm("denoiser").set("oidn" if stage_name != "blocking" else "off")
 
     print(f"Stage '{stage_name}': {stage['description']}")
     print(f"  Resolution: {stage['width']}x{stage['height']}, Samples: {stage['samples']}")

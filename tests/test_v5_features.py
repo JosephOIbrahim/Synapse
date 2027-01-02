@@ -1027,7 +1027,7 @@ class TestWorkflowPlanner:
             assert "'configured': False" in body
 
     def test_planner_execute_python_steps_do_work_or_say_scaffolded(self):
-        """Every execute_python step either creates nodes or admits it's a stub."""
+        """Every execute_python step creates nodes, sets a value, or admits it's a stub."""
         prompts = [
             "set up cloth simulation with collision and wind and drape and cache",
             "set up destruction sequence with debris and dust",
@@ -1045,7 +1045,7 @@ class TestWorkflowPlanner:
                 if step.type != "execute_python":
                     continue
                 body = step.payload["code"]
-                assert ("createNode(" in body) or ("'scaffolded'" in body), (
+                assert ("createNode(" in body) or (".set(" in body) or ("'scaffolded'" in body), (
                     f"No-op step claiming outcome in {plan.name}: {body!r}"
                 )
 

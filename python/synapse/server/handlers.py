@@ -115,7 +115,7 @@ from .handler_helpers import _suggest_parms, _HOUDINI_UNAVAILABLE, undo_receipt 
 from .handler_helpers import snag_detail as _snag_detail
 from .handler_helpers import with_near_node as _with_near_node
 from .handler_helpers import _repair_parm_name
-from . import deep_hands
+from . import deep_hands, reach
 
 
 def _with_parm_repair_note(result, repaired, resolved):
@@ -742,12 +742,19 @@ class CommandHandlerRegistry:
         if handler is None:
             raise KeyError(f"No handler registered for {command_type!r}")
         if command_type in ("undo", "redo") or command_type in _READ_ONLY_COMMANDS:
-            return self._floor_gate.wrap(command_type, payload, handler, ctx=ctx)
+            try:
+                return self._floor_gate.wrap(command_type, payload, handler, ctx=ctx)
+            except Exception as exc:
+                better = reach.explain(command_type, payload, exc)
+                if better is None:
+                    raise
+                raise better from exc
         # Before touching history or invoking any child of a batch. Live
         # commands, bridge calls and batch children all cross this boundary.
         from .expansion_guard import check_command, forward_slashes
         payload = forward_slashes(command_type, payload, _READ_ONLY_COMMANDS)
         check_command(command_type, payload, _READ_ONLY_COMMANDS)
+        reach.check(command_type, payload)
         # R-012: this may add to Houdini's history, so it ends every handler's
         # redo run -- before (its entries may land at any point) and after
         # (a run recorded while it was in flight).

@@ -358,6 +358,7 @@ class NodeHandlerMixin:
                 kept = wiring.scene_kept(source_node, target_node, index, ours)
                 if plan is not None:
                     plan.apply()
+                before = wiring.input_paths(target_node)
                 try:
                     target_node.setInput(index, source_node, out_index)
                 except Exception as exc:
@@ -367,6 +368,7 @@ class NodeHandlerMixin:
                         raise locked_hda.enrich_locked_error(target_node, exc) from exc
                     exc.synapse_cause = _wire_refused(source_node, target_node, index)
                     raise
+                index = wiring.kept_at(source_node, target_node, index, before)
                 if kept:
                     kept[0].setInput(0, kept[1], kept[2])
                 replace_after_connect(source_node, target_node,

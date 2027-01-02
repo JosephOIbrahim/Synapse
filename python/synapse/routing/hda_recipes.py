@@ -70,7 +70,7 @@ HDA_RECIPES = {
             {
                 "type": "mountain",
                 "name": "mountain1",
-                "parms": {"height": 0.5, "freq": 2.0},
+                "parms": {"height": 0.5, "elementsize": 0.5},
             },
             {
                 "type": "null",
@@ -90,8 +90,8 @@ HDA_RECIPES = {
             },
             {
                 "node": "mountain1",
-                "parm": "freq",
-                "label": "Frequency",
+                "parm": "elementsize",
+                "label": "Noise Size",
             },
         ],
     },
@@ -110,7 +110,7 @@ HDA_RECIPES = {
                 "type": "light::2.0",
                 "name": "key_light",
                 "parms": {
-                    "lighttype": "distant",
+                    "lighttype": "UsdLuxDistantLight",
                     _P_INTENSITY: 1.0,
                     _P_EXPOSURE: 1.0,
                     _P_EXPOSURE_CTRL: "set",
@@ -120,7 +120,7 @@ HDA_RECIPES = {
                 "type": "light::2.0",
                 "name": "fill_light",
                 "parms": {
-                    "lighttype": "distant",
+                    "lighttype": "UsdLuxDistantLight",
                     _P_INTENSITY: 1.0,
                     _P_EXPOSURE: -0.585,
                     _P_EXPOSURE_CTRL: "set",
@@ -130,7 +130,7 @@ HDA_RECIPES = {
                 "type": "light::2.0",
                 "name": "rim_light",
                 "parms": {
-                    "lighttype": "distant",
+                    "lighttype": "UsdLuxDistantLight",
                     _P_INTENSITY: 1.0,
                     _P_EXPOSURE: 0.4,
                     _P_EXPOSURE_CTRL: "set",
@@ -193,8 +193,8 @@ HDA_RECIPES = {
                 "type": "karmarendersettings",
                 "name": "render_settings",
                 "parms": {
-                    "karma:global:pathtracedsamples": 64,
-                    "karma:global:convergencemode": "automatic",
+                    "engine": "xpu",
+                    "pathtracedsamples": 64,
                 },
             },
             {
@@ -210,19 +210,19 @@ HDA_RECIPES = {
         "promote_parameters": [
             {
                 "node": "render_settings",
-                "parm": "karma:global:pathtracedsamples",
+                "parm": "pathtracedsamples",
                 "label": "Pixel Samples",
             },
         ],
         "quality_presets": {
             "draft": {
-                "karma:global:pathtracedsamples": 16,
+                "pathtracedsamples": 16,
             },
             "preview": {
-                "karma:global:pathtracedsamples": 64,
+                "pathtracedsamples": 64,
             },
             "production": {
-                "karma:global:pathtracedsamples": 256,
+                "pathtracedsamples": 256,
             },
         },
     },

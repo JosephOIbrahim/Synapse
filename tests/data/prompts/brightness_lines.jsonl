@@ -52,7 +52,7 @@
 {"set": "practice", "kind": "first", "line": "drop the key a stop and push the camera in", "offer": "unsure"}
 {"set": "practice", "kind": "first", "line": "all lights down except the dome", "offer": "unsure"}
 {"set": "practice", "kind": "first", "line": "if the rim is clipping, take it down", "offer": "unsure"}
-{"set": "practice", "kind": "first", "line": "make the fill 30% brighter", "offer": "unsure"}
+{"set": "practice", "kind": "first", "line": "make the fill 30% brighter", "offer": {"fill_light": 1.38}}
 {"set": "practice", "kind": "first", "line": "dim the key then start a render", "offer": "unsure"}
 {"set": "practice", "kind": "first", "line": "boost the dome unless it flattens the shadows", "offer": "unsure"}
 {"set": "practice", "kind": "first", "line": "rim down a stop and tint it warmer", "offer": "unsure"}
@@ -473,7 +473,7 @@
 {"set": "last", "kind": "first", "line": "if the render comes out flat, add a stop to the rim", "offer": "unsure"}
 {"set": "last", "kind": "first", "line": "bring everything down except the fill", "offer": "unsure"}
 {"set": "last", "kind": "first", "line": "key lower, anywhere from half a stop to two, dunno", "offer": "unsure"}
-{"set": "last", "kind": "first", "line": "take 30 percent off the dome", "offer": "unsure"}
+{"set": "last", "kind": "first", "line": "take 30 percent off the dome", "offer": {"dome_light": -0.51}}
 {"set": "last", "kind": "first", "line": "more fill, then kick off a test render", "offer": "unsure"}
 {"set": "last", "kind": "first", "line": "take the rim down unless it already matches the plate", "offer": "unsure"}
 {"set": "last", "kind": "first", "line": "drop the key a stop and warm it up", "offer": "unsure"}

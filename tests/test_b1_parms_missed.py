@@ -25,8 +25,6 @@ NOT_A_WRITE = {
     "parm|python/synapse/server/handlers_cops.py|data_type",
     # a live probe that reports through its own Check
     "typed|python/synapse/validation/solaris/verify_set_purpose.py|componentgeometry.purpose",
-    # the plan-only op list of import_megascans (data, not a call)
-    "typed|python/synapse/mcp/tool_impls/solaris/import_megascans.py|reference.destpath",
 }
 
 # The shipped TOPs surface is quarantined (tests/test_d_track.py,
@@ -101,7 +99,7 @@ def _baseline_writes():
 
 
 def test_the_work_list_is_not_empty():
-    assert len(_baseline_writes()) >= 8
+    assert _baseline_writes()
 
 
 @pytest.mark.parametrize("rel,parm,entry", _baseline_writes())

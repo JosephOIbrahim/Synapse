@@ -92,9 +92,9 @@ def warmup_render_settings(tags, memory_store):
 
     # Safe defaults when memory has nothing relevant
     defaults = {
-        "karma_samples":          64,    # pixel samples per pixel
-        "karma_maxpathdepth":      8,    # max ray bounce depth
-        "karma_pixelfilterclamp": 10.0,  # clamp extreme firefly pixels
+        "samplesperpixel": 64,    # pixel samples per pixel
+        "diffuselimit": 8,    # max ray bounce depth
+        "colorlimit": 10.0,  # clamp extreme firefly pixels
     }
     defaults.update(overrides)   # memory overrides win
     return defaults
@@ -200,10 +200,10 @@ def apply_fix(issue_name, karma_node, current_settings, memory_fixes=None):
 
     if issue_name == "saturation":
         # Fireflies: double pixel samples, capped at 256
-        current_samples = settings.get("karma_samples", 64)
+        current_samples = settings.get("samplesperpixel", 64)
         new_samples = min(current_samples * 2, 256)
-        karma_node.parm("karma_samples").set(new_samples)
-        settings["karma_samples"] = new_samples
+        karma_node.parm("samplesperpixel").set(new_samples)
+        settings["samplesperpixel"] = new_samples
 
     elif issue_name == "black_frame":
         # Missing lights or wrong camera -- bump exposure +2 stops
@@ -217,8 +217,8 @@ def apply_fix(issue_name, karma_node, current_settings, memory_fixes=None):
 
     elif issue_name == "nan_check":
         # Shader errors produce NaN -- pixel filter clamp kills them
-        karma_node.parm("karma_pixelfilterclamp").set(100.0)
-        settings["karma_pixelfilterclamp"] = 100.0
+        karma_node.parm("colorlimit").set(100.0)
+        settings["colorlimit"] = 100.0
 
     elif issue_name == "clipping":
         # Burned highlights -- reduce exposure by 1 stop
@@ -298,12 +298,12 @@ def render_sequence(start, end, rop_path, karma_path, output_template, memory_st
     settings = warmup_render_settings(tags, memory_store) if memory_store else {}
 
     # Apply warmup settings to Karma LOP
-    if "karma_samples" in settings:
-        karma_node.parm("karma_samples").set(settings["karma_samples"])
-    if "karma_maxpathdepth" in settings:
-        karma_node.parm("karma_maxpathdepth").set(settings["karma_maxpathdepth"])
-    if "karma_pixelfilterclamp" in settings:
-        karma_node.parm("karma_pixelfilterclamp").set(settings["karma_pixelfilterclamp"])
+    if "samplesperpixel" in settings:
+        karma_node.parm("samplesperpixel").set(settings["samplesperpixel"])
+    if "diffuselimit" in settings:
+        karma_node.parm("diffuselimit").set(settings["diffuselimit"])
+    if "colorlimit" in settings:
+        karma_node.parm("colorlimit").set(settings["colorlimit"])
 
     report = {"frames": [], "tags": list(tags), "settings_used": settings}
 
@@ -342,19 +342,19 @@ def apply_karma_render_settings(karma_node, preset="production"):
 
     presets = {
         "draft": {
-            "karma_samples":          16,    # pixel samples -- low for fast previews
-            "karma_maxpathdepth":      4,    # ray bounce depth -- 4 is minimal GI
-            "karma_pixelfilterclamp": 10.0,  # clamp fireflies early
+            "samplesperpixel":          16,    # pixel samples -- low for fast previews
+            "diffuselimit":      4,    # ray bounce depth -- 4 is minimal GI
+            "colorlimit": 10.0,  # clamp fireflies early
         },
         "production": {
-            "karma_samples":         128,    # production quality
-            "karma_maxpathdepth":      8,    # full GI, SSS-capable
-            "karma_pixelfilterclamp": 10.0,  # keep clamped even in production
+            "samplesperpixel":         128,    # production quality
+            "diffuselimit": 8,    # full GI, SSS-capable
+            "colorlimit": 10.0,  # keep clamped even in production
         },
         "beauty": {
-            "karma_samples":         256,    # maximum -- use for hero frames only
-            "karma_maxpathdepth":     12,    # deep GI for complex materials
-            "karma_pixelfilterclamp": 50.0,  # slightly relaxed for accurate caustics
+            "samplesperpixel":         256,    # maximum -- use for hero frames only
+            "diffuselimit":     12,    # deep GI for complex materials
+            "colorlimit": 50.0,  # slightly relaxed for accurate caustics
         },
     }
 
@@ -585,7 +585,7 @@ def ratio_to_stops(ratio):
 # Render sequence /out/usdrender1, frames 1001-1010, output /render/beauty.####.exr
 
 Scene tags: ['interior', 'many_lights', 'has_environment']
-Settings from memory warmup: {'karma_samples': 128, 'karma_maxpathdepth': 8, 'karma_pixelfilterclamp': 10.0}
+Settings from memory warmup: {'samplesperpixel': 128, 'diffuselimit': 8, 'colorlimit': 10.0}
   Frame 1001: OK       | attempts=1 | issues=— | fixes=—
   Frame 1002: OK       | attempts=1 | issues=— | fixes=—
   Frame 1003: FAILED   | attempts=3 | issues=saturation | fixes=saturation (samples 128->256)
@@ -623,9 +623,9 @@ For a correctly configured Karma/USD Render ROP pipeline the relevant prim and n
 
 /stage
   /karma1                     (Karma LOP, camera=/cameras/render_cam)
-    karma_samples = 128
-    karma_maxpathdepth = 8
-    karma_pixelfilterclamp = 10.0
+    samplesperpixel = 128
+    diffuselimit = 8
+    colorlimit = 10.0
     xn__inputsexposure_vya = 0.0      (neutral; artist adjusts)
     xn__inputsexposure_control_wcb = "set"
     xn__inputsintensity_i0a = 1.0     (ALWAYS 1.0 -- Lighting Law)

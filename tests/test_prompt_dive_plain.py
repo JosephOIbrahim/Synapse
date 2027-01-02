@@ -118,6 +118,22 @@ def test_other_models_are_not_model_files(line):
     assert got is None or got.action != dive.MODEL, got
 
 
+@pytest.mark.parametrize("line", [
+    "The model in the node wilt_score gives two answers for each point position. I need the second one as a point attribute called risk.",
+    "the model in wilt_score takes positions and gives two numbers. i want the first on the points as an attribute named heat",
+    "predict_lean needs P as its input, and i'd like its output as an attribute called lean",
+    "wilt_score takes P. put the second output in a point attribute called risk",
+])
+def test_what_the_artist_wants_of_a_model_is_no_question_about_it(line):
+    assert dive.read(line, ML) is None
+
+
+@pytest.mark.parametrize("line", ["what attribute do i need to feed the model in wilt_score", "i want to know which inputs the model in wilt_score takes",
+                                  "what inputs does the onnx model in wilt_score need, i want to feed it the P attribute on every point"])
+def test_a_question_with_a_want_in_it_is_still_one(line):
+    assert dive.read(line, ML).action == dive.MODEL
+
+
 def test_without_a_node_that_reads_one_a_model_is_a_character():
     assert dive.read("is the model ok", World(things=(Known("/obj/geo1/box1", "box", NODE),), selection=("/obj/geo1/box1",))) is None
 

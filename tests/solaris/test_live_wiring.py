@@ -127,6 +127,23 @@ def test_component_builder_wires_geo_to_mat_to_output_live(lopnet):
     assert out.inputs() and out.inputs()[0].path() == mat.path()
 
 
+def test_component_builder_reads_the_geometry_and_sets_the_export_path_live(lopnet):
+    shape = hou.node("/obj").createNode("geo", "cb_source")
+    try:
+        box = shape.createNode("box")
+        r = cb_mod.execute({"asset_name": "cb_geo", "parent": lopnet.path(),
+                            "geometry_source": shape.path(), "export_path": "$HIP/cb_geo/asset.usd"})
+        assert not r.get("parms_missed")
+        by_type = {c.type().name(): c for c in lopnet.node("component_cb_geo").children()}
+        geometry = by_type["componentgeometry"]
+        assert geometry.evalParm("sourcesop") == box.path()
+        assert by_type["componentoutput"].parm("lopoutput").unexpandedString() == "$HIP/cb_geo/asset.usd"
+        points = [p.GetAttribute("points").Get() for p in geometry.stage().Traverse() if p.GetTypeName() == "Mesh"]
+        assert any(found and len(found) == 8 for found in points)
+    finally:
+        shape.destroy()
+
+
 def test_component_builder_is_idempotent_live(lopnet):
     cb_mod.execute({"asset_name": "cb_idem", "parent": lopnet.path()})
     r2 = cb_mod.execute({"asset_name": "cb_idem", "parent": lopnet.path()})
@@ -160,6 +177,18 @@ def test_scene_template_creates_full_chain_live(lopnet):
     assert r["hierarchy_root"] == "/shot"
     assert len(r["chain"]) >= 5
     assert lopnet.node("primitive_shot") is not None
+
+
+@pytest.mark.parametrize("asked, engine", [("karma_xpu", "xpu"), ("karma_cpu", "cpu")])
+def test_scene_template_sets_what_was_asked_live(lopnet, asked, engine):
+    """Size, engine and material path once named settings this build lacks, so nothing changed."""
+    r = st_mod.execute({"parent": lopnet.path(), "render_engine": asked, "resolution": [1024, 429]})
+    assert not r.get("parms_missed")
+    by_type = {n.type().nameComponents()[2]: n for n in lopnet.children()}
+    settings = by_type["karmarendersettings"]
+    assert [settings.evalParm("resolutionx"), settings.evalParm("resolutiony")] == [1024, 429]
+    assert settings.evalParm("engine") == engine
+    assert by_type["materiallibrary"].evalParm("matpathprefix") == "/shot/MTL/"
 
 
 def test_scene_template_is_idempotent_live(lopnet):
@@ -411,6 +440,17 @@ def test_f3_megascans_material_reference_is_wired_live(lopnet, real_usdc):
     mat = next(c for c in comp.children() if c.type().name() == "componentmaterial")
     inputs = mat.inputs()
     assert len(inputs) > 1 and inputs[1] is not None, "componentmaterial input 1 left open"
+
+
+def test_megascans_materials_land_where_a_component_looks_live(lopnet, real_usdc):
+    """The file's material is at /ASSET/mtl, as a material, and nothing of the reference was missed."""
+    from pxr import UsdShade
+    made = ms_mod.execute({
+        "usdc_path": str(real_usdc), "asset_name": "mtlrock", "parent_path": lopnet.path()})
+    assert made["parms_missed"] == []
+    for node in (lopnet.node("component_mtlrock/mtl_ref_mtlrock"), lopnet.node("component_mtlrock/mat_mtlrock")):
+        prim = node.stage().GetPrimAtPath("/ASSET/mtl/rock_mtl")
+        assert prim and prim.IsA(UsdShade.Material), (node.path(), [str(p.GetPath()) for p in node.stage().Traverse()], node.errors(), node.warnings())
 
 
 # ---------------------------------------------------------------------------

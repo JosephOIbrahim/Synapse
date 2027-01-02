@@ -1,0 +1,251 @@
+{
+ "build": "22.0.508",
+ "pages": {
+  "chops": [
+   "aimaxis",
+   "channelnames",
+   "channelop",
+   "choptosop",
+   "createaliases",
+   "cutofffreq",
+   "exportpath",
+   "frommax",
+   "frommin",
+   "lagfall",
+   "lagrise",
+   "tomax",
+   "tomin"
+  ],
+  "copernicus_compositing": [
+   "cop:crypto_extract",
+   "cop:depth_effects",
+   "cop:exposure",
+   "cop:file",
+   "cop:grade",
+   "cop:layer_comp",
+   "cop:lut",
+   "cop:motion_blur",
+   "cop:rop_comp",
+   "cop:saturation",
+   "fog_color_b",
+   "fog_color_g",
+   "fog_color_r",
+   "fog_end",
+   "fog_start",
+   "source_space",
+   "target_space"
+  ],
+  "copernicus_interop_pipelines": [
+   "threshold"
+  ],
+  "copernicus_motion_stylization": [
+   "stamp"
+  ],
+  "copernicus_python_api": [
+   "color_correct",
+   "dA",
+   "dB",
+   "fractal_noise",
+   "threshold"
+  ],
+  "cops_compositing": [
+   "blackpoint",
+   "clampblack",
+   "cropx1",
+   "cropx2",
+   "cropy1",
+   "cropy2",
+   "dstchan",
+   "dstplane",
+   "focaldist",
+   "gchan",
+   "gplane",
+   "grade",
+   "maxblur",
+   "rchan",
+   "rplane",
+   "scalemethod",
+   "sharpenamt",
+   "srcchan",
+   "srcplane"
+  ],
+  "crowds": [
+   "anticipatetime",
+   "areashape",
+   "avoidanceforce",
+   "backadjust",
+   "blendtime",
+   "enableterrain",
+   "formation",
+   "hipjoint",
+   "initialclip",
+   "leftfoot",
+   "leftlowerleg",
+   "leftupperleg",
+   "lockblendtime",
+   "maxinitspeed",
+   "maxrotspeed",
+   "numagents",
+   "randomize",
+   "rightfoot",
+   "rightlowerleg",
+   "rightupperleg",
+   "shapetransform1",
+   "sourcestate",
+   "speedcompare",
+   "startend1v1",
+   "startend1v2",
+   "targetstate",
+   "terrain",
+   "timeinstate",
+   "trigger",
+   "unlockblendtime",
+   "useobjecttransform"
+  ],
+  "karma_aov": [
+   "ar_aovs",
+   "vm_deepimage"
+  ],
+  "karma_rendering_guide": [
+   "lightgroups"
+  ],
+  "kinefx_rigging": [
+   "agent_bvhimport",
+   "bonecapture",
+   "dqblend",
+   "exportscale",
+   "importasusd",
+   "kinefx_fbxcharacterexport",
+   "loopable",
+   "loopmode",
+   "numremaps",
+   "numtargets",
+   "rootmotion",
+   "scalemotion",
+   "sourcename1",
+   "sourcename2",
+   "sourcename3",
+   "sourcerestpose",
+   "targetpriority1",
+   "targetpriority2",
+   "targetpriority3",
+   "targetpriority4",
+   "targetrestpose"
+  ],
+  "lighting": [
+   "inputs:radius"
+  ],
+  "rag_material_binding_strength": [
+   "bindingstrength1"
+  ],
+  "render_farm": [
+   "pdg_schedulerpath"
+  ],
+  "scene_assembly": [
+   "loadpayload",
+   "usdprimload"
+  ],
+  "solaris_caching_layers": [
+   "clipactive1",
+   "clipactive2",
+   "clipassetpaths",
+   "clipsetname",
+   "cliptimes1",
+   "cliptimes2",
+   "dynamicattribs",
+   "fileformat",
+   "flattenmode",
+   "loopmode",
+   "transformmode"
+  ],
+  "solaris_compound_node_anatomy": [
+   "karmamaterialbuilder"
+  ],
+  "solaris_instancing": [
+   "cycling",
+   "lightinstancing",
+   "offsetattrib",
+   "protopath1",
+   "protopath2",
+   "protopath3",
+   "protosource",
+   "usealiasattribs"
+  ],
+  "solaris_nodes": [
+   "importpathprefix",
+   "karma:object:dicingquality",
+   "karma:object:displacementbound",
+   "karma:object:geo_motionsamples",
+   "karma:object:subdivscheme",
+   "karma:object:xform_motionsamples",
+   "matname1",
+   "thumbnail"
+  ],
+  "solaris_variants": [
+   "numvariantsets",
+   "payloadlopoutput",
+   "variantsetname"
+  ],
+  "temporal_coherence": [
+   "vm_denoise_albedo",
+   "vm_denoise_normal",
+   "vm_denoiser",
+   "vm_geosamples",
+   "vm_shutter",
+   "vm_shutteroffset",
+   "vm_velblur",
+   "vm_xformsamples"
+  ],
+  "terrain_heightfields": [
+   "applydefaultmaterial",
+   "converto",
+   "densitylayer",
+   "depositionrate",
+   "eroderate",
+   "erosionmode",
+   "evaporationrate",
+   "feature",
+   "featurerange",
+   "globalerosion",
+   "invertdensity",
+   "orienttonormal",
+   "overlapradius",
+   "sedimentcap",
+   "thermalrate",
+   "transferheight",
+   "transfermask",
+   "wateradhesion"
+  ],
+  "tops_advanced": [
+   "deadlinerepo",
+   "errorcondition",
+   "hipfile",
+   "hqclient_path",
+   "hqserver",
+   "jobpriority",
+   "maxproccount",
+   "tempdirlocal",
+   "wedgeattrib1",
+   "wedgeend1",
+   "wedgestart1"
+  ],
+  "tops_wedging": [
+   "hq_maxslots",
+   "imagemagickop",
+   "maxproccount",
+   "montagegeometry",
+   "montageoutput",
+   "montagetile",
+   "tempdirlocal",
+   "wedgeattribs"
+  ],
+  "uv_workflows": [
+   "axisalign",
+   "flattenmethod",
+   "packingscale",
+   "rotateallowed",
+   "udimmode",
+   "uvtransfer"
+  ]
+ }
+}

@@ -565,6 +565,22 @@ _GPRIM_TYPES = {
 }
 
 
+def _product_name(attr):
+    """The output path of a render product. Karma writes a picture path with a frame number in it as one
+    value a frame, and a plain ``Get()`` then finds nothing."""
+    from pxr import Usd
+    if not (attr and attr.IsValid()):
+        return ""
+    if attr.Get():
+        return str(attr.Get())
+    now = None
+    try:
+        now = attr.Get(Usd.TimeCode(hou.frame())) if HOU_AVAILABLE else None
+    except Exception:  # noqa: BLE001 -- then the first frame that has one
+        logging.getLogger(__name__).debug("the frame was not read", exc_info=True)
+    return str(now or attr.Get(Usd.TimeCode.EarliestTime()) or "")
+
+
 def _assess_stage(stage, engine_hint=None, max_prims=5000,
                   render_settings_path=None, render_input_branch=None) -> dict:
     """Pure-pxr readiness assessment over E3. Returns {ready, engine, clauses,
@@ -655,7 +671,7 @@ def _assess_stage(stage, engine_hint=None, max_prims=5000,
             product_prims.append(product)
             product_schema = UsdRender.Product(product)
             output_attr = product_schema.GetProductNameAttr()
-            if not (output_attr and output_attr.HasAuthoredValueOpinion() and output_attr.Get()):
+            if not (output_attr and output_attr.HasAuthoredValueOpinion() and _product_name(output_attr)):
                 product_errors.append(str(target) + ": output not authored")
             vars_rel = product_schema.GetOrderedVarsRel()
             var_targets = list(vars_rel.GetTargets()) if vars_rel else []
@@ -676,14 +692,10 @@ def _assess_stage(stage, engine_hint=None, max_prims=5000,
              {"targets": [str(x) for x in product_targets], "errors": product_errors})
     for p in product_prims:
         if p.GetTypeName() == "RenderProduct":
-            a = UsdRender.Product(p).GetProductNameAttr()
-            if a and a.Get():
-                names.append(str(a.Get()))
+            names.append(_product_name(UsdRender.Product(p).GetProductNameAttr()))
     for rsp in ([] if strict else rs_prims):
-        a = rsp.GetAttribute("productName")
-        if a and a.IsValid() and a.Get():
-            names.append(str(a.Get()))
-    names = list(dict.fromkeys(names))
+        names.append(_product_name(rsp.GetAttribute("productName")))
+    names = [name for name in dict.fromkeys(names) if name]
     if not names:
         setc("output_path", False, "no productName (no RenderProduct / RenderSettings.productName)")
     else:

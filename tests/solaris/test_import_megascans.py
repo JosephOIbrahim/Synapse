@@ -74,8 +74,7 @@ class TestImportMegascansPlan:
         ops = plan({"usdc_path": "/tmp/rock.usdc", "asset_name": "rock"})
         ref_ops = [o for o in ops if o.get("op") == "create_reference_lop"]
         assert len(ref_ops) == 1
-        assert ref_ops[0]["primpath"] == "/materials/*"
-        assert ref_ops[0]["destpath"] == "asset/mtl/"
+        assert (ref_ops[0]["from"], ref_ops[0]["to"]) == ("/materials", "/ASSET/mtl")
 
     def test_plan_skips_material_reference_when_disabled(self):
         ops = plan({

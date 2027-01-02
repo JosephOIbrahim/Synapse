@@ -107,14 +107,11 @@ import hou
 
 def configure_motion_blur(
     karma_props_path,
-    shutter_open=-0.5,
-    shutter_close=0.5,
     xform_samples=2,
     geo_samples=2,
-    vel_blur=True,
 ):
-    """Configure motion blur on Karma render properties.
-    Shutter settings:
+    """Configure motion blur on the Karma render settings.
+    The shutter is on the camera prim (shutter:open and shutter:close), not here:
       (0.0, 1.0)   = forward blur (trails forward from position)
       (-0.5, 0.5)   = centered blur (symmetric, MOST COMMON for VFX)
       (-1.0, 0.0)   = backward blur (trails backward)
@@ -125,26 +122,15 @@ def configure_motion_blur(
     if not node:
         return
 
-    # Shutter open/close
-    if node.parm("karma_shutteropen"):
-        node.parm("karma_shutteropen").set(shutter_open)
-    if node.parm("karma_shutterclose"):
-        node.parm("karma_shutterclose").set(shutter_close)
+    node.parm("enablemblur").set(1)
 
     # Transform motion blur samples
-    if node.parm("karma_xformsamples"):
-        node.parm("karma_xformsamples").set(xform_samples)
+    node.parm("xformsamples").set(xform_samples)
 
     # Deformation motion blur samples
-    if node.parm("karma_geosamples"):
-        node.parm("karma_geosamples").set(geo_samples)
+    node.parm("geosamples").set(geo_samples)
 
-    # Velocity-based blur (use v@v attribute if available)
-    if vel_blur and node.parm("karma_geovelblur"):
-        node.parm("karma_geovelblur").set(1)
-
-    print(f"Motion blur: shutter=[{shutter_open}, {shutter_close}]")
-    print(f"  xform samples={xform_samples}, geo samples={geo_samples}")
+    print(f"Motion blur on: xform samples={xform_samples}, geo samples={geo_samples}")
 
 configure_motion_blur("/stage/karmarendersettings1")
 ```

@@ -623,13 +623,18 @@ _WANTS = re.compile(r"\b(?:expect\w*|wants?|needs?|requires?|takes?|taking|accep
 _ALL_OF = re.compile(r"\b(?:every|all|each|any|list|which nodes?|what nodes?|how many)\b(?: \w+){0,4}? (?:onnx|models?|nodes?)\b|\bone of the (?:\w+ )?(?:onnx|models?|nodes?)\b|\b(?:which|what) (?:onnx|models)\b")
 
 
+#: What the artist wants made of its answer, not what the model wants: "I need the second one as a point attribute called risk".
+_WISHED = re.compile(r"(?<!do )(?<!does )(?<!did )\b(?:i|we)(?:'d| would|d)?(?: \w+)? (?:need|want|like|love)\b(?! to (?:know|see|check|find|understand|be sure)\b)"
+                     r"(?=.*\b(?:called|named|as (?:an?|the|my|its)|into|attribute|on (?:the|every|each) points?)\b)|\b(?:give|put|write|store|save|copy|turn) (?:me )?(?:the |its |that |it )\b.*\b(?:attribute|called|named)\b")
+
+
 def hears_model(line: str) -> bool:
     """Whether the words could be about a model file and the node that reads it."""
     if not line or "\n" in line.strip() or len(line) > _LONGEST or re.search(r"[{};]", line) or _THEN.search(line):
         return False
     text = flat(line)
     return bool((_ONNX.search(text) or re.search(r"\b(?:model|models|inference|ml|neural|shapes?|feeding|predict\w*)\b", text)) and not _CHAT_MODEL.search(text)
-                and (_FITS.search(text) or _WANTS.search(text) or _ALL_OF.search(text)) and not _ORDER.search(_INFORM.sub("", text)) and not _LESSON.search(text))
+                and (_FITS.search(text) or _WANTS.search(text) or _ALL_OF.search(text)) and not _ORDER.search(_INFORM.sub("", text)) and not _LESSON.search(text) and not (_WISHED.search(text) and not re.search(r"\b(?:what|which|how|does|is it|will it)\b", text)))
 
 
 def _model(line: str, world: World) -> Plain | None:

@@ -20,7 +20,7 @@ WRITERS = {
     "host/graph_builder.py": (5, HANDLE, "instantiate_graph"),
     "mcp/tool_impls/solaris/component_builder.py": (10, HANDLE, "solaris tool"),
     "mcp/tool_impls/solaris/create_variants.py": (8, HANDLE, "solaris tool"),
-    "mcp/tool_impls/solaris/import_megascans.py": (31, HANDLE, "solaris tool"),
+    "mcp/tool_impls/solaris/import_megascans.py": (30, HANDLE, "solaris tool"),
     "mcp/tool_impls/solaris/scene_template.py": (26, HANDLE, "solaris tool"),
     "mcp/tool_impls/solaris/set_purpose.py": (7, HANDLE, "solaris tool"),
     "scene_recipes/engine.py": (4, HANDLE, "solaris_build_graph"),

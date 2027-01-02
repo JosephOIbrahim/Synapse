@@ -75,6 +75,6 @@ def test_baseline_only_shrinks(misses, baseline):
 def test_the_scanner_bites(misses):
     """The misses the 2026-10-04 review confirmed by hand must be in the scan."""
     found = {entry.split("|", 1)[0] + "|" + entry.rsplit("|", 1)[1] for entry in misses}
-    for known in ("typed|componentgeometry.soppath", "typed|karmarendersettings.resx",
+    for known in ("typed|componentgeometry.purpose",
                   "parm|pdg_framerange", "type|componentbuilder"):
         assert known in found, f"scanner no longer sees the known miss {known}"

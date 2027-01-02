@@ -23,6 +23,8 @@ except ImportError:
     HOU_AVAILABLE = False
 
 from ..core.aliases import resolve_param, resolve_param_with_default
+from ..core.errors import NodeNotFoundError
+from .wiring import input_paths, kept_at
 from ..core.parm_code import check_unexpanded
 from ..validation.parm_gate import gated_set
 from ..core.parm_report import note_missing
@@ -550,14 +552,16 @@ class CopsHandlerMixin:
                 raise ValueError(f"Couldn't find target COP node '{target_path}'")
 
             with hou.undos.group("synapse_cops_connect"):
+                before = input_paths(target)
                 target.setInput(target_input, source, source_output)
+                kept = kept_at(source, target, target_input, before)
                 replace_after_connect(source, target)
 
             return {
                 "source": source.path(),
                 "target": target.path(),
                 "source_output": source_output,
-                "target_input": target_input,
+                "target_input": kept,
                 "connected": True,
             }
 
@@ -2125,6 +2129,8 @@ class CopsHandlerMixin:
                         "message": str(e),
                     })
 
+            if not any(hou.node(np) is not None for np in node_paths):
+                raise NodeNotFoundError(str(node_paths[0]))
             cooked = sum(1 for r in results if r["status"] == "ok")
             failed = sum(1 for r in results if r["status"] == "error")
 

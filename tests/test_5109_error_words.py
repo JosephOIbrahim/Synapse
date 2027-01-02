@@ -50,7 +50,8 @@ def test_a_wrong_node_path_names_the_close_ones(monkeypatch):
     assert H.with_near_node("Couldn't find a node at '/obj/geo1/box'") == (
         "Couldn't find a node at '/obj/geo1/box'. Close names there: /obj/geo1/box1.")
     assert H.with_near_node("Couldn't find a node at /obj/geo1/zzz -- check") == (
-        "Couldn't find a node at /obj/geo1/zzz -- check")
+        "Couldn't find a node at /obj/geo1/zzz -- check. In /obj/geo1 there are: box1, merge1.")
+    assert H.with_near_node("Couldn't find zzz inside /obj/geo1").endswith("In /obj/geo1 there are: box1, merge1.")
     assert H.with_near_node("Couldn't find a node at '/obj/no/box'") == "Couldn't find a node at '/obj/no/box'"
 
 

@@ -5018,7 +5018,8 @@ class SynapsePanel(QtWidgets.QWidget):
     def _send(self, text, to_model=False):
         """``to_model``: the text is already an instruction for the model, so
         the prompt reader leaves it alone (panel/prompt_drive)."""
-        from synapse.panel import prompt_drive
+        from synapse.panel import exposure_offer, prompt_drive
+        exposure_offer.next_line(self)
         if not to_model:
             handled = prompt_drive.early(self, text, _ACTIVE_PANEL_WORKERS)
             if handled is not None:
@@ -5132,12 +5133,13 @@ class SynapsePanel(QtWidgets.QWidget):
             return True
         # Any other question about Undo is the model's: no reading of the scene explains a history step.
         to_model = to_model or manual_history.asks(text)
-        from synapse.panel import dive_action, exposure_hold, move_recovery
+        from synapse.panel import dive_action, exposure_hold, exposure_offer, move_recovery
+        if not to_model and exposure_offer.says_why(self, text):
+            return True
         # "I changed the exposure on key and nothing happened" asks why. It is no edit to hold back,
         # as long as the panel itself will answer it. A line for the model is stopped as ever.
         read = getattr(self, "_scene_read", "")                 # what a why without an answer was read from (dive_action)
         asks_why = bool(read) or not to_model and dive_action.answers(self, text)
-        from synapse.panel import exposure_offer
         # "Half a stop", while a value is on offer. The order of a held change typed again is a yes to it.
         if not to_model and (exposure_offer.answers(self, text) or prompt_drive.ordered_again(self, text)):
             return prompt_drive.take(self, text)

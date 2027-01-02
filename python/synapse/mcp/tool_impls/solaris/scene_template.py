@@ -208,7 +208,7 @@ def plan(params: Dict) -> List[Dict[str, Any]]:
     ops.append({
         "op": "create_node",
         "node_type": "materiallibrary",
-        "params": {"primpath": f"/{scene_name}/MTL/$OS"},
+        "params": {"matpathprefix": f"/{scene_name}/MTL/"},
     })
 
     # 5. Karma Physical Sky
@@ -349,11 +349,11 @@ def execute(params: Dict) -> Dict:
             # 4. Material Library
             matlib = parent.createNode("materiallibrary", "materials")
             own(matlib)
-            mp = matlib.parm("primpath")
+            mp = matlib.parm("matpathprefix")
             if mp:
-                mp.set(f"/{scene_name}/MTL/$OS")
+                mp.set(f"/{scene_name}/MTL/")
             else:
-                note_missing(parms_missed, matlib, "primpath")
+                note_missing(parms_missed, matlib, "matpathprefix")
             matlib.setInput(0, prev)
             chain.append(matlib)
             prev = matlib
@@ -377,20 +377,24 @@ def execute(params: Dict) -> Dict:
             # Engine selection
             eng_parm = rs.parm("engine")
             if eng_parm:
-                eng_parm.set("XPU" if render_engine == "karma_xpu" else "CPU")
+                eng_parm.set("xpu" if render_engine == "karma_xpu" else "cpu")
             else:
                 note_missing(parms_missed, rs, "engine")
             # Resolution
-            resx = rs.parm("resx")
-            resy = rs.parm("resy")
-            if resx:
-                resx.set(resolution[0])
+            # A new node computes the height from the camera and keeps it locked
+            # until the mode's own callback has run (22.0.508).
+            mode = rs.parm("res_mode")
+            if mode:
+                mode.set("manual")
+                mode.pressButton()
             else:
-                note_missing(parms_missed, rs, "resx")
-            if resy:
-                resy.set(resolution[1])
-            else:
-                note_missing(parms_missed, rs, "resy")
+                note_missing(parms_missed, rs, "res_mode")
+            for name, size in zip(("resolutionx", "resolutiony"), resolution):
+                size_parm = rs.parm(name)
+                if size_parm:
+                    size_parm.set(size)
+                else:
+                    note_missing(parms_missed, rs, name)
             # Camera
             cam_parm = rs.parm("camera")
             if cam_parm:

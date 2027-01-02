@@ -92,31 +92,31 @@ import hou
 # Progressive quality presets
 KARMA_QUALITY_PRESETS = {
     "preview": {
-        "karma:global:pathtracedsamples": 16,
-        "karma:global:minpathtracedsamples": 1,
-        "karma:global:pixeloracle": "uniform",
-        "karma:global:convergencethreshold": 0.05,
-        "karma:global:diffuselimit": 1,
-        "karma:global:reflectlimit": 2,
-        "karma:global:volumesteprate": 0.1,
+        "pathtracedsamples": 16,
+        "oracle_minsamples": 1,
+        "oracle": "uniform",
+        "oracle_variance": 0.05,
+        "diffuselimit": 1,
+        "reflectionlimit": 2,
+        "volumesteprate": 0.1,
     },
     "lighting": {
-        "karma:global:pathtracedsamples": 64,
-        "karma:global:minpathtracedsamples": 4,
-        "karma:global:pixeloracle": "variance",
-        "karma:global:convergencethreshold": 0.01,
-        "karma:global:diffuselimit": 2,
-        "karma:global:reflectlimit": 4,
-        "karma:global:volumesteprate": 0.25,
+        "pathtracedsamples": 64,
+        "oracle_minsamples": 4,
+        "oracle": "variance",
+        "oracle_variance": 0.01,
+        "diffuselimit": 2,
+        "reflectionlimit": 4,
+        "volumesteprate": 0.25,
     },
     "production": {
-        "karma:global:pathtracedsamples": 256,
-        "karma:global:minpathtracedsamples": 16,
-        "karma:global:pixeloracle": "variance",
-        "karma:global:convergencethreshold": 0.005,
-        "karma:global:diffuselimit": 4,
-        "karma:global:reflectlimit": 6,
-        "karma:global:volumesteprate": 0.5,
+        "pathtracedsamples": 256,
+        "oracle_minsamples": 16,
+        "oracle": "variance",
+        "oracle_variance": 0.005,
+        "diffuselimit": 4,
+        "reflectionlimit": 6,
+        "volumesteprate": 0.5,
     },
 }
 
@@ -148,7 +148,7 @@ import hou
 
 def configure_denoiser(karma_props_path, enable=True, method="oidn"):
     """Configure Karma denoiser.
-    Methods: 'oidn' (Intel CPU), 'optix' (NVIDIA GPU), 'none'
+    Methods: 'oidn' (Intel CPU), 'optix' (NVIDIA GPU), 'off'
     Requires denoise_albedo and denoise_normal auxiliary AOVs.
     Rule: higher base samples (64-128) + denoise > low samples (16) + heavy denoise
     """
@@ -156,10 +156,7 @@ def configure_denoiser(karma_props_path, enable=True, method="oidn"):
     if not node:
         return
 
-    if node.parm("karma:global:enabledenoise"):
-        node.parm("karma:global:enabledenoise").set(1 if enable else 0)
-    if node.parm("karma:global:denoisemode"):
-        node.parm("karma:global:denoisemode").set(method)
+    node.parm("denoiser").set(method if enable else "off")
 
     print(f"Denoiser: {'enabled' if enable else 'disabled'} ({method})")
 
@@ -170,31 +167,21 @@ configure_denoiser("/stage/karmarendersettings1", enable=True, method="oidn")
 # Motion blur settings
 import hou
 
-def configure_motion_blur(karma_props_path, enable=True, shutter_open=-0.25, shutter_close=0.25):
+def configure_motion_blur(karma_props_path, enable=True):
     """Configure motion blur on Karma.
-    Default shutter: (-0.25, 0.25) centered.
-    VFX standard: (-0.5, 0.5) centered for full-frame blur.
-    xform_motionsamples=2 enables transform blur.
-    geo_motionsamples=2 enables deformation blur (cloth, muscle)."""
+    The shutter is on the camera (shutter:open and shutter:close), not here.
+    Its default is (-0.25, 0.25), centered; full-frame blur is (-0.5, 0.5).
+    xformsamples=2 is enough for transform blur, geosamples=2 for deformation (cloth, muscle)."""
     node = hou.node(karma_props_path)
     if not node:
         return
 
+    node.parm("enablemblur").set(1 if enable else 0)
     if enable:
-        if node.parm("karma:object:xform_motionsamples"):
-            node.parm("karma:object:xform_motionsamples").set(2)
-        if node.parm("karma:global:shutteropen"):
-            node.parm("karma:global:shutteropen").set(shutter_open)
-        if node.parm("karma:global:shutterclose"):
-            node.parm("karma:global:shutterclose").set(shutter_close)
-        # Deformation blur (set to 2 for cloth/muscle/waves)
-        if node.parm("karma:object:geo_motionsamples"):
-            node.parm("karma:object:geo_motionsamples").set(2)
-    else:
-        if node.parm("karma:object:xform_motionsamples"):
-            node.parm("karma:object:xform_motionsamples").set(1)  # 1=off
+        node.parm("xformsamples").set(2)
+        node.parm("geosamples").set(2)  # deformation: cloth, muscle, waves
 
-    print(f"Motion blur: {'on' if enable else 'off'}, shutter=[{shutter_open}, {shutter_close}]")
+    print(f"Motion blur: {'on' if enable else 'off'}")
 
 configure_motion_blur("/stage/karmarendersettings1")
 ```
@@ -251,15 +238,15 @@ def diagnose_fireflies(karma_props_path):
         return
 
     suggestions = []
-    samples = node.evalParm("karma:global:pathtracedsamples") if node.parm("karma:global:pathtracedsamples") else 0
+    samples = node.evalParm("pathtracedsamples") if node.parm("pathtracedsamples") else 0
     if samples < 128:
         suggestions.append(f"Increase samples from {samples} to 256+")
 
-    oracle = node.evalParm("karma:global:pixeloracle") if node.parm("karma:global:pixeloracle") else ""
+    oracle = node.evalParm("oracle") if node.parm("oracle") else ""
     if oracle != "variance":
         suggestions.append("Switch pixel oracle to 'variance' mode")
 
-    threshold = node.evalParm("karma:global:convergencethreshold") if node.parm("karma:global:convergencethreshold") else 0
+    threshold = node.evalParm("oracle_variance") if node.parm("oracle_variance") else 0
     if threshold > 0.005:
         suggestions.append(f"Lower convergence threshold from {threshold} to 0.005")
 

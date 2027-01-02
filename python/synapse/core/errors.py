@@ -74,8 +74,8 @@ class NodeNotFoundError(SynapseUserError):
         self.node_path = node_path
         self.suggestion = suggestion
         msg = f"Couldn't find a node at '{node_path}'"
-        if suggestion.startswith("Children at that path:"):
-            msg += f". {suggestion}"    # a list, not a name to use
+        if " " in suggestion:
+            msg += f". {suggestion}"    # a sentence or a list, not a name to use
         elif suggestion:
             msg += f" -- did you mean '{suggestion}'?"
         super().__init__(msg)

@@ -1194,6 +1194,7 @@ class _TextureWorld:
 def texture_world(monkeypatch):
     world = _TextureWorld()
     monkeypatch.setattr(_hc, "hou", types.SimpleNamespace(node=world.lookup, undos=world))
+    monkeypatch.setitem(sys.modules, "hou", _hc.hou)
     monkeypatch.setattr(_hc, "HOU_AVAILABLE", True)
     return world
 
@@ -2353,8 +2354,7 @@ class TestCopsBatchCook:
                 id="test-43",
                 payload={"nodes": ["/nonexistent"]},
             ))
-        assert result.success  # Batch itself succeeds
-        assert result.data["failed"] == 1
+        assert not result.success and "/nonexistent" in result.error  # nothing was there to cook
 
     def test_batch_cook_empty_list(self, handler):
         result = handler.handle(handlers_mod.SynapseCommand(

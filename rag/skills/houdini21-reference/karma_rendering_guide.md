@@ -38,7 +38,6 @@ def configure_karma_lop(
     karma_lop_path="/stage/karmasettings",
     pixel_samples=64,           # Primary quality knob — double for each quality tier
     min_samples=1,              # Early-termination floor (adaptive sampling)
-    convergence_mode="automatic",  # "automatic" = adaptive; "manual" = fixed samples
     pixel_oracle="variance",    # "variance" = noise-adaptive; "uniform" = fixed grid
     diffuse_bounces=4,
     specular_bounces=6,
@@ -54,24 +53,23 @@ def configure_karma_lop(
         raise ValueError(f"Couldn't find node at {karma_lop_path!r}")
 
     # ── Sampling ──────────────────────────────────────────────────────────────
-    node.parm("karma:global:pathtracedsamples").set(pixel_samples)
-    node.parm("karma:global:minpathtracedsamples").set(min_samples)
-    node.parm("karma:global:convergencemode").set(convergence_mode)
-    node.parm("karma:global:pixeloracle").set(pixel_oracle)
+    node.parm("pathtracedsamples").set(pixel_samples)
+    node.parm("oracle_minsamples").set(min_samples)
+    node.parm("oracle").set(pixel_oracle)
 
     # ── Bounces ───────────────────────────────────────────────────────────────
-    node.parm("karma:global:diffuselimit").set(diffuse_bounces)
-    node.parm("karma:global:reflectlimit").set(specular_bounces)
-    node.parm("karma:global:refractlimit").set(refract_bounces)
-    node.parm("karma:global:volumelimit").set(volume_bounces)
-    node.parm("karma:global:ssslimit").set(sss_bounces)
+    node.parm("diffuselimit").set(diffuse_bounces)
+    node.parm("reflectionlimit").set(specular_bounces)
+    node.parm("refractionlimit").set(refract_bounces)
+    node.parm("volumelimit").set(volume_bounces)
+    node.parm("ssslimit").set(sss_bounces)
 
     # ── Performance ───────────────────────────────────────────────────────────
-    node.parm("karma:global:bucketsize").set(bucket_size)
-    # Russian roulette cutoff: 0.01 default; lower = more accurate but slower
-    node.parm("karma:global:russianroulettecutoff").set(0.01)
+    node.parm("bucketsize").set(bucket_size)
+    # Bounces before Karma may end a path early: 2 default; higher = cleaner but slower
+    node.parm("russianroulette_cutoff").set(2)
     # Light sampling multiplier — raise for scenes with many small/bright lights
-    node.parm("karma:global:lightsamples").set(1)
+    node.parm("light_sampling_quality").set(1)
 
     # ── Camera + output ───────────────────────────────────────────────────────
     # camera parm expects USD prim path, NOT Houdini node path
@@ -110,45 +108,45 @@ RENDER_TIERS = {
     # Tier 1: Layout Check — 5 seconds, verifies composition/camera/lighting
     "layout": {
         "res": (320, 240),
-        "karma:global:pathtracedsamples": 4,
-        "karma:global:diffuselimit": 1,
-        "karma:global:reflectlimit": 1,
-        "karma:global:refractlimit": 1,
-        "karma:global:volumelimit": 0,
-        "karma:global:ssslimit": 0,
+        "pathtracedsamples": 4,
+        "diffuselimit": 1,
+        "reflectionlimit": 1,
+        "refractionlimit": 1,
+        "volumelimit": 0,
+        "ssslimit": 0,
         # No displacement, no SSS — just enough to see composition
     },
     # Tier 2: Lighting Pass — ~30 seconds, evaluate materials and shadows
     "lighting": {
         "res": (960, 540),
-        "karma:global:pathtracedsamples": 32,
-        "karma:global:diffuselimit": 2,
-        "karma:global:reflectlimit": 4,
-        "karma:global:refractlimit": 4,
-        "karma:global:volumelimit": 0,
-        "karma:global:ssslimit": 0,
+        "pathtracedsamples": 32,
+        "diffuselimit": 2,
+        "reflectionlimit": 4,
+        "refractionlimit": 4,
+        "volumelimit": 0,
+        "ssslimit": 0,
     },
     # Tier 3: Quality Preview — 2-5 minutes, near-final check
     "preview": {
         "res": (1920, 1080),
-        "karma:global:pathtracedsamples": 64,
-        "karma:global:diffuselimit": 4,
-        "karma:global:reflectlimit": 6,
-        "karma:global:refractlimit": 6,
-        "karma:global:volumelimit": 2,
-        "karma:global:ssslimit": 2,
+        "pathtracedsamples": 64,
+        "diffuselimit": 4,
+        "reflectionlimit": 6,
+        "refractionlimit": 6,
+        "volumelimit": 2,
+        "ssslimit": 2,
     },
     # Tier 4: Final — production time, deliverable frame
     "final": {
         "res": (1920, 1080),
-        "karma:global:pathtracedsamples": 256,
-        "karma:global:diffuselimit": 6,
-        "karma:global:reflectlimit": 8,
-        "karma:global:refractlimit": 8,
-        "karma:global:volumelimit": 4,
-        "karma:global:ssslimit": 4,
+        "pathtracedsamples": 256,
+        "diffuselimit": 6,
+        "reflectionlimit": 8,
+        "refractionlimit": 8,
+        "volumelimit": 4,
+        "ssslimit": 4,
         # Denoiser enabled at final tier only
-        "karma:global:denoisemode": "oidn",
+        "denoiser": "oidn",
     },
 }
 
@@ -168,14 +166,14 @@ def apply_render_tier(karma_lop_path, rop_path, tier_name):
     rop.parm("res_fraction").set("specific")   # required companion parm
     rop.parmTuple("res").set((w, h))
 
-    # Apply all karma:global parms to the Karma LOP
+    # Apply the tier's settings to the Karma LOP
     for parm_name, value in tier.items():
         if parm_name == "res":
             continue
         parm = karma.parm(parm_name)
         if parm is not None:
             parm.set(value)
-    print(f"[karma] Applied tier '{tier_name}' — {w}x{h} @ {tier.get('karma:global:pathtracedsamples')} samples")
+    print(f"[karma] Applied tier '{tier_name}' — {w}x{h} @ {tier.get('pathtracedsamples')} samples")
 ```
 
 ```python
@@ -320,13 +318,13 @@ def configure_denoiser(karma_lop_path, mode="oidn"):
     Enable denoising on the Karma LOP.
     mode: "oidn" (Intel Open Image Denoise, CPU-based, cross-vendor)
           "optix" (NVIDIA OptiX, GPU-based, NVIDIA only)
-          "none" (disabled)
+          "off" (disabled)
     """
     karma = hou.node(karma_lop_path)
     if karma is None:
         raise ValueError(f"Couldn't find Karma LOP at {karma_lop_path!r}")
-    karma.parm("karma:global:denoisemode").set(mode)
-    # Karma automatically adds albedo and normal auxiliary AOVs when mode != "none"
+    karma.parm("denoiser").set(mode)
+    # Karma automatically adds albedo and normal auxiliary AOVs when mode != "off"
     # Do NOT denoise Cryptomatte, ID, or integer passes — denoiser corrupts them
     print(f"[karma] Denoiser set to '{mode}'")
 ```
@@ -430,9 +428,9 @@ def configure_motion_blur(karma_lop_path, enable=True, xform_samples=2, geo_samp
     karma = hou.node(karma_lop_path)
     if karma is None:
         raise ValueError(f"Couldn't find Karma LOP at {karma_lop_path!r}")
-    karma.parm("karma:object:geovelblur").set(1 if enable else 0)
-    karma.parm("karma:object:xformsamples").set(xform_samples)
-    karma.parm("karma:object:geosamples").set(geo_samples)
+    karma.parm("enablemblur").set(1 if enable else 0)
+    karma.parm("xformsamples").set(xform_samples)
+    karma.parm("geosamples").set(geo_samples)
     # Shutter: open=0.0, close=1.0 (trailing); centered: open=-0.5, close=0.5
 ```
 
@@ -450,20 +448,16 @@ def configure_volume_rendering(karma_lop_path, quality="preview"):
         raise ValueError(f"Couldn't find Karma LOP at {karma_lop_path!r}")
 
     presets = {
-        "preview":    {"step_rate": 0.1,  "shadow_step": 0.2, "bounces": 0},
-        "production": {"step_rate": 0.25, "shadow_step": 0.5, "bounces": 2},
-        "high":       {"step_rate": 0.5,  "shadow_step": 1.0, "bounces": 4},
+        "preview":    {"step_rate": 0.1,  "bounces": 0},
+        "production": {"step_rate": 0.25, "bounces": 2},
+        "high":       {"step_rate": 0.5,  "bounces": 4},
     }
     cfg = presets.get(quality, presets["preview"])
 
     # Volume step rate controls the primary march step through the volume
-    karma.parm("karma:global:volumesteprate").set(cfg["step_rate"])
-    # Shadow step can be coarser than primary — saves significant render time
-    karma.parm("karma:global:volumeshadowsteprate").set(cfg["shadow_step"])
+    karma.parm("volumesteprate").set(cfg["step_rate"])
     # Volume bounces: 0 for preview, 2-4 for production
-    karma.parm("karma:global:volumelimit").set(cfg["bounces"])
-    # Max volume depth: number of overlapping volume boundaries to track
-    karma.parm("karma:global:maxvolumedepth").set(4)
+    karma.parm("volumelimit").set(cfg["bounces"])
     print(f"[karma] Volume settings applied: {quality} preset")
 ```
 

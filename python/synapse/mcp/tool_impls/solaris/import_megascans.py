@@ -3,7 +3,7 @@ synapse_solaris_import_megascans — RELAY-SOLARIS Phase 3
 
 Full Megascans/Fab .usdc import pipeline inside a Component Builder.
 SOP pipeline: USD Import (unpack) → Transform (0.01) → Match Size → PolyReduce
-Material trick: Reference LOP with /materials/* wildcard.
+Material trick: Reference LOP, the file's /materials to /ASSET/mtl.
 
 Source pattern: SOLARIS_P6_MEGASCANS_IMPORT
 Group edits for manual Undo. On failure remove only newly created handles
@@ -71,6 +71,10 @@ KNOWN_PARAMS = frozenset({
     "rotation_correction", "proxy_reduction", "import_materials",
     "export_path",
 } | set(PARENT_KEYS))
+
+
+#: Where the file keeps its materials, and where a component looks for them.
+MATERIALS_IN_FILE, MATERIALS_IN_COMPONENT = "/materials", "/ASSET/mtl"
 
 
 def _resolve_parent_path(params: Dict) -> str:
@@ -174,8 +178,8 @@ def plan(params: Dict) -> List[Dict[str, Any]]:
         ops.append({
             "op": "create_reference_lop",
             "filepath": usdc_path,
-            "primpath": "/materials/*",
-            "destpath": "asset/mtl/",
+            "from": MATERIALS_IN_FILE,
+            "to": MATERIALS_IN_COMPONENT,
         })
 
     ops.append({"op": "create_node", "node_type": "componentmaterial"})
@@ -363,16 +367,14 @@ def execute(params: Dict) -> Dict:
                     fp.set(usdc_path)
                 else:
                     note_missing(parms_missed, ref_lop, "filepath1")
-                pp = ref_lop.parm("primpath")
-                if pp:
-                    pp.set("/materials/*")
-                else:
-                    note_missing(parms_missed, ref_lop, "primpath")
-                dp = ref_lop.parm("destpath")
-                if dp:
-                    dp.set("asset/mtl/")
-                else:
-                    note_missing(parms_missed, ref_lop, "destpath")
+                # Left alone, it brings in the file's default primitive, under the file's name.
+                for name, value in (("primpath1", MATERIALS_IN_COMPONENT), ("filerefprim1", ""),
+                                    ("filerefprimpath1", MATERIALS_IN_FILE)):
+                    parm = ref_lop.parm(name)
+                    if parm:
+                        parm.set(value)
+                    else:
+                        note_missing(parms_missed, ref_lop, name)
                 mat_ref_path = ref_lop.path()
 
             # Component Material
@@ -392,11 +394,11 @@ def execute(params: Dict) -> Dict:
             else:
                 note_missing(parms_missed, out_node, "name")
             if export_path:
-                fp = out_node.parm("filepath")
+                fp = out_node.parm("lopoutput")
                 if fp:
                     fp.set(export_path)
                 else:
-                    note_missing(parms_missed, out_node, "filepath")
+                    note_missing(parms_missed, out_node, "lopoutput")
 
             arrange_children(comp)
             place_node(comp)

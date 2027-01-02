@@ -14,8 +14,10 @@ from synapse.server import handlers, solaris_compose_tools
 
 
 @pytest.fixture
-def registry():
+def registry(monkeypatch):
     # Stop at the registry boundary. Even the red control never invokes hou.
+    # There is no scene here, so no node is looked for; tests/dive/test_refusals.py covers that check.
+    monkeypatch.setattr("synapse.server.reach.check", lambda command, payload: None)
     registry = handlers.CommandHandlerRegistry()
     registry._floor_gate = MagicMock()
     registry._floor_gate.wrap.return_value = {"dispatched": True}

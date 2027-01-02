@@ -299,6 +299,8 @@ class KnowledgeIndex:
         self._keyword_to_topics: Dict[str, List[str]] = {}
         self._reference_files: Dict[str, str] = {}
         self._agent_relevance: Dict[str, Any] = {}
+        # Names in the pages that Houdini doesn't have (tests/test_names_in_508.py keeps the list)
+        self._missing_names: Dict[str, Any] = {}
         # Pre-indexed section headers: word -> [(file_stem, line_index, lines)]
         self._section_index: Dict[str, List[tuple]] = {}
         # H22 node corpus, keyed (context, type) - W4-KNOW Target 2. First entry
@@ -727,6 +729,12 @@ class KnowledgeIndex:
             except OSError:
                 continue
 
+        try:
+            self._missing_names = json.loads((self._rag_root / "documentation" / "_metadata" / "missing_names.json")
+                                             .read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            logger.debug("reference pages: no list of old names: %s", exc)
+
         # Pre-index section headers for O(1) word lookup
         for file_stem, content in self._reference_files.items():
             lines = content.split("\n")
@@ -888,8 +896,12 @@ class KnowledgeIndex:
             ref_key = topic_data.get("reference_file", best_topic)
             if ref_key in self._reference_files:
                 room = ANSWER_ROOM - sum(len(p) + 1 for p in answer_parts)
-                part = _page_part(self._reference_files[ref_key], query_words,
-                                  max(PART_LEAST, min(PART_MOST, room)))
+                room = max(PART_LEAST, min(PART_MOST, room))
+                page = self._reference_files[ref_key]
+                part = _page_part(page, query_words, room)
+                old = self._not_here(ref_key, part)
+                if old:
+                    part = old + _page_part(page, query_words, room - len(old))
                 answer_parts.append(f"\n---\nReference:\n{part}")
 
         answer = "\n".join(answer_parts) if answer_parts else f"Topic: {best_topic}"
@@ -923,6 +935,16 @@ class KnowledgeIndex:
         data = self._semantic_index.get(topic)
         name = data.get("reference_file", topic) if isinstance(data, dict) else topic
         return self._reference_files.get(name, "")
+
+    def _not_here(self, page: str, part: str) -> str:
+        """A line for the names in this passage that Houdini doesn't have, or ""."""
+        known = self._missing_names
+        found = [name for name in known.get("pages", {}).get(page, ())
+                 if re.search(r"""["'`]%s["'`]""" % re.escape(name), part)]
+        if not found:
+            return ""
+        named = ", ".join(found[:6]) + (", ..." if len(found) > 6 else "")
+        return f"(Old names in this passage, not in Houdini {known.get('build')}, so don't use them: {named})\n"
 
     def _match_reference_sections(
         self, query_lower: str, query_words: set
@@ -967,9 +989,10 @@ class KnowledgeIndex:
                 break
 
         confidence = min(0.7, 0.3 + 0.15 * best_score)
+        part = "\n".join(section_lines)
         return KnowledgeLookupResult(
             found=True,
-            answer="\n".join(section_lines),
+            answer=self._not_here(file_stem, part) + part,
             sources=[f"reference:{file_stem}"],
             confidence=confidence,
             topic=file_stem,

@@ -8,6 +8,7 @@ read only when every word of it is known, since a wrong number is worse than non
 from __future__ import annotations
 
 import logging
+import math
 import re
 from dataclasses import dataclass, replace
 
@@ -37,7 +38,10 @@ _TOO_MUCH = re.compile(r"\b(?:too much|%s+(?:bright|hot|strong|high|intense|heav
 _TOO_LITTLE = re.compile(r"\b(?:too little|(?:not|isn't|don't) (?:\w+ ){0,2}?enough|%s+(?:dark|dim|weak|low|faint|dull|soft|thin)|barely (?:reading|there|visible)|(?:gone |going )?missing|(?:gets?|getting|is|'s) lost|disappear\w*|vanish\w*|nonexistent|anaemic|anemic|underexposed|under ?lit|not (?:bright|strong|hot) enough)\b" % _VERY)
 _SLIGHT = re.compile(r"\b(?:(?:tiny |little |wee |only |just )*(?:bit|touch|tad|hair|little|smidge|smidgen)|slightly|somewhat|some)\b")
 _TIMES = ((re.compile(r"\b(?:doubl(?:e|ing)|(?:make |to be )?twice (?:as (?:bright|strong|much|intense|hot)|(?=the |that |\u00ab)))\b|\btwice(?= the)"), 1.0),
-          (re.compile(r"\bhalve\b|\bhalf as (?:bright|strong|much|intense|hot)\b|\b(?:in|by) half\b(?! (?:a|an|of|stop)\b|-)"), -1.0))
+          (re.compile(r"\bhalve\b|\bhalf as (?:bright|strong|much|intense|hot)\b|\b(?:in|by|to) half\b(?! (?:a|an|of|stop)\b|-)"), -1.0))
+#: Shares of the light. "To 80 percent" and "80 percent of" name a level and not a step.
+_SHARE = re.compile(r"(?<!\bto )(?<!\bat )(?<![\w.,/-])(?:by )?(?P<n>\d+(?:\.\d+)?) ?(?:%|percent\b|per cent\b|pct\b)(?! of\b)(?: (?:more|less) light\b)?")
+_FOLD = re.compile(r"(?<!\bto )(?<!\bat )(?<![\w.,/-])(?:by )?(?P<n>\d+(?:\.\d+)?|two|three|four) ?(?:x\b|times\b)(?: (?:as|the) (?=bright|strong|hot|dim|dark))?")
 _BARE_PART = re.compile(r"\b(?:by |a |an )?(?P<p>half|quarter|third|two thirds|three quarters)(?! as\b)\b")
 _NUMBER_WORD = re.compile(r"\b(?:minus|plus|take|knock|add|shave|lose|drop|drops|lift|raise|bump|push) (?:it |that |them )?(?P<n>one|two|three|four|five|six)\b(?! \w*(?:lights?|thirds?|quarters?|times|frames?|units?)\b)")
 _BY_WORD = re.compile(r"\bby (?P<n>one|two|three|four|five|six)\b(?! (?:thirds?|quarters?)\b)|(?<=\bup )(?P<u>one|two|three|four)\b(?! \w)|(?<=\bdown )(?P<d>one|two|three|four)\b(?! \w)")
@@ -111,10 +115,10 @@ _SPELLED = ("key", "fill", "rim", "dome", "light", "down", "brighter", "dimmer",
 
 #: A light that is made, switched or moved, and not how bright one is.
 _ANOTHER_JOB = re.compile(r"\b(?:add|make|create|build|get|give|want|need|put)(?: \w+)? (?:a|an|another|some|more|one more|two|three|new) (?:\w+ )?lights?\b|\bmore lights\b|"
-                          r"\b(?:turn|turned|switch|shut)\b.*\b(?:on|off)\b|\blights? (?:on|off)\b|\badd (?:a |an |the )?\w+ lights?\b")
+                          r"\b(?:turn|turned|switch|shut)\b.*\b(?:on|off)\b|\blights? (?:on|off)\b(?! (?:the|my|her|his|camera|screen|frame)\b)|\badd (?:a |an |the )?\w+ lights?\b")
 #: Said of a level alone. "Raise the key" and "drop the dome" can be about where it stands.
 _OF_A_LEVEL = re.compile(r"\b(?:brighter|brighten\w*|dimmer|dim|dimming|darker|darken\w*|hotter|stronger|weaker|punch\w*|stops?|ev|exposure|brightness|"
-                         r"doubl\w+|twice|halve|half|bit|touch|tad|hair|smidge\w*|slightly|more|less)\b")
+                         r"doubl\w+|twice|halve|half|third|quarter|percent|pct|times|bit|touch|tad|hair|smidge\w*|slightly|more|less)\b|\d ?(?:%|x\b)")
 
 
 def of_a_level(line: str) -> bool:
@@ -151,7 +155,7 @@ def _lights_in(text: str, lights) -> "tuple[list[str], str, str]":
             mark = "\u00ab%d\u00bb" % len(spots)
             spots[mark] = names
             return " %s " % mark
-        text = re.sub(r"(?<![\w/\u00ab])%s(?:'s)?(?![\w\u00bb]| ?\d+\b(?! ?(?:stops?|ev|/)))" % pattern, swap, text)
+        text = re.sub(r"(?<![\w/\u00ab])%s(?:'s)?(?![\w\u00bb]| ?\d+\b(?!(?:\.\d+)? ?(?:stops?|ev|/|%%|percent|pct|x\b|times)))" % pattern, swap, text)
     for light in sorted(lights, key=lambda light: -len(light.name)):
         spoken = now._words(light.name)
         for said in dict.fromkeys((light.name.lower(), spoken)):
@@ -178,6 +182,33 @@ def _lights_in(text: str, lights) -> "tuple[list[str], str, str]":
 
 
 _MARK = r"\u00ab([^\u00bb]*)\u00bb"
+#: "The rim behind the teapot": where a named light stands. SYNAPSE can't check it, and doesn't have to when one light has the name.
+_STANDS = re.compile(
+    r"(?P<mark>%s)(?: (?:light|lamp))?(?:,? (?:that's|that is|which is|sitting|standing|up|over|out|down)(?= (?:on|behind|near|by|under|over|above|beside|next|in|at|to)\b))? "
+    r"(?:(?:on|to|at|in|by|near|behind|under|over|above|beside|next to|in front of|off to|close to) (?:the |my |our |her |his |their |that |this )(?:(?:far|back|front|other|big|small|little|old) (?!needs?\b|should\b|is\b|looks?\b|feels?\b|down\b|up\b|by\b|a\b))?(?P<a>camera (?:left|right)|[a-z]+)|"
+    r"(?:behind|near|beside|next to|in front of|over|above|under|on|to) (?P<b>her|him|them|it|camera(?: (?:left|right))?|frame (?:left|right)|screen (?:left|right)))(?: side)?(?: of (?:the )?(?:frame|shot|room|scene|camera|screen|table))?(?![\w'])" % _MARK)
+#: "The fill next to the key": the key only says where.
+_BY_A_LIGHT = re.compile(r"(?P<mark>%s)(?: (?:light|lamp))? (?:on|behind|near|beside|next to|in front of|over|above|under|below|opposite|(?:to|on) the (?:left|right) of) (?:the |my |our )?%s(?: (?:light|lamp))?" % (_MARK, _MARK))
+_NO_PLACE = frozenset("whole moment same stop stops half quarter third light lights level exposure minute end time way double percent max maximum minimum".split())
+_IS_MOVED = re.compile(r"\b(?:mov(?:e|ed|ing)|slid(?:e|ing)|shift|rotat\w+|aim\w*|point(?:ed|ing)?|plac(?:e|ed|ing)|swing|orbit|closer|further|farther|away|units?|degrees?|cm|met(?:re|er)s?)\b")
+
+
+def _without_the_place(text: str) -> "tuple[str, bool]":
+    """(the line without where its light stands, whether that place would have to tell several lights apart)."""
+    if _IS_MOVED.search(text) or not (_OF_A_LEVEL.search(text) or _TOO_MUCH.search(text) or _TOO_LITTLE.search(text)):
+        return text, False                  # "lower the key over the table" can be about where it hangs
+    several = False
+    text = _BY_A_LIGHT.sub(lambda hit: hit["mark"], text)
+
+    def drop(hit):
+        nonlocal several
+        if hit["a"] in _NO_PLACE or hit["a"] and (_UP.fullmatch(hit["a"]) or _DOWN.fullmatch(hit["a"])):
+            return hit.group()
+        several = several or "|" in hit["mark"]
+        return hit["mark"]
+    return _STANDS.sub(drop, text), several
+
+
 _LIST = r"(?:the |my )?%s(?:(?: |,|\+|&|and|or|the)*%s)*" % (_MARK, _MARK)
 _PAIR = r"(?:the |my )?%s(?:(?: |\+|&|and|or|nor|the)*%s)*" % (_MARK, _MARK)
 _TAKEN_OUT = re.compile(
@@ -186,12 +217,32 @@ _TAKEN_OUT = re.compile(
     r"(?P<c>%s)(?: (?:is|are|looks?|seems?|feels?|stays?|can stay))?(?: (?:just )?(?:fine|good|ok|okay|right|perfect|put|the same|as is|where it is|as it is))+" % (_PAIR, _LIST, _LIST))
 
 
-def _amount(text: str) -> "tuple[float | None, int, str, bool]":
+#: "To about 80 percent" and "up to half" name a level: no step comes out of them.
+_TO_A_SHARE = re.compile(r"\b(?:to|at) (?:\w+ ){0,2}?\d+(?:\.\d+)? ?(?:%|percent\b|per cent\b|pct\b)|\b(?:up|brighten|raise|boost|increase|lift)\b.*\bto (?:\w+ )?half\b")
+
+
+def _amount(text: str, toward: int = 0) -> "tuple[float | None, int, str, bool]":
     """(stops, a way it gives by itself, the rest of the line, whether that was one clear amount)."""
+    if _TO_A_SHARE.search(text):
+        return None, 0, text, False
     for pattern, stops in _TIMES:
         hit = pattern.search(text)
         if hit:
             return abs(stops), 1 if stops > 0 else -1, text[:hit.start()] + " " + text[hit.end():], True
+    for pattern in (_SHARE, _FOLD):
+        hits = list(pattern.finditer(text))
+        if not hits:
+            continue
+        rest = text[:hits[0].start()] + " " + text[hits[0].end():]
+        way = _way(rest) or (1 if pattern is _FOLD else toward)      # "2x"
+        said = hits[0]["n"]
+        many = now._WORDS[said] if said in now._WORDS else float(said)
+        share = many / 100 if pattern is _SHARE else many
+        factor = 1 + way * share if pattern is _SHARE else share
+        if len(hits) > 1 or not way or factor <= 0 or pattern is _FOLD and share <= 1 or re.search(r"\bexposures?\b", text):
+            return None, 0, rest, False     # 20 percent of an Exposure may mean the number or the light
+        size = round(abs(math.log2(factor)), 2)
+        return size, way, rest, 0 < size <= MOST
     for pattern in (now._STOPS, now._BY, _BY_WORD, _BY_DIGIT, _NUMBER_WORD, now._SIGNED, now._ADDED, _BARE_PART):
         hits = list(pattern.finditer(text))
         if not hits:
@@ -241,8 +292,8 @@ def _way(text: str) -> "int | None":
     return said or wrong
 
 
-def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
-    """Every word of the order understood, or None."""
+def hear(line: str, lights, *, reply: bool = False, toward: int = 0) -> "Heard | None":
+    """Every word of the order understood, or None. ``toward``: the way of the offer that ``line`` answers."""
     text = _plain(line)
     if not reply and _UNSURE.search(text) or _ANOTHER_JOB.search(text):
         return None
@@ -254,6 +305,11 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
     if not reply and _IS_TOLD.search(text):
         return None
     names, text, missing = _lights_in(text, lights)
+    several = False
+    if not reply:
+        text, several = _without_the_place(text)
+        there = {name for marks in re.findall(_MARK, text) for name in marks.split("|")}
+        names = [name for name in names if name in there]
     if missing == "bounce" and re.search(r"\b(?:more|less|much|enough|some|extra) bounce", _plain(line)):
         return None                         # a ball's, and no light has the name
     out: list[str] = []
@@ -279,7 +335,8 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
             hit = _SOMEWHERE.search(got)
             if hit and not re.fullmatch(r"(?:the|that|this|a|one) (?:light|lamp|one)", hit.group()):
                 somewhere, got = True, got[:hit.start()] + " " + got[hit.end():]
-        by, way, rest, sure = _amount(got)
+        by, way, rest, sure = _amount(got, toward)
+        share = by is not None and (_SHARE.search(got) or _FOLD.search(got))
         if not sure:
             return None
         number_said = None
@@ -288,6 +345,8 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
             if len(hits) == 1:
                 number_said = hits[0]
                 rest = rest[:number_said.start()] + " " + rest[number_said.end():]
+        if share and re.search(r"\bsoft\w*", rest):
+            return None                     # "30 percent softer" is about its size
         rest = re.sub(_MARK, " ", _ALL.sub(" ", rest))
         for pattern in (_TOO_MUCH, _TOO_LITTLE, _SLIGHT, _UP, _DOWN):
             rest = pattern.sub(" ", rest)
@@ -296,7 +355,7 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
         odd = [word for word in re.findall(r"[^\s,.!?;:+&]+", rest) if word not in _KNOWN]
         # A light, which way, and words that name nothing else to do: it is only offered.
         loose = " ".join(odd)
-        if odd and ((re.search(_MARK, part) or somewhere or re.search(r"\b(?:the|that|this) (?:light|lamp)\b", got)) and _way(got) or by is not None and re.search(r"\bstops?\b", got) and (reply or _way(got))) and not (
+        if odd and not share and ((re.search(_MARK, part) or somewhere or re.search(r"\b(?:the|that|this) (?:light|lamp)\b", got)) and _way(got) or by is not None and re.search(r"\bstops?\b", got) and (reply or _way(got))) and not (
                 _CAN_CHANGE.search(loose) or _OTHER_THING.search(loose) or re.search(r"\d|\btimes\b|\bx\b", got if by is None else rest)
                 or any(re.search(r"\b(?:(?:and|then)\b.*|(?:to|of(?: the)?|as|than|bright|hot|strong|high|intense|heavy|harsh|loud|dark|dim|weak|low|faint|dull|soft|thin)) %s(?!\w)" % re.escape(word), got) for word in odd if word not in ("brave", "bold"))):
             odd = []
@@ -339,7 +398,7 @@ def hear(line: str, lights, *, reply: bool = False) -> "Heard | None":
     direction = direction or own_way
     if not names and _ALL.search(re.sub(r"\ball (?:good|right|i)\b", " ", said)):
         names = [light.name for light in lights]
-    return Heard(tuple(names) or None, tuple(out), direction, size, bool(_SLIGHT.search(said)), value, stated, somewhere, missing)
+    return Heard(tuple(names) or None, tuple(out), direction, size, bool(_SLIGHT.search(said)), value, stated, somewhere or several, missing)
 
 
 # -- the offer ----------------------------------------------------------------------------
@@ -379,6 +438,8 @@ def first(line: str, lights, edited: str = ""):
     about = heard.names or (() if heard.somewhere or heard.missing else _it(lights, edited))
     if heard.missing and heard.names:
         return None
+    if heard.somewhere and len(about) > 1:  # "the key on the left", and two are called key
+        return _offer(lights, about, heard.way * size, line)
     return _offer(lights, about, heard.way * size, line, heard.missing, ask=not heard.names and not isinstance(edited, str))
 
 
@@ -480,7 +541,7 @@ def read(line: str, waiting):
     rest = re.sub(r"\b(?:instead|actually|(?:i )?mean(?:t)?|rather(?! than)|prefer|try|more like|like|that would be|that'd be|would be better|no more(?= ?\W*$)|(?:keep|leave) the (?:rest|others)(?: (?:alone|as (?:is|they are)|the same))?|i was thinking|thinking|apply|put it|do it|bigger|bolder|let's|rest|others?)\b", " ", rest)
     if re.search(r"\blights? (?:in|on|at|behind|near|by|under|over|above) ", rest):
         return R.Reply(R.OTHER)             # a place says nothing SYNAPSE can look up
-    heard = hear(rest or "it", lights, reply=True)
+    heard = hear(rest or "it", lights, reply=True, toward=-1 if values["by"] < 0 else 1)
     if heard is not None and heard.size is not None and not heard.way and not turned and re.search(r"\bby \S+\W*$", text) and "stop" not in text and heard.names is None:
         heard = None                        # "the client wants it by 5"
     if heard is None or heard.left or heard.missing or heard.somewhere:
@@ -543,7 +604,10 @@ def _stops(by: float) -> str:
     size = abs(by)
     said = {.25: "A quarter stop", .5: "Half a stop", 1.0: "One stop", 1.5: "One and a half stops", 2.0: "Two stops"}.get(
         round(size, 3), "%s stops" % number(size))
-    return "%s %s" % (said, "up" if by > 0 else "down")
+    said = "%s %s" % (said, "up" if by > 0 else "down")
+    # A share of the light comes out as an odd number of stops.
+    odd = size < 1 and abs(size * 12 - round(size * 12)) > .05
+    return "%s (about %d percent %s light)" % (said, round(abs(2 ** by - 1) * 100), "more" if by > 0 else "less") if odd else said
 
 
 def question(q) -> str:
@@ -844,8 +908,61 @@ def levels_for(panel) -> str:
 
 def refused(panel, line: str) -> None:
     """Keep a line that was stopped without an offer: the next one may be the rest of it."""
+    from synapse.panel import prompt_drive
+    panel._light_just_refused = (prompt_drive._hip(),)
     before = getattr(panel, "_light_refused", None)
     panel._light_refused = "%s\", and then \"%s" % (before, line) if before and _goes_on(panel, line) else line
+
+
+_WHY = re.compile(r"\b(?:why(?:'s|'d)?|how come|what's (?:stopping|wrong|the (?:problem|reason|issue|matter|hold ?up))|what (?:stopped|went wrong)|(?:the|a|any|what) reason|reasons?|explain)\b|^\W*(?:huh|what|wait)\b.*\b(?:nothing|not|didn't|no)\b")
+_IN_A_WHY = frozenset("""why how come what what's is the a an any reason reasons problem issue matter wrong went holdup hold up explain being for that this it not no nope can can't cannot could couldn't
+    do don't did didn't does doesn't will won't would wouldn't are aren't was wasn't isn't were weren't you your synapse just me tell please pls then so but and ok okay hey um uh huh wait hm hmm er oh seriously really exactly
+    now even to of on in with about do doing done change changed changing set setting adjust adjusted touch happen happened happening nothing anything work worked working refuse refused refusing reject rejected stop stopped stopping
+    say said saying no let allow allowed blocked block skip skipped ignore ignored request edit my i asked ask light lights lamp exposure brightness turn there here from go going gone through
+    why's why'd how'd same moved move skipping leave left alone one those these happens turned both gives give see here's deal cause because
+    still at all though tho man dude mate lol ffs wtf the""".split())
+
+
+def next_line(panel) -> None:
+    """Called for every line, first: "why?" is about a stop only when it comes right after it."""
+    panel._light_stop_before, panel._light_just_refused = getattr(panel, "_light_just_refused", None), None
+
+
+def says_why(panel, line: str) -> bool:
+    """"Why?" right after SYNAPSE stopped a change to a light: the reason, from who stopped it. The
+    model never saw the stop, and asked for its reason it made one up."""
+    from synapse.panel import prompt_drive
+    just, before = getattr(panel, "_light_stop_before", None), getattr(panel, "_light_refused", None)
+    if not just or not before or just != (prompt_drive._hip(),):
+        return False
+    text = re.sub(r"\b(did|do|is|was|does|wo|ca|would|could|are|were)nt\b", r"\1n't", _plain(line))
+    if not _WHY.search(text) or re.search(r"\bdid you (?:just )?(?:change|touch|move|set|turn|adjust)\b", text):
+        return False
+    lights = _scene_lights()
+    names, left, _missing = _lights_in(text, lights)
+    if re.match(r"\W*(?:please )?explain\b(?! (?:why|that|yourself)\b)", text) and re.search(r"\w", text.partition("explain")[2]):
+        return False                        # "explain the rim light"
+    if any(word not in _IN_A_WHY for word in re.findall(r"[a-z0-9']+", re.sub(r"\b(?:dim|brighten|raise|lower) (?=it\b|that\b|the\b|my\b| )", " ", re.sub(_MARK, " ", left)))):
+        return False                        # "why is the teapot grey"
+    asked = _plain(re.split(r'", and then "', before)[-1])
+    meant = now.meant(asked, lights)
+    about = [light for light in meant if light.value is not None]
+    twins = sorted({light.name for light in meant if sum(other.name == light.name for other in lights) > 1})
+    how = " Say the light and how much, such as \u201c%s half a stop up\u201d, and I'll show the number first." % (about[0].name if about else "key light")
+    if twins:
+        reason = "and more than one light is called %s, so I can't tell which one you mean" % twins[0]
+        how = " Give one of them another name, or tell me its path and the value."
+    elif meant and not about:
+        reason = "and the Exposure of %s changes over time or comes from somewhere else, so there is no one value to start from" % meant[0].name
+        how = " Tell me the value it should have, or change it where it comes from."
+    else:
+        reason = "and your request didn't give me one I could be sure of"
+    said = ("I stopped that myself, before the model saw it. I only set a light's Exposure to a value you state or say yes to, "
+            "%s. Nothing was changed." % reason)
+    said += "".join(" %s Exposure is %s now." % (light.name, number(light.value)) for light in about[:_SHOWN])
+    prompt_drive.say(panel, said + how)
+    panel._light_just_refused = just
+    return True
 
 
 def _goes_on(panel, line: str) -> bool:
