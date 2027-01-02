@@ -91,6 +91,9 @@ def take(panel, line: str):
     if getattr(panel, "_pending_context", None):
         decision_used.heard(panel, line)
         return None
+    undoes = undo_words.read(line, [])
+    if undoes is not None and undoes.limited:       # "undo everything, the camera stays" is no note to keep
+        return None
     just_offered, panel._just_offered = getattr(panel, "_just_offered", None), None
     if just_offered and _SAVE_THAT.match(line) and just_offered in [o[0] for o in _offered(panel)]:
         prompt_drive._heard(panel, line)

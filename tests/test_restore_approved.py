@@ -45,6 +45,14 @@ def test_an_order_to_go_back_is_heard(line, want):
 
 
 @pytest.mark.parametrize("line", """the key is back to the approved exposure
+put the key back to its approved angle
+put the key back to the approved rotation
+put the key back to the approved size
+put the key's cone angle back to approved
+restore the key's approved spread
+point the key back at the approved target
+put the key shadows back to approved
+put the key diffuse back to what we approved
 is the key back to the approved exposure
 key back to the approved exposure?
 should the key go back to the approved exposure?

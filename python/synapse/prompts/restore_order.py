@@ -379,7 +379,14 @@ def hear(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":
     """What a line orders to go back, or None. Read word by word first, and more loosely only after that."""
     if not maybe(line) or "\n" in (line or "").strip() or re.search("[«»~]", line):
         return None
-    return _word_by_word(line, things) or _loosely(line, things)
+    heard = _word_by_word(line, things) or _loosely(line, things)
+    return None if heard and not heard.keys and _ANOTHER_SETTING.search(_named(_fold(line), things)[0]) else heard
+
+
+#: Settings no reader here knows. "Put the key back to its approved angle" isn't about the exposure that was decided.
+_ANOTHER_SETTING = re.compile(
+    r"\b(?:angles?|rotations?|rotated?|orientation|direction|cone|spread|shadows?|diffuse|specular|size|width|height|radius|(?<=approved )(?:scale|tilt|pan|roll)|falloff|penumbra|"
+    r"softness|position|placement|translate|translation|textures?|hdris?|gobo|filters?|samples?|normali[sz]e|visibility)\b|\b(?:aim|point)\b.*\btarget\b")
 
 
 def _word_by_word(line: str, things: Sequence[Mapping[str, Any]]) -> "Heard | None":

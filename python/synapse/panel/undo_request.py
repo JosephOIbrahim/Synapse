@@ -181,6 +181,11 @@ def take(panel, line):
     if order is None or not order.undo and prompt_drive.waits(panel):
         record.heard()                           # "put it back" while a question waits is its answer
         return None
+    if order.limited:
+        record.heard()
+        _say(panel, line, "SYNAPSE can't undo everything and leave a part of it out. Type \"undo that\" to take back the last request%s. "
+             "Nothing was changed." % (", or \"undo everything\" for all of them" if len(known) > 1 else ""))
+        return True
     if not known:                                # after a restart only the records in the scene know a change
         from synapse.prompts import records
         if records.might(line):

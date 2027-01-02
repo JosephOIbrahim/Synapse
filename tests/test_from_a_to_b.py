@@ -23,6 +23,8 @@ SETTINGS = [
     ("the key exposure", "minus 10", "10", "", KEY, _span(-10, 10)),
     ("the key exposure", "-10", "10", "", KEY, _span(-10, 10)),
     ("the key exposure", "negative 10", "minus 2", "", KEY, _span(-10, -2)),
+    ("the key exposure", "-1", "+1", "", KEY, _span(-1, 1)),
+    ("the key exposure", "+1", "+3", "", KEY, _span(1, 3)),
     ("the key exposure", "ten", "twelve", "", KEY, _span(10, 12)),
     ("the key intensity", "50", "80", "%", LEVEL, _span(.5, .8)),
     ("the lens", "minus 35", "50", " mm", LENS, None),          # no camera has that

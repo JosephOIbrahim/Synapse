@@ -18,6 +18,7 @@ class Order:
     named: bool = True          # it says undo, or what was done. "Cancel that" alone may mean what was said last
     scoped: bool = False        # "everything you did to the rocks": not every request
     undo: bool = True           # the word undo itself, or its like, is in it
+    limited: bool = False       # "undo everything, the camera stays": not all of it, and SYNAPSE can't leave a part out
 
 
 def _set(text):
@@ -74,6 +75,11 @@ _AFTER_ALL = re.compile(r"\b(?:jk|j/k|kidding|joking|keep|leave|forget|stay|nvm|
 _PRAISE = _set("great good fine nice perfect love lovely awesome worth")
 _SPLIT = re.compile(r"(\s*(?:[,;:.!?\n]+|\s[-\u2013\u2014]+\s)\s*|\s+(?:and then|and|then|but|&|\+|because|cos|cause|so)\s+)")
 _KEEP = _set("keep except only leave without not")
+#: After "undo everything": something in the scene is to stay, or not all of it is meant.
+_LIMIT = re.compile(
+    r"\b(?:except\w*|exclud\w+|apart|aside|besides|minus|keep\w*|stays?|staying|remains?|leave|leaving|spare|untouched|only|just(?! do )|not the|up to|down to|back to|"
+    r"still (?:need|want|like|love|use|using)|(?:i|we) (?:really )?(?:need|want|like|love) (?:the|my|our|that|those|these) (?!scene\b|shot\b|old\b|way\b)\w+|"
+    r"(?:last|first|latest|recent|past) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|few|couple|request|requests|change|changes|edit|edits|step|steps))\b")
 _BACK_VERB = _set("put change set turn switch bring get take pull wind roll make go step move restore return reset")
 _DROP_VERB = _set("scrap cancel scratch ditch nix bin sack dump reverse rewind withdraw discard disregard ignore strike revoke retract annul nuke unwind")
 _LOSE_VERB = _set("remove delete lose drop kill clear erase wipe trash toss reject axe")
@@ -289,8 +295,9 @@ def read(line, requests) -> "Order | None":
                 return None
             ordered = True
             continue
-        if ordered and reader.everything and (joined == "but" or words[0] in _KEEP | {"save", "apart", "other"}):
-            return None                         # "undo everything but the key light"
+        if ordered and reader.everything and (joined == "but" or words[0] in _KEEP | {"save", "apart", "other"} or (
+                words[0] not in _WORK and _LIMIT.search(parts[at]))):
+            return Order(line, True, limited=True)      # "undo everything but the key light", "undo everything, the camera stays"
         if ordered and (reader.as_before(words) or set(words) & _set("last just") and reader.about(words)):
             continue
         if not ordered and (_THEY_DID.search(parts[at]) or words[0] in ("should", "in", "assuming", "suppose", "provided")):
@@ -302,6 +309,8 @@ def read(line, requests) -> "Order | None":
                     return None
                 odd = True                      # "client hates it": a plain "undo that" after it is clear all the same
             before.append(words)
+        elif re.fullmatch(r"(?:just )?do (?:it|that)", " ".join(words)):
+            continue
         elif words[0] in _KEEP or words[0] == "but":
             return None
         elif re.match(r"(?:i|we) (?:want|need) (?!it|that|this)", " ".join(words)) or re.match(

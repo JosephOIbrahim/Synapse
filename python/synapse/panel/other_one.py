@@ -102,7 +102,8 @@ _BESIDE = re.compile(
 #: So plain that the rest of the line may say anything but praise: "wrong one. the wall is what needed ...".
 _DID = r"(?:\w+ed|did|hit|got|went|put|made)"
 _PLAIN = tuple(re.compile(says, re.I) for says in (
-    r"^(?:%s\W+)*(?:(?:that's|thats|it's|its|that was) )?(?:the )?wrong %s\b(?! (?:by|before|earlier|with|if|to|in|on|is|was|isn't|wasn't)\b)" % (_AT_ONCE, _IT),
+    r"^(?:%s\W+)*(?:(?:that's|thats|it's|its|that was) )?(?:the )?wrong %s\b(?! (?:by|before|earlier|with|if|to|in|on|is|was|isn't|wasn't|direction|angle|colou?r|size|amount|value|position|placement|side|"
+    r"intensity|exposure|brightness|settings?|levels?|types?|kind|shape|names?|temperature|height|distance)\b)" % (_AT_ONCE, _IT),
     r"^(?:%s\W+)*not (?:that|this) %s\b(?! i'd\b)" % (_AT_ONCE, _IT),
     r"\b(?:that's|thats|that was|it's|its) the wrong %s\W*$|[.,!] wrong %s\W*$" % (_IT, _IT),
     r"\b(?:you|u|that) (?:just )?%s the %s(?:,? (?:again|instead|lol|dude))*,? (?:instead of|not) (?:the|my) " % (_DID, _NAME),
@@ -110,12 +111,12 @@ _PLAIN = tuple(re.compile(says, re.I) for says in (
     r"\b(?:that's|thats|that was) the %s[,.;]+ (?:i|we) (?:said|meant?|wanted|asked for) (?:the |my )%s\W*$" % (_NAME, _NAME),
     r"\b(?:that's|thats|that was) the %s,? not (?:the|my) %s" % (_NAME, _NAME),
     r"^(?:%s\W+)*(?:i|we) meant? (?:the|my) (?P<meant>%s)(?=\W*(?:$|[,.;!]| not\b))" % (_AT_ONCE, _NAME),
-    r"\b(?:is|was) (?:the one|what) (?:i|we) (?:meant?|said|asked(?: for)?)\W*(?:$|[,.;!])",
+    r"^(?:%s\W+)*(?:the|my) (?P<meant>%s) (?:is|was) (?:the one|what) (?:i|we) (?:meant?|said|asked(?: for)?)\W*(?:$|[,.;!])" % (_AT_ONCE, _NAME),
 ))
 #: "Not the key. the rim": only sure when it was the key that changed.
 _NOT_IT = re.compile(r"(?:do it |do that |it's |its )?(?:(?:to|on) )?(?P<a>(?:the|my) %s,? )?not the (?P<not>%s)(?P<b>[,.;]+ (?:the|my|i want the|i wanted the) %s)?" % (_NAME, _NAME, _NAME), re.I)
 #: Said of work that is to stay, or of something the artist did.
-_STAYS = re.compile(r"\b(?:love|nice|great|perfect|lovely|awesome|beautiful|thank|better|ignore|by hand|reference|by me|myself|my (?:mistake|fault)|"
+_STAYS = re.compile(r"\b(?:love|nice|great|perfect|lovely|awesome|beautiful|thanks?|better|correct(?:ly)?|exactly|yes|yep|yeah|yup|looks (?:good|right)|works|happy|keep (?:it|that|this)|ignore|by hand|reference|by me|myself|my (?:mistake|fault)|"
                     r"earlier|yesterday|later|before (?:you|we|i)|for now|don't (?:undo|change it back|revert)|if)\b|\bi (?:did|changed|moved|made|picked|selected|grabbed|hit|set) ", re.I)
 
 

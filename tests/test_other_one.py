@@ -239,3 +239,19 @@ def test_not_the_one_that_changed_is_sure_only_for_that_one(line):
                                   "that's the rim i wanted the light on", "if it's not that one tell me"])
 def test_words_of_a_correction_in_another_sentence(line):
     assert not other_one.surely(line, "/stage/key")
+
+
+@pytest.mark.parametrize("line", [
+    "yes that was the one i meant", "ok that is what i asked for", "the key is the one i meant", "that is what we said", "great, this is the one i meant",
+    "you changed the key, not the rim. thats correct", "the key light is what i asked for", "yep, that's the one i meant", "you moved the key, not the rim. looks right",
+    "wrong light direction, the angle needs work", "wrong light colour, make it warmer", "perfect. that was the one we meant"])
+def test_praise_and_a_wish_about_the_same_thing_undo_nothing(panel, hou, line):  # noqa: F811
+    change(panel, hou, line="make the key brighter", sets="/stage/key_light")
+    after = tuple(panel.light.position())
+    panel._send(line)
+    assert tuple(panel.light.position()) == after
+
+
+@pytest.mark.parametrize("line", ["the rim is the one i meant", "no, the rim is what i asked for"])
+def test_the_one_that_was_meant_is_another(line):
+    assert other_one.surely(line, "/stage/key_light")

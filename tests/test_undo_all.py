@@ -7,7 +7,7 @@ import random
 
 import pytest
 
-from synapse.core import undo_record as record
+from synapse.core import undo_record as record, undo_words
 from synapse.panel import undo_all, undo_request
 
 from test_prompt_panel import panel  # noqa: F401
@@ -239,12 +239,29 @@ def test_asked_again_when_all_of_it_is_gone(chat, hou):  # noqa: F811
 
 
 @pytest.mark.parametrize("count", [1, 3])
-@pytest.mark.parametrize("line", ["undo everything but make a", "undo everything but the camera", "undo everything except a", "undo everything you did but not the light"])
+@pytest.mark.parametrize("line", ["undo everything but make a", "undo everything but the camera", "undo everything except a", "undo everything you did but not the light",
+    "undo everything. I still need the camera", "undo everything, the camera excepted", "undo everything, well, the last three", "undo everything, camera stays",
+    "undo everything, I'm keeping the camera", "undo everything, just the last two", "undo everything and the camera should stay", "undo everything (camera stays)"])
 def test_an_exception_undoes_nothing(chat, hou, line, count):  # noqa: F811
     for i in range(count):
         chat.ask("make a camera and a light").make("/stage", "null", name="n%d" % i)
     chat._send(line)
     assert len(hou.undos.undoLabels()) == count and "Undo it?" not in "".join(chat.shown)
+
+
+@pytest.mark.parametrize("line", ["undo everything, camera stays", "undo everything, I'm keeping the camera"])
+def test_an_exception_is_answered_and_not_kept_as_a_decision(chat, hou, line):  # noqa: F811
+    chat.ask("make a camera and a light").make("/stage", "null", name="camera")
+    chat._send(line)
+    assert "leave a part of it out" in chat.shown[-1] and "Decision saved" not in "".join(chat.shown)
+
+
+@pytest.mark.parametrize("line, rest", [
+    ("undo everything, it looks bad", ""), ("undo everything, just do it", ""), ("undo everything, the client hates it", ""),
+    ("undo everything and add a light that stays on the rock", "add a light that stays on the rock"), ("undo everything, i want to start over", "i want to start over")])
+def test_a_remark_or_new_work_sets_no_limit(line, rest):
+    order = undo_words.read(line, ["make a light"])
+    assert order.everything and not order.limited and order.rest == rest
 
 
 def test_a_part_of_it_is_not_all_of_it(chat, hou):  # noqa: F811

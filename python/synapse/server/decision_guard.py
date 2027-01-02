@@ -49,8 +49,11 @@ def _fold(line: str) -> str:
     low = re.sub(r"\b(?:at|is|to|are|be|than|of|and|above|below|over|under|past|exceed|exceeds|by|level|max|min|stay|stays|samples|substeps) (one)\b(?! (?:of|more|less|light|per)\b)",
                  lambda m: m.group(0)[:-3] + "1", low)
     low = re.sub(r"\b(%s)\b" % "|".join(w for w in _NUMBER_WORDS if w != "one"), lambda m: str(_NUMBER_WORDS[m.group(1)]), low)
-    return signed(low)
+    return _PLUS.sub(lambda hit: hit.group().replace("+", ""), signed(low))
 
+
+#: "from -1 to +1", "+1 to +3": in a range the plus is only the sign. Elsewhere "+1" can mean one more.
+_PLUS = re.compile(r"(?<![\w+])[-+]?[\d.]+ ?(?:mm|k|ev|stops?|%)? ?(?:(?:(?:all the way|up|down) )*to|and|through|thru|until|till|-|\u2013|\u2014) ?(?:(?:about|around|roughly|say) )?\+?[\d.]+")
 
 #: (key, words that say it, parameter names without their encoding, node types it belongs to
 #:  when the line names no node, unit form of its number)
