@@ -332,9 +332,10 @@ def test_a_decision_said_in_the_panel_can_be_gone_back_to(bare_turn, studio):   
     assert "not 5.5" in bare_turn(BACK, DECIDED) and not bare_turn(BACK, {**DECIDED, "value": 5})
 
 
-def test_the_panel_sends_that_line_on_instead_of_holding_it(held):
+def test_the_panel_answers_that_line_itself(held):
+    """No model is asked: the value is looked up and shown, or the line says that there is none (panel/restore.py)."""
     held._send(BACK)
-    assert to_the_model(held)
+    assert not to_the_model(held) and "so nothing was changed" in held.said[-1]
 
 
 # -- the same order again ---------------------------------------------------------------

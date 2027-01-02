@@ -18,7 +18,7 @@ import re
 import unicodedata
 
 from synapse.core import manual_history
-from synapse.prompts import then_set
+from synapse.prompts import restore_order, then_set
 
 WRITE_STOP = ("This request did not make that light, and I only set an existing light's Exposure "
               "to a value you state, so its brightness was left as it is. The rest of this "
@@ -28,6 +28,8 @@ KEEP_STOP = ("The request says to leave the exposure as it is, so this edit was 
              "request can go on. Do not change how bright a light is another way, such as through its Intensity.")
 UNCLEAR_STOP = ("The request gives no new Exposure for a light, so this edit was not made. The rest of this "
                 "request can go on. Do not change how bright a light is another way.")
+BACK_STOP = ("The request is to go back to a saved decision, and it doesn't name Intensity with a value. So this light's "
+             "Intensity was left as it is. An Exposure in stops is not an Intensity. The rest of this request can go on.")
 STOP = ("I only set a light's Exposure to a value you state. Tell me the value, "
         "for example: set the key Exposure to 2. Or ask me what it is now. "
         "I did not send this edit.")
@@ -547,7 +549,11 @@ def names_this(line, node, decision):
     """Every light that the line names is this node, by its own name or in the decision's words."""
     named = {w for hit in re.findall(r"\b%s" % _NAMED, plain_text(line)) for w in re.findall(r"[a-z]+", hit)} - {"light", "lights", "lighting"}
     ours = plain_text(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(node or "").rstrip("/").rsplit("/", 1)[-1])) + " " + plain_text(decision)
-    return named <= set(re.findall(r"[a-z]+", ours))
+    if not named <= set(re.findall(r"[a-z]+", ours)):
+        return False
+    # "key2" is not "Key": a number that is part of a light's name has to be in this one's.
+    numbered = re.findall(r"\b(%s)_?(\d+)\b" % _NAMED, plain_text(line))
+    return all(re.search(r"%s[\s_]*(?:light[\s_]*)?0*%d(?!\d)" % (re.escape(word.rstrip("_")), int(number)), ours) for word, number in numbered)
 
 
 def refuse_request(panel, request):
@@ -583,6 +589,9 @@ def bind(worker, request, panel=None):
     # brightness is written on a light that was there.
     worker._exposure_dim = new or bool(_COMPARATIVE.search(text)) and not _how_bright(text) and not related and not _INTENSITY_IS.search(text)
     worker._exposure_refused = None
+    # "Put the key back to what was approved": an Exposure of 5.5 stops must not land on its Intensity.
+    worker._exposure_back = not _question(text) and (goes_back(request) or restore_order.maybe(request or ""))
+    worker._intensity_said = bool(_INTENSITY_IS.search(text))
     unclear = related and not kept and not worker._exposure_value_turn and not _question(text) and (
         not _orders_a_change(text) or _only_tells(text))
     worker._exposure_unclear = unclear
@@ -600,7 +609,7 @@ def bind_to_both(worker, request, earlier, panel=None):
     first = SimpleNamespace()
     bind(first, earlier, panel)
     bind(worker, request, panel)
-    for name in ("_exposure_kept", "_exposure_dim", "_exposure_unclear", "_exposure_read_only"):
+    for name in ("_exposure_kept", "_exposure_dim", "_exposure_unclear", "_exposure_read_only", "_exposure_back", "_intensity_said"):
         setattr(worker, name, getattr(worker, name) or getattr(first, name))
     for name in ("_exposure_value_turn", "_exposure_left"):
         setattr(worker, name, getattr(worker, name) or getattr(first, name))
@@ -724,10 +733,22 @@ def _says(worker, arguments, word):
     return all(_is_said(value, said) for name, value in pairs if _has_field(str(name), word=word))
 
 
+def _goes_on_intensity(worker, name, arguments):
+    """On an order to go back to a decision: an Intensity that nobody gave, on a light that was there."""
+    return (getattr(worker, "_exposure_back", False) is True and _names_a_lights_intensity(arguments)
+            and name != "synapse_solaris_build_graph"
+            and not (getattr(worker, "_intensity_said", False) and _says(worker, arguments, "intensity"))
+            and not (name == "houdini_set_parm" and _on_a_new_node(worker, arguments)))
+
+
 def blocks(worker, name, arguments):
+    worker._exposure_to_intensity = False
     if name in _OBSERVE:
         return False  # normal worker policy still applies
     if getattr(worker, "_exposure_read_only", False) is True:
+        return True
+    if _goes_on_intensity(worker, name, arguments):
+        worker._exposure_to_intensity = True
         return True
     if getattr(worker, "_exposure_value_turn", False) is True:
         return not _says(worker, arguments, "exposure")
@@ -754,6 +775,8 @@ def blocks(worker, name, arguments):
 
 def refusal(worker):
     """What a refused call is told: the whole turn is held, or only this value."""
+    if getattr(worker, "_exposure_to_intensity", False) is True:
+        return BACK_STOP
     if getattr(worker, "_exposure_kept", False):
         return KEEP_STOP
     if getattr(worker, "_exposure_unclear", False):

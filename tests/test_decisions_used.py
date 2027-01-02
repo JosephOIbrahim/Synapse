@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from synapse.panel import decision_action, decision_used, prompt_drive
+from synapse.panel import decision_action, decision_used, prompt_drive, restore
 from synapse.prompts import decision_uses as U
 from synapse.server import decision_guard
 from test_decisions_said import EXPOSURE, INTENSITY, NO_MODEL, Node, standing, studio  # noqa: F401 -- fixtures
@@ -19,6 +19,7 @@ from test_prompt_panel import panel  # noqa: F401 -- fixture
 @pytest.fixture(autouse=True)
 def the_trial(monkeypatch):
     monkeypatch.setattr(decision_action, "NEARBY", "all")
+    monkeypatch.setattr(restore, "take", lambda panel, line: None)      # it answers these orders itself now; here the model gets them
 
 
 def _rows(*said, scope="project", **guards):

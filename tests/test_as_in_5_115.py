@@ -53,6 +53,15 @@ THEN = ("what was the approved key exposure?", "what did we decide about the key
         "why is the key at 5.5?", "set the key back to the approved level", "put the key exposure back to the approved value",
         "set the key exposure to 3", "set the fill back to the approved level", "make the key warmer")
 
+@pytest.fixture(autouse=True)
+def without_the_answer_of_its_own(monkeypatch):
+    """"Set the key back to the approved level" is answered without a model now (panel/restore.py, test_restore_approved.py).
+    What a model gets for such a line, when it is asked, is still compared here."""
+    if not RECORD:
+        from synapse.panel import restore
+        monkeypatch.setattr(restore, "take", lambda panel, line: None)
+
+
 # -- the named differences ------------------------------------------------------------------------
 
 REPLACES = "\"Does this replace ...?\" is asked, so both decisions stand, and a model that gets them is told that it isn't settled"

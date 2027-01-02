@@ -899,6 +899,23 @@ class SynapseBridge:
                 "decided_by": m.decided_by or "", "scope": "project" if m.tier == MemoryTier.SHOW else "scene",
                 "guards": list(m.targets or ()), "typed": m.source == "user", "file": m.hip_file or ""}
 
+    def handle_decided_settings(self, payload: Dict) -> Dict:
+        """Every setting that a typed decision which still stands gives a value for, with how it is in the scene now
+        (server/decided_settings.py). Reads only. ``things``: the names an order can say."""
+        found = self.handle_decisions_standing({})
+        if found.get("error") or found.get("damaged"):
+            return {"rows": [], "things": [], "error": found.get("error") or found["damaged"]}
+        if not HOU_AVAILABLE:
+            return {"rows": [], "things": [], "error": "no scene is open"}
+        from ..memory.decision_links import _doubted
+        from ..server.decided_settings import read
+        now = self._synapse.standing_decisions()
+        by_id = {m.id: m for m in now}
+
+        def doubted(row: Dict, node: str) -> bool:
+            return bool(row.get("unsettled")) or _doubted(by_id[row["id"]], now, node)
+        return read(hou, [d for d in found["decisions"] if d["id"] in by_id], doubted)
+
     def handle_decisions_came_along(self, payload: Dict) -> Dict:
         """The decisions that a scene copied for another shot brought along, the first time this is
         asked for it (host/memory_lifecycle.py), and the files they are from."""

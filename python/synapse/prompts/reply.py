@@ -353,7 +353,10 @@ def read(line: str, waiting, world: World) -> Reply:
     return Reply(AMEND, values, stepped=stepped) if kind == "change" else said
 
 
-def _read(line: str, waiting, world: World) -> Reply:
+def _read(line: str, waiting, world: World, own: bool = True) -> Reply:
+    if own and waiting is not None and waiting.action == "restore_approved":
+        from synapse.panel import restore
+        return restore.read(line, waiting)
     if waiting is not None and waiting.action == "light_exposure":
         from synapse.panel import exposure_offer                # it knows the lights and the sums
         return exposure_offer.read(line, waiting)

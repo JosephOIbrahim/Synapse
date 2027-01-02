@@ -5099,6 +5099,12 @@ class SynapsePanel(QtWidgets.QWidget):
             self._decision_told = self._decision_taken = False
             if getattr(self, "_order_used", None):      # the list for an earlier order goes with no other
                 self._order_used = self._decision_hint = None
+        # "Put the key back to the approved exposure": the decision is looked up here, and no model picks a value for it.
+        from synapse.panel import restore
+        put_back = None if to_model else restore.take(self, text)
+        if put_back is not None:
+            self._order_used = self._decision_hint = None
+            return put_back
         settled = None if to_model else decision_action.take(self, text)
         if settled == decision_action.GO_ON:
             sent = self._send(text, to_model=decision_action.GO_ON)

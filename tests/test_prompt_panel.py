@@ -362,7 +362,7 @@ def test_every_action_is_wired(panel):
                  "dive_trace", "dive_why", "dive_reach", "dive_model", "dive_cook", "dive_learn", "dive_build",
                  "decisions_along", "decisions_merged", "decision_apply", "decision_replaces", "decision_setting",
                  "shot_check", "shot_mark", "shot_compare", "shot_cook", "shot_replace", "shot_offer", "decision_save",
-                 "dive_who",
+                 "dive_who", "restore_approved",
                  "take_back", "records_strip", "usd_history", "usd_history_off", "own_layer", "own_layer_on", "own_layer_off"}
     recipes = {a.id for a in ACTIONS.values() if a.recipe}
     assert set(ACTIONS) == elsewhere | recipes | set(prompt_drive._DO)
