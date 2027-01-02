@@ -322,7 +322,7 @@ A turn also [stops itself](docs/controls.md#when-a-turn-stops) at a time, round 
 
 ### For developers
 
-**139 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
+**141 tools, two paths.** The count comes from [`TOOL_DEFS`](python/synapse/mcp/_tool_registry.py). Panel requests prefer HTTP `/mcp`. The stdio client goes over WebSocket `/synapse`. The two have different policy and evidence boundaries.
 
 CI never runs the tests that need Houdini. Read each [release's evidence](docs/releases/v5.116.0.md) before relying on it.
 

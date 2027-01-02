@@ -71,6 +71,8 @@ REACH: Dict[str, Reach] = {
     "reference_usd": Reach(inside=("parent",)),
     # Solaris setups
     "light_by_role": Reach(inside=("parent",), reads=("node",)),
+    "place_camera": Reach(inside=("parent",)),      # it finds after and camera by name too, and refuses those itself
+    "place_light": Reach(inside=("parent",)),
     "shot_render_ready": Reach(inside=("parent",), reads=("rop_path",)),
     "solaris_assemble_chain": Reach(inside=("parent",), reads=("after",)),   # it lists the nodes it skipped
     "solaris_build_graph": Reach(inside=("parent",), own=True),

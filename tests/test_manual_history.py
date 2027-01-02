@@ -29,8 +29,11 @@ def test_no_native_history_steps_in_artist_runtime():
     # The closed headless fixture's driver tracks a run id, exact state and foreign epoch.
     # core/undo_record.py takes back the artist's last request when they type "undo that": only
     # steps with that request's own mark, on top and unbroken (tests/test_undo_request.py).
+    # Its second call is "undo everything", which the artist typed and then confirmed: it compares the
+    # list with the one that was shown before every step (tests/test_undo_all.py).
     # No handler, tool or recovery helper.
     assert calls == [("python/synapse/core/undo_record.py", "performUndo"),
+                     ("python/synapse/core/undo_record.py", "performUndo"),
                      ("python/synapse/recipes/transaction.py", "performUndo")]
 
 

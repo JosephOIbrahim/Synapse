@@ -29,12 +29,13 @@ BACKING_TOOLS: Dict[str, frozenset] = {
         "houdini_create_usd_prim", "houdini_create_point_instancer",
         "synapse_solaris_assemble_chain", "synapse_solaris_scene_template",
         "synapse_light_by_role", "synapse_add_explode_control",
+        "synapse_place_camera", "synapse_place_light",
         "synapse_instantiate_graph", "cops_create_node", "cops_create_network",
     }),
     "connect": frozenset({
         "houdini_connect_nodes", "synapse_solaris_build_graph",
         "houdini_create_node", "synapse_solaris_assemble_chain",
-        "synapse_instantiate_graph", "cops_connect",
+        "synapse_instantiate_graph", "cops_connect", "synapse_place_camera", "synapse_place_light",
     }),
 }
 

@@ -45,6 +45,14 @@ def _keep_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def the_list_it_was_frozen_with(monkeypatch):
+    """A line about a camera or a light now brings its own tool in place of build_graph, whose arms are
+    compared here. A new score with this frozen harness has to leave those tools out in the same way."""
+    from synapse.panel import turn_tools
+    monkeypatch.setattr(turn_tools, "placing", lambda _line: ())
+
+
 @pytest.fixture(scope="module")
 def builder():
     made = wire.Builder()

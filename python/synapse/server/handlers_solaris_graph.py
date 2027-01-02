@@ -1872,6 +1872,8 @@ class SolarisGraphMixin:
                     device = mpm_device.note_for([id_to_hou[entry["id"]] for entry in nodes_created], hou)
                     if device:
                         warnings.append(device)
+                    from .light_kind import note
+                    warnings.extend(filter(None, (note(id_to_hou[entry["id"]]) for entry in nodes_created)))
 
                     # Later layout/display/cook callbacks can change a wire.
                     # Build the success receipt from the final observed sockets,

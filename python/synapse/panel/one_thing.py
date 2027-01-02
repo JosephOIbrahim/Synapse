@@ -164,6 +164,11 @@ def names_no_place(request: str) -> bool:
     return bool(text) and not _A_PLACE.search(text)
 
 
+def says_object_level(request: str) -> bool:
+    """Whether the words name /obj, or a renderer that looks there."""
+    return bool(re.search(r"/obj\b|\bobj\b|\bobject[- ]level\b|\bmantra\b", _CONTEXT.sub("", request or ""), re.I))
+
+
 def _several_kinds(request: str) -> bool:
     """"a camera, a key and a brass material": a whole scene may be the way to give that."""
     return len({kind for clause in _clauses(_plain(request)) for kind, _said in _new_things(clause)}) > 1
@@ -209,6 +214,8 @@ def makes(tool: str, given) -> list:
     if tool == "houdini_create_node":
         kind = _kind_of(given.get("type") or given.get("node_type"), given.get("name") or given.get("node_name"))
         return [kind] if kind else []
+    if tool in ("synapse_place_camera", "synapse_place_light"):
+        return [] if given.get("camera") else [CAMERA if tool.endswith("camera") else LIGHT]
     if tool != "synapse_solaris_build_graph" or given.get("dry_run") is True:
         return []
     nodes = given.get("nodes")
@@ -251,7 +258,7 @@ def refusal(found) -> str:
     """What the model is told. Short: a small model is shown 300 characters of an error."""
     asked = "one %s" % found["asked"] if found["asked"] else "no whole setup"
     if found["asked"] == LIGHT or not found["asked"]:
-        way = "Send one light in synapse_solaris_build_graph, wired after the node named or shown."
+        way = "Send one light with synapse_place_light."
     else:
         way = "Send only the %s." % found["asked"]
     return ("The artist asked for %s. This makes %s, so nothing was built. %s Then offer the rest in your reply."

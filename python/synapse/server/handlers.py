@@ -97,7 +97,9 @@ from .handlers_cache import CacheHandlerMixin
 # One build: add an explode control to an existing APEX rig (handlers_apex.py).
 from .handlers_apex import ApexHandlerMixin
 # One build from one line: lights by role, linked, boxed, with a note on a sticky.
+from . import light_kind
 from .handlers_light_role import LightRoleHandlerMixin
+from .handlers_place import PlaceHandlerMixin
 from .handlers_sim_cache import SimCacheHandlerMixin
 # Where a value comes from, why nothing changed, what a node reaches. Reads only.
 from .handlers_dive import DiveHandlerMixin
@@ -193,6 +195,9 @@ _CMD_CATEGORY: Dict[str, AuditCategory] = {
     "add_explode_control": AuditCategory.PIPELINE,
     # Lights by role: light LOPs, one Python Script LOP for the links, boxes, a sticky.
     "light_by_role": AuditCategory.PIPELINE,
+    # One camera or one light, where SYNAPSE worked out that it goes.
+    "place_camera": AuditCategory.PIPELINE,
+    "place_light": AuditCategory.PIPELINE,
     # Sim caches: can start a background write of one File Cache.
     "sim_cache": AuditCategory.PIPELINE,
     "create_material": AuditCategory.MATERIAL,
@@ -877,7 +882,7 @@ def _vector(value, parm_tuple):
     return numbers if numbers and len(numbers) == len(parm_tuple) else None
 
 
-class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin, SimCacheHandlerMixin, DiveHandlerMixin):
+class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, RenderHandlerMixin, TopsHandlerMixin, FarmHandlerMixin, MaterialHandlerMixin, MemoryHandlerMixin, HdaHandlerMixin, CopsHandlerMixin, SolarisAssembleMixin, SolarisGraphMixin, SolarisComposeMixin, SolarisToolsMixin, SpatialHandlerMixin, GraphSynthHandlerMixin, CacheHandlerMixin, ApexHandlerMixin, LightRoleHandlerMixin, PlaceHandlerMixin, SimCacheHandlerMixin, DiveHandlerMixin):
     """
     Main command handler for the Synapse server.
 
@@ -1485,6 +1490,8 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
         reg.register("insert_cache", self._handle_insert_cache)
         reg.register("add_explode_control", self._handle_add_explode_control)
         reg.register("light_by_role", self._handle_light_by_role)
+        reg.register("place_camera", self._handle_place_camera)
+        reg.register("place_light", self._handle_place_light)
         # Sim caches: run writes only on a node the artist set to automatic.
         reg.register("sim_cache", self._handle_sim_cache)
 
@@ -2038,6 +2045,7 @@ class SynapseHandler(NodeHandlerMixin, NetworkLayoutMixin, UsdHandlerMixin, Rend
                                       repaired, parm_name)
 
     @_with_noop_check
+    @light_kind.told
     def _handle_set_parm(self, payload: Dict) -> Dict:
         """Handle set_parm command."""
         if not HOU_AVAILABLE:

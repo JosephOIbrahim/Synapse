@@ -243,6 +243,8 @@ def prepare_one_light(facts: SceneFacts, values: Mapping[str, Any]) -> "BuildPla
             size = number(_SIZE * distance)
             parms.update({WIDTH: size, HEIGHT: size, NORMALIZE: 0})
             attrs.update({"inputs:width": size, "inputs:height": size})
+        else:       # without it a sun's brightness is spread over its tiny disk, and next to nothing arrives
+            parms[NORMALIZE] = attrs["inputs:normalize"] = 1
         where = "overhead" if role == "top" else "%s and to the %s" % (
             "behind" if abs(azimuth) > 90 else "in front", "left" if azimuth < 0 else "right")
         target = values["subject"] or "the whole stage"

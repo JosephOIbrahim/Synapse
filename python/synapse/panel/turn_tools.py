@@ -64,6 +64,28 @@ _TOPICS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 #: What makes room, first to go first. The first one is a fifth of the whole list.
 _ROOM = ("synapse_solaris_build_graph", "houdini_layout_network", "houdini_create_material", "synapse_light_by_role")
+#: The same when the line asks for more than a camera or a light: the graph builder goes last then.
+_ROOM_FOR_MORE = ("houdini_layout_network", "houdini_create_material", "synapse_light_by_role", "synapse_solaris_build_graph")
+_CAMERA_TOOL, _LIGHT_TOOL = "synapse_place_camera", "synapse_place_light"
+# A camera, or a picture that is to be framed. "frame 48" and "the next frame" are about time.
+_FRAMING = re.compile(
+    r"\b(?:cameras?|cams?|re-?fram(?:e|ed|ing)|framing|close[- ]?up|(?:low|high|wide|dutch)[- ]angle|(?:wide|tight|hero|establishing|medium) shot)\b"
+    r"|\bframe (?:the|this|that|it|my|up|both|all)\b|\b(?:in|out of|into) (?:the )?(?:frame|shot)\b|\bshot of\b", re.I)
+#: A light of the sky, by its time of day, asked for and not remarked on.
+_DAYLIGHT = re.compile(
+    r"\b(?:light|lit|lighting|make|give|add|set|put|want|need|like|as)\b.*\b(?:late afternoon|afternoon|golden hour|magic hour|sunset|sunrise|sunny|noon|midday|"
+    r"dusk|dawn|twilight|overcast|cloudy|moonlight|night|outdoors?|daylight|sunlight)\b", re.I)
+
+
+def placing(line: str) -> tuple[str, ...]:
+    """The tools that place a camera or a light, when the line asks for one."""
+    from synapse.panel import one_thing
+    try:
+        new = {kind for clause in one_thing._clauses(one_thing._plain(line)) for kind, _said in one_thing._new_things(clause)}
+    except (IndexError, TypeError):
+        new = set()
+    return ((_CAMERA_TOOL,) if one_thing.CAMERA in new or _FRAMING.search(line) else ()) + (
+        (_LIGHT_TOOL,) if one_thing.LIGHT in new or _DAYLIGHT.search(line) else ())
 
 
 def enabled() -> bool:
@@ -79,6 +101,7 @@ def wanted(lines, known=()) -> tuple[str, ...]:
     for line in lines:
         names = [n for n in re.findall(r"\w+", line) if n in known]
         names += [n for pattern, tools in _TOPICS if re.search(pattern, line, re.I) for n in tools]
+        names += placing(line)
         if names:
             return tuple(dict.fromkeys(names))
     return ()
@@ -107,7 +130,10 @@ def fit(full, short, messages) -> list:
         return short
     kept, size = list(short), lambda tools: len(json.dumps(tools))
     extra = [_small_window_text(t) for t in extra]
-    for name in _ROOM:
+    from synapse.panel import one_thing
+    more = {_CAMERA_TOOL, _LIGHT_TOOL} & set(names) and any(
+        one_thing._RENDER.search(line.lower()) or one_thing._several_kinds(line) for line in artist_lines(messages)[:1])
+    for name in _ROOM_FOR_MORE if more else _ROOM:
         if size(kept + extra) <= BUDGET:
             break
         kept = [t for t in kept if t.get("name") != name]

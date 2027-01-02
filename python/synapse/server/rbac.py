@@ -75,6 +75,9 @@ _ARTIST_COMMANDS: FrozenSet[str] = frozenset({
     # Lights by role: creates light LOPs, one Python Script LOP whose code
     # SYNAPSE generates, boxes and a sticky. Mutation tier.
     "light_by_role",
+    # One camera or one light LOP, or six numbers on a camera that is there. Mutation tier.
+    "place_camera",
+    "place_light",
     "execute_python", "execute_vex",
     "create_usd_prim", "modify_usd_prim", "set_usd_attribute",
     "reference_usd",

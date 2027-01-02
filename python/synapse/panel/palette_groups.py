@@ -134,6 +134,7 @@ TOOLS: Mapping[int, Mapping[str, str]] = {
         "houdini_connect_nodes": "Wire two nodes together", "houdini_delete_node": "Delete a node",
         "houdini_layout_network": "Lay out the nodes you name", "synapse_add_explode_control": "Add an explode control to an APEX rig",
         "synapse_spatial_trail": "Draw the camera's path in the scene",
+        "synapse_place_camera": "Frame a subject with a camera", "synapse_place_light": "Add a sun, a sky or an area light",
         "cops_slap_comp": "Set up a slap comp in the viewport", "cops_stylize": "Give an image a drawn look"},
     BUILD: {
         "houdini_create_node": "Create one node", "houdini_create_usd_prim": "Create one prim",
@@ -186,7 +187,7 @@ SAYS = {EDITS: "Changes the open scene.", ASKS: "Asks before it starts.", STOPS:
         DELETES: "Deletes nodes from the scene.", CLEARS: "Throws away results, which then cook again."}
 _HEAVY = {"line:cancel the render": STOPS, "tops_cancel_cook": STOPS, "houdini_delete_node": DELETES, "tops_dirty_node": CLEARS}
 _EDITS = {"line:undo that", "line:add a camera", "line:tidy this network", "/spatial", "synapse_light_by_role",
-          "synapse_spatial_trail", "houdini_layout_network", "synapse_solaris_build_graph", "synapse_solaris_assemble_chain",
+          "synapse_place_camera", "synapse_place_light", "synapse_spatial_trail", "houdini_layout_network", "synapse_solaris_build_graph", "synapse_solaris_assemble_chain",
           "synapse_add_explode_control", "add fur to this", "make a sand pile", "make a soft-body drop"}
 
 _TOOL = re.compile(r"Use the `(\w+)` tool\.")

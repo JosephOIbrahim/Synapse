@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-SYNAPSE registers **139 tools**. This page is made from the tool registry
+SYNAPSE registers **141 tools**. This page is made from the tool registry
 (`python/synapse/mcp/_tool_registry.py`). Do not edit it by hand: run
 `python scripts/generate_tools_doc.py`.
 
@@ -12,7 +12,7 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 | Prefix | Tools | What is in it |
 |---|---|---|
 | `houdini_` | 42 | scene, nodes, parameters, code, USD and Solaris, materials, HDAs, render |
-| `synapse_` | 61 | memory, inspection, building, caches, render jobs, health |
+| `synapse_` | 63 | memory, inspection, building, caches, render jobs, health |
 | `cops_` | 21 | networks, solvers, textures, stylize, AOV comp, MaterialX |
 | `tops_` | 15 | cooking, wedges, work items, schedulers |
 
@@ -67,7 +67,7 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 
 ## SYNAPSE
 
-**61 tools.**
+**63 tools.**
 
 | Tool | Description |
 |---|---|
@@ -105,6 +105,8 @@ cut to fit; `tools/list` gives the full text and input schemas. How to connect:
 | `synapse_memory_write` | Write a memory entry to scene or project memory. |
 | `synapse_metrics` | Get Synapse metrics in Prometheus text format. |
 | `synapse_ping` | Check if Houdini/Synapse is connected and responding. |
+| `synapse_place_camera` | Frame a shot: a new camera on its subject, or an existing one turned to it. |
+| `synapse_place_light` | Add one light: a sun (distant), a sky (dome), an area, disk or sphere light. |
 | `synapse_project_setup` | Call this FIRST in every session. Returns project memory, scene memory, agent state, and evolution stage. Without this, you have no context. |
 | `synapse_propose_graph` | Validate a declarative graph proposal against the LIVE Houdini runtime and park it (if VALID) for later instantiation by… |
 | `synapse_recall` | Look up the stored reason for a past decision. Call it first when the artist asks why something was added, changed or chosen. |

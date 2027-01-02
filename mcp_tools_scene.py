@@ -49,6 +49,8 @@ TOOL_NAMES = [
     "synapse_insert_cache",
     "synapse_add_explode_control",
     "synapse_light_by_role",
+    "synapse_place_camera",
+    "synapse_place_light",
     "synapse_sim_cache",
 ]
 
@@ -84,5 +86,7 @@ DISPATCH_KEYS = {
     "synapse_insert_cache":      ("insert_cache",      "identity"),
     "synapse_add_explode_control": ("add_explode_control", "filter_keys:node,travel"),
     "synapse_light_by_role": ("light_by_role", "filter_keys:subject,rule,parent,node"),
+    "synapse_place_camera": ("place_camera", "filter_keys:subject,camera,name,side,height,framing,distance,focal_length,after,parent"),
+    "synapse_place_light": ("place_light", "filter_keys:kind,name,side,height,color,exposure,picture,subject,after,parent"),
     "synapse_sim_cache": ("sim_cache", "filter_keys:node,action"),
 }

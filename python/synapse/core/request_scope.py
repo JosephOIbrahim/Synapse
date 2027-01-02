@@ -103,6 +103,9 @@ class RequestScope:
         #: True when the request says nothing about where in the network things go. A new light
         #: or camera then goes after the node on display instead of staying loose.
         self.any_place = False
+        #: True when the request doesn't speak of /obj. A camera or light that the model makes there
+        #: by habit is then refused once, when the scene is on /stage.
+        self.stage_first = False
         self._created: List[str] = []
         self._lock = threading.Lock()
 
@@ -318,7 +321,7 @@ def created_paths_from_result(tool_name: str, result) -> List[str]:
         for step in result.get("steps") or ():
             if isinstance(step, dict) and step.get("step") in within:
                 paths += created_paths_from_result(within[step["step"]], step.get("result"))
-    elif tool_name == "synapse_solaris_build_graph":
+    elif tool_name in ("synapse_solaris_build_graph", "synapse_place_camera", "synapse_place_light"):
         for entry in result.get("nodes_created") or ():
             if isinstance(entry, dict) and isinstance(entry.get("path"), str):
                 paths.append(entry["path"])

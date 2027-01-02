@@ -499,6 +499,8 @@ _TOOL_WORDS = {
     "houdini_dive": "following a value through the scene",
     "synapse_solaris_build_graph": "building a network",
     "synapse_light_by_role": "lighting",
+    "synapse_place_camera": "framing the shot",
+    "synapse_place_light": "placing a light",
     "synapse_sim_cache": "caching a sim",
     "synapse_add_explode_control": "adding an explode control",
     "synapse_recall": "recalling project memory",

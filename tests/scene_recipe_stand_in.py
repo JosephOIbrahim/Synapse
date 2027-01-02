@@ -39,6 +39,9 @@ class _Type:
     def name(self):
         return self._name
 
+    def nameComponents(self):
+        return ("", "", self._name.split("::")[0], "")
+
     def category(self):
         return self._category
 
@@ -138,6 +141,7 @@ class Node:
     def type(self): return self._type
     def parent(self): return self._parent
     def isEditable(self): return True
+    def isBypassed(self): return False
     def isInsideLockedHDA(self): return False
     isLockedHDA = isInsideLockedHDA
     def sessionId(self): return id(self)
@@ -432,13 +436,18 @@ def compose(node):
         kind, val = n.type().name().split("::")[0], lambda p: n.parm(p).eval()
         own = lambda root: val("primpath") or root + n.name()
         if kind in ("sphere", "cube"):
-            getattr(UsdGeom, kind.capitalize()).Define(stage, "/" + n.name())
+            shape = getattr(UsdGeom, kind.capitalize()).Define(stage, n._values.get("prim") or "/" + n.name())
+            if "at" in n._values:            # a test's own shape: where it stands and how large it is
+                UsdGeom.XformCommonAPI(shape).SetTranslate(Gf.Vec3d(*n._values["at"]))
+                UsdGeom.XformCommonAPI(shape).SetScale(Gf.Vec3f(*n._values["scale"]))
         elif kind in ("light", "domelight"):
             token = "" if kind == "domelight" else n.parm("lighttype").evalAsString()
             schema = getattr(UsdLux, token[6:]) if token else UsdLux.DomeLight_1     # read in 22.0.400
             light = schema.Define(stage, own("/lights/"))
             light.CreateIntensityAttr(float(n._values.get("xn__inputsintensity_i0a", 1.0)))
             light.CreateExposureAttr(float(val("xn__inputsexposure_vya")))
+            light.CreateNormalizeAttr(bool(n._values.get("xn__inputsnormalize_i0a", False)))
+            light.CreateColorAttr(Gf.Vec3f(*(float(n._values.get("xn__inputscolor_zta" + c, 1.0)) for c in "rgb")))
             if token == "UsdLuxRectLight":
                 light.CreateWidthAttr(float(n._values.get("xn__inputswidth_zta", 1.0)))
                 light.CreateHeightAttr(float(n._values.get("xn__inputsheight_mva", 1.0)))
@@ -447,6 +456,7 @@ def compose(node):
             cam = UsdGeom.Camera.Define(stage, own("/cameras/"))
             cam.CreateFocalLengthAttr(float(val("focalLength")))
             cam.CreateHorizontalApertureAttr(float(val("horizontalAperture")))
+            cam.CreateClippingRangeAttr(Gf.Vec2f(float(val("clippingRange1")), float(val("clippingRange2"))))
             place(cam, n)
         elif kind == "karmarendersettings":
             rs = UsdRender.Settings.Define(stage, val("primpath") or "/Render/rendersettings")

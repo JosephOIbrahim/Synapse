@@ -1777,6 +1777,9 @@ class ClaudeWorker(QThread):
                 getattr(self, "_request_scope", None) is not None):
             self._request_scope.asked_for = one_thing.one(self._asked())
             self._request_scope.any_place = one_thing.names_no_place(self._asked())
+            if not hasattr(self._request_scope, "said_object_level"):       # once a request: the first refusal ends it
+                self._request_scope.said_object_level = one_thing.says_object_level(self._asked())
+                self._request_scope.stage_first = not self._request_scope.said_object_level
         dispatch_args = dispatch_input(tool_name, tool_input,
                                        getattr(self, "_request_scope", None))
 

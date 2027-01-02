@@ -7,6 +7,7 @@ and network explanation handlers for the SynapseHandler class.
 
 import contextlib
 import os
+import re
 from collections import deque
 from typing import Any, Dict, List, Set, Tuple
 
@@ -129,6 +130,26 @@ def _wire_refused(source, target, index) -> str:
     return text + " Nothing was wired."
 
 
+#: Cameras and lights of /obj. The stage's renderer doesn't see them unless they are imported.
+_OBJECT_VIEW = re.compile(r"(?:cam|vrcam|stereocam\w*|hlight|envlight|ambient|indirectlight|distantlight)(?:::.*)?\Z")
+
+
+def _keep_to_the_stage(parent_node, node_type: str, scope) -> None:
+    """Refuse a camera or light in /obj, once, when the scene is on /stage and the artist didn't say /obj.
+
+    A local model reaches for /obj by habit, and then the render looks through another camera."""
+    if scope is None or not scope.stage_first or parent_node.path().split("/")[1] != "obj" or not _OBJECT_VIEW.match(node_type):
+        return
+    stage = hou.node("/stage")
+    if stage is None or parent_node.childTypeCategory().name() != "Object" or stage.displayNode() is None:
+        return
+    scope.stage_first = False
+    camera = "cam" in node_type
+    raise SynapseUserError(
+        "Nothing was made: this scene is rendered from /stage, and a %s in /obj isn't in that picture." % ("camera" if camera else "light"),
+        suggestion="Make it on the stage with synapse_place_%s." % ("camera" if camera else "light"))
+
+
 class NodeHandlerMixin:
     """Mixin providing node creation, deletion, and connection handlers."""
 
@@ -158,6 +179,7 @@ class NodeHandlerMixin:
             plan = locked_hda.plan_parent(
                 parent_node, scope=request_scope.from_payload(payload))
             parent_node = plan.node
+            _keep_to_the_stage(parent_node, str(node_type), request_scope.from_payload(payload))
 
             # W5-UNDO: wrap every mutation in ONE undo group so a single artist
             # Ctrl+Z reverses the whole create (the node plus any materiallibrary
@@ -241,6 +263,10 @@ class NodeHandlerMixin:
             device = mpm_device.note_for([new_node], hou)
             if device:
                 result["simulation_warning"] = device
+            from .light_kind import note
+            light = note(new_node)
+            if light:
+                result["light_is"] = light
             result.update(placed or wiring.not_in_view(new_node))
             # TRUST-2: the receipt names the group above; it never opens one.
             result.update(undo_receipt("synapse_node_create"))

@@ -42,10 +42,16 @@ def test_a_topic_brings_its_tools_inside_the_budget(full, line, tool):
             "synapse_knowledge_lookup", "synapse_recall"} <= set(names)
 
 
-@pytest.mark.parametrize("line", ["add a sphere", "why is the chair dark?", "put a light on top of the table", "make it red", "a top light please"])
+@pytest.mark.parametrize("line", ["add a sphere", "why is the chair dark?", "make it red", "raise the top light a little"])
 def test_a_request_with_no_topic_gets_the_same_list(full, line):
     short = wp.fit_roster_to_window(full, 16384)
     assert tt.fit(full, short, [{"role": "user", "content": line}]) is short
+
+
+@pytest.mark.parametrize("line", ["put a light on top of the table", "a top light please"])
+def test_a_top_light_is_no_tops_question(full, line):
+    extra = {t["name"] for t in tt.fit(full, wp.fit_roster_to_window(full, 16384), [{"role": "user", "content": line}])} - set(wp.COMPACT_WORKER_TOOLS)
+    assert extra == {"synapse_place_light"}
 
 
 def test_every_topic_tool_is_one_the_panel_allows(full):

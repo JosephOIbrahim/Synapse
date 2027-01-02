@@ -47,6 +47,7 @@ ASKS = {
     "spatial_trail": (LOP, {"node": "@"}),
     "reference_usd": (STAGE, {"file": __file__, "prim_path": "/a", "parent": "@"}),
     "light_by_role": (STAGE, {"parent": "@", "subject": "/imp"}),
+    "place_camera": (STAGE, {"parent": "@"}), "place_light": (STAGE, {"parent": "@", "kind": "sky"}),
     "shot_render_ready": (STAGE, {"parent": "@", "skip_render": True}),
     "solaris_assemble_chain": (STAGE, {"parent": "@", "mode": "all"}),
     "solaris_build_graph": (STAGE, {"parent": "@", "nodes": [{"id": "a", "type": "null"}]}),

@@ -192,6 +192,8 @@ _TOOL_TO_OPERATION: dict[str, str] = {
     # Script LOP whose code the handler generates, boxes and a sticky.
     # The REVIEW-gated build op, like the other generated builds.
     "synapse_light_by_role": "build_from_manifest",
+    "synapse_place_camera": "build_from_manifest",
+    "synapse_place_light": "build_from_manifest",
     # Sim caches: run may start a background File Cache write (on a node the
     # artist set to automatic), so it is the disk-write op. The panel worker
     # may still call it: worker_policy._WORKER_ARTIST_GATED_TOOLS.
@@ -235,6 +237,8 @@ _DECLARED_STAGE_TOOLS: dict[str, tuple[str, str]] = {
     "synapse_solaris_shotsetup_karma_xpu": ("stage", "/stage"),
     "synapse_matlib_bind": ("stage", "/stage"),
     "synapse_light_by_role": ("parent", "/stage"),
+    "synapse_place_camera": ("parent", "/stage"),
+    "synapse_place_light": ("parent", "/stage"),
 }
 
 # ── Tool name → inferred AgentID ─────────────────────────────────
@@ -627,6 +631,10 @@ def execute_through_bridge(
     elif tool_name == "synapse_light_by_role":
         from synapse.server.handlers_light_role import UNDO_LABEL as _LIGHT_UNDO
         summary = _LIGHT_UNDO.split(": ", 1)[-1]
+    elif tool_name == "synapse_place_camera":
+        summary = "Turn %s to its subject" % str(payload["camera"]).rsplit("/", 1)[-1][:40] if payload.get("camera") else "Place a camera"
+    elif tool_name == "synapse_place_light":
+        summary = "Place a light"
     elif tool_name == "synapse_solaris_build_graph" and "recipe_ticket" in payload:
         # The artist's pick from the panel's list: the step is named after it.
         from synapse.scene_recipes.library import get as _recipe

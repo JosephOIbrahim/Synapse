@@ -1358,6 +1358,47 @@ TOOL_DEFS: list[tuple] = [
      }, "required": ["subject", "rule"]},
      False, False, True),
 
+    # -- One camera, one light (scene_recipes/placing.py) --
+    # The model says what was meant, SYNAPSE works out where that is and reads the
+    # result off the stage. One undo step each; no code in the schema.
+    ("synapse_place_camera", "place_camera",
+     _filter_keys(["subject", "camera", "name", "side", "height", "framing", "distance", "focal_length", "after", "parent"]),
+     "Frame a shot: a new camera on its subject, or an existing one turned to it. Don't work out positions "
+     "or angles yourself: say what was asked and SYNAPSE places it on the stage, wires it in and returns what the camera "
+     "really sees. Use it for every request for a camera, a view or a framing, unless the artist gave the numbers.",
+     {"type": "object", "properties": {
+         "subject": {"type": "array", "items": {"type": "string"}, "description": "Names or prim paths to have in the picture; leave out for everything"},
+         "camera": {"type": "string", "description": "An existing camera to turn; leave out for a new one"},
+         "name": {"type": "string", "description": "Name for a new camera"},
+         "side": {"type": "string", "enum": ["front", "back", "left", "right", "front_left", "front_right", "back_left", "back_right"]},
+         "height": {"type": "string", "enum": ["low", "eye", "high", "top"], "description": "low looks up, high looks down"},
+         "framing": {"type": "string", "enum": ["whole", "close", "wide"], "description": "close cuts the subject off on purpose (default whole)"},
+         "distance": {"type": "number", "description": "Only if the artist said how far, in scene units"},
+         "focal_length": {"type": "number", "description": "mm, only if the artist said so"},
+         "after": {"type": "string", "description": "Node it goes after, only if the artist named one"},
+         "parent": {"type": "string", "description": "LOP network (default /stage)"},
+     }},
+     False, False, False),
+    ("synapse_place_light", "place_light",
+     _filter_keys(["kind", "name", "side", "height", "color", "exposure", "picture", "subject", "after", "parent"]),
+     "Add one light: a sun (distant), a sky (dome), an area, disk or sphere light. SYNAPSE places it, wires it in "
+     "and returns the light's real type. Use it for every light the artist asks for, one call each: "
+     "\"late afternoon\" is a sun with height low and color warm, and a sky with color cool.",
+     {"type": "object", "properties": {
+         "kind": {"type": "string", "enum": ["sun", "sky", "area", "disk", "sphere"], "description": "distant light = sun, dome light = sky"},
+         "name": {"type": "string"},
+         "side": {"type": "string", "enum": ["front", "back", "left", "right", "front_left", "front_right", "back_left", "back_right"],
+                  "description": "Where it comes from, as the camera sees it"},
+         "height": {"type": "string", "enum": ["low", "eye", "high", "top"]},
+         "color": {"type": ["string", "array"], "items": {"type": "number"}, "description": "warm, neutral, cool or [r, g, b]"},
+         "exposure": {"type": "number", "description": "Only if the artist said a value"},
+         "picture": {"type": "string", "description": "An HDRI file for a sky"},
+         "subject": {"type": "array", "items": {"type": "string"}, "description": "What it lights; leave out for everything"},
+         "after": {"type": "string", "description": "Node it goes after, only if the artist named one"},
+         "parent": {"type": "string", "description": "LOP network (default /stage)"},
+     }, "required": ["kind"]},
+     False, False, False),
+
     # -- Sim caches (sims/cache_control.py) --
     # Not read-only: run may start a background write, and only on a node the
     # artist set to automatic. There is no argument for a yes or for the mode.
