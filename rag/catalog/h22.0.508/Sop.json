@@ -1,5 +1,5 @@
 {
- "blake2b": "88fb77fd9858b04bad1085d0179a843c",
+ "blake2b": "0b143f454c6e75b3ab98e02fc46a8212",
  "build": "22.0.508",
  "category": "Sop",
  "count": 1275,
@@ -16536,7 +16536,6 @@
       "General",
       "Compoent"
      ],
-     "help": "testi",
      "label": "Component Source",
      "name": "componentsource",
      "num_components": 1,
@@ -17019,7 +17018,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -21510,7 +21508,6 @@
       "General",
       "Component"
      ],
-     "help": "testi",
      "label": "Component Source",
      "name": "componentsource",
      "num_components": 1,
@@ -22476,7 +22473,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -23697,7 +23693,6 @@
       "Settings",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -29858,7 +29853,6 @@
      "folder": [
       "Controls"
      ],
-     "help": "this will promote the transform of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Translate Group",
      "name": "tpromotegroup",
      "num_components": 1,
@@ -29872,7 +29866,6 @@
      "folder": [
       "Controls"
      ],
-     "help": "this will promote the rotate of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Rotate Group",
      "name": "rpromotegroup",
      "num_components": 1,
@@ -29886,7 +29879,6 @@
      "folder": [
       "Controls"
      ],
-     "help": "this will promote the scale of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Scale Group",
      "name": "spromotegroup",
      "num_components": 1,
@@ -30081,7 +30073,6 @@
      "folder": [
       "Rig Animation"
      ],
-     "help": "this will promote the transform of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Translate",
      "name": "tpromotegroup",
      "num_components": 1,
@@ -30095,7 +30086,6 @@
      "folder": [
       "Rig Animation"
      ],
-     "help": "this will promote the rotate of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Rotate",
      "name": "rpromotegroup",
      "num_components": 1,
@@ -30109,7 +30099,6 @@
      "folder": [
       "Rig Animation"
      ],
-     "help": "this will promote the scale of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Scale",
      "name": "spromotegroup",
      "num_components": 1,
@@ -31348,7 +31337,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -33958,7 +33946,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -37871,9 +37858,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -40705,9 +40689,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -41654,7 +41635,6 @@
      "folder": [
       "Adjustment Value"
      ],
-     "help": "This Specified how to set the Start (Min) and End(Max) Values for the Value Range.\\n\\n Start/End Value:\\n Values will be between Start Value and End Value.\\n\\n Start Value + Range:\\n Values will be between Start Value and Start Value + Range.\\n\\n Start Value ± Range:\\n Values will be between Start Value - Range and Start Value + Range.",
      "label": "Range Values",
      "menu_labels": [
       "Min/Max",
@@ -42437,9 +42417,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -45243,9 +45220,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -53270,9 +53244,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -132644,9 +132615,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n        \"flags\":{\n                \"type\":\"int\",\n                \"value\":24\n        },\n        \"icon\":{\n                \"type\":\"string\",\n                \"value\":\"SOP_color\"\n        },\n        \"label\":{\n                \"type\":\"string\",\n                \"value\":\"Soft Falloff\"\n        },\n        \"name\":{\n                \"type\":\"string\",\n                \"value\":\"vis_falloff_hda\"\n        },\n        \"parameters\":{\n                \"type\":\"string\",\n                \"value\":\"{\\nversion 0.8\\ncolortype\\t[ 0\\tlocks=0 ]\\t(\\t\\\"attribramped\\\"\\t)\\nclass\\t[ 0\\tlocks=0 ]\\t(\\t\\\"auto\\\"\\t)\\nattrib\\t[ 0\\tlocks=0 ]\\t(\\tfalloff\\t)\\nuvattrib\\t[ 0\\tlocks=0 ]\\t(\\tuv\\t)\\ndistortiontype\\t[ 0\\tlocks=0 ]\\t(\\t\\\"global\\\"\\t)\\nrangesection\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nrangespec\\t[ 0\\tlocks=0 ]\\t(\\t\\\"min-max\\\"\\t)\\nminscalar\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nmaxscalar\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\ncenterscalar\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nwidthscalar\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\nclamptype\\t[ 0\\tlocks=0 ]\\t(\\t\\\"edge\\\"\\t)\\nconstcolor\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t1\\t)\\nusethreevtxcolor\\t[ 0\\tlocks=0 ]\\t(\\t\\\"on\\\"\\t)\\ncolorthreevtx\\t[ 0\\tlocks=0 ]\\t(\\t1\\t1\\t0\\t)\\nusefourvtxcolor\\t[ 0\\tlocks=0 ]\\t(\\t\\\"on\\\"\\t)\\ncolorfourvtx\\t[ 0\\tlocks=0 ]\\t(\\t0.5\\t0.69999999999999996\\t1\\t)\\nusenvtxcolor\\t[ 0\\tlocks=0 ]\\t(\\t\\\"on\\\"\\t)\\ncolornvtx\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t)\\ntreatasscalar\\t[ 0\\tlocks=0 ]\\t(\\t\\\"off\\\"\\t)\\nusing\\t[ 0\\tlocks=0 ]\\t(\\t\\\"comp\\\"\\t)\\ncomponent\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nrefvec\\t[ 0\\tlocks=0 ]\\t(\\t0\\t1\\t0\\t)\\nrandseed\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nvalsep\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\nrampsection\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\ncolorramppreset\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\ncolorramp\\t[ 0\\tlocks=0 ]\\t(\\t4\\t)\\ncolorramp1pos\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\ncolorramp1c\\t[ 0\\tlocks=0 ]\\t(\\t1\\t1\\t1\\t)\\ncolorramp1interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\ncolorramp2pos\\t[ 0\\tlocks=0 ]\\t(\\t0.48399999737739563\\t)\\ncolorramp2c\\t[ 0\\tlocks=0 ]\\t(\\t0.89999997615814209\\t0.66992402076721191\\t0.0036000071559101343\\t)\\ncolorramp2interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\ncolorramp3pos\\t[ 0\\tlocks=0 ]\\t(\\t0.86682808399200439\\t)\\ncolorramp3c\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t)\\ncolorramp3interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\ncolorramp4pos\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\ncolorramp4c\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t)\\ncolorramp4interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\n}\\n\"},\n        \n        \"scope\":{\n                \"type\":\"int\",\n                \"value\":2\n        },\n        \"type\":{\n                \"type\":\"string\",\n                \"value\":\"vis_color\"\n        }\n}"
-     ],
      "folder": [
       "Visualizers"
      ],
@@ -141852,9 +141820,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "info = \"\"\nif hou.ch(\"firstbarbpt\"):\n    firstbarbptattrib = hou.ch(\"firstbarbptattrib\")\n    info += f\"First Barb Point: {firstbarbptattrib}\\n\"\nif hou.ch(\"computewidth\"):\n    widthattrib = hou.ch(\"widthattrib\")\n    norm = \" (Normalized)\" if hou.ch(\"widthlengthnorm\") else \"\"\n    info += f\"Width{norm}: {widthattrib}\\n\"\nif hou.ch(\"alignorienttotangent\"):\n    orientattrib = hou.ch(\"orientattrib\")\n    info += f\"Align Orient: {orientattrib}\\n\"\n    \nreturn info\n"
-     ],
      "label": "Info",
      "name": "info",
      "num_components": 1,
@@ -142747,7 +142712,6 @@
      "default": [
       ""
      ],
-     "help": "restrict grooming to only affect these muscle id's",
      "label": "Group",
      "name": "group",
      "num_components": 1,
@@ -145789,9 +145753,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -158631,7 +158592,6 @@
      "default": [
       -1.0
      ],
-     "help": "Offsets the input surface by a multiple of pscale. Positive values dilate, negative values erode. The default of -1 erodes the volume by pscale so that particles and their radii end up inside the volume. ",
      "label": "Source Offset",
      "max": 5.0,
      "max_strict": false,
@@ -168908,9 +168868,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "import json\n\nramp = parm(\"stroke_brushfalloff\").eval()\n\nreturn json.dumps([ramp.lookup(u/20.0) for u in range(0,21)])"
-     ],
      "folder": [
       "Brush",
       "Falloff"
@@ -169073,9 +169030,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "tool = hou.parm('stroke_tool').evalAsString()\n\ndef_msg = 'NO MESSAGE DEFINED.'\n\nmsgs = {\n    'groomscreen': 'Left-Drag to groom.',\n    'groomsurface': 'Left-Drag on the surface to groom.',\n    'plantguides': 'Left-Click on the Skin Geometry to Plant a Guide.',\n    'lift': 'Left-Drag over guides to lift them off the skin.',\n    'clump': 'Left-Drag from the clump center.',\n    'part': 'Left-Drag to part guides.',\n    'adjustlength': 'Left-Drag over guides to adjust their length.',\n    'smooth': 'Left-Drag over guides to smooth them.',\n    'cut': 'Left-Drag to cut any hair within the brush radius.',\n    'extend': 'Left-Drag from the tip to extend guides.',\n}\n\naddon = ' Scroll mouse wheel or shift-left-drag to resize brush.'\n\nif tool in msgs:\n    msg = msgs[tool]\n\n    if tool != 'plantguides':\n        msg += addon\nelse:\n    msg = def_msg + addon\n\nreturn msg"
-     ],
      "label": "Prompt",
      "name": "stroke_prompt",
      "num_components": 1,
@@ -178679,9 +178633,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "opsparm = parmTuple(\"operations\")\nnumops = opsparm[0].eval()\n\nparms = [hou.pwd().parm('op%d' % i)  for i in range(1, numops+1)]\n\nops = [p.menuLabels()[p.eval()] for p in parms]\n\nopstring = \"\"\n\nif ops:\n    opstring = \"Op: \" + \", \".join(ops)\n\nif ch(\"useskinmask\"):\n    if opstring:\n        opstring += \"\\n\"\n    opstring += \"Mask: \" + ch(\"skinmaskattrib\")\n\nreturn opstring"
-     ],
      "label": "Description",
      "name": "description",
      "num_components": 1,
@@ -187238,7 +187189,6 @@
      "folder": [
       "Deformation"
      ],
-     "help": "Deforms guides using the skin mesh as a lattice.\\n\\nAt 0, the guides are rigidly transformed from the root, at 1 they are completely deformed by the mesh.",
      "label": "Deform Guides",
      "max": 1.0,
      "max_strict": true,
@@ -187256,7 +187206,6 @@
      "folder": [
       "Deformation"
      ],
-     "help": "Controls the influence radius of the deformation.",
      "label": "Radius",
      "max": 1.0,
      "max_strict": false,
@@ -187535,9 +187484,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "ifs(ch(\"snaptoskin_enable\"), \"Snap to Skin\n\", \"\") + ifs(ch(\"rootsgroup_create\"), \"Roots: \" + chs(\"rootsgroup_name\") + \"\n\", \"\") + ifs(ch(\"orientattrib_create\"), \"Orient: \" + chs(\"orientattrib_name\") + \"\n\", \"\") + ifs(ch(\"curveuattrib_create\"), \"Curve U: \" + chs(\"curveuattrib_name\") + \"\n\", \"\") + ifs(ch(\"createuvattrib_enable\"), \"Skin UV: \" + chs(\"createuvattrib_skinname\") + \" -> \" + chs(\"createuvattrib_name\"), \"\")"
-     ],
      "label": "Label",
      "name": "descriptiveparm",
      "num_components": 1,
@@ -202594,7 +202540,6 @@
      "folder": [
       "Visualization"
      ],
-     "help": "None",
      "label": "Max Elevation",
      "max": 1000.0,
      "max_strict": false,
@@ -204314,7 +204259,6 @@
      "folder": [
       "Visualization"
      ],
-     "help": "None",
      "label": "Max Elevation",
      "max": 1000.0,
      "max_strict": false,
@@ -213068,7 +213012,6 @@
       1.0,
       1.0
      ],
-     "help": "None",
      "label": "Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -213085,7 +213028,6 @@
       0.5,
       0.5
      ],
-     "help": "None",
      "label": "Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -213102,7 +213044,6 @@
       0.3,
       0.3
      ],
-     "help": "None",
      "label": "Specular",
      "max": 1.0,
      "max_strict": false,
@@ -213117,7 +213058,6 @@
      "default": [
       "ggx"
      ],
-     "help": "None",
      "label": "Specular Model",
      "menu_labels": [
       "Phong",
@@ -213138,7 +213078,6 @@
      "default": [
       0.8
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -213189,7 +213128,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Use Base Map",
      "name": "use_base_map",
      "num_components": 1,
@@ -213203,7 +213141,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Map Name",
      "name": "base_map",
      "num_components": 1,
@@ -213215,7 +213152,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -213244,7 +213180,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -213263,7 +213198,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -213281,7 +213215,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -213299,7 +213232,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -213317,7 +213249,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -213451,7 +213382,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Use Texture 1",
      "name": "use_tex1",
      "num_components": 1,
@@ -213465,7 +213395,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Texture 1",
      "name": "tex1_map",
      "num_components": 1,
@@ -213477,7 +213406,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -213506,7 +213434,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -213525,7 +213452,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -213543,7 +213469,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -213561,7 +213486,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -213579,7 +213503,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -213677,7 +213600,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -213714,7 +213636,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Use Texture 2",
      "name": "use_tex2",
      "num_components": 1,
@@ -213728,7 +213649,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Texture 2",
      "name": "tex2_map",
      "num_components": 1,
@@ -213740,7 +213660,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -213769,7 +213688,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -213788,7 +213706,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -213806,7 +213723,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -213824,7 +213740,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -213842,7 +213757,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -213940,7 +213854,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -213977,7 +213890,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Texture 3",
      "name": "use_tex3",
      "num_components": 1,
@@ -213991,7 +213903,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Texture 3",
      "name": "tex3_map",
      "num_components": 1,
@@ -214003,7 +213914,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -214032,7 +213942,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -214051,7 +213960,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -214069,7 +213977,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -214087,7 +213994,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -214105,7 +214011,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -214203,7 +214108,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -214240,7 +214144,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Texture 4",
      "name": "use_tex4",
      "num_components": 1,
@@ -214254,7 +214157,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Texture 4",
      "name": "tex4_map",
      "num_components": 1,
@@ -214266,7 +214168,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -214295,7 +214196,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -214314,7 +214214,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -214332,7 +214231,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -214350,7 +214248,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -214368,7 +214265,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -214466,7 +214362,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -214503,7 +214398,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Texture 5",
      "name": "use_tex5",
      "num_components": 1,
@@ -214517,7 +214411,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Texture 5",
      "name": "tex5_map",
      "num_components": 1,
@@ -214529,7 +214422,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -214558,7 +214450,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -214577,7 +214468,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -214595,7 +214485,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -214613,7 +214502,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -214631,7 +214519,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -214729,7 +214616,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -214766,7 +214652,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Texture 6",
      "name": "use_tex6",
      "num_components": 1,
@@ -214780,7 +214665,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Texture 6",
      "name": "tex6_map",
      "num_components": 1,
@@ -214792,7 +214676,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -214821,7 +214704,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -214840,7 +214722,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -214858,7 +214739,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -214876,7 +214756,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -214894,7 +214773,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -214992,7 +214870,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -215029,7 +214906,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Texture 7",
      "name": "use_tex7",
      "num_components": 1,
@@ -215043,7 +214919,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Texture 7",
      "name": "tex7_map",
      "num_components": 1,
@@ -215055,7 +214930,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215084,7 +214958,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215103,7 +214976,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215121,7 +214993,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215139,7 +215010,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215157,7 +215027,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215255,7 +215124,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -215292,7 +215160,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Texture 8",
      "name": "use_tex8",
      "num_components": 1,
@@ -215306,7 +215173,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Texture 8",
      "name": "tex8_map",
      "num_components": 1,
@@ -215318,7 +215184,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215347,7 +215212,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215366,7 +215230,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215384,7 +215247,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215402,7 +215264,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215420,7 +215281,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215518,7 +215378,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -215555,7 +215414,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Texture 9",
      "name": "use_tex9",
      "num_components": 1,
@@ -215569,7 +215427,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Texture 9",
      "name": "tex9_map",
      "num_components": 1,
@@ -215581,7 +215438,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215610,7 +215466,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215629,7 +215484,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215647,7 +215501,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215665,7 +215518,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215683,7 +215535,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215781,7 +215632,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -215805,7 +215655,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Use Roughness Map",
      "name": "use_roughmap",
      "num_components": 1,
@@ -215819,7 +215668,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Roughness Map",
      "name": "roughmap",
      "num_components": 1,
@@ -215831,7 +215679,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Invert Roughness Map (Glossiness)",
      "name": "invert_roughmap",
      "num_components": 1,
@@ -215845,7 +215692,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Roughness Channel",
      "max": 4,
      "max_strict": false,
@@ -215875,7 +215721,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Use Specular Map",
      "name": "use_specmap",
      "num_components": 1,
@@ -215889,7 +215734,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Specular Map",
      "name": "specmap",
      "num_components": 1,
@@ -215901,7 +215745,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Use Emission Map",
      "name": "ogl_useemissionmap",
      "num_components": 1,
@@ -215915,7 +215758,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Emission Map",
      "name": "emissionmap",
      "num_components": 1,
@@ -233059,7 +232901,6 @@
      "folder": [
       "Caching"
      ],
-     "help": "None",
      "label": "Save to Disk in Background",
      "name": "cookoutputnode",
      "num_components": 1,
@@ -233070,7 +232911,6 @@
      "folder": [
       "Caching"
      ],
-     "help": "None",
      "label": "Cancel Cook",
      "name": "dirtyall",
      "num_components": 1,
@@ -233762,9 +233602,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -239961,7 +239798,6 @@
      "folder": [
       "Settings"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -242223,9 +242059,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n\t\"flags\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":27\n\t},\n\t\"icon\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"SOP_capture\"\n\t},\n\t\"label\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"Capture Weights 1\"\n\t},\n\t\"name\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight_1\"\n\t},\n\t\"parameters\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"{\\\\nversion 0.8\\\\nupstream\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\ncaptposeinput\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t1\\\\t)\\\\nbonemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"multibone\\\\\"\\\\t)\\\\ncregion\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\tfoot_l\\\\t)\\\\nvisualizemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"false\\\\\"\\\\t)\\\\nnormalized\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\nuserandomcolors\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"on\\\\\"\\\\t)\\\\n}\\\\n\"\n\t},\n\t\"scope\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":0\n\t},\n\t\"type\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight\"\n\t}\n}\n"
-     ],
      "folder": [
       "Visualizers"
      ],
@@ -243904,9 +243737,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n\t\"flags\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":27\n\t},\n\t\"icon\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"SOP_capture\"\n\t},\n\t\"label\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"Capture Weights 1\"\n\t},\n\t\"name\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight_1\"\n\t},\n\t\"parameters\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"{\\\\nversion 0.8\\\\nupstream\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\ncaptposeinput\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t1\\\\t)\\\\nbonemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"multibone\\\\\"\\\\t)\\\\ncregion\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\tfoot_l\\\\t)\\\\nvisualizemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"false\\\\\"\\\\t)\\\\nnormalized\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\nuserandomcolors\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"on\\\\\"\\\\t)\\\\n}\\\\n\"\n\t},\n\t\"scope\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":0\n\t},\n\t\"type\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight\"\n\t}\n}\n"
-     ],
      "folder": [
       "Visualizers"
      ],
@@ -257106,9 +256936,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "node = hou.pwd()\ngroup    = node.evalParm(\"group\")\nif group:\n    group = f\"group: {group}\\n\"\nconf     = node.evalParm(\"configmode\").capitalize() + \"\\n\" if node.evalParm(\"doconfig\") else \"\" \ninvoke   = \"Invoke\" if node.evalParm(\"doinvoke\") else \"\"\n\ntext = f'{group}{conf}{invoke}'\nreturn text"
-     ],
      "label": "Descriptive Parm",
      "name": "_descriptive_parm_",
      "num_components": 1,
@@ -272292,7 +272119,6 @@
      "default": [
       "kinefx__rigpython"
      ],
-     "help": "None",
      "label": "Viewer State",
      "name": "viewerstate",
      "num_components": 1,
@@ -272308,9 +272134,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "from kinefx import rigapi\npwd = hou.pwd()\nnode = pwd.parent()\nctx = rigapi.RigContext(pwd.geometry(),pwd) \nr = ctx.rig # Rig to write to, Copy of input0 if connected\n#r0 = ctx.inputRig(0) # Input0 readonly rigapi.GeoSkeleton\n#r1 = ctx.inputRig(1) # Input1 readonly rigapi.GeoSkeleton\n#r2 = ctx.inputRig(2) # Input2 readonly rigapi.GeoSkeleton\n#r3 = ctx.inputRig(3) # Input3 readonly rigapi.GeoSkeleton"
-     ],
      "label": "Python Code",
      "name": "python",
      "num_components": 1,
@@ -272329,9 +272152,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "n = hou.pwd()\nmode = n.parm(\"mode\").evalAsString()\nattr = n.parm(\"attrib_name\").evalAsString()\nmethod = \"input\" if n.input(1) else n.parm(\"method\").evalAsString()\n\nif mode == \"restore\":\n    return f\"Restore: {attr}\"\nelse:\n    return f\"Store: {attr} \\n{method}\""
-     ],
      "label": "Label",
      "name": "descriptiveparm",
      "num_components": 1,
@@ -280244,7 +280064,6 @@
      "folder": [
       "Color"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "uselighting",
      "num_components": 1,
@@ -281558,7 +281377,6 @@
      "folder": [
       "Brush"
      ],
-     "help": "When enabled once the stroke is finished the assets will be snapped to the surface in the opposite direction of the up vector.",
      "label": "Snap To Input",
      "name": "snaptoinput",
      "num_components": 1,
@@ -284322,7 +284140,6 @@
      "folder": [
       "Alignment"
      ],
-     "help": "Represents the strength of the normal alignment.",
      "label": "Align to Normal Blend",
      "max": 1.0,
      "max_strict": true,
@@ -285258,7 +285075,6 @@
      "folder": [
       "Alignment"
      ],
-     "help": "Aligns up direction with intersected normal.",
      "label": "Align To Normal",
      "name": "alignnormal",
      "num_components": 1,
@@ -285272,7 +285088,6 @@
      "folder": [
       "Alignment"
      ],
-     "help": "Represents the strength of the normal alignment.",
      "label": "Align to Normal Blend",
      "max": 1.0,
      "max_strict": true,
@@ -285355,7 +285170,6 @@
      "folder": [
       "Rotation"
      ],
-     "help": "When enabled placing an asset will align the up vector with the intersected normal before orienting.",
      "label": "Use Random Rotate",
      "name": "userandomr",
      "num_components": 1,
@@ -285511,7 +285325,6 @@
      "folder": [
       "Scale"
      ],
-     "help": "When enabled the minimum scale value for the object is its original size.",
      "label": "Scale From Original Size",
      "name": "scalefromorigsize",
      "num_components": 1,
@@ -285552,7 +285365,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "Amount in degrees between each tick.",
      "label": "Tick Separation",
      "max": 10,
      "max_strict": false,
@@ -285570,7 +285382,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "Number of ticks between major ticks.",
      "label": "Major Tick Interval",
      "max": 10,
      "max_strict": false,
@@ -285586,7 +285397,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "When enabled rotation will snap to the tick guides.",
      "label": "Snap To Ticks",
      "name": "snaptoticks",
      "num_components": 1,
@@ -285598,7 +285408,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "When enabled the brush will remember the last scale and orientation.",
      "label": "Save Rotation And Scale",
      "name": "saverotandscale",
      "num_components": 1,
@@ -320474,7 +320283,6 @@
       "Activation",
       "Number of Groups"
      ],
-     "help": "Set Max From Current Length",
      "label": "Set Max From Current Length",
      "name": "setmax#",
      "num_components": 1,
@@ -347227,9 +347035,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Pattern Syntax: Rows and Columns repeat until the image is fully tiled.\n// Each row is definied in a new line using the following format:\n// [row_offset] [row_height] | [col_width1] [col_width2] ...\n//\n// Use the additional flags followed by a value for advanced pattern creation:\n// [row_offset] [row_height] -s #.# | [col_width1 -h #.# -o #.# -v # -r #.#] [col_width2] ... -r #\n// -s (or --slide): Continuous offset for each row that is multiplied by the row number.\n// -h (or --height): This will overwrite the height of the column in the row, ignoring row height.\n// -o (or --offset): The vertical offset of a column in the row.\n// -v (or --visible): Whenever the column in the row is visible or not.\n// -r (or --rotate): The rotation of the column in the row.\n// -r (or --reflect): When columns need to repeat, start always from the first entry or from the last.\n\n[0.0] [0.2] | [0.2]"
-     ],
      "folder": [
       "Pattern"
      ],
@@ -387180,9 +386985,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "node = hou.pwd()\ngeo = node.geometry()\n\n# Add code to modify contents of geo.\n# Use drop down menu to select examples.\n"
-     ],
      "label": "Python Code",
      "name": "python",
      "num_components": 1,
@@ -391904,9 +391706,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Second Input: Bullet Packed Geo\n// Third Input: SOP Geometry \n// Fourth Input: SOP Constraint Geometry \n//    use i@__primid for finding SOP constraint primitive number"
-     ],
      "folder": [
       "Constraints",
       "Break Thresholds",
@@ -423352,9 +423151,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -480858,9 +480654,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -489988,7 +489781,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "The pointcloud is built on a polygonal version of the incoming geometry.\\nToggling this on allows you to view the result of the conversion to polygons.\\nThe quality of the conversion can be adjusted with the \"Poly LOD\" parameters below.",
      "label": "Visualize Polygonal Conversion",
      "name": "t_vizpoly",
      "num_components": 1,
@@ -490002,7 +489794,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Increase this number if the polygonal conversion is too coarse.\\nToggle \"Visualize Polygonal Conversion\" to view the conversion.",
      "label": "Poly LOD in U",
      "max": 5.0,
      "max_strict": false,
@@ -490020,7 +489811,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Increase this number if the polygonal conversion is too coarse.\\nToggle \"Visualize Polygonal Conversion\" to view the conversion.",
      "label": "Poly LOD in V",
      "max": 5.0,
      "max_strict": false,
@@ -490059,7 +489849,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Manually set the number of points in the cloud",
      "label": "Number of Points",
      "max": 10000,
      "max_strict": false,
@@ -490077,7 +489866,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Dial this up to take into account the surface curvature when scattering the points",
      "label": "Curvature Bias",
      "max": 1.0,
      "max_strict": false,
@@ -490095,7 +489883,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Changes the seed of the random number generator used to scatter the points",
      "label": "Random seed",
      "max": 10,
      "max_strict": false,
@@ -490121,7 +489908,6 @@
      "folder": [
       "Density Estimate"
      ],
-     "help": "The maximum distance that light is expected to scatter.\\nThis parameter should match the parameter by the same name in the SHOP/VOP",
      "label": "Scattering Distance",
      "max": 1.0,
      "max_strict": false,
@@ -497444,7 +497230,6 @@
       0.0,
       0.0
      ],
-     "help": "Position of the center.",
      "label": "Translate",
      "max": 1.0,
      "max_strict": false,
@@ -497461,7 +497246,6 @@
       0.0,
       0.0
      ],
-     "help": "Rotation of the geometry about its center.",
      "label": "Rotate",
      "max": 360.0,
      "max_strict": false,
@@ -497476,7 +497260,6 @@
      "default": [
       1.0
      ],
-     "help": "Uniform scaling.",
      "label": "Uniform Scale",
      "max": 10.0,
      "max_strict": false,
@@ -497504,7 +497287,6 @@
       0.0,
       0.0
      ],
-     "help": "Position of the center.",
      "label": "Translate",
      "max": 1.0,
      "max_strict": false,
@@ -497521,7 +497303,6 @@
       0.0,
       0.0
      ],
-     "help": "Rotation of the geometry about its center.",
      "label": "Rotate",
      "max": 360.0,
      "max_strict": false,
@@ -497536,7 +497317,6 @@
      "default": [
       1.0
      ],
-     "help": "Uniform scaling.",
      "label": "Uniform Scale",
      "max": 10.0,
      "max_strict": false,
@@ -553681,9 +553461,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -559795,9 +559572,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -563605,9 +563379,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -564898,9 +564669,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -565879,9 +565647,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],

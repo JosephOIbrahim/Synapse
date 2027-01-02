@@ -11769,7 +11769,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Reparent an object.",
     "title": "Constraint Parent"
    },
    "is_generator": false,
@@ -26164,7 +26163,6 @@
     "cache": "nodes/chop/for.json",
     "context": "chop",
     "match": "exact",
-    "summary": "Internal node used by the Foreach CHOP",
     "title": "For"
    },
    "is_generator": true,
@@ -31474,7 +31472,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a jiggling effect in the translate channels passed in.",
     "title": "Jiggle"
    },
    "is_generator": false,
@@ -55560,7 +55557,6 @@
     "cache": "nodes/chop/vex.json",
     "context": "chop",
     "match": "exact",
-    "summary": "References a VEX program that can manipulate channel data.",
     "title": "VEX CHOP"
    },
    "is_generator": true,

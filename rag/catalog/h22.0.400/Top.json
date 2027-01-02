@@ -1,5 +1,5 @@
 {
- "blake2b": "df5d342b886aa75814155eec7be4ad00",
+ "blake2b": "6fcb0ef7c899db93ea951be22162d253",
  "build": "22.0.400",
  "category": "Top",
  "count": 183,
@@ -8167,7 +8167,6 @@
      "folder": [
       "Message Queue"
      ],
-     "help": "Override TCP listening port",
      "label": "usertascallbackport",
      "name": "usetaskcallbackport",
      "num_components": 1,
@@ -8181,7 +8180,6 @@
      "folder": [
       "Message Queue"
      ],
-     "help": "The override TCP listening port range for callback server (low,high)",
      "label": "Task Callback Port",
      "max": 65535,
      "max_strict": false,
@@ -10429,7 +10427,6 @@
     "context": "top",
     "match": "exact",
     "since": "17.5",
-    "summary": "Error handler for failed work items.",
     "title": "Error Handler"
    },
    "is_generator": false,
@@ -12706,7 +12703,6 @@
       "Node",
       "Source"
      ],
-     "help": "Tag for result data or task data which has file paths",
      "label": "File Tag",
      "name": "sourcetag",
      "num_components": 1,
@@ -18866,7 +18862,6 @@
       "Scheduler",
       "HQueue"
      ],
-     "help": "URL of HQueue server",
      "label": "HQueue Server",
      "name": "address",
      "num_components": 1,
@@ -19040,7 +19035,6 @@
       "Scheduler",
       "Paths"
      ],
-     "help": "Working directory relative to $HQROOT",
      "label": "Working Directory",
      "name": "pdg_workingdir",
      "num_components": 1,
@@ -19302,7 +19296,6 @@
       "Paths",
       "Local Shared Root"
      ],
-     "help": "Path to the HQROOT on this machine",
      "label": "Windows",
      "name": "localsharedroot_win",
      "num_components": 1,
@@ -19318,7 +19311,6 @@
       "Paths",
       "Local Shared Root"
      ],
-     "help": "Path to the HQROOT on this machine",
      "label": "macOS",
      "name": "localsharedroot_macosx",
      "num_components": 1,
@@ -19334,7 +19326,6 @@
       "Paths",
       "Local Shared Root"
      ],
-     "help": "Path to the HQROOT on this machine",
      "label": "Linux",
      "name": "localsharedroot_linux",
      "num_components": 1,
@@ -20366,7 +20357,6 @@
       "Job Parms",
       "Scheduling"
      ],
-     "help": "Space-separated list of tags",
      "label": "Tags",
      "name": "hqueue_tags",
      "num_components": 1,
@@ -20381,7 +20371,6 @@
       "Job Parms",
       "Scheduling"
      ],
-     "help": "Name of host to run on",
      "label": "Allowed Host",
      "name": "hqueue_host",
      "num_components": 1,
@@ -20640,7 +20629,6 @@
      "folder": [
       "Job Parms"
      ],
-     "help": "JSON conditions spec",
      "label": "Conditions JSON",
      "name": "hqueue_conditions",
      "num_components": 1,
@@ -22107,7 +22095,6 @@
       "Job Parms",
       "Scheduling"
      ],
-     "help": "Enabling this will force one work item to be executed at a time.",
      "label": "Single",
      "name": "inprocess_single",
      "num_components": 1,
@@ -36607,7 +36594,6 @@
      "folder": [
       "Node"
      ],
-     "help": "Created directory will be based on upstream item's node name + item index",
      "label": "Use Upstream Index",
      "name": "useitemindex",
      "num_components": 1,
@@ -37084,7 +37070,6 @@
     "context": "top",
     "match": "exact",
     "since": "17.5",
-    "summary": "Maps all upstream work items to downstream work items.",
     "title": "Map All"
    },
    "is_generator": true,
@@ -37102,7 +37087,6 @@
     "context": "top",
     "match": "exact",
     "since": "17.5",
-    "summary": "Maps upstream work items to downstream work items using an expression",
     "title": "Map by Expression"
    },
    "is_generator": true,
@@ -37149,7 +37133,6 @@
     "context": "top",
     "match": "exact",
     "since": "17.5",
-    "summary": "Maps upstream work items to downstream work items based on their index.",
     "title": "Map by Index"
    },
    "is_generator": true,
@@ -37167,7 +37150,6 @@
     "context": "top",
     "match": "exact",
     "since": "17.5",
-    "summary": "Map upstream work items to downstream work items using range values",
     "title": "Map by Range"
    },
    "is_generator": true,
@@ -42250,9 +42232,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how to create a custom backbone.\n#\n# The script needs to set a dictionary \"result\" with keys:\n# module_class    - a subclass of detectron2.modeling.Backbone\n# module_kwargs   - keyword arguments used to instantiate the backbone\n\nimport torch\nimport torch.nn as nn\n\nfrom detectron2.layers import ShapeSpec\nfrom detectron2.modeling import Backbone\n\n\nclass LayerNorm2d(nn.Module):\n    def __init__(self, num_channels, eps=1e-6, **kwargs):\n        super().__init__()\n        self.weight = nn.Parameter(torch.ones(num_channels))\n        self.bias = nn.Parameter(torch.zeros(num_channels))\n        self.eps = eps\n\n    def forward(self, x):\n        u = x.mean(1, keepdim=True)\n        s = (x - u).pow(2).mean(1, keepdim=True)\n        x = (x - u) / torch.sqrt(s + self.eps)\n        x = self.weight[:, None, None] * x + self.bias[:, None, None]\n        return x\n\n        \nclass GRN(nn.Module):\n    def __init__(self, dim):\n        super().__init__()\n        self.gamma = nn.Parameter(torch.zeros(1, 1, 1, dim))\n        self.beta = nn.Parameter(torch.zeros(1, 1, 1, dim))\n\n    def forward(self, x):\n        gx = torch.norm(x, p=2, dim=(1, 2), keepdim=True)\n        nx = gx / (gx.mean(dim=-1, keepdim=True) + 1e-6)\n        return self.gamma * (x * nx) + self.beta + x\n\n        \nclass ConvNeXtBlock(nn.Module):\n    def __init__(self, dim):\n        super().__init__()\n        self.dwconv = nn.Conv2d(dim, dim, kernel_size=7, padding=3, groups=dim)\n        self.norm = nn.LayerNorm(dim, eps=1e-6)\n        self.pwconv1 = nn.Linear(dim, 4 * dim)\n        self.act = nn.GELU()\n        self.grn = GRN(4 * dim)\n        self.pwconv2 = nn.Linear(4 * dim, dim)\n\n    def forward(self, x):\n        residual = x\n        x = self.dwconv(x)\n        x = x.permute(0, 2, 3, 1)\n        x = self.norm(x)\n        x = self.pwconv1(x)\n        x = self.act(x)\n        x = self.grn(x)\n        x = self.pwconv2(x)\n        x = x.permute(0, 3, 1, 2)\n        return residual + x\n\n        \nclass CustomBackbone(Backbone):\n    def __init__(self, num_channels=3, dims=[64, 128, 256, 512]):\n        super().__init__()\n        \n        self.stem = nn.Sequential(\n            nn.Conv2d(num_channels, dims[0], kernel_size=4, stride=4),\n            LayerNorm2d(dims[0])\n        )\n        self.res2 = ConvNeXtBlock(dims[0])\n        \n        self.downsample2 = nn.Sequential(\n            LayerNorm2d(dims[0]),\n            nn.Conv2d(dims[0], dims[1], kernel_size=2, stride=2)\n        )\n        self.res3 = ConvNeXtBlock(dims[1])\n        \n        self.downsample3 = nn.Sequential(\n            LayerNorm2d(dims[1]),\n            nn.Conv2d(dims[1], dims[2], kernel_size=2, stride=2)\n        )\n        self.res4 = ConvNeXtBlock(dims[2])\n        \n        self.downsample4 = nn.Sequential(\n            LayerNorm2d(dims[2]),\n            nn.Conv2d(dims[2], dims[3], kernel_size=2, stride=2)\n        )\n        self.res5 = ConvNeXtBlock(dims[3])\n\n        self._out_features = [\"res2\", \"res3\", \"res4\", \"res5\"]\n        self._output_shapes = {\n            \"res2\": ShapeSpec(channels=dims[0], stride=4),\n            \"res3\": ShapeSpec(channels=dims[1], stride=8),\n            \"res4\": ShapeSpec(channels=dims[2], stride=16),\n            \"res5\": ShapeSpec(channels=dims[3], stride=32),\n        }\n\n    def forward(self, x):\n        outputs = {}\n        x = self.stem(x)\n        x = self.res2(x); outputs[\"res2\"] = x\n        x = self.downsample2(x); x = self.res3(x); outputs[\"res3\"] = x\n        x = self.downsample3(x); x = self.res4(x); outputs[\"res4\"] = x\n        x = self.downsample4(x); x = self.res5(x); outputs[\"res5\"] = x\n        return outputs\n\n    def output_shape(self):\n        return self._output_shapes\n\n    @property\n    def size_divisibility(self):\n        return 32\n\n        \nresult = {\n    \"module_class\": CustomBackbone,\n    \"module_kwargs\": {\n        \"num_channels\": 3,\n        \"dims\": [64, 128, 256, 512]\n    }\n}"
-     ],
      "folder": [
       "Network",
       "Backbone",
@@ -42500,9 +42479,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how to create a custom neck.\n#\n# The script needs to set a dictionary \"result\" with keys:\n# module_class    - a subclass of nn.Module or detectron2.modeling.Backbone\n# module_kwargs   - keyword arguments used to instantiate the neck\n#\n# Tip:\n# Use torch.nn.Module if:\n#   - The neck is a simple intermediate layer not intended to be a standalone feature extractor.\n#   - You are wrapping a pre-existing PyTorch block that doesn't need detectron2-specific metadata.\n# Use detectron2.modeling.Backbone if:\n#   - You want to utilize Detectron2's registry and specialized methods like .output_shape().\n#   - The neck is the final feature provider for the ROI Heads/Proposal Generator.\n#   - You need to define size_divisibility or padding_constraints for the entire model.\n\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\nfrom detectron2.layers import ShapeSpec, Conv2d\n\n\nclass CustomNeck(nn.Module):\n    def __init__(self, bottom_up, input_shapes, output_channels, **kwargs):\n        super().__init__()\n        self.bottom_up = bottom_up\n        \n        self.in_features = sorted(list(input_shapes.keys()), reverse=True)\n        self._input_shapes = input_shapes\n        self._output_channels = output_channels\n        \n        self.lateral_convs = nn.ModuleDict()\n        self.output_convs = nn.ModuleDict()\n        \n        for name in self.in_features:\n            in_channels = input_shapes[name].channels\n            self.lateral_convs[name] = Conv2d(in_channels, output_channels, kernel_size=1)\n            self.output_convs[name] = Conv2d(output_channels, output_channels, kernel_size=3, padding=1)\n\n    def forward(self, x):\n        bottom_up_features = self.bottom_up(x)\n        results = {}\n        prev_features = None\n        \n        for name in self.in_features:\n            out_name = name.replace(\"res\", \"p\").replace(\"stage\", \"p\")\n            lateral_feat = self.lateral_convs[name](bottom_up_features[name])\n            \n            if prev_features is not None:\n                top_down_feat = F.interpolate(prev_features, scale_factor=2.0, mode=\"nearest\")\n                current_feat = lateral_feat + top_down_feat\n            else:\n                current_feat = lateral_feat\n            \n            results[out_name] = self.output_convs[name](current_feat)\n            prev_features = current_feat\n            \n        return results\n\n    def output_shape(self):\n        return {\n            name.replace(\"res\", \"p\").replace(\"stage\", \"p\"): ShapeSpec(\n                channels=self._output_channels, \n                stride=self._input_shapes[name].stride\n            ) for name in self.in_features\n        }\n\n    @property\n    def size_divisibility(self):\n        return getattr(self.bottom_up, \"size_divisibility\", 32)\n\n    @property\n    def padding_constraints(self):\n        return getattr(self.bottom_up, \"padding_constraints\", {})\n\n        \nresult = {\n    \"module_class\": CustomNeck,\n    \"module_kwargs\": {\n        \"output_channels\": 256\n    }\n}"
-     ],
      "folder": [
       "Network",
       "Backbone",
@@ -42891,9 +42867,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how to create a custom proposal generator.\n#\n# The script needs to set a dictionary \"result\" with keys:\n# module_class    - a factory or class that returns nn.Module producing (list[Instances], dict[str, Tensor])\n# module_kwargs   - keyword arguments used to instantiate the proposal generator\n\n\nimport torch\nimport torch.nn as nn\n\nfrom detectron2.modeling.anchor_generator import DefaultAnchorGenerator\nfrom detectron2.modeling.box_regression import Box2BoxTransform\nfrom detectron2.modeling.matcher import Matcher\nfrom detectron2.modeling.proposal_generator import RPN, StandardRPNHead\n\n\ndef CustomRPN(input_shape, in_features, num_proposals=1000):\n    anchor_gen = DefaultAnchorGenerator(\n        sizes=[[32], [64], [128], [256]], \n        aspect_ratios=[[0.5, 1.0, 2.0]],\n        strides=[4, 8, 16, 32] \n    )\n\n    target_layer = in_features[0]\n    in_channels = input_shape[target_layer].channels\n    rpn_head = StandardRPNHead(\n        in_channels=in_channels,\n        num_anchors=anchor_gen.num_anchors[0],\n        conv_dims=[256]\n    )\n\n    anchor_matcher = Matcher(\n        thresholds=[0.3, 0.7], \n        labels=[0, -1, 1], \n        allow_low_quality_matches=True\n    )\n    \n    box2box_transform = Box2BoxTransform(weights=[1.0, 1.0, 1.0, 1.0])\n\n    return RPN(\n        in_features=in_features,\n        head=rpn_head,\n        anchor_generator=anchor_gen,\n        anchor_matcher=anchor_matcher,\n        box2box_transform=box2box_transform,\n        nms_thresh=0.7,\n        batch_size_per_image=256,\n        positive_fraction=0.5,\n        pre_nms_topk=(2000, 1000),\n        post_nms_topk=(num_proposals, num_proposals)\n    )\n\n\nresult = {\n    \"module_class\": CustomRPN,\n    \"module_kwargs\": {\n        \"in_features\": [\"p2\", \"p3\", \"p4\", \"p5\"],\n        \"num_proposals\": 1000\n    }\n}"
-     ],
      "folder": [
       "Network",
       "Proposal Generator",
@@ -44848,9 +44821,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how to create custom ROI Heads.\n#\n# The script needs to set a dictionary \"result\" with keys:\n# module_class    - a factory or class that returns nn.Module producing (list[Instances], dict[str, Tensor])\n# module_kwargs   - keyword arguments used to instantiate the ROI Heads\n\nimport numpy as np\nimport torch\n\nfrom torch import nn\nfrom torch.nn import functional as F\nfrom typing import Dict, List\n\nfrom detectron2.config import LazyCall as L\nfrom detectron2.layers import cat, Conv2d, ShapeSpec\nfrom detectron2.modeling.box_regression import Box2BoxTransform\nfrom detectron2.modeling.matcher import Matcher\nfrom detectron2.modeling.poolers import ROIPooler\nfrom detectron2.modeling.roi_heads import CascadeROIHeads\nfrom detectron2.modeling.roi_heads.box_head import FastRCNNConvFCHead\nfrom detectron2.modeling.roi_heads.fast_rcnn import FastRCNNOutputLayers\nfrom detectron2.modeling.roi_heads.mask_head import mask_rcnn_inference, mask_rcnn_loss\n\n\ndef point_sample(feature_map, point_coords):\n    grid = 2.0 * point_coords - 1.0\n    grid = grid.unsqueeze(1)\n    sampled = F.grid_sample(\n        feature_map, grid,\n        mode=\"bilinear\", padding_mode=\"border\", align_corners=False\n    )\n    return sampled[:, :, 0, :]\n    \n\ndef get_uncertain_point_coords(coarse_logits, num_points, oversample=3, importance=0.75):\n    N      = coarse_logits.shape[0]\n    device = coarse_logits.device\n    num_candidates = oversample * num_points\n\n    candidates = torch.rand(N, num_candidates, 2, device=device)\n\n    with torch.no_grad():\n        cand_logits = point_sample(coarse_logits, candidates) \n        uncertainty = -(2.0 * torch.sigmoid(cand_logits) - 1.0).abs().mean(dim=1)\n\n    num_important = int(importance * num_points)\n    num_random    = num_points - num_important\n\n    _, top_idx   = uncertainty.topk(num_important, dim=1, largest=True)\n    important    = candidates.gather(1, top_idx.unsqueeze(-1).expand(-1, -1, 2))\n    random_pts   = torch.rand(N, num_random, 2, device=device)\n\n    return torch.cat([important, random_pts], dim=1)\n\n\ndef blend_points_into_mask(base_logits, point_logits, point_coords):\n    N, C, H, W = base_logits.shape\n    \n    xs = (point_coords[..., 0] * (W - 1)).long().clamp(0, W - 1)\n    ys = (point_coords[..., 1] * (H - 1)).long().clamp(0, H - 1)\n    \n    refined = base_logits.clone()\n    for i in range(N):\n        refined[i, :, ys[i], xs[i]] = point_logits[i].to(refined.dtype)\n    \n    return refined\n\n\nclass CoarseMaskHead(nn.Module):\n    def __init__(self, in_channels=256, num_classes=1):\n        super().__init__()\n        \n        self.layers = nn.Sequential(\n            nn.Conv2d(in_channels, 256, kernel_size=3, stride=1, padding=1),\n            nn.ReLU(inplace=True),\n            nn.Conv2d(256, 256, kernel_size=3, stride=1, padding=1),\n            nn.ReLU(inplace=True),\n            nn.Conv2d(256, num_classes, kernel_size=1),\n        )\n        \n        for m in self.modules():\n            if isinstance(m, nn.Conv2d):\n                nn.init.kaiming_normal_(m.weight, nonlinearity=\"relu\")\n                if m.bias is not None:\n                    nn.init.constant_(m.bias, 0)\n\n    def forward(self, x):\n        return self.layers(x)\n\n\nclass PointRendMLP(nn.Module):\n    def __init__(self, fine_channels=256, num_classes=1, fc_dim=256, num_fc=3):\n        super().__init__()\n        \n        in_ch  = fine_channels + num_classes\n        layers = []\n        \n        for _ in range(num_fc):\n            layers += [nn.Conv1d(in_ch, fc_dim, kernel_size=1), nn.ReLU(inplace=True)]\n            in_ch = fc_dim\n            \n        self.mlp       = nn.Sequential(*layers)\n        self.predictor = nn.Conv1d(fc_dim, num_classes, kernel_size=1)\n\n        for m in self.modules():\n            if isinstance(m, nn.Conv1d):\n                nn.init.kaiming_normal_(m.weight, nonlinearity=\"relu\")\n                if m.bias is not None:\n                    nn.init.constant_(m.bias, 0)\n                    \n        nn.init.normal_(self.predictor.weight, std=0.001)\n        nn.init.constant_(self.predictor.bias, 0)\n\n    def forward(self, fine_features, coarse_at_points):\n        x = torch.cat([fine_features, coarse_at_points], dim=1)\n        return self.predictor(self.mlp(x))\n\n\nclass PointRendMaskHead(nn.Module):\n    def __init__(self, in_channels=256, num_classes=1, final_size=28, num_points=196):\n        super().__init__()\n        \n        self.num_classes = num_classes\n        self.final_size  = final_size\n        self.num_points  = num_points\n        self.coarse_head = CoarseMaskHead(in_channels, num_classes)\n        self.point_head  = PointRendMLP(in_channels, num_classes)\n\n    def _forward_point_rend(self, pooled_feats):\n        coarse = self.coarse_head(pooled_feats)\n\n        base = F.interpolate(\n            coarse, size=(self.final_size, self.final_size),\n            mode=\"bilinear\", align_corners=False\n        )\n\n        point_coords = get_uncertain_point_coords(base, self.num_points)\n\n        fine_up = F.interpolate(\n            pooled_feats, size=(self.final_size, self.final_size),\n            mode=\"bilinear\", align_corners=False\n        )\n\n        fine_at_pts   = point_sample(fine_up, point_coords)\n        coarse_at_pts = point_sample(base, point_coords)\n\n        point_logits = self.point_head(fine_at_pts, coarse_at_pts)\n        refined = blend_points_into_mask(base, point_logits, point_coords)\n\n        return refined\n\n    def forward(self, x, instances):\n        refined = self._forward_point_rend(x)\n\n        if self.training:\n            return {\"loss_mask\": mask_rcnn_loss(refined, instances)}\n        else:\n            mask_rcnn_inference(refined, instances)\n            return instances\n\n\n\nclass CustomROIHeads(CascadeROIHeads):\n    def __init__(self,\n                 box_in_features,\n                 mask_in_features,\n                 num_classes,\n                 box_pooler,\n                 box_heads,\n                 box_predictors,\n                 mask_pooler,\n                 mask_head,\n                 input_shape=None,\n                 **kwargs):\n\n        super().__init__(\n            box_in_features=box_in_features,\n            num_classes=num_classes,\n            box_pooler=box_pooler,\n            box_heads=box_heads,\n            box_predictors=box_predictors,\n            mask_in_features=mask_in_features,\n            mask_pooler=mask_pooler,\n            mask_head=mask_head,\n            **kwargs\n        )\n\n    def forward(self, images, features, proposals, targets=None):\n        instances, losses = super().forward(images, features, proposals, targets)\n        return instances, losses\n\n\nresult = {\n    \"module_class\": CustomROIHeads,\n    \"module_kwargs\": {\n        \"box_in_features\":  [\"p2\", \"p3\", \"p4\", \"p5\"],\n        \"mask_in_features\": [\"p2\", \"p3\", \"p4\", \"p5\"],\n        \"num_classes\": dataloader.num_classes,\n        \"batch_size_per_image\": 512,\n        \"positive_fraction\": 0.25,\n        \n        \"box_pooler\": L(ROIPooler)(\n            output_size=7,\n            scales=(1/4, 1/8, 1/16, 1/32),\n            sampling_ratio=0,\n            pooler_type=\"ROIAlignV2\",\n        ),\n\n        \"box_heads\": [\n            L(FastRCNNConvFCHead)(\n                input_shape=ShapeSpec(channels=256, height=7, width=7),\n                conv_dims=[],\n                fc_dims=[1024, 1024]\n            ) for _ in range(3)\n        ],\n\n        \"box_predictors\": [\n            L(FastRCNNOutputLayers)(\n                input_shape=ShapeSpec(channels=1024),\n                test_score_thresh=0.05,\n                box2box_transform=L(Box2BoxTransform)(weights=(10.0, 10.0, 5.0, 5.0)),\n                num_classes=dataloader.num_classes,\n                cls_agnostic_bbox_reg=True,\n            ),\n            L(FastRCNNOutputLayers)(\n                input_shape=ShapeSpec(channels=1024),\n                test_score_thresh=0.05,\n                box2box_transform=L(Box2BoxTransform)(weights=(20.0, 20.0, 10.0, 10.0)),\n                num_classes=dataloader.num_classes,\n                cls_agnostic_bbox_reg=True,\n            ),\n            L(FastRCNNOutputLayers)(\n                input_shape=ShapeSpec(channels=1024),\n                test_score_thresh=0.05,\n                box2box_transform=L(Box2BoxTransform)(weights=(30.0, 30.0, 15.0, 15.0)),\n                num_classes=dataloader.num_classes,\n                cls_agnostic_bbox_reg=True,\n            ),\n        ],\n\n        \"mask_pooler\": L(ROIPooler)(\n            output_size=14,\n            scales=(1/4, 1/8, 1/16, 1/32),\n            sampling_ratio=0,\n            pooler_type=\"ROIAlignV2\",\n        ),\n\n        \"mask_head\": L(PointRendMaskHead)(\n            in_channels=256,\n            num_classes=dataloader.num_classes,\n            final_size=28,\n            num_points=196,\n        ),\n\n        \"proposal_matchers\": [\n            L(Matcher)(thresholds=[0.5], labels=[0, 1], allow_low_quality_matches=False),\n            L(Matcher)(thresholds=[0.6], labels=[0, 1], allow_low_quality_matches=False),\n            L(Matcher)(thresholds=[0.7], labels=[0, 1], allow_low_quality_matches=False),\n        ],\n    }\n}"
-     ],
      "folder": [
       "Network",
       "ROI Heads",
@@ -50807,7 +50777,6 @@
       "Training",
       "Training"
      ],
-     "help": "Loss Function",
      "label": "Loss Function",
      "menu_labels": [
       "L1",
@@ -50964,7 +50933,6 @@
       "Training",
       "Training"
      ],
-     "help": "Training precision",
      "label": "Precision",
      "menu_labels": [
       "FP32",
@@ -51746,9 +51714,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how a custom model should be created.\n#\n# The script can access dictionary \"kwargs\" with keys:\n# hyperparameters - a dictionary\n# input_shapes    - the tensor shapes of each input component\n# target_shapes   - the tensor shapes of each target component\n#\n# The script needs to set a dictonary \"results\" with keys:\n# module_class    - a subclass of torch.nn.Module\n# module_kwargs   - keyword arguments used to instantiate the subclass\n\nclass MyModel(torch.nn.Module):\n    def __init__(self, in_features, out_features):\n        super().__init__()\n        self._main = torch.nn.Sequential(\n            torch.nn.Linear(in_features, in_features, bias=True),\n            torch.nn.Tanh(),\n            torch.nn.Linear(in_features, out_features, bias=True)\n        )\n\n    def forward(self, input):\n        return self._main(input)\n        \nmy_model_kwargs = {\n    \"in_features\": kwargs[\"input_shapes\"][0][0],\n    \"out_features\": kwargs[\"target_shapes\"][0][0]\n}\n\nresult = {\"module_class\": MyModel, \"module_kwargs\": my_model_kwargs}\n"
-     ],
      "folder": [
       "Network",
       "Model"
@@ -51795,9 +51760,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how a custom loss function should be created.\n#\n# The script can access dictionary \"kwargs\" with keys:\n# hyperparameters - a dictionary\n# input_shapes    - the tensor shapes of each input component\n# target_shapes   - the tensor shapes of each target component\n#\n# The script needs to set a dictonary \"results\" with keys:\n# module_class    - a subclass of torch.nn.Module\n# module_kwargs   - keyword arguments used to instantiate the subclass\n\nclass myLoss(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self._main = torch.nn.MSELoss()\n\n    def forward(self, output, target):\n        return self._main(output, target)\n\nresult = {\"module_class\": myLoss, \"module_kwargs\": dict()}\n"
-     ],
      "folder": [
       "Network",
       "Loss"
@@ -51878,9 +51840,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that specifies how a custom network should be created.\n#\n# The script can access dictionary \"kwargs\" with keys:\n# hyperparameters - a dictionary\n# input_shapes    - the tensor shapes of each input component\n# target_shapes   - the tensor shapes of each target component\n#\n# The script needs to set a dictonary \"results\" with keys:\n# module_class    - a subclass of torch.nn.Module\n# module_kwargs   - keyword arguments used to instantiate the subclass\n\nclass MyModel(torch.nn.Module):\n    def __init__(self, in_features, out_features):\n        super().__init__()\n        self._main = torch.nn.Sequential(\n            torch.nn.Linear(in_features, in_features, bias=True),\n            torch.nn.Tanh(),\n            torch.nn.Linear(in_features, out_features, bias=True)\n        )\n\n    def forward(self, input):\n        return self._main(input)\n            \nclass MyNetwork(torch.nn.Module):        \n    def __init__(self, **module_kwargs):\n        super().__init__()\n        self._model = MyModel(**module_kwargs)\n        self._loss = torch.nn.MSELoss()\n\n    def forward(self, input, target):\n        return self._loss(self._model(input), target)\n        \n    def objective(self):\n        return self\n        \n    def state(self):\n        return self._model\n    \n    def model(self, state):\n        return state\n\n    def modelInputLayout(self, shapes, dtypes):\n        return (shapes, dtypes)\n\nmy_network_kwargs = {\n    \"in_features\": kwargs[\"input_shapes\"][0][0],\n    \"out_features\": kwargs[\"target_shapes\"][0][0]\n}\n\nresult = {\"module_class\": MyNetwork, \"module_kwargs\": my_network_kwargs}"
-     ],
      "folder": [
       "Network",
       "Unified Network"
@@ -64288,7 +64247,6 @@
       "Node",
       "File Source"
      ],
-     "help": "If this enabled, the value of this parameter will be used as the argument in the Perforce command, rather than the default (any incoming result data tagged as 'file')",
      "label": "File Pattern",
      "name": "filepattern",
      "num_components": 1,
@@ -64362,7 +64320,6 @@
       "Node",
       "Operation"
      ],
-     "help": "Specifying the changelist number is optional. When no changelist is specified, the nodes will use the default changelist.",
      "label": "Changelist Number",
      "name": "changelistnum",
      "num_components": 1,
@@ -64874,7 +64831,6 @@
     ],
     "match": "exact",
     "since": "17.5",
-    "summary": "Maps work items using a Python script",
     "title": "Python Mapper"
    },
    "is_generator": true,
@@ -64893,7 +64849,6 @@
     },
     {
      "data_type": "String",
-     "help": "Generate an HDA based on this node",
      "label": "Save to Digital Asset",
      "name": "savenodehda",
      "num_components": 1,
@@ -64916,9 +64871,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onMapStatic callback logic. The following global variables are available:\n#\n# self                -    A reference to the current pdg.Node instance\n# dependency_holder   -    Insert dependency pairs like so: dependency_holder.addDependency(downstream_item, upstream_item)\n# downstream_items    -    The list of downstream static work items\n# upstream_items      -    The list of upstream static work items\n"
-     ],
      "folder": [
       "Map Static"
      ],
@@ -64937,9 +64889,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onMapDynamic callback logic. The following global variables are available:\n#\n# self                -    A reference to the current pdg.Node instance\n# dependency_holder   -    Insert dependency pairs like so: dependency_holder.addPair(downstream_item, upstream_item)\n# downstream_items    -    The list of downstream static work items\n# upstream_items      -    The list of upstream dynamic work items\n"
-     ],
      "folder": [
       "Map Dynamic"
      ],
@@ -64968,7 +64917,6 @@
     },
     {
      "data_type": "String",
-     "help": "Generate an HDA based on this node",
      "label": "Save to Digital Asset",
      "name": "savenodehda",
      "num_components": 1,
@@ -64991,9 +64939,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onPartition callback logic. The following global variables are available:\n#\n# self                -    A reference to the current pdg.Node instance\n# partition_holder    -    A pdg.PartitionHolder for adding work items to partitions\n# work_items          -    The list of upstream work items to partition\n"
-     ],
      "folder": [
       "Partition"
      ],
@@ -65399,7 +65344,6 @@
    "parms": [
     {
      "data_type": "String",
-     "help": "Generate a python script for a PDG node type based on this node",
      "label": "Save to Python Script",
      "name": "savenodescript",
      "num_components": 1,
@@ -65407,7 +65351,6 @@
     },
     {
      "data_type": "String",
-     "help": "Generate an HDA based on this node",
      "label": "Save to Digital Asset",
      "name": "savenodehda",
      "num_components": 1,
@@ -65475,9 +65418,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Called when this node should generate new work items from upstream items.\n#\n# self             -   A reference to the current pdg.Node instance\n# item_holder      -   A pdg.WorkItemHolder for constructing and adding work items\n# upstream_items   -   The list of work items in the node above, or empty list if there are no inputs\n# generation_type  -   The type of generation, e.g. pdg.generationType.Static, Dynamic, or Regenerate\n\nfor upstream_item in upstream_items:\n    new_item = item_holder.addWorkItem(parent=upstream_item)"
-     ],
      "folder": [
       "Processor",
       "Generate"
@@ -65512,9 +65452,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Called when this node may need to regenerate existing work items\n#\n# self           -   A reference to the current pdg.Node instance\n# item_holder    -   A pdg.WorkItemHolder for constructing and adding new work items\n# existing_items -   The existing work items in the node\n# upstream_items -   The list of work items in the node above, or empty list\n# generation_type -   The type of generation, e.g. pdg.generationType.Static, Dynamic, or Regenerate"
-     ],
      "folder": [
       "Processor",
       "Regenerate"
@@ -65537,9 +65474,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Called when the node has generated work items so that dependencies can\n# be added between work items in this node.\n#\n# self              -   A reference to the current pdg.Node instance\n# dependency_holder -   A pdg.WorkItemHolder for adding pairs of items that should have a dependency\n# internal_items    -   The list of items, either all static items or a group of dynamic items\n# is_static         -   Boolean indicating if the items list contains static items\n"
-     ],
      "folder": [
       "Processor",
       "Add Internal Dependencies"
@@ -65562,9 +65496,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Called when an in process work item needs to cook. In process work items\n# are created by passing the `inProcess=True` flag when constructing the item in\n# the `Generate` callback\n#\n# self              -   A reference to the current pdg.Node instance\n# work_item         -   The work item being cooked by this callback"
-     ],
      "folder": [
       "Processor",
       "Cook Task"
@@ -66190,9 +66121,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onSchedule logic. Returns pdg.ScheduleResult.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# work_item     -  The pdg.WorkItem to schedule\n\nimport subprocess\nimport os\nimport sys\n\n# Ensure directories exist and serialize the work item\nself.createJobDirsAndSerializeWorkItems(work_item)\n\n# expand the special __PDG_* tokens in the work item command\nitem_command = self.expandCommandTokens(work_item.command, work_item)\n\n# add special PDG_* variables to the job's environment\ntemp_dir = str(self.tempDir(False))\n\njob_env = os.environ.copy()\njob_env['PDG_RESULT_SERVER'] = str(self.workItemResultServerAddr())\njob_env['PDG_ITEM_NAME'] = str(work_item.name)\njob_env['PDG_ITEM_ID'] = str(work_item.id)\njob_env['PDG_DIR'] = str(self.workingDir(False))\njob_env['PDG_TEMP'] = temp_dir\njob_env['PDG_SCRIPTDIR'] = str(self.scriptDir(False))\n\n# run the given command in a shell\nreturncode = subprocess.call(item_command, shell=True, env=job_env)\n\n# if the return code is non-zero, report it as failed\nif returncode == 0:\n    return pdg.scheduleResult.CookSucceeded\nreturn pdg.scheduleResult.CookFailed"
-     ],
      "folder": [
       "Scheduling",
       "Schedule"
@@ -66215,9 +66143,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onScheduleStatic logic.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# dependencies  -  pdg.WorkItem map of dependencies\n# dependents    -  pdg.WorkItem map of dependents\n# ready_items   -  pdg.WorkItem array of work items\n\nreturn"
-     ],
      "folder": [
       "Scheduling",
       "Schedule Static"
@@ -66240,9 +66165,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom submitAsJob logic. Returns the status URI for the submitted job.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# graph_file    -  Path to a .hip file containing the TOP Network, relative to $PDGDIR.\n# node_path     -  Op path to the TOP Network\n\nreturn \"\""
-     ],
      "folder": [
       "Scheduling",
       "Submit As Job"
@@ -66273,9 +66195,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onStartCook logic. Returns True if started.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# static        -  True if static cook\n# cook_set      -  Set of nodes to cook\n\nreturn True"
-     ],
      "folder": [
       "Initialization and Cleanup",
       "Start"
@@ -66298,9 +66217,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onStop logic. Returns True if stopped.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n\nself.stopCallbackServer()\n\nreturn True"
-     ],
      "folder": [
       "Initialization and Cleanup",
       "Stop"
@@ -66323,9 +66239,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onStartCook logic. Returns True if started.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# static        -  True if static cook\n# cook_set      -  Set of nodes to cook\n\nwd = self[\"pdg_workingdir\"].evaluateString()\nself.setWorkingDir(wd, wd)\n\nif not self.isCallbackServerRunning():\n    self.startCallbackServer()\n\nreturn True"
-     ],
      "folder": [
       "Initialization and Cleanup",
       "Start Cook"
@@ -66348,9 +66261,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onStopCook logic. Returns True if stopped.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# cancel        -  True if cook was cancelled\n\nreturn True\n"
-     ],
      "folder": [
       "Initialization and Cleanup",
       "Stop Cook"
@@ -66373,9 +66283,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom onTick logic. Returns a pdg.tickResult.\n# Called periodically when the graph is cooking.  Can be used to check the state of\n# running work items.  Returns a result to PDG to affect subsequent calls to `onSchedule`.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\nfrom pdg import tickResult\n\nreturn tickResult.SchedulerReady"
-     ],
      "folder": [
       "Initialization and Cleanup",
       "onTick"
@@ -66406,9 +66313,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom endSharedServer logic. Returns True on success, else False.\n#\n# The following variables are available:\n# self               -  A reference to the current pdg.Scheduler instance\n# sharedserver_name  -  shared server name\n\nreturn True"
-     ],
      "folder": [
       "Shared Servers",
       "End Shared Server"
@@ -66431,9 +66335,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom transferFile logic. Returns True on success, else False.\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# file_path     -  Path to file that should be moved\n\nreturn self.transferFile(file_path)"
-     ],
      "folder": [
       "Shared Servers",
       "Transfer File"
@@ -66464,9 +66365,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom getLogURI logic. Returns the farm's log URI for the given task.\n# Should return a valid URI or empty string.\n# E.g.: 'file:///myfarm/tasklogs/jobid20.log'\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# work_item     -  pdg.WorkItem\n\nreturn \"\""
-     ],
      "folder": [
       "Logging",
       "Log URI"
@@ -66489,9 +66387,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Custom getStatusURI logic. Returns the farm's status URI for the given task.\n# Should return a valid URI or empty string.\n# E.g.: 'http://myfarm/status/jobid20'\n#\n# The following variables are available:\n# self          -  A reference to the current pdg.Scheduler instance\n# work_item     -  pdg.WorkItem\n\nreturn \"\""
-     ],
      "folder": [
       "Logging",
       "Status URI"
@@ -67100,9 +66995,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that runs once before a batch begins.\n#\n# The following variables are available:\n# work_item    - the work item currently running \n# graph        - the graph attributes for the current work item\n#\n# In addition to the above, in-process scripts can also access:\n# self         - the current PDG node\n# parent_item  - the parent work item, if it exists\n"
-     ],
      "folder": [
       "Script",
       "Batching"
@@ -67168,9 +67060,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that runs for each task in the node.\n#\n# The following variables are available:\n# work_item    - the work item currently running \n# graph        - the graph attributes for the current work item\n#\n# In addition to the above, in-process scripts can also access:\n# self         - the current PDG node\n# parent_item  - the parent work item, if it exists\n"
-     ],
      "folder": [
       "Script"
      ],
@@ -67355,9 +67244,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Script code that runs for each task to assign expectd outputs\n#\n# The following variables are available:\n# work_item    - the work item currently running \n# graph        - the graph attributes for the current work item\n# self         - the current PDG node\n# parent_item  - the parent work item, if it exists\n#\n# For example:\n#\n# work_item.addExpectedOutputFile(\n#     \"example.{}.txt\".format(work_item.index),\n#     tag=\"file/txt\")"
-     ],
      "folder": [
       "Caching and Output Files"
      ],
@@ -74891,7 +74777,6 @@
     ],
     "match": "exact",
     "since": "17.5",
-    "summary": "Creates work items that cook a ROP node or network.",
     "title": "ROP Fetch"
    },
    "is_generator": true,
@@ -93068,7 +92953,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:quantize",
      "label": "Quantize",
      "menu_labels": [
       "8 bit integer",
@@ -93097,7 +92981,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:sfilter",
      "label": "Sample Filter",
      "menu_labels": [
       "Opacity Filtering",
@@ -93124,7 +93007,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:pfilter",
      "label": "Pixel Filter",
      "menu_labels": [
       "Inherit from main plane",
@@ -93191,7 +93073,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:gamma",
      "label": "Gamma",
      "max": 3.0,
      "max_strict": false,
@@ -93212,7 +93093,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:gain",
      "label": "Gain",
      "max": 10.0,
      "max_strict": false,
@@ -93233,7 +93113,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:dither",
      "label": "Dither",
      "max": 1.0,
      "max_strict": false,
@@ -93254,7 +93133,6 @@
       "Extra Image Planes",
       "Extra Image Planes"
      ],
-     "help": "image:whitepoint",
      "label": "White Point",
      "max": 1.0,
      "max_strict": false,
@@ -95124,7 +95002,6 @@
       "Rendering",
       "Statistics"
      ],
-     "help": "Controls whether to capture the render output and add to the node info",
      "label": "Render Output",
      "menu_labels": [
       "Don't capture render output",
@@ -95278,7 +95155,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -95293,7 +95169,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -95308,7 +95183,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -95323,7 +95197,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Objects forced to be output as phantom objects",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -95338,7 +95211,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -95364,7 +95236,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -95379,7 +95250,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -95394,7 +95264,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -95409,7 +95278,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -95422,7 +95290,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -95448,7 +95315,6 @@
       "ROP Mantra",
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -95530,7 +95396,6 @@
       "ROP Mantra",
       "Driver"
      ],
-     "help": "Determines the file compression used when writing to a disk file (or if soho_force_compression is enabled).",
      "label": "File Compression",
      "menu_labels": [
       "Use Filename Extension",
@@ -95579,7 +95444,6 @@
       "ROP Mantra",
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -101356,9 +101220,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "# Enter code to execute on server here, \n# the work_item python object is available\n#\n"
-     ],
      "folder": [
       "Command"
      ],
@@ -103436,7 +103297,6 @@
       "Job Parms",
       "Cooking"
      ],
-     "help": "Enabling this will force one work item to be executed at a time.",
      "label": "Single",
      "name": "service_single",
      "num_components": 1,
@@ -108175,7 +108035,6 @@
      "folder": [
       "Node"
      ],
-     "help": "A comma separated list of line numbers that should be ignored when parsing the text file.",
      "label": "Remove Lines",
      "name": "remove_lines",
      "num_components": 1,
@@ -112098,7 +111957,6 @@
      "folder": [
       "Source"
      ],
-     "help": "Tag for result data or task data which has file paths",
      "label": "File Tag",
      "name": "sourcetag",
      "num_components": 1,
@@ -112704,7 +112562,6 @@
      "folder": [
       "Source"
      ],
-     "help": "Tag for result data or task data which has file paths",
      "label": "With File Tag",
      "name": "sourcetag",
      "num_components": 1,
@@ -112870,7 +112727,6 @@
       "Node",
       "Source"
      ],
-     "help": "Tag for result data or task data which has file paths",
      "label": "With File Tag",
      "name": "sourcetag",
      "num_components": 1,
@@ -114368,7 +114224,6 @@
       "USD Render Scene",
       "Source"
      ],
-     "help": "Tag for result data or task data which has file paths",
      "label": "File Tag",
      "name": "sourcetag",
      "num_components": 1,
@@ -115900,7 +115755,6 @@
     ],
     "match": "exact",
     "since": "17.5",
-    "summary": "Creates work items with varying attribute values.",
     "title": "Wedge"
    },
    "is_generator": true,

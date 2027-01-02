@@ -42,7 +42,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds two images together.",
     "title": "Add"
    },
    "is_generator": false,
@@ -755,7 +754,6 @@
     ],
     "match": "exact",
     "since": "18.5",
-    "summary": "Uses machine-learning algorithms to denoise images with high quality and speed.",
     "title": "Denoise AI"
    },
    "is_generator": false,
@@ -1169,7 +1167,6 @@
     ],
     "match": "exact",
     "since": "10.0",
-    "summary": "Creates an anaglyph from a pair of input images.",
     "title": "Anaglyph"
    },
    "is_generator": true,
@@ -1215,7 +1212,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Composites the first input (Foreground) over the second (background),\nbut only where the background alpha exists.",
     "title": "Atop"
    },
    "is_generator": false,
@@ -1919,7 +1915,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Averages the foreground image and the background image.",
     "title": "Average"
    },
    "is_generator": false,
@@ -2619,7 +2614,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Blends frames from two sequences together using a simple linear\nblend.",
     "title": "Blend"
    },
    "is_generator": false,
@@ -2887,7 +2881,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Blurs an image.",
     "title": "Blur"
    },
    "is_generator": false,
@@ -3354,7 +3347,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds a border to the image.",
     "title": "Border"
    },
    "is_generator": false,
@@ -3782,7 +3774,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a brightness factor and bright shift to the first input.",
     "title": "Bright"
    },
    "is_generator": false,
@@ -4301,7 +4292,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Builds a bump map from a plane.",
     "title": "Bump"
    },
    "is_generator": false,
@@ -4652,7 +4642,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Copy channels from any of inputs into the output image.",
     "title": "Channel Copy"
    },
    "is_generator": false,
@@ -4925,7 +4914,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Mask or  {'type': 'q', 'text': ['key']}  an image based on its color.",
     "title": "Chromakey"
    },
    "is_generator": false,
@@ -5429,7 +5417,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a constant color image.",
     "title": "Color"
    },
    "is_generator": true,
@@ -6079,7 +6066,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a variety of color corrections to the image",
     "title": "Color Correct"
    },
    "is_generator": false,
@@ -6828,7 +6814,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adjusts the R,G,B and/or A channels based on a user-defined\ncurve.",
     "title": "Color Curve"
    },
    "is_generator": false,
@@ -7426,7 +7411,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Maps a range of color to a new range.",
     "title": "Color Map"
    },
    "is_generator": false,
@@ -8049,7 +8033,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Replace a color region in an image with another region.",
     "title": "Color Replace"
    },
    "is_generator": false,
@@ -8587,7 +8570,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates a simple HSV color wheel.",
     "title": "Color Wheel"
    },
    "is_generator": true,
@@ -9274,7 +9256,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Does a composite (over, under, inside, add, etc) between two\nimages.",
     "title": "Composite"
    },
    "is_generator": false,
@@ -10074,7 +10055,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Increases or decreases the contrast of an image.",
     "title": "Contrast"
    },
    "is_generator": false,
@@ -10729,7 +10709,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Changes the data format of a plane.",
     "title": "Convert"
    },
    "is_generator": false,
@@ -10831,7 +10810,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Performs a generic convolve on the source image.",
     "title": "Convolve"
    },
    "is_generator": false,
@@ -11444,7 +11422,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates a four corner ramp.",
     "title": "Corner Ramp"
    },
    "is_generator": true,
@@ -12123,7 +12100,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Crops an image and changes its resolution.",
     "title": "Crop"
    },
    "is_generator": false,
@@ -12267,7 +12243,6 @@
     ],
     "match": "exact",
     "since": "16.5",
-    "summary": "Extracts matte from Cryptomatte image.",
     "title": "Cryptomatte"
    },
    "is_generator": false,
@@ -12439,7 +12414,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Defocuses an image similar to a real camera defocus.",
     "title": "Defocus"
    },
    "is_generator": false,
@@ -13028,7 +13002,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Deforms an image by moving the underlying UV coordinates.",
     "title": "Deform"
    },
    "is_generator": false,
@@ -13441,7 +13414,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Removes film grain from an image.",
     "title": "Degrain"
    },
    "is_generator": false,
@@ -13792,7 +13764,6 @@
      }
     ],
     "match": "exact",
-    "summary": "De-interlaces a frame of video by either averaging scanlines or\ncopying a scanline.",
     "title": "Deinterlace"
    },
    "is_generator": false,
@@ -14200,7 +14171,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Removes planes or components from an input sequence.",
     "title": "Delete"
    },
    "is_generator": false,
@@ -14276,7 +14246,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Removes white noise from an image.",
     "title": "Denoise"
    },
    "is_generator": false,
@@ -14666,7 +14635,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Darkens depth boundaries in an image.",
     "title": "Depth Darken"
    },
    "is_generator": false,
@@ -14748,7 +14716,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Computes the difference between the foreground image and the\nbackground image.",
     "title": "Diff"
    },
    "is_generator": false,
@@ -15456,7 +15423,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Expands and shrinks mattes.",
     "title": "Dilate/Erode"
    },
    "is_generator": false,
@@ -15854,7 +15820,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a depth-of-field mask, which describes how out of focus parts\nof the image are.",
     "title": "Depth of Field"
    },
    "is_generator": false,
@@ -17180,7 +17145,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Creates a blurred shadow offset of an image.",
     "title": "Drop Shadow"
    },
    "is_generator": false,
@@ -17311,7 +17275,6 @@
     ],
     "match": "exact",
     "since": "10.0",
-    "summary": "Flattens a Deep Shadow/Camera Map into a flat 2D raster.",
     "title": "DSM Flatten"
    },
    "is_generator": true,
@@ -17956,7 +17919,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Detects edges in the input image.",
     "title": "Edge Detect"
    },
    "is_generator": false,
@@ -18431,7 +18393,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Blurs the edges of an image.",
     "title": "Edge Blur"
    },
    "is_generator": false,
@@ -18513,7 +18474,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds a lighting effect to the image by using a bump map.",
     "title": "Emboss"
    },
    "is_generator": false,
@@ -19047,7 +19007,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies an environment map to an image.",
     "title": "Environment"
    },
    "is_generator": false,
@@ -19546,7 +19505,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Equalizes colors by stretching or shifting the image histogram.",
     "title": "Equalize"
    },
    "is_generator": false,
@@ -20056,7 +20014,6 @@
     ],
     "match": "exact",
     "since": "14.0",
-    "summary": "Creates an image containing precomputed error function terms for hair albedo computation",
     "title": "Error Function Table Generator"
    },
    "is_generator": true,
@@ -20679,7 +20636,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Expands and shrinks mattes.",
     "title": "Expand"
    },
    "is_generator": false,
@@ -21251,7 +21207,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Extends the length of a sequence so that it can be animated beyond\nits frame range.",
     "title": "Extend"
    },
    "is_generator": false,
@@ -21455,7 +21410,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Extracts a plane or channel from a multi-plane source.",
     "title": "Extract"
    },
    "is_generator": false,
@@ -21542,7 +21496,6 @@
     ],
     "match": "exact",
     "since": "18.5",
-    "summary": "Fills  {'type': 'q', 'text': ['empty']}  areas of an image using the colors at the edges the non-empty areas.",
     "title": "Extrapolate Boundaries"
    },
    "is_generator": false,
@@ -22006,7 +21959,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Fetches a sequence of images from another COP, even in another network.",
     "title": "Fetch"
    },
    "is_generator": true,
@@ -22051,7 +22003,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Merges two fields into one Interlaced Frame.",
     "title": "Field Merge"
    },
    "is_generator": false,
@@ -22113,7 +22064,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Splits an interlaced frame into two fields per frame (odd and even\nfields).",
     "title": "Field Split"
    },
    "is_generator": false,
@@ -22185,7 +22135,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Swaps the two fields containing the even and odd scanlines of the\nframe.",
     "title": "Field Swap"
    },
    "is_generator": false,
@@ -22208,7 +22157,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Loads image files into Houdini.",
     "title": "File"
    },
    "is_generator": true,
@@ -23029,7 +22977,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Flips the image horizontally and/or vertically.",
     "title": "Flip"
    },
    "is_generator": false,
@@ -23404,7 +23351,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds a variety of atmospheric effects to an image, including fog,\nhaze and heat waves.",
     "title": "Fog"
    },
    "is_generator": false,
@@ -24301,7 +24247,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Renders anti-aliased text.",
     "title": "Font"
    },
    "is_generator": true,
@@ -25273,7 +25218,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Cleans up flipped normals by making them face the camera.",
     "title": "Front Face"
    },
    "is_generator": false,
@@ -25716,7 +25660,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Performs a variety of mathematical functions on the input image.",
     "title": "Function"
    },
    "is_generator": false,
@@ -26245,7 +26188,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies gamma correction to the image.",
     "title": "Gamma"
    },
    "is_generator": false,
@@ -26740,7 +26682,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Keys out parts of the image based on pixel position or normal\ndirection.",
     "title": "Geokey"
    },
    "is_generator": false,
@@ -27359,7 +27300,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Renders geometry from a SOP as a single color image.",
     "title": "Geometry"
    },
    "is_generator": true,
@@ -28217,7 +28157,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Computes the gradient of an image.",
     "title": "Gradient"
    },
    "is_generator": false,
@@ -28707,7 +28646,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds grain to an image.",
     "title": "Grain"
    },
    "is_generator": false,
@@ -29201,7 +29139,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Converts between RGB and HSV color spaces, or applies hue and saturation modifications.",
     "title": "HSV"
    },
    "is_generator": false,
@@ -29700,7 +29637,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adjusts the saturation or luminance of the image based on hue.",
     "title": "Hue Curve"
    },
    "is_generator": false,
@@ -30120,7 +30056,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Detects illegal pixels, like NAN and INF, in images.",
     "title": "Illegal Pixel"
    },
    "is_generator": false,
@@ -30227,7 +30162,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Restricts the foreground color to the area of the background’s alpha\nmatte.",
     "title": "Inside"
    },
    "is_generator": false,
@@ -30924,7 +30858,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "Interleaves image sequences.",
     "title": "Interleave"
    },
    "is_generator": false,
@@ -30959,7 +30892,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a photographic pixel inversion to the image.",
     "title": "Invert"
    },
    "is_generator": false,
@@ -32611,7 +32543,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Layers a series of inputs together by compositing them one by one on\nthe background image (input 1).",
     "title": "Layer"
    },
    "is_generator": false,
@@ -33290,7 +33221,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adjusts black point, white point, and midrange to increase, balance,\nor decrease contrast.",
     "title": "Levels"
    },
    "is_generator": false,
@@ -34150,7 +34080,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds a light to the image.",
     "title": "Lighting"
    },
    "is_generator": false,
@@ -35113,7 +35042,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Limits the pixel range at the high end, low end or both.",
     "title": "Limit"
    },
    "is_generator": false,
@@ -35570,7 +35498,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a lookup table to the input.",
     "title": "Lookup"
    },
    "is_generator": false,
@@ -36029,7 +35956,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Cooks the subnet COPs multiple times in a loop, accumulating the results.",
     "title": "Loop"
    },
    "is_generator": false,
@@ -36083,7 +36009,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Placeholder node within a Loop subnet for accessing the previous iteration’s output.",
     "title": "Loop Data"
    },
    "is_generator": false,
@@ -36293,7 +36218,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Keys the image based on luminance (or similar function).",
     "title": "Lumakey"
    },
    "is_generator": false,
@@ -36806,7 +36730,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sets the alpha to the luminance of the color.",
     "title": "Luma Matte"
    },
    "is_generator": false,
@@ -36888,7 +36811,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Masks out an area of an image.",
     "title": "Mask"
    },
    "is_generator": false,
@@ -37207,7 +37129,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Outputs the maximum value of the foreground and background images for\neach pixel, which tends to lighten the image.",
     "title": "Max"
    },
    "is_generator": false,
@@ -37915,7 +37836,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a 3 x 3 or 5 x 5 median filter to the input image.",
     "title": "Median"
    },
    "is_generator": false,
@@ -38264,7 +38184,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Merges the planes of several inputs together.",
     "title": "Merge"
    },
    "is_generator": false,
@@ -38497,7 +38416,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Applies metadata to an image sequence.",
     "title": "Metadata"
    },
    "is_generator": false,
@@ -38874,7 +38792,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Outputs the minimum value of the foreground and background images for\neach pixel, which tends to darken the image.",
     "title": "Min"
    },
    "is_generator": false,
@@ -39586,7 +39503,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Converts a color or vector into a scalar quantity, like luminance or length.",
     "title": "Mono"
    },
    "is_generator": false,
@@ -39996,7 +39912,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Takes a sequence of images and combines them into 1 image by tiling them.",
     "title": "Mosaic"
    },
    "is_generator": false,
@@ -40165,7 +40080,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Multiplies the foreground image with the background image.",
     "title": "Multiply"
    },
    "is_generator": false,
@@ -40873,7 +40787,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates continuous noise patterns.",
     "title": "Noise"
    },
    "is_generator": true,
@@ -41678,7 +41591,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Does nothing.",
     "title": "Null"
    },
    "is_generator": false,
@@ -42321,7 +42233,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Restricts the foreground color to the area outside of the background’s alpha matte.",
     "title": "Outside"
    },
    "is_generator": false,
@@ -43029,7 +42940,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Composites the first input (Foreground) over the second\n(background).",
     "title": "Over"
    },
    "is_generator": false,
@@ -43737,7 +43647,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Fits an image into an arbitrary quadrilateral.",
     "title": "Corner Pin"
    },
    "is_generator": false,
@@ -44096,7 +44005,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Modifies an image’s pixels using expressions.",
     "title": "Pixel"
    },
    "is_generator": false,
@@ -44594,7 +44502,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Allows colour to be converted to or from a premultiplied form.",
     "title": "Premultiply"
    },
    "is_generator": false,
@@ -44752,7 +44659,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Performs a pulldown (cine-expand) on the input sequence.",
     "title": "Pulldown"
    },
    "is_generator": false,
@@ -44854,7 +44760,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Performs a pushup (cine-expand) on the input sequence.",
     "title": "Pushup"
    },
    "is_generator": false,
@@ -44968,7 +44873,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Quantizes input data into discrete steps.",
     "title": "Quantize"
    },
    "is_generator": false,
@@ -45384,7 +45288,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Does a radial or angular blur.",
     "title": "Radial Blur"
    },
    "is_generator": false,
@@ -45949,7 +45852,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates a variety of linear and radial ramps, which are fully\nkeyframable.",
     "title": "Ramp"
    },
    "is_generator": true,
@@ -46770,7 +46672,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Copies the sequence information from its input.",
     "title": "Reference"
    },
    "is_generator": false,
@@ -46793,7 +46694,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Change the name a plane.",
     "title": "Rename"
    },
    "is_generator": false,
@@ -46852,7 +46752,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Imports a 2d Volume from SOPs as planes into a composite network.",
     "title": "SOP Import"
    },
    "is_generator": true,
@@ -47488,7 +47387,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Simply reverses the frames in the sequence.",
     "title": "Reverse"
    },
    "is_generator": false,
@@ -47511,7 +47409,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Renders frames out to disk.",
     "title": "ROP File Output"
    },
    "is_generator": true,
@@ -48706,7 +48603,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Draws one or more curves or shapes.",
     "title": "Rotoshape"
    },
    "is_generator": true,
@@ -49767,7 +49663,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Changes the resolution of the image.",
     "title": "Scale"
    },
    "is_generator": false,
@@ -49928,7 +49823,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds two images together, saturating at white like photographic\naddition.",
     "title": "Screen"
    },
    "is_generator": false,
@@ -50628,7 +50522,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sequences two or more inputs end to end.",
     "title": "Sequence"
    },
    "is_generator": false,
@@ -50808,7 +50701,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates simple shapes, such as circles, stars and regular N-sided\npolygons.",
     "title": "Shape"
    },
    "is_generator": true,
@@ -51730,7 +51622,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sharpens an image by enhancing the contrast of edges.",
     "title": "Sharpen"
    },
    "is_generator": false,
@@ -52197,7 +52088,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Shifts an image sequence in time.",
     "title": "Shift"
    },
    "is_generator": false,
@@ -52319,7 +52209,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Shuffle frames around to do out-of-order editing.",
     "title": "Shuffle"
    },
    "is_generator": false,
@@ -53938,7 +53827,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "Creates sky and ground images for use as environment maps.",
     "title": "Sky Environment Map"
    },
    "is_generator": true,
@@ -54465,7 +54353,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Either removes frames from a sequence or allows you to order them in\na user-defined order.",
     "title": "Snip"
    },
    "is_generator": false,
@@ -55724,7 +55611,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Streaks an image, adding a motion blur effect.",
     "title": "Streak Blur"
    },
    "is_generator": false,
@@ -56139,7 +56025,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Contains networks of other COPs.",
     "title": "Subnetwork"
    },
    "is_generator": true,
@@ -56235,7 +56120,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Subtracts the foreground image from the background image.",
     "title": "Subtract"
    },
    "is_generator": false,
@@ -57134,7 +57018,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Passes the input of one of its connected inputs through, acting like\nan exclusive switch.",
     "title": "Switch"
    },
    "is_generator": false,
@@ -57187,7 +57070,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Replaces input 1's alpha with input 2's alpha.",
     "title": "Switch Alpha"
    },
    "is_generator": false,
@@ -57247,7 +57129,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Tiles the image sequence with multiple copies of the input image.",
     "title": "Tile"
    },
    "is_generator": false,
@@ -57373,7 +57254,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Uses a second input to time warp the first input on a per pixel\nbasis.",
     "title": "Time Machine"
    },
    "is_generator": false,
@@ -57843,7 +57723,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Blurs a pixel through several frames.",
     "title": "Time Filter"
    },
    "is_generator": false,
@@ -58333,7 +58212,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Stretches or compresses a sequence in time.",
     "title": "Time Scale"
    },
    "is_generator": false,
@@ -58867,7 +58745,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Trims an input sequence in time by adjusting the beginning or the end\nof the sequence.",
     "title": "Trim"
    },
    "is_generator": false,
@@ -58989,7 +58866,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Composites the first input (Foreground) under the second\n(background).",
     "title": "Under"
    },
    "is_generator": false,
@@ -59697,7 +59573,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Extracts an arbitrary quadrilateral area out of the input image.",
     "title": "Unpin"
    },
    "is_generator": false,
@@ -60141,7 +60016,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a UV map.",
     "title": "UV Map"
    },
    "is_generator": true,
@@ -60899,7 +60773,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Performs vector operations on the input.",
     "title": "Vector"
    },
    "is_generator": false,
@@ -61439,7 +61312,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Blurs an image by using pixel velocity to produce a motion blur\neffect.",
     "title": "Velocity Blur"
    },
    "is_generator": false,
@@ -61993,7 +61865,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Runs a VEX script on its input planes.",
     "title": "VEX Filter"
    },
    "is_generator": false,
@@ -62364,7 +62235,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Runs a VEX script on the planes it generates.",
     "title": "VEX Generator"
    },
    "is_generator": true,
@@ -63378,7 +63248,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Contains a VOP network that generates image data.",
     "title": "VOP COP2 Generator"
    },
    "is_generator": true,
@@ -64024,7 +63893,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Warps time by slowing or speeding it up throughout the sequence.",
     "title": "Time Warp"
    },
    "is_generator": false,
@@ -64132,7 +64000,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Cuts a small window out of a larger image.",
     "title": "Window"
    },
    "is_generator": false,
@@ -64283,7 +64150,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Does a wipe between two input sequences.",
     "title": "Wipe"
    },
    "is_generator": false,
@@ -64731,7 +64597,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Translates, rotates and/or scales the input image without changing\nthe image resolution.",
     "title": "Transform"
    },
    "is_generator": false,
@@ -65307,7 +65172,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Makes two elements mutually exclusive; if their alpha mattes overlap,\nthe overlap is removed.",
     "title": "Xor"
    },
    "is_generator": false,
@@ -66019,7 +65883,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Does a Z composite of two images.",
     "title": "Z Comp"
    },
    "is_generator": false,

@@ -1,5 +1,5 @@
 {
- "blake2b": "546ce7dad787b3ddde7cc8ebdd5d85f1",
+ "blake2b": "4832539d8cfeb5fbdeee7bc1b01b48bd",
  "build": "22.0.400",
  "category": "Dop",
  "count": 505,
@@ -949,7 +949,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Chooses an object/position for the head of an agent to look at.",
     "title": "Agent Look At"
    },
    "is_generator": false,
@@ -1175,7 +1174,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Chooses an object/position for the head of an agent to look at.",
     "title": "Agent Look At"
    },
    "is_generator": false,
@@ -1359,7 +1357,6 @@
     "context": "dop",
     "match": "exact",
     "since": "19.5",
-    "summary": "Defines a target that an agent can turn its head to look at.",
     "title": "Agent Look At"
    },
    "is_generator": false,
@@ -2046,7 +2043,6 @@
     ],
     "match": "exact",
     "since": "14.0",
-    "summary": "Moves the head of an agent to look at a target.",
     "title": "Agent Look At Apply"
    },
    "is_generator": false,
@@ -2136,7 +2132,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Moves the head of an agent to look at a target.",
     "title": "Agent Look At Apply"
    },
    "is_generator": false,
@@ -2241,7 +2236,6 @@
     "context": "dop",
     "match": "exact",
     "since": "19.5",
-    "summary": "Adjusts the agent’s skeleton to look at a target.",
     "title": "Agent Look At Apply"
    },
    "is_generator": true,
@@ -2650,7 +2644,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Adapts the legs of a biped agent to conform to terrain.",
     "title": "Agent Terrain Adaptation"
    },
    "is_generator": false,
@@ -2807,7 +2800,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Adapts the legs of an agent to conform to terrain.",
     "title": "Agent Terrain Adaptation"
    },
    "is_generator": false,
@@ -3009,7 +3001,6 @@
     ],
     "match": "exact",
     "since": "15.5",
-    "summary": "Adapts the legs of an agent to conform to terrain and prevent the feet from sliding.",
     "title": "Agent Terrain Adaptation"
    },
    "is_generator": true,
@@ -3414,7 +3405,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Projects the agent/particle points onto the terrain.",
     "title": "Agent Terrain Projection"
    },
    "is_generator": true,
@@ -22219,7 +22209,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Update crowd agents based on the custom steerforces and adjusting animation playback of clips",
     "title": "Crowd Solver"
    },
    "is_generator": true,
@@ -23150,7 +23139,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Update crowd agents based on the custom steerforces and adjusting animation playback of clips",
     "title": "Crowd Solver"
    },
    "is_generator": true,
@@ -24237,7 +24225,6 @@
     ],
     "match": "exact",
     "since": "15.5",
-    "summary": "Updates agents according to their steer forces and animation clips.",
     "title": "Crowd Solver"
    },
    "is_generator": true,
@@ -26050,7 +26037,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Defines a Crowd State.",
     "title": "Crowd State"
    },
    "is_generator": true,
@@ -26145,7 +26131,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Defines a Crowd State",
     "title": "Crowd State"
    },
    "is_generator": true,
@@ -26386,7 +26371,6 @@
     ],
     "match": "exact",
     "since": "15.5",
-    "summary": "Defines a Crowd State",
     "title": "Crowd State"
    },
    "is_generator": true,
@@ -27373,7 +27357,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Defines a transition between crowd states.",
     "title": "Crowd Transition"
    },
    "is_generator": true,
@@ -27491,7 +27474,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Defines a transition between crowd states.",
     "title": "Crowd Transition"
    },
    "is_generator": true,
@@ -27609,7 +27591,6 @@
     "context": "dop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Defines a transition between crowd states.",
     "title": "Crowd Transition"
    },
    "is_generator": false,
@@ -27837,7 +27818,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Defines a Crowd Trigger",
     "title": "Crowd Trigger"
    },
    "is_generator": true,
@@ -28816,7 +28796,6 @@
     "context": "dop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Defines a Crowd Trigger",
     "title": "Crowd Trigger"
    },
    "is_generator": true,
@@ -39073,7 +39052,6 @@
     ],
     "match": "exact",
     "since": "13.0",
-    "summary": "Creates a Solid Object from SOP Geometry.",
     "title": "Solid Object"
    },
    "is_generator": true,
@@ -49940,7 +49918,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "Evolves an object as a FLIP fluid object.",
     "title": "FLIP Solver"
    },
    "is_generator": true,
@@ -50669,7 +50646,6 @@
     ],
     "match": "version_relaxed",
     "since": "11.0",
-    "summary": "Evolves an object as a FLIP fluid object.",
     "title": "FLIP Solver"
    },
    "is_generator": true,
@@ -58529,7 +58505,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sets and configures a Fluid solver.",
     "title": "Fluid Solver"
    },
    "is_generator": true,
@@ -59496,7 +59471,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Sets and configures a Fluid solver.",
     "title": "Fluid Solver"
    },
    "is_generator": true,
@@ -61654,7 +61628,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that adjusts the strength of elastic bonds between pairs of particles in a fluid simulation.",
     "title": "Gas Adjust Elasticity"
    },
    "is_generator": true,
@@ -62693,7 +62666,6 @@
     ],
     "match": "exact",
     "since": "12.0",
-    "summary": "A microsolver that advects fields and geometry by a velocity\nfield using OpenCL acceleration.",
     "title": "Gas Advect CL"
    },
    "is_generator": true,
@@ -63124,7 +63096,6 @@
     ],
     "match": "version_relaxed",
     "since": "12.0",
-    "summary": "A microsolver that advects fields and geometry by a velocity\nfield using OpenCL acceleration.",
     "title": "Gas Advect CL"
    },
    "is_generator": true,
@@ -63418,7 +63389,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "A microsolver that advects fields and geometry by a velocity\nfield.",
     "title": "Gas Advect Field"
    },
    "is_generator": true,
@@ -63655,7 +63625,6 @@
     ],
     "match": "version_relaxed",
     "since": "11.0",
-    "summary": "A microsolver that advects fields and geometry by a velocity\nfield.",
     "title": "Gas Advect Field"
    },
    "is_generator": true,
@@ -68653,7 +68622,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sets the object to use the Gas Burn solver.",
     "title": "Gas Burn Geometry"
    },
    "is_generator": true,
@@ -68917,7 +68885,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates an object with appropriate data to use as a fire source.",
     "title": "Gas Burn Geometry Object"
    },
    "is_generator": true,
@@ -71464,7 +71431,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that applies a combustion model to the simulation.",
     "title": "Gas Combustion"
    },
    "is_generator": true,
@@ -71838,7 +71804,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that calculates particle fluid attribute values for each particle in a particle fluid field.",
     "title": "Gas Compute Particle Attributes"
    },
    "is_generator": true,
@@ -73795,7 +73760,6 @@
     ],
     "match": "exact",
     "since": "10.0",
-    "summary": "A microsolver that dissipates a field.",
     "title": "Gas Dissipate"
    },
    "is_generator": true,
@@ -74036,7 +74000,6 @@
     ],
     "match": "version_relaxed",
     "since": "10.0",
-    "summary": "A microsolver that dissipates a field.",
     "title": "Gas Dissipate"
    },
    "is_generator": true,
@@ -74642,7 +74605,6 @@
     ],
     "match": "exact",
     "since": "12.0",
-    "summary": "Adds detail at a certain scale by applying  {'type': 'q', 'text': ['disturbance']}  forces to a scalar or vector field.",
     "title": "Gas Disturbance"
    },
    "is_generator": true,
@@ -74958,7 +74920,6 @@
     ],
     "match": "version_relaxed",
     "since": "12.0",
-    "summary": "Adds detail at a certain scale by applying  {'type': 'q', 'text': ['disturbance']}  forces to a scalar or vector field.",
     "title": "Gas Disturbance"
    },
    "is_generator": true,
@@ -75523,7 +75484,6 @@
     ],
     "match": "exact",
     "since": "12.5",
-    "summary": "Adds detail at a certain scale by applying  {'type': 'q', 'text': ['disturbance']}  forces to a scalar or vector field.",
     "title": "Gas Disturb Field CL"
    },
    "is_generator": true,
@@ -75811,7 +75771,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that applies one round detonation shock dynamics.",
     "title": "Gas DSD"
    },
    "is_generator": true,
@@ -76321,7 +76280,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Attaches the appropriate data for Smoke Objects to become a flame front based fire.",
     "title": "Gas DSD Configure Object"
    },
    "is_generator": false,
@@ -77230,7 +77188,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that applies the flamefront-based fire simulation.",
     "title": "Gas DSD Solver"
    },
    "is_generator": true,
@@ -77636,7 +77593,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that computes pairwise elastic forces between particles in a fluid simulation.",
     "title": "Gas Elasticity"
    },
    "is_generator": true,
@@ -88310,7 +88266,6 @@
     ],
     "match": "exact",
     "since": "12.5",
-    "summary": "A microsolver that passively moves particles by a velocity field.",
     "title": "Gas Mist Solver"
    },
    "is_generator": false,
@@ -92885,7 +92840,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that computes pairwise collision forces between particles that represent instanced spheres.",
     "title": "Gas Particle Forces"
    },
    "is_generator": true,
@@ -94061,7 +94015,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "Updates a neighbourhood list for Geometry to match moved points.",
     "title": "Gas Particle Neighbour Update"
    },
    "is_generator": true,
@@ -94239,7 +94192,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that computes pairwise fluid pressure forces between particles in a fluid simulation.",
     "title": "Gas Particle Pressure"
    },
    "is_generator": true,
@@ -101928,7 +101880,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that resizes a fluid to match another object.",
     "title": "Gas Resize Fluid"
    },
    "is_generator": true,
@@ -107433,7 +107384,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that calculates the density at particle positions in a particle field using techniques from Smoothed Particle Hydrodynamics.",
     "title": "Gas SPH Density"
    },
    "is_generator": true,
@@ -107581,7 +107531,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that uses techniques from Smoothed Particle Hydrodynamics to compute pressure, viscosity and surface tension forces acting between particles in a fluid simulation.",
     "title": "Gas SPH Forces"
    },
    "is_generator": true,
@@ -108894,7 +108843,6 @@
      }
     ],
     "match": "exact",
-    "summary": "A microsolver that substeps input microsolvers.",
     "title": "Gas SubStep"
    },
    "is_generator": true,
@@ -112279,7 +112227,6 @@
     ],
     "match": "exact",
     "since": "10.0",
-    "summary": "Upscales a smoke simulation to a higher resolution by adding\nturbulence.",
     "title": "Gas Up Res"
    },
    "is_generator": true,
@@ -113469,7 +113416,6 @@
     ],
     "match": "version_relaxed",
     "since": "10.0",
-    "summary": "Upscales a smoke simulation to a higher resolution by adding\nturbulence.",
     "title": "Gas Up Res"
    },
    "is_generator": true,
@@ -115666,7 +115612,6 @@
     ],
     "match": "exact",
     "since": "10.0",
-    "summary": "Creates an Gas Upres Object from a low resolution fluid sim.",
     "title": "Gas Upres Object"
    },
    "is_generator": true,
@@ -130596,7 +130541,6 @@
     ],
     "match": "exact",
     "since": "20.5",
-    "summary": "Creates a DOP Object for use with the MPM Solver.",
     "title": "MPM Object"
    },
    "is_generator": true,
@@ -134191,7 +134135,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Attaches the appropriate data for Particle Fluid Objects to an object.",
     "title": "Particle Fluid Configure Object"
    },
    "is_generator": false,
@@ -135120,7 +135063,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a Particle Fluid Object from SOP Geometry.",
     "title": "Particle Fluid Object"
    },
    "is_generator": true,
@@ -136223,7 +136165,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Evolves an object as a particle fluid object.",
     "title": "Particle Fluid Solver"
    },
    "is_generator": true,
@@ -139364,7 +139305,6 @@
      }
     ],
     "match": "exact",
-    "summary": "The POP equivalent of the Attribute Blur SOP.",
     "title": "POP Attribute Blur"
    },
    "is_generator": true,
@@ -147083,7 +147023,6 @@
       "Behavior",
       "Explicit Constraints"
      ],
-     "help": "If a point has two or less explicit constraints, they will all be broken immediately.",
      "label": "Remove Strands",
      "name": "removestrands",
      "num_components": 1,
@@ -153249,7 +153188,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Defines the parameters to be used to match a particle system with a target shape.",
     "title": "POP Shape Match"
    },
    "is_generator": true,
@@ -153995,7 +153933,6 @@
     ],
     "match": "exact",
     "since": "13.0",
-    "summary": "A POP solver updates particles according to their velocities and forces.",
     "title": "POP Solver"
    },
    "is_generator": true,
@@ -158075,7 +158012,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Applies anticipatory avoidance force to agents/particles to avoid potential future collisions with other agents/particles.",
     "title": "POP Steer Avoid"
    },
    "is_generator": true,
@@ -158648,7 +158584,6 @@
     ],
     "match": "exact",
     "since": "14.0",
-    "summary": "Applies force to agents/particles to avoid potential collisions with static objects.",
     "title": "POP Steer Obstacle"
    },
    "is_generator": true,
@@ -159039,7 +158974,6 @@
     ],
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Applies force to agents/particles to avoid potential collisions with static objects.",
     "title": "POP Steer Obstacle"
    },
    "is_generator": true,
@@ -160849,7 +160783,6 @@
     "context": "dop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Used internally in the crowd solver to integrate custom steering forces.",
     "title": "POP Steer Solver"
    },
    "is_generator": false,
@@ -160867,7 +160800,6 @@
     "context": "dop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Used internally in the crowd solver to integrate custom steering forces.",
     "title": "POP Steer Solver"
    },
    "is_generator": false,
@@ -161484,9 +161416,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "swirlsize *= rand(@id*10.1)*15;\npulselength *= 10;\noffset += set(0,@id*10,0,0);\n\n"
-     ],
      "folder": [
       "Noise"
      ],
@@ -164037,7 +163966,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a wind shadow to particles",
     "title": "POP Wind Shadow"
    },
    "is_generator": true,
@@ -165657,7 +165585,6 @@
     ],
     "match": "exact",
     "since": "10.0",
-    "summary": "Sets and configures a Pyro solver.",
     "title": "Pyro Solver"
    },
    "is_generator": false,
@@ -167608,7 +167535,6 @@
     ],
     "match": "version_relaxed",
     "since": "10.0",
-    "summary": "Sets and configures a Pyro solver.",
     "title": "Pyro Solver"
    },
    "is_generator": false,
@@ -179482,7 +179408,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a number of RBD Objects from SOP Geometry. These individual\nRBD Objects are created from the geometry primitive groups, and are\nglued to each other.",
     "title": "RBD Glue Object"
    },
    "is_generator": true,
@@ -183103,7 +183028,6 @@
     ],
     "match": "exact",
     "since": "13.0",
-    "summary": "Creates a single DOP object from SOP Geometry that represents a number of RBD Objects.",
     "title": "RBD Packed Object"
    },
    "is_generator": true,
@@ -185573,7 +185497,6 @@
       "Collisions",
       "Bullet Data"
      ],
-     "help": "If checked, object would be deactivated after a certain time",
      "label": "Enable Sleeping",
      "name": "bullet_want_deactivate",
      "num_components": 1,
@@ -191350,7 +191273,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Attaches the appropriate data for Sand Objects to an object.",
     "title": "Sand Configure Object"
    },
    "is_generator": false,
@@ -193074,7 +192996,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Attaches the appropriate data for Sand Objects to an object.",
     "title": "Sand Object"
    },
    "is_generator": true,
@@ -194876,7 +194797,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sets and configures a Sand solver.",
     "title": "Sand Solver"
    },
    "is_generator": true,
@@ -197313,9 +197233,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "def solveForObjects(\n        solver_data, new_dop_objects, existing_dop_objects, time, timestep):\n    \"\"\"Solve for the objects that use this solver.\n\n    solver_data:\n        The hou.DopData for the solver data created by the Python solver DOP\n        node.  A shared instance of this data is attached to each of the\n        objects being solved.  The parameter values from this node will have\n        been copied into fields of the options record on this solver data.\n        The solver_data is read-only while the solver is running.\n    new_dop_objects:\n        hou.DopObjects that have never been solved before by this solver.\n        You may want to create new data on each of these objects.\n    existing_dop_objects:\n        hou.DopObjects that have been solved by this solver in previous\n        timesteps.  You may want to update the data on each of these\n        objects.\n    time:\n        The current simulation time.  This time may be different from the\n        playbar's current time.\n    timestep:\n        The amount of simulation time since the solver was last invoked.\n    \"\"\"\n    # Fields on the DOP data will correspond to parameters on the solver node.\n\n    # ******** Put your code here ********\n    print('solving new', new_dop_objects, 'existing', existing_dop_objects)\n\n    #for dop_object in new_dop_objects:\n    #    initial_position = solver_data.options().field('initialposition')\n    #    sub_data = dop_object.createSubData('MySolverData', 'SIM_EmptyData')\n    #    sub_data.options().setField('position', initial_position)\n    #\n    #for dop_object in existing_dop_objects:\n    #    sub_data = dop_object.findSubData('MySolverData')\n    #    position = sub_data.options().field('position')\n    #    position += hou.Vector3(1, 2, 3)\n    #    sub_data.options().setField('position', position)\n    #\n    #    with dop_object.editableGeometry() as geo:\n    #        ...do something to modify the geometry...\n\n"
-     ],
      "label": "Python Snippet",
      "name": "pythonsnippet",
      "num_components": 1,
@@ -199638,7 +199555,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Attaches the appropriate data for Smoke Objects to an object.",
     "title": "Smoke Configure Object"
    },
    "is_generator": false,
@@ -204608,7 +204524,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates an Smoke Object from SOP Geometry.",
     "title": "Smoke Object"
    },
    "is_generator": true,
@@ -213352,7 +213267,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Sets and configures a Smoke solver.",
     "title": "Smoke Solver"
    },
    "is_generator": true,
@@ -214534,7 +214448,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Sets and configures a Smoke solver.",
     "title": "Smoke Solver"
    },
    "is_generator": false,
@@ -225844,7 +225757,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "Turns objects into a source for a fluid sim.",
     "title": "Source Apply"
    },
    "is_generator": false,
@@ -229238,7 +229150,6 @@
      }
     ],
     "match": "exact",
-    "summary": "The Squishy Object DOP converts a geometry object into a dynamic object that\nbehaves like a soft body in the DOP environment.",
     "title": "Squishy Object"
    },
    "is_generator": true,
@@ -230641,7 +230552,6 @@
       "Collisions",
       "Bullet Data"
      ],
-     "help": "If checked, object would be deactivated after a certain time",
      "label": "Enable Sleeping",
      "name": "bullet_want_deactivate",
      "num_components": 1,
@@ -247830,7 +247740,6 @@
     ],
     "match": "exact",
     "since": "13.0",
-    "summary": "A POP solver that generates particles for the Whitewater Solver.",
     "title": "Whitewater Emitter"
    },
    "is_generator": true,
@@ -248390,7 +248299,6 @@
     ],
     "match": "exact",
     "since": "12.5",
-    "summary": "Creates a Whitewater Object that holds data for a whitewater simulation.",
     "title": "Whitewater Object"
    },
    "is_generator": true,
@@ -249203,7 +249111,6 @@
     ],
     "match": "version_relaxed",
     "since": "12.5",
-    "summary": "Creates a Whitewater Object that holds data for a whitewater simulation.",
     "title": "Whitewater Object"
    },
    "is_generator": true,
@@ -250209,7 +250116,6 @@
     "context": "dop",
     "match": "exact",
     "since": "12.5",
-    "summary": "Sets and configures a Whitewater solver.",
     "title": "Whitewater Solver"
    },
    "is_generator": false,
@@ -251069,7 +250975,6 @@
     "context": "dop",
     "match": "version_relaxed",
     "since": "12.5",
-    "summary": "Sets and configures a Whitewater solver.",
     "title": "Whitewater Solver"
    },
    "is_generator": false,

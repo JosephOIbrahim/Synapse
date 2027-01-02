@@ -135,13 +135,7 @@ def _parm_record(t, folder: tuple) -> dict:
                 pass
     except Exception:  # noqa: BLE001
         pass
-    # Binary parm help (tooltip) -- from-binary parm doc, complements help-cache.
-    try:
-        h = t.help()
-        if h:
-            rec["help"] = str(h)
-    except Exception:  # noqa: BLE001
-        pass
+    # The tooltip, t.help(), is left out: its text is SideFX's and isn't ours to ship.
     if folder:
         rec["folder"] = list(folder)
     return rec

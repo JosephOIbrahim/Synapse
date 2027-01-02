@@ -1,5 +1,5 @@
 {
- "blake2b": "c24a95d3dd8f9ae8f84280383d0cb8c4",
+ "blake2b": "b5b0185cc639fb80826534c98073c1e0",
  "build": "22.0.429",
  "category": "Dop",
  "count": 503,
@@ -144491,7 +144491,6 @@
       "Behavior",
       "Explicit Constraints"
      ],
-     "help": "If a point has two or less explicit constraints, they will all be broken immediately.",
      "label": "Remove Strands",
      "name": "removestrands",
      "num_components": 1,
@@ -158719,9 +158718,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "swirlsize *= rand(@id*10.1)*15;\npulselength *= 10;\noffset += set(0,@id*10,0,0);\n\n"
-     ],
      "folder": [
       "Noise"
      ],
@@ -182624,7 +182620,6 @@
       "Collisions",
       "Bullet Data"
      ],
-     "help": "If checked, object would be deactivated after a certain time",
      "label": "Enable Sleeping",
      "name": "bullet_want_deactivate",
      "num_components": 1,
@@ -194229,9 +194224,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "def solveForObjects(\n        solver_data, new_dop_objects, existing_dop_objects, time, timestep):\n    \"\"\"Solve for the objects that use this solver.\n\n    solver_data:\n        The hou.DopData for the solver data created by the Python solver DOP\n        node.  A shared instance of this data is attached to each of the\n        objects being solved.  The parameter values from this node will have\n        been copied into fields of the options record on this solver data.\n        The solver_data is read-only while the solver is running.\n    new_dop_objects:\n        hou.DopObjects that have never been solved before by this solver.\n        You may want to create new data on each of these objects.\n    existing_dop_objects:\n        hou.DopObjects that have been solved by this solver in previous\n        timesteps.  You may want to update the data on each of these\n        objects.\n    time:\n        The current simulation time.  This time may be different from the\n        playbar's current time.\n    timestep:\n        The amount of simulation time since the solver was last invoked.\n    \"\"\"\n    # Fields on the DOP data will correspond to parameters on the solver node.\n\n    # ******** Put your code here ********\n    print('solving new', new_dop_objects, 'existing', existing_dop_objects)\n\n    #for dop_object in new_dop_objects:\n    #    initial_position = solver_data.options().field('initialposition')\n    #    sub_data = dop_object.createSubData('MySolverData', 'SIM_EmptyData')\n    #    sub_data.options().setField('position', initial_position)\n    #\n    #for dop_object in existing_dop_objects:\n    #    sub_data = dop_object.findSubData('MySolverData')\n    #    position = sub_data.options().field('position')\n    #    position += hou.Vector3(1, 2, 3)\n    #    sub_data.options().setField('position', position)\n    #\n    #    with dop_object.editableGeometry() as geo:\n    #        ...do something to modify the geometry...\n\n"
-     ],
      "label": "Python Snippet",
      "name": "pythonsnippet",
      "num_components": 1,
@@ -227378,7 +227370,6 @@
       "Collisions",
       "Bullet Data"
      ],
-     "help": "If checked, object would be deactivated after a certain time",
      "label": "Enable Sleeping",
      "name": "bullet_want_deactivate",
      "num_components": 1,

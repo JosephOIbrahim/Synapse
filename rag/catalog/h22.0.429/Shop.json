@@ -1,5 +1,5 @@
 {
- "blake2b": "f3c33504fd8257fbc885d89c8e1d1766",
+ "blake2b": "0feb2c84f2a39c888a4717eef7b02b3a",
  "build": "22.0.429",
  "category": "Shop",
  "count": 215,
@@ -9753,7 +9753,6 @@
       "Diffuse",
       "General"
      ],
-     "help": "This will multiply the Cd attribute from your curves into the material if such an attribute exists.",
      "label": "Tint with Point Color",
      "name": "usePointColor",
      "num_components": 1,
@@ -10091,7 +10090,6 @@
       "Diffuse",
       "White Hair"
      ],
-     "help": "Determines whether White Hairs will appear in your fur.",
      "label": "Use White Hairs",
      "name": "useWhiteHairs",
      "num_components": 1,
@@ -10138,7 +10136,6 @@
       "Diffuse",
       "Guard Hairs"
      ],
-     "help": "Determines whether Guard Hairs will appear in your fur.",
      "label": "Use Guard Hairs",
      "name": "useGuardHairs",
      "num_components": 1,
@@ -11186,7 +11183,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -11212,7 +11208,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -11229,7 +11224,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Transparent Texture Alpha",
      "name": "ogl_cutout",
      "num_components": 1,
@@ -11246,7 +11240,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -11267,7 +11260,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Emission",
      "max": 1.0,
      "max_strict": false,
@@ -11299,7 +11291,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -11407,7 +11398,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Texture #",
      "name": "ogl_tex#",
      "num_components": 1,
@@ -11423,7 +11413,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Minification Filter",
      "menu_labels": [
       "Poor: Nearest",
@@ -11455,7 +11444,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Magnification Filter",
      "menu_labels": [
       "Nearest",
@@ -11477,7 +11465,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Clamp Texture",
      "name": "ogl_clamping_mode#",
      "num_components": 1,
@@ -11505,7 +11492,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular",
      "max": 1.0,
      "max_strict": false,
@@ -11524,7 +11510,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular Map",
      "name": "ogl_specmap",
      "num_components": 1,
@@ -11539,7 +11524,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Specular Layer",
      "max": 15,
      "max_strict": false,
@@ -11558,7 +11542,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -11575,7 +11558,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Adjust Shininess with Alpha Channel",
      "name": "ogl_adjustshiny",
      "num_components": 1,
@@ -11591,7 +11573,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Shininess Range",
      "max": 1.0,
      "max_strict": false,
@@ -11621,7 +11602,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Opacity Map",
      "name": "ogl_opacitymap",
      "num_components": 1,
@@ -11636,7 +11616,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Opacity Layer",
      "max": 15,
      "max_strict": false,
@@ -11666,7 +11645,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Bump Map",
      "name": "ogl_bumpmap",
      "num_components": 1,
@@ -11681,7 +11659,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Type",
      "menu_labels": [
       "Height Map",
@@ -11706,7 +11683,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Scale",
      "max": 10.0,
      "max_strict": false,
@@ -11725,7 +11701,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Range",
      "menu_labels": [
       "0 to 1",
@@ -11748,7 +11723,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Layer",
      "max": 15,
      "max_strict": false,
@@ -11765,7 +11739,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Invert Bumps",
      "name": "ogl_bumpinvert",
      "num_components": 1,
@@ -11791,7 +11764,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map",
      "name": "ogl_normalmap",
      "num_components": 1,
@@ -11806,7 +11778,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Map Range",
      "menu_labels": [
       "0 to 1",
@@ -11829,7 +11800,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Layer",
      "max": 15,
      "max_strict": false,
@@ -11870,7 +11840,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "OGL Environment Map",
      "name": "ogl_envmap",
      "num_components": 1,
@@ -11887,7 +11856,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Map Rotation",
      "max": 1.0,
      "max_strict": false,
@@ -11906,7 +11874,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Rotate Order",
      "menu_labels": [
       "Rx Ry Rz",
@@ -11937,7 +11904,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Reflection Intensity",
      "max": 2.0,
      "max_strict": false,
@@ -11967,7 +11933,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Intensity",
      "max": 1.0,
      "max_strict": false,
@@ -11988,7 +11953,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Root Color",
      "max": 1.0,
      "max_strict": false,
@@ -12009,7 +11973,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Tip Color",
      "max": 1.0,
      "max_strict": false,
@@ -12026,7 +11989,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Use Diffuse Map",
      "name": "ogl_hair_use_diff_map",
      "num_components": 1,
@@ -12041,7 +12003,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Map",
      "name": "ogl_hair_diff_map",
      "num_components": 1,
@@ -12056,7 +12017,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Blend Ramp",
      "name": "ogl_hair_diff_blend_ramp",
      "num_components": 1,
@@ -12071,7 +12031,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Intensity",
      "max": 1.0,
      "max_strict": false,
@@ -12090,7 +12049,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Shift",
      "max": 1.0,
      "max_strict": false,
@@ -12111,7 +12069,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Root Color",
      "max": 1.0,
      "max_strict": false,
@@ -12132,7 +12089,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Tip Color",
      "max": 1.0,
      "max_strict": false,
@@ -12149,7 +12105,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Use Specular Map",
      "name": "ogl_hair_use_spec_map",
      "num_components": 1,
@@ -12164,7 +12119,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Map",
      "name": "ogl_hair_spec_map",
      "num_components": 1,
@@ -12179,7 +12133,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Blend Ramp",
      "name": "ogl_hair_spec_blend_ramp",
      "num_components": 1,
@@ -12194,7 +12147,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -12213,7 +12165,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Alpha Blend Ramp",
      "name": "ogl_hair_alpha_blend_ramp",
      "num_components": 1,
@@ -12226,7 +12177,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Diffuse Hue",
      "name": "ogl_hair_diff_random_hue",
      "num_components": 1,
@@ -12242,7 +12192,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Random Hue Range",
      "max": 1.0,
      "max_strict": false,
@@ -12259,7 +12208,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Diffuse Saturation",
      "name": "ogl_hair_diff_random_sat",
      "num_components": 1,
@@ -12275,7 +12223,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Random Sat Range",
      "max": 1.0,
      "max_strict": false,
@@ -12292,7 +12239,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Diffuse Intensity",
      "name": "ogl_hair_diff_random_int",
      "num_components": 1,
@@ -12308,7 +12254,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Random Int Range",
      "max": 1.0,
      "max_strict": false,
@@ -12325,7 +12270,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Specular Intensity",
      "name": "ogl_hair_spec_random_int",
      "num_components": 1,
@@ -12341,7 +12285,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Random Int Range",
      "max": 1.0,
      "max_strict": false,
@@ -18141,7 +18084,6 @@
       "Bump & Normals",
       "Base"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "normalTexUdim",
      "num_components": 1,
@@ -18459,7 +18401,6 @@
       "Bump & Normals",
       "Coat"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "coatNormalTexUdim",
      "num_components": 1,
@@ -18649,7 +18590,6 @@
      "folder": [
       "Displacement"
      ],
-     "help": "None",
      "label": "Disable Displace Shader",
      "name": "shop_disable_displace_shader",
      "num_components": 1,
@@ -18842,7 +18782,6 @@
       "Displacement",
       "Map"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "dispTexUdim",
      "num_components": 1,
@@ -19396,7 +19335,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -19422,7 +19360,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -19439,7 +19376,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Transparent Texture Alpha",
      "name": "ogl_cutout",
      "num_components": 1,
@@ -19456,7 +19392,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -19477,7 +19412,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Emission",
      "max": 1.0,
      "max_strict": false,
@@ -19509,7 +19443,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -19541,7 +19474,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Texture #",
      "name": "ogl_tex#",
      "num_components": 1,
@@ -19557,7 +19489,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Minification Filter",
      "menu_labels": [
       "Poor: Nearest",
@@ -19589,7 +19520,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Magnification Filter",
      "menu_labels": [
       "Nearest",
@@ -19611,7 +19541,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Clamp Texture",
      "name": "ogl_clamping_mode#",
      "num_components": 1,
@@ -19637,7 +19566,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Specifies the model to use for specular highlights on the material: phong, blinn or ggx. Phong and Blinn are quick approximations, GGX is a more realistic and computationally expensive specular model.",
      "label": "Specular Model",
      "menu_labels": [
       "Phong",
@@ -19664,7 +19592,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular",
      "max": 1.0,
      "max_strict": false,
@@ -19683,7 +19610,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular Map",
      "name": "ogl_specmap",
      "num_components": 1,
@@ -19698,7 +19624,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Specular Layer",
      "max": 15,
      "max_strict": false,
@@ -19717,7 +19642,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -19736,7 +19660,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture map for Roughness. Rougher surfaces have larger but dimmer specular highlights. This overrides the constant ogl_rough.",
      "label": "OGL Roughness Map",
      "name": "ogl_roughmap",
      "num_components": 1,
@@ -19751,7 +19674,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture component used for Roughness within the Roughness texture map, which can be Red, Green, Blue or Alpha. This allows roughness to be sourced from packed texture maps which contain parameters in the other texture channels.",
      "label": "OGL Roughness Channel",
      "max": 3,
      "max_strict": false,
@@ -19782,7 +19704,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the material, used for fresnel calculations.",
      "label": "OGL Inner IOR",
      "max": 10.0,
      "max_strict": false,
@@ -19801,7 +19722,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the medium surrounding the object, usually 1 for air.",
      "label": "OGL Outer IOR",
      "max": 10.0,
      "max_strict": false,
@@ -19818,7 +19738,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Adjust Shininess with Alpha Channel",
      "name": "ogl_adjustshiny",
      "num_components": 1,
@@ -19834,7 +19753,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Shininess Range",
      "max": 1.0,
      "max_strict": false,
@@ -19864,7 +19782,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Opacity Map",
      "name": "ogl_opacitymap",
      "num_components": 1,
@@ -19879,7 +19796,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Opacity Layer",
      "max": 15,
      "max_strict": false,
@@ -19909,7 +19825,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Bump Map",
      "name": "ogl_bumpmap",
      "num_components": 1,
@@ -19924,7 +19839,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Type",
      "menu_labels": [
       "Height Map",
@@ -19949,7 +19863,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Scale",
      "max": 10.0,
      "max_strict": false,
@@ -19968,7 +19881,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Range",
      "menu_labels": [
       "0 to 1",
@@ -19991,7 +19903,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Layer",
      "max": 15,
      "max_strict": false,
@@ -20008,7 +19919,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Invert Bumps",
      "name": "ogl_bumpinvert",
      "num_components": 1,
@@ -20034,7 +19944,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map",
      "name": "ogl_normalmap",
      "num_components": 1,
@@ -20049,7 +19958,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map Type",
      "menu_labels": [
       "Tangent Space",
@@ -20072,7 +19980,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Map Range",
      "menu_labels": [
       "0 to 1",
@@ -20093,7 +20000,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map X",
      "name": "ogl_normalflipx",
      "num_components": 1,
@@ -20106,7 +20012,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map Y",
      "name": "ogl_normalflipy",
      "num_components": 1,
@@ -20121,7 +20026,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Layer",
      "max": 15,
      "max_strict": false,
@@ -20162,7 +20066,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "OGL Environment Map",
      "name": "ogl_envmap",
      "num_components": 1,
@@ -20179,7 +20082,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Map Rotation",
      "max": 1.0,
      "max_strict": false,
@@ -20198,7 +20100,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Rotate Order",
      "menu_labels": [
       "Rx Ry Rz",
@@ -20229,7 +20130,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Reflection Intensity",
      "max": 2.0,
      "max_strict": false,
@@ -24263,7 +24163,6 @@
       "Bump & Normals",
       "Base"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "normalTexUdim",
      "num_components": 1,
@@ -24581,7 +24480,6 @@
       "Bump & Normals",
       "Coat"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "coatNormalTexUdim",
      "num_components": 1,
@@ -24771,7 +24669,6 @@
      "folder": [
       "Displacement"
      ],
-     "help": "None",
      "label": "Disable Displace Shader",
      "name": "shop_disable_displace_shader",
      "num_components": 1,
@@ -25489,7 +25386,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -25515,7 +25411,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -25532,7 +25427,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Transparent Texture Alpha",
      "name": "ogl_cutout",
      "num_components": 1,
@@ -25549,7 +25443,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -25570,7 +25463,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Emission",
      "max": 1.0,
      "max_strict": false,
@@ -25602,7 +25494,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -25634,7 +25525,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Texture #",
      "name": "ogl_tex#",
      "num_components": 1,
@@ -25650,7 +25540,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Minification Filter",
      "menu_labels": [
       "Poor: Nearest",
@@ -25682,7 +25571,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Magnification Filter",
      "menu_labels": [
       "Nearest",
@@ -25704,7 +25592,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Clamp Texture",
      "name": "ogl_clamping_mode#",
      "num_components": 1,
@@ -25730,7 +25617,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Specifies the model to use for specular highlights on the material: phong, blinn or ggx. Phong and Blinn are quick approximations, GGX is a more realistic and computationally expensive specular model.",
      "label": "Specular Model",
      "menu_labels": [
       "Phong",
@@ -25757,7 +25643,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular",
      "max": 1.0,
      "max_strict": false,
@@ -25776,7 +25661,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular Map",
      "name": "ogl_specmap",
      "num_components": 1,
@@ -25791,7 +25675,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Specular Layer",
      "max": 15,
      "max_strict": false,
@@ -25810,7 +25693,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -25829,7 +25711,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture map for Roughness. Rougher surfaces have larger but dimmer specular highlights. This overrides the constant ogl_rough.",
      "label": "OGL Roughness Map",
      "name": "ogl_roughmap",
      "num_components": 1,
@@ -25844,7 +25725,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture component used for Roughness within the Roughness texture map, which can be Red, Green, Blue or Alpha. This allows roughness to be sourced from packed texture maps which contain parameters in the other texture channels.",
      "label": "OGL Roughness Channel",
      "max": 3,
      "max_strict": false,
@@ -25875,7 +25755,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the material, used for fresnel calculations.",
      "label": "OGL Inner IOR",
      "max": 10.0,
      "max_strict": false,
@@ -25894,7 +25773,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the medium surrounding the object, usually 1 for air.",
      "label": "OGL Outer IOR",
      "max": 10.0,
      "max_strict": false,
@@ -25911,7 +25789,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Adjust Shininess with Alpha Channel",
      "name": "ogl_adjustshiny",
      "num_components": 1,
@@ -25927,7 +25804,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Shininess Range",
      "max": 1.0,
      "max_strict": false,
@@ -25957,7 +25833,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Opacity Map",
      "name": "ogl_opacitymap",
      "num_components": 1,
@@ -25972,7 +25847,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Opacity Layer",
      "max": 15,
      "max_strict": false,
@@ -26002,7 +25876,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Bump Map",
      "name": "ogl_bumpmap",
      "num_components": 1,
@@ -26017,7 +25890,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Type",
      "menu_labels": [
       "Height Map",
@@ -26042,7 +25914,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Scale",
      "max": 10.0,
      "max_strict": false,
@@ -26061,7 +25932,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Range",
      "menu_labels": [
       "0 to 1",
@@ -26084,7 +25954,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Layer",
      "max": 15,
      "max_strict": false,
@@ -26101,7 +25970,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Invert Bumps",
      "name": "ogl_bumpinvert",
      "num_components": 1,
@@ -26127,7 +25995,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map",
      "name": "ogl_normalmap",
      "num_components": 1,
@@ -26142,7 +26009,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map Type",
      "menu_labels": [
       "Tangent Space",
@@ -26165,7 +26031,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Map Range",
      "menu_labels": [
       "0 to 1",
@@ -26186,7 +26051,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map X",
      "name": "ogl_normalflipx",
      "num_components": 1,
@@ -26199,7 +26063,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map Y",
      "name": "ogl_normalflipy",
      "num_components": 1,
@@ -26214,7 +26077,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Layer",
      "max": 15,
      "max_strict": false,
@@ -26244,7 +26106,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "GL Displacement Map",
      "name": "ogl_displacemap",
      "num_components": 1,
@@ -26259,7 +26120,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Displace Scale",
      "max": 2.0,
      "max_strict": false,
@@ -26278,7 +26138,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Displace Offset",
      "max": 1.0,
      "max_strict": false,
@@ -26308,7 +26167,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "OGL Environment Map",
      "name": "ogl_envmap",
      "num_components": 1,
@@ -26325,7 +26183,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Map Rotation",
      "max": 1.0,
      "max_strict": false,
@@ -26344,7 +26201,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Rotate Order",
      "menu_labels": [
       "Rx Ry Rz",
@@ -26375,7 +26231,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Reflection Intensity",
      "max": 2.0,
      "max_strict": false,
@@ -32521,7 +32376,6 @@
      "default": [
       "vcc -r -q -I$JOB/include $VOP_INCLUDEPATH -o $VOP_OBJECTFILE -e $VOP_ERRORFILE $VOP_SOURCEFILE"
      ],
-     "help": "None",
      "label": "VEX Compiler",
      "name": "vop_compiler",
      "num_components": 1,
@@ -32529,7 +32383,6 @@
     },
     {
      "data_type": "String",
-     "help": "A callback button to force compiling of the VOP network.",
      "label": "Force Compile",
      "name": "forcecompile",
      "num_components": 1,
@@ -47303,7 +47156,6 @@
      "folder": [
       "Shading"
      ],
-     "help": "None",
      "label": "Disable Displace Shader Rendering",
      "name": "shop_disable_displace_shader",
      "num_components": 1,
@@ -84151,7 +84003,6 @@
      "default": [
       ""
      ],
-     "help": "Apply Alembic user properties to mantra rendering properties",
      "label": "User Properties",
      "menu_labels": [
       "Sample JSON format",
@@ -84170,7 +84021,6 @@
      "default": [
       ""
      ],
-     "help": "Use this file to secondary attributes for Alembic geometry",
      "label": "Attribute File",
      "name": "attribfile",
      "num_components": 1,
@@ -84181,7 +84031,6 @@
      "default": [
       "*,^P,^N,^v"
      ],
-     "help": "Comma separated list of varying/point attribute names to import from the attribfile",
      "label": "Point Attributes",
      "name": "pointattribs",
      "num_components": 1,
@@ -84192,7 +84041,6 @@
      "default": [
       "*,^P,^N,^v"
      ],
-     "help": "Comma separated list of facevarying/vertex attribute names to import from the attribfile",
      "label": "Vertex Attributes",
      "name": "vertexattribs",
      "num_components": 1,
@@ -84203,7 +84051,6 @@
      "default": [
       ""
      ],
-     "help": "Comma separated list of uniform/primitive attribute names to import from the attribfile",
      "label": "Primitive Attributes",
      "name": "uniformattribs",
      "num_components": 1,
@@ -84214,7 +84061,6 @@
      "default": [
       ""
      ],
-     "help": "Comma separated list of constant/detail attribute names to import from the attribfile",
      "label": "Detail Attributes",
      "name": "detailattribs",
      "num_components": 1,
@@ -84278,7 +84124,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Disabling this will only apply point translates rather than the full point instancing transform",
      "label": "Orient to Point",
      "name": "doorient",
      "num_components": 1,
@@ -84287,7 +84132,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Deferring creation of geometry may result in better memory performance.",
      "label": "Defer Geometry Creation",
      "name": "defergeo",
      "num_components": 1,
@@ -84296,7 +84140,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Unload SOP geometry after cooking",
      "label": "Unload Geometry After Cooking",
      "name": "unload",
      "num_components": 1,
@@ -84305,7 +84148,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "The Engine Procedural can compute the level of detail at render time and pass this to the HDA as the 'lod' parameter.  However, if the SOP network doesn't require this, the engine can be more efficient.",
      "label": "SOP HDA Requires LOD",
      "name": "requirelod",
      "num_components": 1,
@@ -84369,7 +84211,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Disabling this will only apply point translates rather than the full point instancing transform",
      "label": "Orient to Point",
      "name": "doorient",
      "num_components": 1,
@@ -84378,7 +84219,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Deferring creation of geometry may result in better memory performance.",
      "label": "Defer Geometry Creation",
      "name": "defergeo",
      "num_components": 1,
@@ -84387,7 +84227,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Unload SOP geometry after cooking",
      "label": "Unload Geometry After Cooking",
      "name": "unload",
      "num_components": 1,
@@ -84396,7 +84235,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "The Engine Procedural can compute the level of detail at render time and pass this to the HDA as the 'lod' parameter.  However, if the SOP network doesn't require this, the engine can be more efficient.",
      "label": "SOP HDA Requires LOD",
      "name": "requirelod",
      "num_components": 1,
@@ -84460,7 +84298,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Disabling this will only apply point translates rather than the full point instancing transform",
      "label": "Orient to Point",
      "name": "doorient",
      "num_components": 1,
@@ -84469,7 +84306,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Deferring creation of geometry may result in better memory performance.",
      "label": "Defer Geometry Creation",
      "name": "defergeo",
      "num_components": 1,
@@ -84478,7 +84314,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Unload SOP geometry after cooking",
      "label": "Unload Geometry After Cooking",
      "name": "unload",
      "num_components": 1,
@@ -84487,7 +84322,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "The Engine Procedural can compute the level of detail at render time and pass this to the HDA as the 'lod' parameter.  However, if the SOP network doesn't require this, the engine can be more efficient.",
      "label": "SOP HDA Requires LOD",
      "name": "requirelod",
      "num_components": 1,
@@ -84593,7 +84427,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Enabling sharing of geometry will allow multiple shaders to share the same geometry.  If you aren't rendering multiple instances of this geometry, to improve memory performance turn this option off since this allows mantra to discard the geometry after rendering.",
      "label": "Share Geometry",
      "name": "sharegeometry",
      "num_components": 1,

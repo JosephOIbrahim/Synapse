@@ -172,8 +172,6 @@ def join_file(fp: Path, index: dict, cache_root: Path) -> dict:
         doc = {"context": ctx, "cache": hit["cache_rel"], "match": tier}
         if hit["title"]:
             doc["title"] = hit["title"]
-        if hit["summary"]:
-            doc["summary"] = hit["summary"]
         if hit["since"]:
             doc["since"] = hit["since"]
         if hit["includes"]:

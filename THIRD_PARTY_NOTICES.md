@@ -9,7 +9,10 @@ to others and keep their own terms.
 | `rag/corpus/guides/`, `rag/quarantine/guides/` | FXHoudini-MCP Contributors | MIT, text in `python/synapse/_vendor/fxhoudinimcp/LICENSE` |
 | `python/synapse/panel/designsystem/fonts/` | Space Grotesk and Space Mono authors | SIL Open Font License 1.1, texts beside the fonts |
 | `rag/corpus/sidefxlabs_entries.json`, and SideFX Labs nodes in `rag/catalog/` | Side Effects Software Inc. | SideFX Labs license, below |
-| Node and parameter descriptions in `rag/corpus/h22_nodes.json`, `rag/catalog/` and `harness/notes/` | Side Effects Software Inc. | Taken from Houdini and its help. SYNAPSE's license grants no rights in them |
+
+SYNAPSE's node lists hold the names, types, ranges, menus and short defaults that
+Houdini reports. SideFX's help text is not part of SYNAPSE; its own descriptions are
+in `python/synapse/routing/node_notes.py`.
 
 ## SideFX Labs
 

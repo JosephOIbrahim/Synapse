@@ -1,5 +1,5 @@
 {
- "blake2b": "b7412adeda0b6f3394671c48803d8ceb",
+ "blake2b": "404b9e5e358c76f65dd55879935615c7",
  "build": "22.0.400",
  "category": "Shop",
  "count": 219,
@@ -780,7 +780,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Evaluates the diffuse BSDF.",
     "title": "BSDF Diffuse Evaluation"
    },
    "is_generator": true,
@@ -979,7 +978,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Samples the diffuse BSDF.",
     "title": "BSDF Diffuse Sampling"
    },
    "is_generator": true,
@@ -2096,7 +2094,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Evaluates the fresnel diffuse BSDF.",
     "title": "BSDF Fresnel Diffuse Evaluation"
    },
    "is_generator": true,
@@ -2265,7 +2262,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Samples the fresnel diffuse BSDF.",
     "title": "BSDF Fresnel Diffuse Sampling"
    },
    "is_generator": true,
@@ -7949,7 +7945,6 @@
     "cache": "nodes/shop/gen_bsdfshader.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic bsdfshader shader.",
     "title": "Generic Bsdfshader"
    },
    "is_generator": true,
@@ -8040,7 +8035,6 @@
     "cache": "nodes/shop/gen_displace.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic displacement shader.",
     "title": "Generic Displacement"
    },
    "is_generator": true,
@@ -8078,7 +8072,6 @@
     "cache": "nodes/shop/gen_fog.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic fog shader.",
     "title": "Generic Fog"
    },
    "is_generator": true,
@@ -8116,7 +8109,6 @@
     "cache": "nodes/shop/gen_generic.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic shader.",
     "title": "Generic Shader"
    },
    "is_generator": true,
@@ -8196,7 +8188,6 @@
     "cache": "nodes/shop/gen_integrator.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic integrator shader.",
     "title": "Generic Integrator"
    },
    "is_generator": true,
@@ -8224,7 +8215,6 @@
     "cache": "nodes/shop/gen_interior.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic interior fog shader.",
     "title": "Generic Interior"
    },
    "is_generator": true,
@@ -8273,7 +8263,6 @@
     "cache": "nodes/shop/gen_light.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic light shader.",
     "title": "Generic Light"
    },
    "is_generator": true,
@@ -8332,7 +8321,6 @@
     "cache": "nodes/shop/gen_output.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic output shader.",
     "title": "Generic Output"
    },
    "is_generator": true,
@@ -8381,7 +8369,6 @@
     "cache": "nodes/shop/gen_shadow.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic shadow shader.",
     "title": "Generic Shadow"
    },
    "is_generator": true,
@@ -8409,7 +8396,6 @@
     "cache": "nodes/shop/gen_surface.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Implements a generic surface shader.",
     "title": "Generic Surface"
    },
    "is_generator": true,
@@ -8448,7 +8434,6 @@
     "context": "shop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Evaluates the GGX BSDF.",
     "title": "BSDF GGX Evaluation"
    },
    "is_generator": true,
@@ -8851,7 +8836,6 @@
     "context": "shop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Samples the GGX BSDF.",
     "title": "BSDF GGX Sampling"
    },
    "is_generator": true,
@@ -9350,7 +9334,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Evaluates the hair BSDF.",
     "title": "BSDF Hair Evaluation"
    },
    "is_generator": true,
@@ -9591,7 +9574,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Samples the hair BSDF.",
     "title": "BSDF Hair Sampling"
    },
    "is_generator": true,
@@ -9858,7 +9840,6 @@
     "context": "shop",
     "match": "exact",
     "since": "15.5",
-    "summary": "A physically based hair shader.",
     "title": "Hair Shader"
    },
    "is_generator": true,
@@ -9907,7 +9888,6 @@
       "Diffuse",
       "General"
      ],
-     "help": "This will multiply the Cd attribute from your curves into the material if such an attribute exists.",
      "label": "Tint with Point Color",
      "name": "usePointColor",
      "num_components": 1,
@@ -10245,7 +10225,6 @@
       "Diffuse",
       "White Hair"
      ],
-     "help": "Determines whether White Hairs will appear in your fur.",
      "label": "Use White Hairs",
      "name": "useWhiteHairs",
      "num_components": 1,
@@ -10292,7 +10271,6 @@
       "Diffuse",
       "Guard Hairs"
      ],
-     "help": "Determines whether Guard Hairs will appear in your fur.",
      "label": "Use Guard Hairs",
      "name": "useGuardHairs",
      "num_components": 1,
@@ -11340,7 +11318,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -11366,7 +11343,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -11383,7 +11359,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Transparent Texture Alpha",
      "name": "ogl_cutout",
      "num_components": 1,
@@ -11400,7 +11375,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -11421,7 +11395,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Emission",
      "max": 1.0,
      "max_strict": false,
@@ -11453,7 +11426,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -11561,7 +11533,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Texture #",
      "name": "ogl_tex#",
      "num_components": 1,
@@ -11577,7 +11548,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Minification Filter",
      "menu_labels": [
       "Poor: Nearest",
@@ -11609,7 +11579,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Magnification Filter",
      "menu_labels": [
       "Nearest",
@@ -11631,7 +11600,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Clamp Texture",
      "name": "ogl_clamping_mode#",
      "num_components": 1,
@@ -11659,7 +11627,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular",
      "max": 1.0,
      "max_strict": false,
@@ -11678,7 +11645,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular Map",
      "name": "ogl_specmap",
      "num_components": 1,
@@ -11693,7 +11659,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Specular Layer",
      "max": 15,
      "max_strict": false,
@@ -11712,7 +11677,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -11729,7 +11693,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Adjust Shininess with Alpha Channel",
      "name": "ogl_adjustshiny",
      "num_components": 1,
@@ -11745,7 +11708,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Shininess Range",
      "max": 1.0,
      "max_strict": false,
@@ -11775,7 +11737,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Opacity Map",
      "name": "ogl_opacitymap",
      "num_components": 1,
@@ -11790,7 +11751,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Opacity Layer",
      "max": 15,
      "max_strict": false,
@@ -11820,7 +11780,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Bump Map",
      "name": "ogl_bumpmap",
      "num_components": 1,
@@ -11835,7 +11794,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Type",
      "menu_labels": [
       "Height Map",
@@ -11860,7 +11818,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Scale",
      "max": 10.0,
      "max_strict": false,
@@ -11879,7 +11836,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Range",
      "menu_labels": [
       "0 to 1",
@@ -11902,7 +11858,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Layer",
      "max": 15,
      "max_strict": false,
@@ -11919,7 +11874,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Invert Bumps",
      "name": "ogl_bumpinvert",
      "num_components": 1,
@@ -11945,7 +11899,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map",
      "name": "ogl_normalmap",
      "num_components": 1,
@@ -11960,7 +11913,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Map Range",
      "menu_labels": [
       "0 to 1",
@@ -11983,7 +11935,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Layer",
      "max": 15,
      "max_strict": false,
@@ -12024,7 +11975,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "OGL Environment Map",
      "name": "ogl_envmap",
      "num_components": 1,
@@ -12041,7 +11991,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Map Rotation",
      "max": 1.0,
      "max_strict": false,
@@ -12060,7 +12009,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Rotate Order",
      "menu_labels": [
       "Rx Ry Rz",
@@ -12091,7 +12039,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Reflection Intensity",
      "max": 2.0,
      "max_strict": false,
@@ -12121,7 +12068,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Intensity",
      "max": 1.0,
      "max_strict": false,
@@ -12142,7 +12088,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Root Color",
      "max": 1.0,
      "max_strict": false,
@@ -12163,7 +12108,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Tip Color",
      "max": 1.0,
      "max_strict": false,
@@ -12180,7 +12124,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Use Diffuse Map",
      "name": "ogl_hair_use_diff_map",
      "num_components": 1,
@@ -12195,7 +12138,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Map",
      "name": "ogl_hair_diff_map",
      "num_components": 1,
@@ -12210,7 +12152,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Blend Ramp",
      "name": "ogl_hair_diff_blend_ramp",
      "num_components": 1,
@@ -12225,7 +12166,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Intensity",
      "max": 1.0,
      "max_strict": false,
@@ -12244,7 +12184,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Shift",
      "max": 1.0,
      "max_strict": false,
@@ -12265,7 +12204,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Root Color",
      "max": 1.0,
      "max_strict": false,
@@ -12286,7 +12224,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Tip Color",
      "max": 1.0,
      "max_strict": false,
@@ -12303,7 +12240,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Use Specular Map",
      "name": "ogl_hair_use_spec_map",
      "num_components": 1,
@@ -12318,7 +12254,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Map",
      "name": "ogl_hair_spec_map",
      "num_components": 1,
@@ -12333,7 +12268,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Blend Ramp",
      "name": "ogl_hair_spec_blend_ramp",
      "num_components": 1,
@@ -12348,7 +12282,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -12367,7 +12300,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Alpha Blend Ramp",
      "name": "ogl_hair_alpha_blend_ramp",
      "num_components": 1,
@@ -12380,7 +12312,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Diffuse Hue",
      "name": "ogl_hair_diff_random_hue",
      "num_components": 1,
@@ -12396,7 +12327,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Random Hue Range",
      "max": 1.0,
      "max_strict": false,
@@ -12413,7 +12343,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Diffuse Saturation",
      "name": "ogl_hair_diff_random_sat",
      "num_components": 1,
@@ -12429,7 +12358,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Random Sat Range",
      "max": 1.0,
      "max_strict": false,
@@ -12446,7 +12374,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Diffuse Intensity",
      "name": "ogl_hair_diff_random_int",
      "num_components": 1,
@@ -12462,7 +12389,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Diffuse Random Int Range",
      "max": 1.0,
      "max_strict": false,
@@ -12479,7 +12405,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Randomize Specular Intensity",
      "name": "ogl_hair_spec_random_int",
      "num_components": 1,
@@ -12495,7 +12420,6 @@
       "OpenGL",
       "OGL Hair"
      ],
-     "help": "None",
      "label": "Specular Random Int Range",
      "max": 1.0,
      "max_strict": false,
@@ -13089,7 +13013,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Evaluates the Henyey-Greenstein BSDF.",
     "title": "BSDF Henyey-Greenstein Evaluation"
    },
    "is_generator": true,
@@ -13242,7 +13165,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Samples the Henyey-Greenstein BSDF.",
     "title": "BSDF Henyey-Greenstein Sampling"
    },
    "is_generator": true,
@@ -14047,7 +13969,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Flexible material including multiple reflection layers, subsurface scattering, refractions and displacement.",
     "title": "Mantra Surface"
    },
    "is_generator": true,
@@ -18770,7 +18691,6 @@
       "Bump & Normals",
       "Base"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "normalTexUdim",
      "num_components": 1,
@@ -19088,7 +19008,6 @@
       "Bump & Normals",
       "Coat"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "coatNormalTexUdim",
      "num_components": 1,
@@ -19278,7 +19197,6 @@
      "folder": [
       "Displacement"
      ],
-     "help": "None",
      "label": "Disable Displace Shader",
      "name": "shop_disable_displace_shader",
      "num_components": 1,
@@ -19471,7 +19389,6 @@
       "Displacement",
       "Map"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "dispTexUdim",
      "num_components": 1,
@@ -20025,7 +19942,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -20051,7 +19967,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -20068,7 +19983,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Transparent Texture Alpha",
      "name": "ogl_cutout",
      "num_components": 1,
@@ -20085,7 +19999,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -20106,7 +20019,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Emission",
      "max": 1.0,
      "max_strict": false,
@@ -20138,7 +20050,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -20170,7 +20081,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Texture #",
      "name": "ogl_tex#",
      "num_components": 1,
@@ -20186,7 +20096,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Minification Filter",
      "menu_labels": [
       "Poor: Nearest",
@@ -20218,7 +20127,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Magnification Filter",
      "menu_labels": [
       "Nearest",
@@ -20240,7 +20148,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Clamp Texture",
      "name": "ogl_clamping_mode#",
      "num_components": 1,
@@ -20266,7 +20173,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Specifies the model to use for specular highlights on the material: phong, blinn or ggx. Phong and Blinn are quick approximations, GGX is a more realistic and computationally expensive specular model.",
      "label": "Specular Model",
      "menu_labels": [
       "Phong",
@@ -20293,7 +20199,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular",
      "max": 1.0,
      "max_strict": false,
@@ -20312,7 +20217,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular Map",
      "name": "ogl_specmap",
      "num_components": 1,
@@ -20327,7 +20231,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Specular Layer",
      "max": 15,
      "max_strict": false,
@@ -20346,7 +20249,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -20365,7 +20267,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture map for Roughness. Rougher surfaces have larger but dimmer specular highlights. This overrides the constant ogl_rough.",
      "label": "OGL Roughness Map",
      "name": "ogl_roughmap",
      "num_components": 1,
@@ -20380,7 +20281,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture component used for Roughness within the Roughness texture map, which can be Red, Green, Blue or Alpha. This allows roughness to be sourced from packed texture maps which contain parameters in the other texture channels.",
      "label": "OGL Roughness Channel",
      "max": 3,
      "max_strict": false,
@@ -20411,7 +20311,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the material, used for fresnel calculations.",
      "label": "OGL Inner IOR",
      "max": 10.0,
      "max_strict": false,
@@ -20430,7 +20329,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the medium surrounding the object, usually 1 for air.",
      "label": "OGL Outer IOR",
      "max": 10.0,
      "max_strict": false,
@@ -20447,7 +20345,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Adjust Shininess with Alpha Channel",
      "name": "ogl_adjustshiny",
      "num_components": 1,
@@ -20463,7 +20360,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Shininess Range",
      "max": 1.0,
      "max_strict": false,
@@ -20493,7 +20389,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Opacity Map",
      "name": "ogl_opacitymap",
      "num_components": 1,
@@ -20508,7 +20403,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Opacity Layer",
      "max": 15,
      "max_strict": false,
@@ -20538,7 +20432,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Bump Map",
      "name": "ogl_bumpmap",
      "num_components": 1,
@@ -20553,7 +20446,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Type",
      "menu_labels": [
       "Height Map",
@@ -20578,7 +20470,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Scale",
      "max": 10.0,
      "max_strict": false,
@@ -20597,7 +20488,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Range",
      "menu_labels": [
       "0 to 1",
@@ -20620,7 +20510,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Layer",
      "max": 15,
      "max_strict": false,
@@ -20637,7 +20526,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Invert Bumps",
      "name": "ogl_bumpinvert",
      "num_components": 1,
@@ -20663,7 +20551,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map",
      "name": "ogl_normalmap",
      "num_components": 1,
@@ -20678,7 +20565,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map Type",
      "menu_labels": [
       "Tangent Space",
@@ -20701,7 +20587,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Map Range",
      "menu_labels": [
       "0 to 1",
@@ -20722,7 +20607,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map X",
      "name": "ogl_normalflipx",
      "num_components": 1,
@@ -20735,7 +20619,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map Y",
      "name": "ogl_normalflipy",
      "num_components": 1,
@@ -20750,7 +20633,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Layer",
      "max": 15,
      "max_strict": false,
@@ -20791,7 +20673,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "OGL Environment Map",
      "name": "ogl_envmap",
      "num_components": 1,
@@ -20808,7 +20689,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Map Rotation",
      "max": 1.0,
      "max_strict": false,
@@ -20827,7 +20707,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Rotate Order",
      "menu_labels": [
       "Rx Ry Rz",
@@ -20858,7 +20737,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Reflection Intensity",
      "max": 2.0,
      "max_strict": false,
@@ -21607,7 +21485,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Evaluates the Phong BSDF.",
     "title": "BSDF Phong Evaluation"
    },
    "is_generator": true,
@@ -21822,7 +21699,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Samples the Phong BSDF.",
     "title": "BSDF Phong Sampling"
    },
    "is_generator": true,
@@ -22957,7 +22833,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "An artist-friendly shader that can model a large number of materials realistically.",
     "title": "Principled Shader"
    },
    "is_generator": true,
@@ -24938,7 +24813,6 @@
       "Bump & Normals",
       "Base"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "normalTexUdim",
      "num_components": 1,
@@ -25256,7 +25130,6 @@
       "Bump & Normals",
       "Coat"
      ],
-     "help": "UDIM texture filename expansion, the UDIM coordinate is computed based on the uv information.",
      "label": "UDIM Filename Expansion",
      "name": "coatNormalTexUdim",
      "num_components": 1,
@@ -25446,7 +25319,6 @@
      "folder": [
       "Displacement"
      ],
-     "help": "None",
      "label": "Disable Displace Shader",
      "name": "shop_disable_displace_shader",
      "num_components": 1,
@@ -26164,7 +26036,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -26190,7 +26061,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -26207,7 +26077,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Transparent Texture Alpha",
      "name": "ogl_cutout",
      "num_components": 1,
@@ -26224,7 +26093,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -26245,7 +26113,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Emission",
      "max": 1.0,
      "max_strict": false,
@@ -26277,7 +26144,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -26309,7 +26175,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Texture #",
      "name": "ogl_tex#",
      "num_components": 1,
@@ -26325,7 +26190,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Minification Filter",
      "menu_labels": [
       "Poor: Nearest",
@@ -26357,7 +26221,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Magnification Filter",
      "menu_labels": [
       "Nearest",
@@ -26379,7 +26242,6 @@
       "Surface",
       "Texture Layers"
      ],
-     "help": "None",
      "label": "Clamp Texture",
      "name": "ogl_clamping_mode#",
      "num_components": 1,
@@ -26405,7 +26267,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Specifies the model to use for specular highlights on the material: phong, blinn or ggx. Phong and Blinn are quick approximations, GGX is a more realistic and computationally expensive specular model.",
      "label": "Specular Model",
      "menu_labels": [
       "Phong",
@@ -26432,7 +26293,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular",
      "max": 1.0,
      "max_strict": false,
@@ -26451,7 +26311,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Specular Map",
      "name": "ogl_specmap",
      "num_components": 1,
@@ -26466,7 +26325,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Specular Layer",
      "max": 15,
      "max_strict": false,
@@ -26485,7 +26343,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -26504,7 +26361,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture map for Roughness. Rougher surfaces have larger but dimmer specular highlights. This overrides the constant ogl_rough.",
      "label": "OGL Roughness Map",
      "name": "ogl_roughmap",
      "num_components": 1,
@@ -26519,7 +26375,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Texture component used for Roughness within the Roughness texture map, which can be Red, Green, Blue or Alpha. This allows roughness to be sourced from packed texture maps which contain parameters in the other texture channels.",
      "label": "OGL Roughness Channel",
      "max": 3,
      "max_strict": false,
@@ -26550,7 +26405,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the material, used for fresnel calculations.",
      "label": "OGL Inner IOR",
      "max": 10.0,
      "max_strict": false,
@@ -26569,7 +26423,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "Index of refraction of the medium surrounding the object, usually 1 for air.",
      "label": "OGL Outer IOR",
      "max": 10.0,
      "max_strict": false,
@@ -26586,7 +26439,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Adjust Shininess with Alpha Channel",
      "name": "ogl_adjustshiny",
      "num_components": 1,
@@ -26602,7 +26454,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Shininess Range",
      "max": 1.0,
      "max_strict": false,
@@ -26632,7 +26483,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "OGL Opacity Map",
      "name": "ogl_opacitymap",
      "num_components": 1,
@@ -26647,7 +26497,6 @@
       "OpenGL",
       "Surface"
      ],
-     "help": "None",
      "label": "Opacity Layer",
      "max": 15,
      "max_strict": false,
@@ -26677,7 +26526,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Bump Map",
      "name": "ogl_bumpmap",
      "num_components": 1,
@@ -26692,7 +26540,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Type",
      "menu_labels": [
       "Height Map",
@@ -26717,7 +26564,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Scale",
      "max": 10.0,
      "max_strict": false,
@@ -26736,7 +26582,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Map Range",
      "menu_labels": [
       "0 to 1",
@@ -26759,7 +26604,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Bump Layer",
      "max": 15,
      "max_strict": false,
@@ -26776,7 +26620,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Invert Bumps",
      "name": "ogl_bumpinvert",
      "num_components": 1,
@@ -26802,7 +26645,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map",
      "name": "ogl_normalmap",
      "num_components": 1,
@@ -26817,7 +26659,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "OGL Normal Map Type",
      "menu_labels": [
       "Tangent Space",
@@ -26840,7 +26681,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Map Range",
      "menu_labels": [
       "0 to 1",
@@ -26861,7 +26701,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map X",
      "name": "ogl_normalflipx",
      "num_components": 1,
@@ -26874,7 +26713,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Flip Normal Map Y",
      "name": "ogl_normalflipy",
      "num_components": 1,
@@ -26889,7 +26727,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Normal Layer",
      "max": 15,
      "max_strict": false,
@@ -26919,7 +26756,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "GL Displacement Map",
      "name": "ogl_displacemap",
      "num_components": 1,
@@ -26934,7 +26770,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Displace Scale",
      "max": 2.0,
      "max_strict": false,
@@ -26953,7 +26788,6 @@
       "OpenGL",
       "Displace"
      ],
-     "help": "None",
      "label": "Displace Offset",
      "max": 1.0,
      "max_strict": false,
@@ -26983,7 +26817,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "OGL Environment Map",
      "name": "ogl_envmap",
      "num_components": 1,
@@ -27000,7 +26833,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Map Rotation",
      "max": 1.0,
      "max_strict": false,
@@ -27019,7 +26851,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Env Rotate Order",
      "menu_labels": [
       "Rx Ry Rz",
@@ -27050,7 +26881,6 @@
       "OpenGL",
       "Environment"
      ],
-     "help": "None",
      "label": "Reflection Intensity",
      "max": 2.0,
      "max_strict": false,
@@ -33196,7 +33026,6 @@
      "default": [
       "vcc -r -q -I$JOB/include $VOP_INCLUDEPATH -o $VOP_OBJECTFILE -e $VOP_ERRORFILE $VOP_SOURCEFILE"
      ],
-     "help": "None",
      "label": "VEX Compiler",
      "name": "vop_compiler",
      "num_components": 1,
@@ -33204,7 +33033,6 @@
     },
     {
      "data_type": "String",
-     "help": "A callback button to force compiling of the VOP network.",
      "label": "Force Compile",
      "name": "forcecompile",
      "num_components": 1,
@@ -47978,7 +47806,6 @@
      "folder": [
       "Shading"
      ],
-     "help": "None",
      "label": "Disable Displace Shader Rendering",
      "name": "shop_disable_displace_shader",
      "num_components": 1,
@@ -48776,7 +48603,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Flexible, production-quality fire and smoke shader.",
     "title": "Pyro"
    },
    "is_generator": true,
@@ -52295,7 +52121,6 @@
     "cache": "nodes/shop/ri_bumpy.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_bumpy"
    },
    "is_generator": true,
@@ -52337,7 +52162,6 @@
     "cache": "nodes/shop/ri_carpet.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_carpet"
    },
    "is_generator": true,
@@ -52411,7 +52235,6 @@
     "cache": "nodes/shop/ri_cloth.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_cloth"
    },
    "is_generator": true,
@@ -52457,7 +52280,6 @@
     "cache": "nodes/shop/ri_cmarble.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_cmarble"
    },
    "is_generator": true,
@@ -52561,7 +52383,6 @@
     "cache": "nodes/shop/ri_constant.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_constant"
    },
    "is_generator": true,
@@ -52578,7 +52399,6 @@
     "cache": "nodes/shop/ri_delayedreadarchive.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_delayedreadarchive"
    },
    "is_generator": true,
@@ -52606,7 +52426,6 @@
     "cache": "nodes/shop/ri_depthcue.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_depthcue"
    },
    "is_generator": true,
@@ -52668,7 +52487,6 @@
     "cache": "nodes/shop/ri_diaknurl.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_diaknurl"
    },
    "is_generator": true,
@@ -52848,7 +52666,6 @@
     "cache": "nodes/shop/ri_distantlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_distantlight"
    },
    "is_generator": true,
@@ -52928,7 +52745,6 @@
     "cache": "nodes/shop/ri_dynamicload.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_dynamicload"
    },
    "is_generator": true,
@@ -52957,7 +52773,6 @@
     "cache": "nodes/shop/ri_fog.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_fog"
    },
    "is_generator": true,
@@ -53005,7 +52820,6 @@
     "cache": "nodes/shop/ri_glass.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_glass"
    },
    "is_generator": true,
@@ -53119,7 +52933,6 @@
     "cache": "nodes/shop/ri_glassbal.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_glassbal"
    },
    "is_generator": true,
@@ -53233,7 +53046,6 @@
     "cache": "nodes/shop/ri_lightlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_lightlight"
    },
    "is_generator": true,
@@ -53297,7 +53109,6 @@
     "cache": "nodes/shop/ri_matte.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_matte"
    },
    "is_generator": true,
@@ -53343,7 +53154,6 @@
     "cache": "nodes/shop/ri_metal.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_metal"
    },
    "is_generator": true,
@@ -53403,7 +53213,6 @@
     "cache": "nodes/shop/ri_paintplastic.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_paintplastic"
    },
    "is_generator": true,
@@ -53503,7 +53312,6 @@
     "cache": "nodes/shop/ri_plastic.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_plastic"
    },
    "is_generator": true,
@@ -53593,7 +53401,6 @@
     "cache": "nodes/shop/ri_pointnofallofflight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_pointnofallofflight"
    },
    "is_generator": true,
@@ -53657,7 +53464,6 @@
     "cache": "nodes/shop/ri_rmarble.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_rmarble"
    },
    "is_generator": true,
@@ -53761,7 +53567,6 @@
     "cache": "nodes/shop/ri_rsmetal.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_rsmetal"
    },
    "is_generator": true,
@@ -53835,7 +53640,6 @@
     "cache": "nodes/shop/ri_runprogram.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_runprogram"
    },
    "is_generator": true,
@@ -53864,7 +53668,6 @@
     "cache": "nodes/shop/ri_shadowdistantlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_shadowdistantlight"
    },
    "is_generator": true,
@@ -53982,7 +53785,6 @@
     "cache": "nodes/shop/ri_shadowpointlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_shadowpointlight"
    },
    "is_generator": true,
@@ -54134,7 +53936,6 @@
     "cache": "nodes/shop/ri_shadowspotlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_shadowspotlight"
    },
    "is_generator": true,
@@ -54294,7 +54095,6 @@
     "cache": "nodes/shop/ri_shinymetal.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_shinymetal"
    },
    "is_generator": true,
@@ -54378,7 +54178,6 @@
     "cache": "nodes/shop/ri_sinknurl.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_sinknurl"
    },
    "is_generator": true,
@@ -54530,7 +54329,6 @@
     "cache": "nodes/shop/ri_spatter.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_spatter"
    },
    "is_generator": true,
@@ -54680,7 +54478,6 @@
     "cache": "nodes/shop/ri_spotlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_spotlight"
    },
    "is_generator": true,
@@ -54802,7 +54599,6 @@
     "cache": "nodes/shop/ri_stippled.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_stippled"
    },
    "is_generator": true,
@@ -54920,7 +54716,6 @@
     "cache": "nodes/shop/ri_stone.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_stone"
    },
    "is_generator": true,
@@ -55068,7 +54863,6 @@
     "cache": "nodes/shop/ri_threads.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Pixar’s prman factory shader",
     "title": "RSL ri_threads"
    },
    "is_generator": true,
@@ -55440,7 +55234,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.0",
-    "summary": "A class-based shader for RenderMan.",
     "title": "Shader class builder"
    },
    "is_generator": true,
@@ -55476,7 +55269,6 @@
     "context": "shop",
     "match": "exact",
     "since": "13.0",
-    "summary": "A SHOP that provides a struct type definition for use in RenderMan VOP networks.",
     "title": "Struct builder"
    },
    "is_generator": true,
@@ -56272,7 +56064,6 @@
     "cache": "nodes/shop/singlesss_eval.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Evaluates the Single Scatter BSDF.",
     "title": "BSDF SSS Evaluation"
    },
    "is_generator": true,
@@ -56364,7 +56155,6 @@
     "cache": "nodes/shop/singlesss_sample.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Samples the Single Scatter BSDF.",
     "title": "BSDF SSS Sampling"
    },
    "is_generator": true,
@@ -57135,7 +56925,6 @@
     "context": "shop",
     "match": "exact",
     "since": "15.0",
-    "summary": "Creates lines around the silhouettes of objects",
     "title": "Toon Outline Shader"
    },
    "is_generator": true,
@@ -58025,7 +57814,6 @@
     "context": "shop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Evaluates the translucency BSDF.",
     "title": "BSDF Translucency Evaluation"
    },
    "is_generator": true,
@@ -58194,7 +57982,6 @@
     "context": "shop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Samples the translucency BSDF.",
     "title": "BSDF Translucency Sampling"
    },
    "is_generator": true,
@@ -58374,7 +58161,6 @@
     "cache": "nodes/shop/v_aluminum.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This surface implements anisotropic shading based on the lighting\nmodel by Greg Ward.",
     "title": "VEX Brushed Aluminum"
    },
    "is_generator": true,
@@ -59150,7 +58936,6 @@
     "cache": "nodes/shop/v_attenlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "An attenuated light source.",
     "title": "VEX Attenuated Light"
    },
    "is_generator": true,
@@ -59212,7 +58997,6 @@
     "cache": "nodes/shop/v_attenspot.json",
     "context": "shop",
     "match": "exact",
-    "summary": "An attenuated cone light source.",
     "title": "VEX Attenuated Spotlight"
    },
    "is_generator": true,
@@ -59316,7 +59100,6 @@
     "cache": "nodes/shop/v_blurshadow.json",
     "context": "shop",
     "match": "exact",
-    "summary": "The blur shadow shader generates soft shadows by sending out multiple\nshadow rays.",
     "title": "VEX Blur Shadow"
    },
    "is_generator": true,
@@ -59410,7 +59193,6 @@
     "cache": "nodes/shop/v_burlap.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This displacement shader simulates rough cloth like burlap Texture\ncoordinates are used.",
     "title": "VEX Burlap"
    },
    "is_generator": true,
@@ -59478,7 +59260,6 @@
     "cache": "nodes/shop/v_cartoon.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader colors like a cartoon.",
     "title": "VEX Cartoon"
    },
    "is_generator": true,
@@ -59619,7 +59400,6 @@
     "cache": "nodes/shop/v_clay.json",
     "context": "shop",
     "match": "exact",
-    "summary": "The clay shader uses the Oren-Nayar diffuse lighting model to\nsimulate very rough surfaces.",
     "title": "VEX Clay"
    },
    "is_generator": true,
@@ -59869,7 +59649,6 @@
     "cache": "nodes/shop/v_corrugated.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This displacement shader simulates corrugated material (like\ncardboard or metal.",
     "title": "VEX Corrugated"
    },
    "is_generator": true,
@@ -60620,7 +60399,6 @@
     "cache": "nodes/shop/v_distant.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Simulates a distant attenuated light source.",
     "title": "VEX Distant Light"
    },
    "is_generator": true,
@@ -66152,7 +65930,6 @@
     "cache": "nodes/shop/v_dmap.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader will displace the surface geometry based on the luminance\nof the texture map.",
     "title": "VEX Displace Map"
    },
    "is_generator": true,
@@ -71660,7 +71437,6 @@
     "cache": "nodes/shop/v_glass.json",
     "context": "shop",
     "match": "exact",
-    "summary": "The glass shader simulates a transparent, refractive surface.",
     "title": "VEX Glass"
    },
    "is_generator": true,
@@ -71958,7 +71734,6 @@
     "cache": "nodes/shop/v_hair.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader implements a lighting model approximating hair-to-hair and hair-to-skin shadowing of a thin coat of fur.",
     "title": "VEX Hair"
    },
    "is_generator": true,
@@ -72106,7 +71881,6 @@
     "cache": "nodes/shop/v_krinkle.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader gives the appearance of crinkled up paper which has been\nunfolded.",
     "title": "VEX Krinkle"
    },
    "is_generator": true,
@@ -79965,7 +79739,6 @@
     "cache": "nodes/shop/v_metal.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Simulates a reflective metallic surface.",
     "title": "VEX Metal"
    },
    "is_generator": true,
@@ -80632,7 +80405,6 @@
     "cache": "nodes/shop/v_oglmaterial.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader is used to represent an Open GL material.",
     "title": "VEX OpenGL Material"
    },
    "is_generator": true,
@@ -81105,7 +80877,6 @@
     "cache": "nodes/shop/v_pointlight.json",
     "context": "shop",
     "match": "exact",
-    "summary": "A point light source.",
     "title": "VEX Point Light"
    },
    "is_generator": true,
@@ -81139,7 +80910,6 @@
     "cache": "nodes/shop/v_polka.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader generates polka dots.",
     "title": "VEX Polka Dots"
    },
    "is_generator": true,
@@ -81597,7 +81367,6 @@
     "cache": "nodes/shop/v_riverbed.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This shader gives the appearance of a dried up riverbed.",
     "title": "VEX Riverbed"
    },
    "is_generator": true,
@@ -82088,7 +81857,6 @@
     "cache": "nodes/shop/v_softtoon.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This non-photorealistic shader shades the surface facing away from\nthe light, allowing detail to be seen in shadows.",
     "title": "VEX Soft Toon"
    },
    "is_generator": true,
@@ -82136,7 +81904,6 @@
     "cache": "nodes/shop/v_supermat.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Phong, Blinn or Cook shading models use all three aspects of the\nmaterial: ambient, diffuse and specular color.",
     "title": "VEX Super Material"
    },
    "is_generator": true,
@@ -84426,7 +84193,6 @@
     "cache": "nodes/shop/v_volumefire.json",
     "context": "shop",
     "match": "exact",
-    "summary": "This volume shader will shade volume objects as if they were flame.\nThe density value will be used as a lookup into a color shading ramp,\nprovided it lies within a certain range.",
     "title": "VEX Volume Fire"
    },
    "is_generator": true,
@@ -84908,7 +84674,6 @@
     "cache": "nodes/shop/v_window.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Simulates light streaming through a window.",
     "title": "VEX Window"
    },
    "is_generator": true,
@@ -85276,7 +85041,6 @@
      "default": [
       ""
      ],
-     "help": "Apply Alembic user properties to mantra rendering properties",
      "label": "User Properties",
      "menu_labels": [
       "Sample JSON format",
@@ -85295,7 +85059,6 @@
      "default": [
       ""
      ],
-     "help": "Use this file to secondary attributes for Alembic geometry",
      "label": "Attribute File",
      "name": "attribfile",
      "num_components": 1,
@@ -85306,7 +85069,6 @@
      "default": [
       "*,^P,^N,^v"
      ],
-     "help": "Comma separated list of varying/point attribute names to import from the attribfile",
      "label": "Point Attributes",
      "name": "pointattribs",
      "num_components": 1,
@@ -85317,7 +85079,6 @@
      "default": [
       "*,^P,^N,^v"
      ],
-     "help": "Comma separated list of facevarying/vertex attribute names to import from the attribfile",
      "label": "Vertex Attributes",
      "name": "vertexattribs",
      "num_components": 1,
@@ -85328,7 +85089,6 @@
      "default": [
       ""
      ],
-     "help": "Comma separated list of uniform/primitive attribute names to import from the attribfile",
      "label": "Primitive Attributes",
      "name": "uniformattribs",
      "num_components": 1,
@@ -85339,7 +85099,6 @@
      "default": [
       ""
      ],
-     "help": "Comma separated list of constant/detail attribute names to import from the attribfile",
      "label": "Detail Attributes",
      "name": "detailattribs",
      "num_components": 1,
@@ -85403,7 +85162,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Disabling this will only apply point translates rather than the full point instancing transform",
      "label": "Orient to Point",
      "name": "doorient",
      "num_components": 1,
@@ -85412,7 +85170,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Deferring creation of geometry may result in better memory performance.",
      "label": "Defer Geometry Creation",
      "name": "defergeo",
      "num_components": 1,
@@ -85421,7 +85178,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Unload SOP geometry after cooking",
      "label": "Unload Geometry After Cooking",
      "name": "unload",
      "num_components": 1,
@@ -85430,7 +85186,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "The Engine Procedural can compute the level of detail at render time and pass this to the HDA as the 'lod' parameter.  However, if the SOP network doesn't require this, the engine can be more efficient.",
      "label": "SOP HDA Requires LOD",
      "name": "requirelod",
      "num_components": 1,
@@ -85494,7 +85249,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Disabling this will only apply point translates rather than the full point instancing transform",
      "label": "Orient to Point",
      "name": "doorient",
      "num_components": 1,
@@ -85503,7 +85257,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Deferring creation of geometry may result in better memory performance.",
      "label": "Defer Geometry Creation",
      "name": "defergeo",
      "num_components": 1,
@@ -85512,7 +85265,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Unload SOP geometry after cooking",
      "label": "Unload Geometry After Cooking",
      "name": "unload",
      "num_components": 1,
@@ -85521,7 +85273,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "The Engine Procedural can compute the level of detail at render time and pass this to the HDA as the 'lod' parameter.  However, if the SOP network doesn't require this, the engine can be more efficient.",
      "label": "SOP HDA Requires LOD",
      "name": "requirelod",
      "num_components": 1,
@@ -85585,7 +85336,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Disabling this will only apply point translates rather than the full point instancing transform",
      "label": "Orient to Point",
      "name": "doorient",
      "num_components": 1,
@@ -85594,7 +85344,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Deferring creation of geometry may result in better memory performance.",
      "label": "Defer Geometry Creation",
      "name": "defergeo",
      "num_components": 1,
@@ -85603,7 +85352,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Unload SOP geometry after cooking",
      "label": "Unload Geometry After Cooking",
      "name": "unload",
      "num_components": 1,
@@ -85612,7 +85360,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "The Engine Procedural can compute the level of detail at render time and pass this to the HDA as the 'lod' parameter.  However, if the SOP network doesn't require this, the engine can be more efficient.",
      "label": "SOP HDA Requires LOD",
      "name": "requirelod",
      "num_components": 1,
@@ -85718,7 +85465,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "Enabling sharing of geometry will allow multiple shaders to share the same geometry.  If you aren't rendering multiple instances of this geometry, to improve memory performance turn this option off since this allows mantra to discard the geometry after rendering.",
      "label": "Share Geometry",
      "name": "sharegeometry",
      "num_components": 1,
@@ -86945,7 +86691,6 @@
     "cache": "nodes/shop/vopphoton.json",
     "context": "shop",
     "match": "exact",
-    "summary": "Container for a VEX photon shader implementation.",
     "title": "VOP VEX Photon"
    },
    "is_generator": true,

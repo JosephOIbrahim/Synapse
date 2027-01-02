@@ -1,5 +1,5 @@
 {
- "blake2b": "0358de64ad03cb9687018732bd94d7fa",
+ "blake2b": "742bbd36ec7ebca81e6eafb9d5126d11",
  "build": "22.0.400",
  "category": "Lop",
  "count": 222,
@@ -615,7 +615,6 @@
     ],
     "match": "exact",
     "since": "22.0",
-    "summary": "Authors APEX rigs and binds them to USD primitives.",
     "title": "APEX SOP Rig Builder"
    },
    "is_generator": false,
@@ -1484,7 +1483,6 @@
      "folder": [
       "Transform"
      ],
-     "help": "When enabled the referenced asset will be transformed so that it's up axis matches the current stage.",
      "label": "Align To Up Axis",
      "name": "aligntoupaxis",
      "num_components": 1,
@@ -3085,7 +3083,6 @@
      "folder": [
       "Number of LODs"
      ],
-     "help": "Minimum Distance from specified camera to display variant (LOD).",
      "label": "Threshold Distance",
      "max": 50.0,
      "max_strict": false,
@@ -3184,7 +3181,6 @@
     ],
     "match": "exact",
     "since": "19.0",
-    "summary": "Sets up  {'type': 'q', 'text': ['hold-out']}  or  {'type': 'q', 'text': ['matte']}  objects that leave  {'type': 'q', 'text': ['holes']}  in the scene through which the background is visible. These prims still take shadows and contribute to reflections as if they were the background.",
     "title": "Karma Background Plate"
    },
    "is_generator": false,
@@ -3584,7 +3580,6 @@
     ],
     "match": "version_relaxed",
     "since": "19.0",
-    "summary": "Sets up  {'type': 'q', 'text': ['hold-out']}  or  {'type': 'q', 'text': ['matte']}  objects that leave  {'type': 'q', 'text': ['holes']}  in the scene through which the background is visible. These prims still take shadows and contribute to reflections as if they were the background.",
     "title": "Karma Background Plate"
    },
    "is_generator": false,
@@ -5533,7 +5528,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Adds a USD camera to the scene.",
     "title": "Camera"
    },
    "is_generator": true,
@@ -6400,7 +6394,6 @@
       "View",
       "Aperture"
      ],
-     "help": "Horizontal size of virtual camera sensor in millimeters.",
      "label": "Horizontal Aperture",
      "max": 100.0,
      "max_strict": false,
@@ -6451,7 +6444,6 @@
       "View",
       "Aperture"
      ],
-     "help": "Vertical size of virtual camera sensor in millimeters.",
      "label": "Vertical Aperture",
      "max": 100.0,
      "max_strict": false,
@@ -8116,7 +8108,6 @@
      "default": [
       0.5
      ],
-     "help": "The radius of the bottom of the cylinder - i.e. the face\n        point located along the negative axis. If you author\n        radiusBottom you must also author extent.\n\n        \\sa GetExtentAttr()",
      "label": "Bottom Radius",
      "max": 10.0,
      "max_strict": false,
@@ -8141,7 +8132,6 @@
      "default": [
       0.5
      ],
-     "help": "The radius of the top of the cylinder - i.e. the face located\n        along the positive axis. If you author radiusTop you must also\n        author extent.\n\n        \\sa GetExtentAttr()",
      "label": "Top Radius",
      "max": 10.0,
      "max_strict": false,
@@ -11430,7 +11420,6 @@
       "Export Options",
       "Variant Layers"
      ],
-     "help": "The name of the folder within the asset directory, which will store each variant layer.",
      "label": "Directory Name",
      "name": "variantlayersdir",
      "num_components": 1,
@@ -18516,7 +18505,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "Toggle this on to set the variant (LOD) you want displayed.",
      "label": "Display Variant",
      "name": "displayvariant",
      "num_components": 1,
@@ -18527,7 +18515,6 @@
      "default": [
       ""
      ],
-     "help": "Variant (LOD) to display.",
      "label": "Variant Name",
      "name": "variantname1",
      "num_components": 1,
@@ -20816,7 +20803,6 @@
      "default": [
       1.0
      ],
-     "help": "The radius of the bottom of the cylinder - i.e. the face\n        point located along the negative axis. If you author\n        radiusBottom you must also author extent.\n\n        \\sa GetExtentAttr()",
      "label": "Bottom Radius",
      "max": 10.0,
      "max_strict": false,
@@ -20841,7 +20827,6 @@
      "default": [
       1.0
      ],
-     "help": "The radius of the top of the cylinder - i.e. the face located\n        along the positive axis. If you author radiusTop you must also\n        author extent.\n\n        \\sa GetExtentAttr()",
      "label": "Top Radius",
      "max": 10.0,
      "max_strict": false,
@@ -23099,7 +23084,6 @@
     ],
     "match": "exact",
     "since": "18.5",
-    "summary": "Creates or edits a USD Distant Light, representing a far-off light source such as the sun. Adds some useful Karma-specific attributes.",
     "title": "Distant Light"
    },
    "is_generator": true,
@@ -24082,7 +24066,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Near and far clipping distances in scene units.",
      "label": "Clipping Range",
      "max": 10000.0,
      "max_strict": false,
@@ -24251,7 +24234,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "xn__lightfilters_lva",
      "num_components": 1,
@@ -26832,7 +26814,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "xn__lightfilters_lva",
      "num_components": 1,
@@ -26955,7 +26936,6 @@
     ],
     "match": "exact",
     "since": "20.5",
-    "summary": "Creates or edits a USD Dome Light prim. A dome light emits light  {'type': 'em', 'text': ['inward']} , simulating light coming from the sky/environment surrounding the scene.",
     "title": "Dome Light"
    },
    "is_generator": true,
@@ -27926,7 +27906,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "xn__lightfilters_lva",
      "num_components": 1,
@@ -28948,7 +28927,6 @@
      "default": [
       "topnet"
      ],
-     "help": "None",
      "label": "Top Network",
      "name": "targettopnetwork",
      "num_components": 1,
@@ -31311,7 +31289,6 @@
     "context": "lop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Sets the targeted layer as the current edit target.",
     "title": "Edit Layer Block"
    },
    "is_generator": false,
@@ -31439,7 +31416,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Allows you to edit an existing USD material by modifying parameters and shader connections. This can be useful if the existing material is on a non-editable layer.",
     "title": "Edit Material Network"
    },
    "is_generator": false,
@@ -31567,7 +31543,6 @@
     ],
     "match": "exact",
     "since": "19.0",
-    "summary": "Lets you build a spare parameter interface that reflects material or shader input attributes to directly edit their values.",
     "title": "Edit Material Properties"
    },
    "is_generator": false,
@@ -34180,7 +34155,6 @@
      "folder": [
       "Scheduling"
      ],
-     "help": "None",
      "label": "Top Network",
      "name": "targettopnetwork",
      "num_components": 1,
@@ -35004,9 +34978,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path Construction"
@@ -38717,7 +38688,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Determines how the light properties interact with the material glow/emission of the geometry.\\n\\n Material Glow Tints Light:\\n     The light properties are multiplied with the material's glow/emission.\\n\\n Independent:\\n     The material is left as-is, and only the light properties illuminate the scene.\\n\\n No Material Response:\\n     The material is completely ignored, and only the light properties illuminate the scene.",
      "label": "Material Sync Mode",
      "menu_labels": [
       "Material Glow Tints Light",
@@ -38756,7 +38726,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Scales the power of the light linearly.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -38789,7 +38758,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Scales the power of the light exponentially as a power\n        of 2 (similar to an F-stop control over exposure).  The result\n        is multiplied against the intensity.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -38824,7 +38792,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "The color of emitted light, in energy-linear terms.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -38855,7 +38822,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Enables using colorTemperature.",
      "label": "Enable Color Temperature",
      "name": "lightAPI_enableColorTemperature",
      "num_components": 1,
@@ -38884,7 +38850,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Color temperature, in degrees Kelvin, representing the\n        white point.  The default is a common white point, D65.  Lower\n        values are warmer and higher values are cooler.  The valid range\n        is from 1000 to 10000. Only takes effect when\n        enableColorTemperature is set to true.  When active, the\n        computed result multiplies against the color attribute.\n        See UsdLuxBlackbodyTemperatureAsRgb().",
      "label": "Color Temperature",
      "max": 10000.0,
      "max_strict": false,
@@ -38915,7 +38880,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Normalizes power by the surface area of the light.\n        This makes it easier to independently adjust the power and shape\n        of the light, by causing the power to not vary with the area or\n        angular size of the light.",
      "label": "Normalize Power",
      "name": "lightAPI_normalize",
      "num_components": 1,
@@ -38944,7 +38908,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "A multiplier for the effect of this light on the diffuse\n        response of materials.  This is a non-physical control.",
      "label": "Diffuse Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -38977,7 +38940,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "A multiplier for the effect of this light on the specular\n        response of materials.  This is a non-physical control.",
      "label": "Specular Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -39010,7 +38972,6 @@
       "Standard",
       "LightAPI"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "lightAPI_light_filters",
      "num_components": 1,
@@ -39050,7 +39011,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Determines how the light properties interact with the material glow/emission of the geometry.\\n\\n Material Glow Tints Light:\\n     The light properties are multiplied with the material's glow/emission.\\n\\n Independent:\\n     The material is left as-is, and only the light properties illuminate the scene.\\n\\n No Material Response:\\n     The material is completely ignored, and only the light properties illuminate the scene.",
      "label": "Material Sync Mode",
      "menu_labels": [
       "Material Glow Tints Light",
@@ -39089,7 +39049,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Scales the power of the light linearly.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -39122,7 +39081,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Scales the power of the light exponentially as a power\n        of 2 (similar to an F-stop control over exposure).  The result\n        is multiplied against the intensity.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -39157,7 +39115,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "The color of emitted light, in energy-linear terms.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -39188,7 +39145,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Enables using colorTemperature.",
      "label": "Enable Color Temperature",
      "name": "meshlightAPI_enableColorTemperature",
      "num_components": 1,
@@ -39217,7 +39173,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Color temperature, in degrees Kelvin, representing the\n        white point.  The default is a common white point, D65.  Lower\n        values are warmer and higher values are cooler.  The valid range\n        is from 1000 to 10000. Only takes effect when\n        enableColorTemperature is set to true.  When active, the\n        computed result multiplies against the color attribute.\n        See UsdLuxBlackbodyTemperatureAsRgb().",
      "label": "Color Temperature",
      "max": 10000.0,
      "max_strict": false,
@@ -39248,7 +39203,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Normalizes power by the surface area of the light.\n        This makes it easier to independently adjust the power and shape\n        of the light, by causing the power to not vary with the area or\n        angular size of the light.",
      "label": "Normalize Power",
      "name": "meshlightAPI_normalize",
      "num_components": 1,
@@ -39277,7 +39231,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "A multiplier for the effect of this light on the diffuse\n        response of materials.  This is a non-physical control.",
      "label": "Diffuse Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -39310,7 +39263,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "A multiplier for the effect of this light on the specular\n        response of materials.  This is a non-physical control.",
      "label": "Specular Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -39343,7 +39295,6 @@
       "Standard",
       "MeshLightAPI"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "meshlightAPI_light_filters",
      "num_components": 1,
@@ -39383,7 +39334,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Determines how the light properties interact with the material glow/emission of the geometry.\\n\\n Material Glow Tints Light:\\n     The light properties are multiplied with the material's glow/emission.\\n\\n Independent:\\n     The material is left as-is, and only the light properties illuminate the scene.\\n\\n No Material Response:\\n     The material is completely ignored, and only the light properties illuminate the scene.",
      "label": "Material Sync Mode",
      "menu_labels": [
       "Material Glow Tints Light",
@@ -39422,7 +39372,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Scales the power of the light linearly.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -39455,7 +39404,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Scales the power of the light exponentially as a power\n        of 2 (similar to an F-stop control over exposure).  The result\n        is multiplied against the intensity.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -39490,7 +39438,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "The color of emitted light, in energy-linear terms.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -39521,7 +39468,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Enables using colorTemperature.",
      "label": "Enable Color Temperature",
      "name": "volumelightAPI_enableColorTemperature",
      "num_components": 1,
@@ -39550,7 +39496,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Color temperature, in degrees Kelvin, representing the\n        white point.  The default is a common white point, D65.  Lower\n        values are warmer and higher values are cooler.  The valid range\n        is from 1000 to 10000. Only takes effect when\n        enableColorTemperature is set to true.  When active, the\n        computed result multiplies against the color attribute.\n        See UsdLuxBlackbodyTemperatureAsRgb().",
      "label": "Color Temperature",
      "max": 10000.0,
      "max_strict": false,
@@ -39581,7 +39526,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Normalizes power by the surface area of the light.\n        This makes it easier to independently adjust the power and shape\n        of the light, by causing the power to not vary with the area or\n        angular size of the light.",
      "label": "Normalize Power",
      "name": "volumelightAPI_normalize",
      "num_components": 1,
@@ -39610,7 +39554,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "A multiplier for the effect of this light on the diffuse\n        response of materials.  This is a non-physical control.",
      "label": "Diffuse Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -39643,7 +39586,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "A multiplier for the effect of this light on the specular\n        response of materials.  This is a non-physical control.",
      "label": "Specular Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -39676,7 +39618,6 @@
       "Standard",
       "VolumeLightAPI"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "volumelightAPI_light_filters",
      "num_components": 1,
@@ -42822,7 +42763,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Procedural Prim",
      "name": "procprim",
      "num_components": 1,
@@ -42833,7 +42773,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Groom Rest",
      "name": "groomrestprim",
      "num_components": 1,
@@ -42844,7 +42783,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Deformer Rest",
      "name": "deformerrestprim",
      "num_components": 1,
@@ -42855,7 +42793,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Deformer Anim",
      "name": "deformeranimprim",
      "num_components": 1,
@@ -42970,7 +42907,6 @@
      "default": [
       "/$OS"
      ],
-     "help": "None",
      "label": "Procedural Prim",
      "name": "procprim",
      "num_components": 1,
@@ -42981,7 +42917,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Deformed Curves",
      "name": "deformedprims",
      "num_components": 1,
@@ -42992,7 +42927,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Guide Curves",
      "name": "guideprims",
      "num_components": 1,
@@ -43003,7 +42937,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Skin Prims",
      "name": "skinprims",
      "num_components": 1,
@@ -43679,7 +43612,6 @@
       "Primitive Properties",
       "Generation Props"
      ],
-     "help": "Linear curves interpolate linearly between two vertices.  \n        Cubic curves use a basis matrix with four vertices to interpolate a segment.",
      "label": "Type",
      "menu_labels": [
       "linear",
@@ -43714,7 +43646,6 @@
       "Primitive Properties",
       "Generation Props"
      ],
-     "help": "The basis specifies the vstep and matrix used for cubic \n        interpolation.  \\note The 'hermite' and 'power' tokens have been\n        removed. We've provided UsdGeomHermiteCurves\n        as an alternative for the 'hermite' basis.",
      "label": "Basis",
      "menu_labels": [
       "bezier",
@@ -43751,7 +43682,6 @@
       "Primitive Properties",
       "Generation Props"
      ],
-     "help": "If wrap is set to periodic, the curve when rendered will \n        repeat the initial vertices (dependent on the vstep) to close the\n        curve. If wrap is set to 'pinned', phantom points may be created\n        to ensure that the curve interpolation starts at P[0] and ends at P[n-1].\n        ",
      "label": "Wrap",
      "menu_labels": [
       "nonperiodic",
@@ -45561,7 +45491,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Renders the USD scene using Houdini’s Karma renderer.",
     "title": "Karma"
    },
    "is_generator": false,
@@ -52595,7 +52524,6 @@
     "context": "lop",
     "match": "exact",
     "since": "19.5",
-    "summary": "Render an ocean with the Karma CPU renderer.",
     "title": "Karma Ocean"
    },
    "is_generator": true,
@@ -52863,7 +52791,6 @@
      "folder": [
       "Interior"
      ],
-     "help": "The number of samples to generate when render a uniform volume (vm_uniformvolume is enabled). The samples will be distributed so as to produce an equal image contribution if they were all equal in brightness.",
      "label": "Interior Volume Samples",
      "max": 16,
      "max_strict": false,
@@ -54260,7 +54187,6 @@
       "Sky",
       "Base"
      ],
-     "help": "None",
      "label": "Portals",
      "name": "sky_portals",
      "num_components": 1,
@@ -55525,7 +55451,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Sets up render-time instantiation for Karma.",
     "title": "Karma Procedural"
    },
    "is_generator": true,
@@ -56471,7 +56396,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Configure Render Settings for Karma.",
     "title": "Karma Render Properties"
    },
    "is_generator": true,
@@ -61783,7 +61707,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Configure Render Settings for Karma.",
     "title": "Karma Render Settings"
    },
    "is_generator": true,
@@ -70308,7 +70231,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "xn__lightfilters_lva",
      "num_components": 1,
@@ -70417,7 +70339,6 @@
     "context": "lop",
     "match": "exact",
     "since": "18.0",
-    "summary": "Create standard karma render vars (AOVs/Image Planes).",
     "title": "Karma Standard Render Vars"
    },
    "is_generator": true,
@@ -73525,7 +73446,6 @@
     "context": "lop",
     "match": "version_relaxed",
     "since": "18.0",
-    "summary": "Create standard karma render vars (AOVs/Image Planes).",
     "title": "Karma Standard Render Vars"
    },
    "is_generator": true,
@@ -113484,7 +113404,6 @@
     "context": "lop",
     "match": "exact",
     "since": "18.0",
-    "summary": "Creates or edits a USD Light prim. This node also adds some useful Karma-specific attributes.",
     "title": "Light"
    },
    "is_generator": true,
@@ -114729,7 +114648,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Near and far clipping distances in scene units.",
      "label": "Clipping Range",
      "max": 10000.0,
      "max_strict": false,
@@ -114898,7 +114816,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Relationship to the light filters that apply to this light.",
      "label": "Light Filters",
      "name": "xn__lightfilters_lva",
      "num_components": 1,
@@ -115614,7 +115531,6 @@
     ],
     "match": "exact",
     "since": "19.5",
-    "summary": "Authors USD light filter primitives from VOP nodes.",
     "title": "Light Filter Library"
    },
    "is_generator": false,
@@ -119488,7 +119404,6 @@
     "context": "lop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Authors USD material primitives from shader VOP nodes.",
     "title": "Material Library"
    },
    "is_generator": false,
@@ -121084,7 +120999,6 @@
     ],
     "match": "exact",
     "since": "18.5",
-    "summary": "Creates or edits a mesh shape primitive.",
     "title": "Mesh"
    },
    "is_generator": true,
@@ -124629,7 +124543,6 @@
      "folder": [
       "State Parameters"
      ],
-     "help": "Controls a global uniform scale value applied to all assets newly authored by any brush.",
      "label": "Asset Scale",
      "max": 10.0,
      "max_strict": false,
@@ -128979,7 +128892,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Width of the portal rectangle in the local X axis.",
      "label": "Width",
      "max": 10.0,
      "max_strict": false,
@@ -129010,7 +128922,6 @@
      "folder": [
       "Base Properties"
      ],
-     "help": "Height of the portal rectangle in the local Y axis.",
      "label": "Height",
      "max": 10.0,
      "max_strict": false,
@@ -129742,9 +129653,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "# Use the drop down menu to select example code snippets.\nnode = hou.pwd()\n\n# Add code to fetch node parameters and evaluate primitive patterns.\n# This should be done before calling editableStage or editableLayer.\n# paths = hou.LopSelectionRule(\"/*\").expandedPaths(node.input(0))\n\n# Add code to modify the stage.\nstage = node.editableStage()\n"
-     ],
      "label": "Python Code",
      "name": "python",
      "num_components": 1,
@@ -130657,7 +130565,6 @@
     ],
     "match": "exact",
     "since": "19.5",
-    "summary": "References the contents of a external USD files and/or layers created by other LOP nodes into a branch of the existing scene graph tree. Can also remove or replace existing references.",
     "title": "Reference"
    },
    "is_generator": false,
@@ -131321,7 +131228,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Applies renderer-specific geometry settings to geometry in the scene graph.",
     "title": "Render Geometry Settings"
    },
    "is_generator": false,
@@ -131942,7 +131848,6 @@
       "Standard",
       "Renderable Objects"
      ],
-     "help": "This property represents the collection for the purpose of \n        allowing another collection to include it. When this property is \n        targeted by another collection's <i>includes</i> relationship, the rules\n        of this collection will be inserted into the rules of the collection\n        that includes it.\n        ",
      "label": "Primitive Pattern",
      "name": "xn__collectionrenderVisibility_jjb",
      "num_components": 1,
@@ -132098,7 +132003,6 @@
       "Standard",
       "Matte Objects"
      ],
-     "help": "This property represents the collection for the purpose of \n        allowing another collection to include it. When this property is \n        targeted by another collection's <i>includes</i> relationship, the rules\n        of this collection will be inserted into the rules of the collection\n        that includes it.\n        ",
      "label": "Primitive Pattern",
      "name": "xn__collectionmatte_m0a",
      "num_components": 1,
@@ -132254,7 +132158,6 @@
       "Standard",
       "Camera Visible Objects"
      ],
-     "help": "This property represents the collection for the purpose of \n        allowing another collection to include it. When this property is \n        targeted by another collection's <i>includes</i> relationship, the rules\n        of this collection will be inserted into the rules of the collection\n        that includes it.\n        ",
      "label": "Primitive Pattern",
      "name": "xn__collectioncameraVisibility_jjb",
      "num_components": 1,
@@ -132410,7 +132313,6 @@
       "Standard",
       "Pruned Objects"
      ],
-     "help": "This property represents the collection for the purpose of \n        allowing another collection to include it. When this property is \n        targeted by another collection's <i>includes</i> relationship, the rules\n        of this collection will be inserted into the rules of the collection\n        that includes it.\n        ",
      "label": "Primitive Pattern",
      "name": "xn__collectionprune_m0a",
      "num_components": 1,
@@ -132574,7 +132476,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "The set of other Passes that this Pass depends on\n        in order to be constructed properly.  For example, a Pass A\n        may generate a texture, which is then used as an input to\n        Pass B.\n \n        By default, usdRender makes some assumptions about the\n        relationship between this prim and the prims listed in inputPasses.\n        Namely, when per-frame tasks are generated from these pass prims,\n        usdRender will assume a one-to-one relationship between tasks\n        that share their frame number.  Consider a pass named 'composite'\n        whose _inputPasses_ targets a Pass prim named 'beauty`.  \n        By default, each frame for 'composite' will depend on the \n        same frame from 'beauty':\n        beauty.1 -> composite.1\n        beauty.2 -> composite.2\n        etc\n\n        The consumer of this RenderPass graph of inputs will need to resolve\n        the transitive dependencies.\n        ",
      "label": "Input Passes",
      "name": "inputPasses",
      "num_components": 1,
@@ -132601,7 +132502,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "A string used to categorize differently structured \n        or executed types of passes within a customized pipeline.\n\n        For example, when multiple DCC's (e.g. Houdini, Katana, Nuke) \n        each compute and contribute different Products to a final result, \n        it may be clearest and most flexible to create a separate \n        RenderPass for each.\n        ",
      "label": "Pass Type",
      "name": "passType",
      "num_components": 1,
@@ -132628,7 +132528,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "The command to run in order to generate\n        renders for this pass.  The job submission code can use\n        this to properly send tasks to the job scheduling software\n        that will generate products.\n\n        The command can contain variables that will be substituted\n        appropriately during submission, as seen in the example below \n        with {fileName}.\n\n        For example:\n        command[0] = \"prman\"\n        command[1] = \"-progress\"\n        command[2] = \"-pixelvariance\"\n        command[3] = \"-0.15\"\n        command[4] = \"{fileName}\" # the fileName property will be substituted\n        ",
      "label": "Command",
      "name": "command",
      "num_components": 1,
@@ -132655,7 +132554,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "The asset that contains the rendering prims or other \n        information needed to render this pass.\n        ",
      "label": "File Name",
      "name": "fileName",
      "num_components": 1,
@@ -132682,7 +132580,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "The source prim to render from.  If _fileName_ is not present,\n        the source is assumed to be a RenderSettings prim present in the current \n        Usd stage. If fileName is present, the source should be found in the\n        file there. This relationship might target a string attribute on this \n        or another prim that identifies the appropriate object in the external \n        container.\n \n        For example, for a Usd-backed pass, this would point to a RenderSettings\n        prim.  Houdini passes would point to a Rop.  Nuke passes would point to \n        a write node.\n        ",
      "label": "Render Source",
      "name": "renderSource",
      "num_components": 1,
@@ -132707,7 +132604,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "When True, this Pass pass should be denoised.",
      "label": "Denoise",
      "name": "xn__denoiseenable_9wa",
      "num_components": 1,
@@ -132744,7 +132640,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Creates or edits a UsdRenderProduct prim, which represents an output of a renderer (such as a rendered image file or other file-like artifact produced by a renderer), with attributes configuring how to generate the product.",
     "title": "Render Product"
    },
    "is_generator": true,
@@ -133404,7 +133299,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Creates or edits a UsdRenderSettings prim, which holds the general settings for rendering the scene.",
     "title": "Render Settings"
    },
    "is_generator": true,
@@ -133835,7 +133729,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "Describes a renderer's working (linear) colorSpace where all\n        the renderer/shader math is expected to happen. When no\n        renderingColorSpace is provided, renderer should use its own default.",
      "label": "Rendering Color Space",
      "name": "renderingColorSpace",
      "num_components": 1,
@@ -133950,7 +133843,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "Disable all motion blur by setting the shutter interval\n        of the targeted camera to [0,0] - that is, take only one sample,\n        namely at the current time code.",
      "label": "Disable Motion Blur",
      "name": "disableMotionBlur",
      "num_components": 1,
@@ -133999,7 +133891,6 @@
      "folder": [
       "Standard"
      ],
-     "help": "Disable all depth of field.",
      "label": "Disable Depth of Field",
      "name": "disableDepthOfField",
      "num_components": 1,
@@ -134181,7 +134072,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Specifies a custom variable computed by the renderer and/or shaders, either a shader output or a light path expression (LPE).",
     "title": "Render Var"
    },
    "is_generator": true,
@@ -134744,7 +134634,6 @@
     ],
     "match": "version_relaxed",
     "since": "18.0",
-    "summary": "Specifies a custom variable computed by the renderer and/or shaders, either a shader output or a light path expression (LPE).",
     "title": "Render Var"
    },
    "is_generator": true,
@@ -141893,7 +141782,6 @@
     },
     {
      "data_type": "String",
-     "help": "None",
      "label": "Cancel",
      "name": "_cook_controls_cancelcook",
      "num_components": 1,
@@ -144512,7 +144400,6 @@
       "Scheduling",
       "Scheduling"
      ],
-     "help": "None",
      "label": "Top Network",
      "name": "targettopnetwork",
      "num_components": 1,
@@ -145087,7 +144974,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Lets you create geometry in a SOP subnetwork inside this node, so you can create geometry in-place in the LOP network instead of needing a separate SOP network.",
     "title": "SOP Create"
    },
    "is_generator": true,
@@ -147431,7 +147317,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Imports geometry from a SOP network into the USD scene graph.",
     "title": "SOP Import"
    },
    "is_generator": false,
@@ -149413,7 +149298,6 @@
      "folder": [
       "Export to SOPs"
      ],
-     "help": "Specifies a list of attributes to transfer from the input prims to the result geometry.",
      "label": "Transfer Attributes",
      "name": "transfer_attrs",
      "num_components": 1,
@@ -149427,7 +149311,6 @@
      "folder": [
       "Export to SOPs"
      ],
-     "help": "Specifies a list of primvars to import from the traversed USD prims.",
      "label": "Import Primvars",
      "name": "import_primvars",
      "num_components": 1,
@@ -151223,7 +151106,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Creates or edits a sphere shape primitive.",
     "title": "Sphere"
    },
    "is_generator": true,
@@ -153921,7 +153803,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Imports from USD files or other LOP node chains into as sublayers, or removes/replaces/reorders existing sublayers.",
     "title": "Sublayer"
    },
    "is_generator": false,
@@ -161465,7 +161346,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Edits the transforms of selected USD primitives.",
     "title": "Transform"
    },
    "is_generator": false,

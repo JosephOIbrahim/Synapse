@@ -1,5 +1,5 @@
 {
- "blake2b": "5a08c1907253164d5627233f6f24a501",
+ "blake2b": "f3efc58327d2e7a56e65a7e463730801",
  "build": "22.0.400",
  "category": "Sop",
  "count": 1690,
@@ -1587,8 +1587,7 @@
    "doc": {
     "cache": "nodes/sop/Object_riggedmuscle@musclestrokebuilder.json",
     "context": "sop",
-    "match": "namespace_relaxed",
-    "summary": "Assists the creation of a Muscle or Muscle Rig by allowing you to draw a stroke on a projection surface."
+    "match": "namespace_relaxed"
    },
    "is_generator": false,
    "is_manager": false,
@@ -5569,7 +5568,6 @@
     "cache": "nodes/sop/add.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates Points or Polygons, or adds points/polys to an input.",
     "title": "Add"
    },
    "is_generator": true,
@@ -6678,7 +6676,6 @@
     "context": "sop",
     "match": "exact",
     "since": "15.0",
-    "summary": "Adds new clips to agent primitives.",
     "title": "Agent Clip"
    },
    "is_generator": false,
@@ -6807,7 +6804,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "15.0",
-    "summary": "Adds new clips to agent primitives.",
     "title": "Agent Clip"
    },
    "is_generator": false,
@@ -7996,7 +7992,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Creates a new agent layer that is suitable for collision detection.",
     "title": "Agent Collision Layer"
    },
    "is_generator": false,
@@ -8446,7 +8441,6 @@
     ],
     "match": "version_relaxed",
     "since": "14.5",
-    "summary": "Creates a new agent layer that is suitable for collision detection.",
     "title": "Agent Collision Layer"
    },
    "is_generator": false,
@@ -8745,7 +8739,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Creates point attributes that specify the rotation limits of an agent’s joints.",
     "title": "Agent Configure Joints"
    },
    "is_generator": false,
@@ -9116,7 +9109,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "14.5",
-    "summary": "Creates point attributes that specify the rotation limits of an agent’s joints.",
     "title": "Agent Configure Joints"
    },
    "is_generator": false,
@@ -9379,7 +9371,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Builds a constraint network to hold an agent’s limbs together.",
     "title": "Agent Constraint Network"
    },
    "is_generator": false,
@@ -9713,7 +9704,6 @@
     ],
     "match": "exact",
     "since": "22.0",
-    "summary": "Builds a constraint network to hold an agent’s limbs together.",
     "title": "Agent Constraint Network"
    },
    "is_generator": false,
@@ -10762,7 +10752,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Adds a new layer to agent primitives.",
     "title": "Agent Layer"
    },
    "is_generator": false,
@@ -11135,7 +11124,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Adds new shapes and layers to an agent primitive.",
     "title": "Agent Layer"
    },
    "is_generator": false,
@@ -11756,7 +11744,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Adjusts the head of an agent to look at a specific object or position.",
     "title": "Agent Look At"
    },
    "is_generator": false,
@@ -12029,7 +12016,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Adjusts the head of an agent to look at a specific object or position.",
     "title": "Agent Look At"
    },
    "is_generator": false,
@@ -12348,7 +12334,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Adjusts the head of an agent to look at a specific object or position.",
     "title": "Agent Look At"
    },
    "is_generator": false,
@@ -13841,7 +13826,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Adds various common point attributes to agents for use by other crowd nodes.",
     "title": "Agent Prep"
    },
    "is_generator": false,
@@ -14064,7 +14048,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Adds various common point attributes to agents for use by other crowd nodes.",
     "title": "Agent Prep"
    },
    "is_generator": true,
@@ -14311,7 +14294,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Adds various common point attributes to agents for use by other crowd nodes.",
     "title": "Agent Prep"
    },
    "is_generator": false,
@@ -18013,7 +17995,6 @@
       "General",
       "Compoent"
      ],
-     "help": "testi",
      "label": "Component Source",
      "name": "componentsource",
      "num_components": 1,
@@ -18496,7 +18477,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -22987,7 +22967,6 @@
       "General",
       "Component"
      ],
-     "help": "testi",
      "label": "Component Source",
      "name": "componentsource",
      "num_components": 1,
@@ -23355,7 +23334,6 @@
     ],
     "match": "exact",
     "since": "20.5",
-    "summary": "Procedurally adds a rig component to an APEX rig.",
     "title": "APEX Autorig Component"
    },
    "is_generator": true,
@@ -23967,7 +23945,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -24402,7 +24379,6 @@
     ],
     "match": "exact",
     "since": "21.0",
-    "summary": "Procedurally adds a rig component to an APEX rig.",
     "title": "APEX AutoRig Component"
    },
    "is_generator": true,
@@ -25162,7 +25138,6 @@
       "Settings",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -29723,7 +29698,6 @@
     "context": "sop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Extracts APEX rig controls to a KineFX skeleton.",
     "title": "APEX Control Extract"
    },
    "is_generator": false,
@@ -29801,7 +29775,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "20.0",
-    "summary": "Extracts APEX rig controls to a KineFX skeleton.",
     "title": "APEX Control Extract"
    },
    "is_generator": false,
@@ -31061,7 +31034,6 @@
      "folder": [
       "Controls"
      ],
-     "help": "this will promote the transform of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Translate Group",
      "name": "tpromotegroup",
      "num_components": 1,
@@ -31075,7 +31047,6 @@
      "folder": [
       "Controls"
      ],
-     "help": "this will promote the rotate of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Rotate Group",
      "name": "rpromotegroup",
      "num_components": 1,
@@ -31089,7 +31060,6 @@
      "folder": [
       "Controls"
      ],
-     "help": "this will promote the scale of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Scale Group",
      "name": "spromotegroup",
      "num_components": 1,
@@ -31284,7 +31254,6 @@
      "folder": [
       "Rig Animation"
      ],
-     "help": "this will promote the transform of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Translate",
      "name": "tpromotegroup",
      "num_components": 1,
@@ -31298,7 +31267,6 @@
      "folder": [
       "Rig Animation"
      ],
-     "help": "this will promote the rotate of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Rotate",
      "name": "rpromotegroup",
      "num_components": 1,
@@ -31312,7 +31280,6 @@
      "folder": [
       "Rig Animation"
      ],
-     "help": "this will promote the scale of the TransformObjects that are created from the source skeleton. This is a apex pattern, so you can use tags in these fields. promoting the transforms of a node will make it visible in the view port when entering the animation state. if no transforms are promoted the nodes are still created but will not be visible in the view port.",
      "label": "Scale",
      "name": "spromotegroup",
      "num_components": 1,
@@ -31543,7 +31510,6 @@
     ],
     "match": "exact",
     "since": "20.0",
-    "summary": "Procedurally builds a rig script for deferred rig building.",
     "title": "APEX Rigscript Component"
    },
    "is_generator": true,
@@ -32020,7 +31986,6 @@
     ],
     "match": "version_relaxed",
     "since": "20.0",
-    "summary": "Procedurally builds a rig script for deferred rig building.",
     "title": "APEX Rigscript Component"
    },
    "is_generator": true,
@@ -32587,7 +32552,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -32924,7 +32888,6 @@
     "context": "sop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Adds animation to a scene.",
     "title": "APEX Scene Add Animation"
    },
    "is_generator": false,
@@ -32963,7 +32926,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "20.0",
-    "summary": "Adds animation to a scene.",
     "title": "APEX Scene Add Animation"
    },
    "is_generator": false,
@@ -34430,7 +34392,6 @@
     "context": "sop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Fetches the results from an APEX scene evaluation.",
     "title": "APEX Scene Invoke"
    },
    "is_generator": false,
@@ -34637,7 +34598,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "20.0",
-    "summary": "Fetches the results from an APEX scene evaluation.",
     "title": "APEX Scene Invoke"
    },
    "is_generator": false,
@@ -35140,7 +35100,6 @@
       "Script",
       "Decompile"
      ],
-     "help": "testi",
      "label": "Snippetsource Source",
      "name": "snippetsource",
      "num_components": 1,
@@ -39053,9 +39012,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -41887,9 +41843,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -42836,7 +42789,6 @@
      "folder": [
       "Adjustment Value"
      ],
-     "help": "This Specified how to set the Start (Min) and End(Max) Values for the Value Range.\\n\\n Start/End Value:\\n Values will be between Start Value and End Value.\\n\\n Start Value + Range:\\n Values will be between Start Value and Start Value + Range.\\n\\n Start Value ± Range:\\n Values will be between Start Value - Range and Start Value + Range.",
      "label": "Range Values",
      "menu_labels": [
       "Min/Max",
@@ -43619,9 +43571,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -46425,9 +46374,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -48315,7 +48261,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Adds or edits user defined attributes.",
     "title": "Attribute Create"
    },
    "is_generator": false,
@@ -48541,7 +48486,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Adds or edits user defined attributes.",
     "title": "Attribute Create"
    },
    "is_generator": false,
@@ -50713,7 +50657,6 @@
     ],
     "match": "exact",
     "since": "18.5",
-    "summary": "Assigns an attribute to points specifying which of a set of models should be copied/instanced to that point, randomly or based on various rules.",
     "title": "Attribute From Pieces"
    },
    "is_generator": false,
@@ -52904,7 +52847,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Adds noise to point attributes of the incoming geometry.",
     "title": "Attribute Noise"
    },
    "is_generator": false,
@@ -53556,7 +53498,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "17.0",
-    "summary": "Adds noise to point attributes of the incoming geometry.",
     "title": "Attribute Noise"
    },
    "is_generator": false,
@@ -54508,9 +54449,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -56284,7 +56222,6 @@
     "cache": "nodes/sop/attribpromote.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Promotes or demotes attributes from one geometry level to another.",
     "title": "Attribute Promote"
    },
    "is_generator": false,
@@ -56451,7 +56388,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Generates random attribute values of various distributions.",
     "title": "Attribute Randomize"
    },
    "is_generator": true,
@@ -59764,7 +59700,6 @@
     "cache": "nodes/sop/attribwranglecore.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Provides snippet functionality of Attribute VOP SOP.",
     "title": "Attribute Wrangle Core"
    },
    "is_generator": false,
@@ -62687,7 +62622,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Applies deformations to captured geometry such as bend, twist, taper, and squash/stretch.",
     "title": "Bend"
    },
    "is_generator": false,
@@ -64875,7 +64809,6 @@
     "cache": "nodes/sop/blendshapes-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Computes a 3D metamorphosis between shapes with the same\ntopology.",
     "title": "Blend Shapes"
    },
    "is_generator": false,
@@ -65033,7 +64966,6 @@
     "cache": "nodes/sop/blendshapes-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Computes a 3D metamorphosis between shapes with the same\ntopology.",
     "title": "Blend Shapes"
    },
    "is_generator": false,
@@ -66348,7 +66280,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Converts surface geometry to a tetrahedral mesh for use as anatomical bones in a tissue system.",
     "title": "Bone Solidify"
    },
    "is_generator": false,
@@ -66686,7 +66617,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Combines two polygonal objects with boolean operators, or finds the intersection lines between two polygonal objects.",
     "title": "Boolean"
    },
    "is_generator": false,
@@ -68419,7 +68349,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a cube or six-sided rectangular box.",
     "title": "Box"
    },
    "is_generator": true,
@@ -68645,7 +68574,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Breaks the input geometry using the specified cutting shape.",
     "title": "Break"
    },
    "is_generator": false,
@@ -69150,7 +69078,6 @@
     "cache": "nodes/sop/bridge.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Skins trimmed surfaces or holes, creates highly controllable joins\nbetween arms and body, branches, or tube intersections.",
     "title": "Spline Bridge"
    },
    "is_generator": false,
@@ -75423,7 +75350,6 @@
     "cache": "nodes/sop/capturemeta.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Captures points on geometry to metaballs,\nsimilarly to capturing to a bone.",
     "title": "Capture Metaball"
    },
    "is_generator": false,
@@ -79858,7 +79784,6 @@
     "cache": "nodes/sop/clip-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Removes or groups geometry on one side of a plane,\nor creases geometry along a plane.",
     "title": "Clip"
    },
    "is_generator": false,
@@ -79986,7 +79911,6 @@
     "cache": "nodes/sop/clip-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Removes or groups geometry on one side of a plane,\nor creases geometry along a plane.",
     "title": "Clip"
    },
    "is_generator": false,
@@ -81430,7 +81354,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.0",
-    "summary": "Creates a volume representation of source geometry.",
     "title": "Cloud"
    },
    "is_generator": false,
@@ -96401,7 +96324,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Decomposes the input geometry into approximate convex segments.",
     "title": "Convex Decomposition"
    },
    "is_generator": false,
@@ -96536,7 +96458,6 @@
     "cache": "nodes/sop/cookie.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Combines two polygonal objects with boolean operators, or computes\nthe contour line along the intersection between two polygonal\nobjects.",
     "title": "Cookie"
    },
    "is_generator": false,
@@ -96956,7 +96877,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Imports 2d geometry from a Composite network.",
     "title": "COP2 Network"
    },
    "is_generator": true,
@@ -100513,7 +100433,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates multiple copies of the input geometry, or copies the geometry\nonto the points of the second input.",
     "title": "Copy with Stamp"
    },
    "is_generator": false,
@@ -103659,7 +103578,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Copies the geometry in the first input onto the points of the second input.",
     "title": "Copy to Points"
    },
    "is_generator": false,
@@ -103895,7 +103813,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "16.0",
-    "summary": "Copies the geometry in the first input onto the points of the second input.",
     "title": "Copy to Points"
    },
    "is_generator": false,
@@ -111007,7 +110924,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Creates crowd agents to be used with the crowd solver.",
     "title": "Crowd Source"
    },
    "is_generator": true,
@@ -113102,7 +113018,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.5",
-    "summary": "Creates agent primitives for use with the crowd solver.",
     "title": "Crowd Source"
    },
    "is_generator": true,
@@ -114545,7 +114460,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Creates crowd agents to be used with the crowd solver.",
     "title": "Crowd Source"
    },
    "is_generator": true,
@@ -116122,7 +116036,6 @@
     "cache": "nodes/sop/curve-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates polygonal, NURBS, or Bezier curves.",
     "title": "Curve"
    },
    "is_generator": true,
@@ -117247,7 +117160,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Lets you interactively draw Bézier curves using tools similar to 2D illustration programs, as well as polylines and NURBS.",
     "title": "Curve"
    },
    "is_generator": true,
@@ -119897,7 +119809,6 @@
     "context": "sop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Generates point emission sources for debris from separating fractured rigid body objects.",
     "title": "Debris Source"
    },
    "is_generator": false,
@@ -120068,7 +119979,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "13.0",
-    "summary": "Generates point emission sources for debris from separating fractured rigid body objects.",
     "title": "Debris Source"
    },
    "is_generator": false,
@@ -120985,7 +120895,6 @@
     "cache": "nodes/sop/deform.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Uses capture attributes created from bones to deform geometry according to their movement.",
     "title": "Bone Deform"
    },
    "is_generator": false,
@@ -121374,7 +121283,6 @@
     "cache": "nodes/sop/deformmeta.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Deforms captured points according to metaball deformations.",
     "title": "Deform Metaball"
    },
    "is_generator": false,
@@ -121466,7 +121374,6 @@
     "cache": "nodes/sop/deformmuscle.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Deforms captured points according to muscle deformations.",
     "title": "Deform Muscle"
    },
    "is_generator": false,
@@ -122377,7 +122284,6 @@
     "cache": "nodes/sop/delete_overlapping_polygons.json",
     "context": "sop",
     "match": "exact",
-    "summary": "(Deprecated) Removes polygons that overlap.",
     "title": "Delete Overlapping Polygons"
    },
    "is_generator": false,
@@ -123341,7 +123247,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Deletes points, primitives, and edges from the input geometry and\nrepairs any holes left behind.",
     "title": "Dissolve"
    },
    "is_generator": false,
@@ -123437,7 +123342,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Deletes points, primitives, and edges from the input geometry and\nrepairs any holes left behind.",
     "title": "Dissolve"
    },
    "is_generator": false,
@@ -124258,7 +124162,6 @@
     "cache": "nodes/sop/dopimport-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Imports and transforms geometry based on information extracted from a\nDOP simulation.",
     "title": "Dop Import"
    },
    "is_generator": true,
@@ -124542,7 +124445,6 @@
     "cache": "nodes/sop/dopimport-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Imports and transforms geometry based on information extracted from a\nDOP simulation.",
     "title": "Dop Import"
    },
    "is_generator": false,
@@ -124900,7 +124802,6 @@
     "context": "sop",
     "match": "exact",
     "since": "10.0",
-    "summary": "Imports scalar and vector fields from a DOP simulation.",
     "title": "DOP Import Fields"
    },
    "is_generator": true,
@@ -125407,7 +125308,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "10.0",
-    "summary": "Imports scalar and vector fields from a DOP simulation.",
     "title": "DOP Import Fields"
    },
    "is_generator": true,
@@ -125993,7 +125893,6 @@
     "context": "sop",
     "match": "exact",
     "since": "10.0",
-    "summary": "Imports fields from DOP simulations, saves them to disk, and loads\nthem back again.",
     "title": "DOP I/O"
    },
    "is_generator": true,
@@ -128395,7 +128294,6 @@
     "cache": "nodes/sop/duplicate.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Copies geometry and applies transformations to the copies.",
     "title": "Duplicate"
    },
    "is_generator": false,
@@ -131534,7 +131432,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Procedural tool for physically based volume sculpting.",
     "title": "Elastic Transform"
    },
    "is_generator": false,
@@ -132394,7 +132291,6 @@
     "context": "sop",
     "match": "exact",
     "since": "11.0",
-    "summary": "Pushes geometry out from the center to create an exploded view.",
     "title": "Exploded View"
    },
    "is_generator": false,
@@ -132520,7 +132416,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "11.0",
-    "summary": "Pushes geometry out from the center to create an exploded view.",
     "title": "Exploded View"
    },
    "is_generator": false,
@@ -133942,7 +133837,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Adds smooth distance attributes to geometry.",
     "title": "Falloff"
    },
    "is_generator": false,
@@ -134190,9 +134084,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n        \"flags\":{\n                \"type\":\"int\",\n                \"value\":24\n        },\n        \"icon\":{\n                \"type\":\"string\",\n                \"value\":\"SOP_color\"\n        },\n        \"label\":{\n                \"type\":\"string\",\n                \"value\":\"Soft Falloff\"\n        },\n        \"name\":{\n                \"type\":\"string\",\n                \"value\":\"vis_falloff_hda\"\n        },\n        \"parameters\":{\n                \"type\":\"string\",\n                \"value\":\"{\\nversion 0.8\\ncolortype\\t[ 0\\tlocks=0 ]\\t(\\t\\\"attribramped\\\"\\t)\\nclass\\t[ 0\\tlocks=0 ]\\t(\\t\\\"auto\\\"\\t)\\nattrib\\t[ 0\\tlocks=0 ]\\t(\\tfalloff\\t)\\nuvattrib\\t[ 0\\tlocks=0 ]\\t(\\tuv\\t)\\ndistortiontype\\t[ 0\\tlocks=0 ]\\t(\\t\\\"global\\\"\\t)\\nrangesection\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nrangespec\\t[ 0\\tlocks=0 ]\\t(\\t\\\"min-max\\\"\\t)\\nminscalar\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nmaxscalar\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\ncenterscalar\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nwidthscalar\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\nclamptype\\t[ 0\\tlocks=0 ]\\t(\\t\\\"edge\\\"\\t)\\nconstcolor\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t1\\t)\\nusethreevtxcolor\\t[ 0\\tlocks=0 ]\\t(\\t\\\"on\\\"\\t)\\ncolorthreevtx\\t[ 0\\tlocks=0 ]\\t(\\t1\\t1\\t0\\t)\\nusefourvtxcolor\\t[ 0\\tlocks=0 ]\\t(\\t\\\"on\\\"\\t)\\ncolorfourvtx\\t[ 0\\tlocks=0 ]\\t(\\t0.5\\t0.69999999999999996\\t1\\t)\\nusenvtxcolor\\t[ 0\\tlocks=0 ]\\t(\\t\\\"on\\\"\\t)\\ncolornvtx\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t)\\ntreatasscalar\\t[ 0\\tlocks=0 ]\\t(\\t\\\"off\\\"\\t)\\nusing\\t[ 0\\tlocks=0 ]\\t(\\t\\\"comp\\\"\\t)\\ncomponent\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nrefvec\\t[ 0\\tlocks=0 ]\\t(\\t0\\t1\\t0\\t)\\nrandseed\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\nvalsep\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\nrampsection\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\ncolorramppreset\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\ncolorramp\\t[ 0\\tlocks=0 ]\\t(\\t4\\t)\\ncolorramp1pos\\t[ 0\\tlocks=0 ]\\t(\\t0\\t)\\ncolorramp1c\\t[ 0\\tlocks=0 ]\\t(\\t1\\t1\\t1\\t)\\ncolorramp1interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\ncolorramp2pos\\t[ 0\\tlocks=0 ]\\t(\\t0.48399999737739563\\t)\\ncolorramp2c\\t[ 0\\tlocks=0 ]\\t(\\t0.89999997615814209\\t0.66992402076721191\\t0.0036000071559101343\\t)\\ncolorramp2interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\ncolorramp3pos\\t[ 0\\tlocks=0 ]\\t(\\t0.86682808399200439\\t)\\ncolorramp3c\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t)\\ncolorramp3interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\ncolorramp4pos\\t[ 0\\tlocks=0 ]\\t(\\t1\\t)\\ncolorramp4c\\t[ 0\\tlocks=0 ]\\t(\\t1\\t0\\t0\\t)\\ncolorramp4interp\\t[ 0\\tlocks=0 ]\\t(\\t\\\"linear\\\"\\t)\\n}\\n\"},\n        \n        \"scope\":{\n                \"type\":\"int\",\n                \"value\":2\n        },\n        \"type\":{\n                \"type\":\"string\",\n                \"value\":\"vis_color\"\n        }\n}"
-     ],
      "folder": [
       "Visualizers"
      ],
@@ -134613,7 +134504,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Convert skin geometry to a solid Fascia.",
     "title": "Fascia Solidify"
    },
    "is_generator": false,
@@ -143413,9 +143303,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "info = \"\"\nif hou.ch(\"firstbarbpt\"):\n    firstbarbptattrib = hou.ch(\"firstbarbptattrib\")\n    info += f\"First Barb Point: {firstbarbptattrib}\\n\"\nif hou.ch(\"computewidth\"):\n    widthattrib = hou.ch(\"widthattrib\")\n    norm = \" (Normalized)\" if hou.ch(\"widthlengthnorm\") else \"\"\n    info += f\"Width{norm}: {widthattrib}\\n\"\nif hou.ch(\"alignorienttotangent\"):\n    orientattrib = hou.ch(\"orientattrib\")\n    info += f\"Align Orient: {orientattrib}\\n\"\n    \nreturn info\n"
-     ],
      "label": "Info",
      "name": "info",
      "num_components": 1,
@@ -144308,7 +144195,6 @@
      "default": [
       ""
      ],
-     "help": "restrict grooming to only affect these muscle id's",
      "label": "Group",
      "name": "group",
      "num_components": 1,
@@ -144989,7 +144875,6 @@
     "context": "sop",
     "match": "exact",
     "since": "10.0",
-    "summary": "Reads and collates distributed data from disk.",
     "title": "Load Slices"
    },
    "is_generator": true,
@@ -145262,7 +145147,6 @@
     "context": "sop",
     "match": "exact",
     "since": "12.5",
-    "summary": "Writes and reads geometry sequences to disk.",
     "title": "File Cache"
    },
    "is_generator": true,
@@ -146055,7 +145939,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "12.5",
-    "summary": "Writes and reads geometry sequences to disk.",
     "title": "File Cache"
    },
    "is_generator": true,
@@ -147374,9 +147257,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -147395,7 +147275,6 @@
     "context": "sop",
     "match": "exact",
     "since": "12.0",
-    "summary": "Reads and collates data from disk.",
     "title": "File Merge"
    },
    "is_generator": true,
@@ -147579,7 +147458,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "12.0",
-    "summary": "Reads and collates data from disk.",
     "title": "File Merge"
    },
    "is_generator": true,
@@ -148325,7 +148203,6 @@
     "cache": "nodes/sop/finalizewaves.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Imparts wave velocities to points in waveform geometry",
     "title": "Finalize Waves"
    },
    "is_generator": false,
@@ -150776,7 +150653,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.5",
-    "summary": "Modifies a volume based on input volume or attributes. Used internaly in SOP based FLIP workflow.",
     "title": "FLIP Modify Volume"
    },
    "is_generator": true,
@@ -158084,7 +157960,6 @@
     "cache": "nodes/sop/fuse-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Merges or splits (uniques) points.",
     "title": "Fuse"
    },
    "is_generator": false,
@@ -158477,7 +158352,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.5",
-    "summary": "Merges or snaps points.",
     "title": "Fuse"
    },
    "is_generator": false,
@@ -160252,7 +160126,6 @@
      "default": [
       -1.0
      ],
-     "help": "Offsets the input surface by a multiple of pscale. Positive values dilate, negative values erode. The default of -1 erodes the volume by pscale so that particles and their radii end up inside the volume. ",
      "label": "Source Offset",
      "max": 5.0,
      "max_strict": false,
@@ -161137,7 +161010,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates groups of points, primitives, or edges according to various criteria.",
     "title": "Group"
    },
    "is_generator": false,
@@ -167283,7 +167155,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Deforms geometry with an animated skin and optionally guide curves.",
     "title": "Guide Deform"
    },
    "is_generator": false,
@@ -167642,7 +167513,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "16.0",
-    "summary": "Deforms geometry with an animated skin and optionally guide curves.",
     "title": "Guide Deform"
    },
    "is_generator": false,
@@ -170562,9 +170432,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "import json\n\nramp = parm(\"stroke_brushfalloff\").eval()\n\nreturn json.dumps([ramp.lookup(u/20.0) for u in range(0,21)])"
-     ],
      "folder": [
       "Brush",
       "Falloff"
@@ -170727,9 +170594,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "tool = hou.parm('stroke_tool').evalAsString()\n\ndef_msg = 'NO MESSAGE DEFINED.'\n\nmsgs = {\n    'groomscreen': 'Left-Drag to groom.',\n    'groomsurface': 'Left-Drag on the surface to groom.',\n    'plantguides': 'Left-Click on the Skin Geometry to Plant a Guide.',\n    'lift': 'Left-Drag over guides to lift them off the skin.',\n    'clump': 'Left-Drag from the clump center.',\n    'part': 'Left-Drag to part guides.',\n    'adjustlength': 'Left-Drag over guides to adjust their length.',\n    'smooth': 'Left-Drag over guides to smooth them.',\n    'cut': 'Left-Drag to cut any hair within the brush radius.',\n    'extend': 'Left-Drag from the tip to extend guides.',\n}\n\naddon = ' Scroll mouse wheel or shift-left-drag to resize brush.'\n\nif tool in msgs:\n    msg = msgs[tool]\n\n    if tool != 'plantguides':\n        msg += addon\nelse:\n    msg = def_msg + addon\n\nreturn msg"
-     ],
      "label": "Prompt",
      "name": "stroke_prompt",
      "num_components": 1,
@@ -180340,9 +180204,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "opsparm = parmTuple(\"operations\")\nnumops = opsparm[0].eval()\n\nparms = [hou.pwd().parm('op%d' % i)  for i in range(1, numops+1)]\n\nops = [p.menuLabels()[p.eval()] for p in parms]\n\nopstring = \"\"\n\nif ops:\n    opstring = \"Op: \" + \", \".join(ops)\n\nif ch(\"useskinmask\"):\n    if opstring:\n        opstring += \"\\n\"\n    opstring += \"Mask: \" + ch(\"skinmaskattrib\")\n\nreturn opstring"
-     ],
      "label": "Description",
      "name": "description",
      "num_components": 1,
@@ -188906,7 +188767,6 @@
      "folder": [
       "Deformation"
      ],
-     "help": "Deforms guides using the skin mesh as a lattice.\\n\\nAt 0, the guides are rigidly transformed from the root, at 1 they are completely deformed by the mesh.",
      "label": "Deform Guides",
      "max": 1.0,
      "max_strict": true,
@@ -188924,7 +188784,6 @@
      "folder": [
       "Deformation"
      ],
-     "help": "Controls the influence radius of the deformation.",
      "label": "Radius",
      "max": 1.0,
      "max_strict": false,
@@ -189203,9 +189062,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "ifs(ch(\"snaptoskin_enable\"), \"Snap to Skin\n\", \"\") + ifs(ch(\"rootsgroup_create\"), \"Roots: \" + chs(\"rootsgroup_name\") + \"\n\", \"\") + ifs(ch(\"orientattrib_create\"), \"Orient: \" + chs(\"orientattrib_name\") + \"\n\", \"\") + ifs(ch(\"curveuattrib_create\"), \"Curve U: \" + chs(\"curveuattrib_name\") + \"\n\", \"\") + ifs(ch(\"createuvattrib_enable\"), \"Skin UV: \" + chs(\"createuvattrib_skinname\") + \" -> \" + chs(\"createuvattrib_name\"), \"\")"
-     ],
      "label": "Label",
      "name": "descriptiveparm",
      "num_components": 1,
@@ -202117,7 +201973,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Limits height values to a certain minimum and/or maximum.",
     "title": "HeightField Clip"
    },
    "is_generator": false,
@@ -203460,7 +203315,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Calculates thermal and hydraulic erosion over time (frames) to create more realistic terrain.",
     "title": "HeightField Erode"
    },
    "is_generator": false,
@@ -204301,7 +204155,6 @@
      "folder": [
       "Visualization"
      ],
-     "help": "None",
      "label": "Max Elevation",
      "max": 1000.0,
      "max_strict": false,
@@ -204440,7 +204293,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Calculates thermal and hydraulic erosion over time (frames) to create more realistic terrain.",
     "title": "HeightField Erode"
    },
    "is_generator": false,
@@ -206039,7 +205891,6 @@
      "folder": [
       "Visualization"
      ],
-     "help": "None",
      "label": "Max Elevation",
      "max": 1000.0,
      "max_strict": false,
@@ -206376,7 +206227,6 @@
     ],
     "match": "version_relaxed",
     "since": "16.0",
-    "summary": "Calculates thermal and hydraulic erosion over time (frames) to create more realistic terrain.",
     "title": "HeightField Erode"
    },
    "is_generator": false,
@@ -210038,7 +209888,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a mask where the input terrain is hollow/depressed, for example riverbeds and valleys.",
     "title": "HeightField Mask by Concavity"
    },
    "is_generator": false,
@@ -211354,7 +211203,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a mask which areas are shadowed from a certain direction.",
     "title": "HeightField Mask by Shadow"
    },
    "is_generator": false,
@@ -214837,7 +214685,6 @@
       1.0,
       1.0
      ],
-     "help": "None",
      "label": "Ambient",
      "max": 1.0,
      "max_strict": false,
@@ -214854,7 +214701,6 @@
       0.5,
       0.5
      ],
-     "help": "None",
      "label": "Diffuse",
      "max": 1.0,
      "max_strict": false,
@@ -214871,7 +214717,6 @@
       0.3,
       0.3
      ],
-     "help": "None",
      "label": "Specular",
      "max": 1.0,
      "max_strict": false,
@@ -214886,7 +214731,6 @@
      "default": [
       "ggx"
      ],
-     "help": "None",
      "label": "Specular Model",
      "menu_labels": [
       "Phong",
@@ -214907,7 +214751,6 @@
      "default": [
       0.8
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -214958,7 +214801,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Use Base Map",
      "name": "use_base_map",
      "num_components": 1,
@@ -214972,7 +214814,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Map Name",
      "name": "base_map",
      "num_components": 1,
@@ -214984,7 +214825,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215013,7 +214853,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215032,7 +214871,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215050,7 +214888,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215068,7 +214905,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215086,7 +214922,6 @@
      "folder": [
       "Base"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215220,7 +215055,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Use Texture 1",
      "name": "use_tex1",
      "num_components": 1,
@@ -215234,7 +215068,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Texture 1",
      "name": "tex1_map",
      "num_components": 1,
@@ -215246,7 +215079,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215275,7 +215107,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215294,7 +215125,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215312,7 +215142,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215330,7 +215159,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215348,7 +215176,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215446,7 +215273,6 @@
      "folder": [
       "1"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -215483,7 +215309,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Use Texture 2",
      "name": "use_tex2",
      "num_components": 1,
@@ -215497,7 +215322,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Texture 2",
      "name": "tex2_map",
      "num_components": 1,
@@ -215509,7 +215333,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215538,7 +215361,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215557,7 +215379,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215575,7 +215396,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215593,7 +215413,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215611,7 +215430,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215709,7 +215527,6 @@
      "folder": [
       "2"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -215746,7 +215563,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Texture 3",
      "name": "use_tex3",
      "num_components": 1,
@@ -215760,7 +215576,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Texture 3",
      "name": "tex3_map",
      "num_components": 1,
@@ -215772,7 +215587,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -215801,7 +215615,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -215820,7 +215633,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -215838,7 +215650,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -215856,7 +215667,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -215874,7 +215684,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -215972,7 +215781,6 @@
      "folder": [
       "3"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -216009,7 +215817,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Texture 4",
      "name": "use_tex4",
      "num_components": 1,
@@ -216023,7 +215830,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Texture 4",
      "name": "tex4_map",
      "num_components": 1,
@@ -216035,7 +215841,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -216064,7 +215869,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -216083,7 +215887,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -216101,7 +215904,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -216119,7 +215921,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -216137,7 +215938,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -216235,7 +216035,6 @@
      "folder": [
       "4"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -216272,7 +216071,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Texture 5",
      "name": "use_tex5",
      "num_components": 1,
@@ -216286,7 +216084,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Texture 5",
      "name": "tex5_map",
      "num_components": 1,
@@ -216298,7 +216095,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -216327,7 +216123,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -216346,7 +216141,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -216364,7 +216158,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -216382,7 +216175,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -216400,7 +216192,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -216498,7 +216289,6 @@
      "folder": [
       "5"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -216535,7 +216325,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Texture 6",
      "name": "use_tex6",
      "num_components": 1,
@@ -216549,7 +216338,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Texture 6",
      "name": "tex6_map",
      "num_components": 1,
@@ -216561,7 +216349,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -216590,7 +216377,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -216609,7 +216395,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -216627,7 +216412,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -216645,7 +216429,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -216663,7 +216446,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -216761,7 +216543,6 @@
      "folder": [
       "6"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -216798,7 +216579,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Texture 7",
      "name": "use_tex7",
      "num_components": 1,
@@ -216812,7 +216592,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Texture 7",
      "name": "tex7_map",
      "num_components": 1,
@@ -216824,7 +216603,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -216853,7 +216631,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -216872,7 +216649,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -216890,7 +216666,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -216908,7 +216683,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -216926,7 +216700,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -217024,7 +216797,6 @@
      "folder": [
       "7"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -217061,7 +216833,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Texture 8",
      "name": "use_tex8",
      "num_components": 1,
@@ -217075,7 +216846,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Texture 8",
      "name": "tex8_map",
      "num_components": 1,
@@ -217087,7 +216857,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -217116,7 +216885,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -217135,7 +216903,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -217153,7 +216920,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -217171,7 +216937,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -217189,7 +216954,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -217287,7 +217051,6 @@
      "folder": [
       "8"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -217324,7 +217087,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Texture 9",
      "name": "use_tex9",
      "num_components": 1,
@@ -217338,7 +217100,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Texture 9",
      "name": "tex9_map",
      "num_components": 1,
@@ -217350,7 +217111,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Projection",
      "menu_labels": [
       "Terrain UV Coords",
@@ -217379,7 +217139,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "UV Scale",
      "max": 1.0,
      "max_strict": false,
@@ -217398,7 +217157,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "UV Translate",
      "max": 1.0,
      "max_strict": false,
@@ -217416,7 +217174,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "UV Rotate",
      "max": 10.0,
      "max_strict": false,
@@ -217434,7 +217191,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Triplanar Texture Size",
      "max": 1000.0,
      "max_strict": false,
@@ -217452,7 +217208,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Triplanar Sharpness",
      "max": 10.0,
      "max_strict": false,
@@ -217550,7 +217305,6 @@
      "folder": [
       "9"
      ],
-     "help": "None",
      "label": "Roughness",
      "max": 1.0,
      "max_strict": false,
@@ -217574,7 +217328,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Use Roughness Map",
      "name": "use_roughmap",
      "num_components": 1,
@@ -217588,7 +217341,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Roughness Map",
      "name": "roughmap",
      "num_components": 1,
@@ -217600,7 +217352,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Invert Roughness Map (Glossiness)",
      "name": "invert_roughmap",
      "num_components": 1,
@@ -217614,7 +217365,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Roughness Channel",
      "max": 4,
      "max_strict": false,
@@ -217644,7 +217394,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Use Specular Map",
      "name": "use_specmap",
      "num_components": 1,
@@ -217658,7 +217407,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Specular Map",
      "name": "specmap",
      "num_components": 1,
@@ -217670,7 +217418,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Use Emission Map",
      "name": "ogl_useemissionmap",
      "num_components": 1,
@@ -217684,7 +217431,6 @@
      "folder": [
       "Light Textures"
      ],
-     "help": "None",
      "label": "Emission Map",
      "name": "emissionmap",
      "num_components": 1,
@@ -217918,7 +217664,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Scatters points across the surface of a height field.",
     "title": "HeightField Scatter"
    },
    "is_generator": false,
@@ -218124,7 +217869,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "16.0",
-    "summary": "Scatters points across the surface of a height field.",
     "title": "HeightField Scatter"
    },
    "is_generator": false,
@@ -219685,7 +219429,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Creates stepped plains from slopes in the terrain.",
     "title": "HeightField Terrace"
    },
    "is_generator": false,
@@ -219922,7 +219665,6 @@
     ],
     "match": "version_relaxed",
     "since": "16.0",
-    "summary": "Creates stepped plains from slopes in the terrain.",
     "title": "HeightField Terrace"
    },
    "is_generator": false,
@@ -220478,7 +220220,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Visualizes elevations using a custom ramp material, and mask layers using tint colors.",
     "title": "HeightField Visualize"
    },
    "is_generator": false,
@@ -221703,7 +221444,6 @@
     "context": "sop",
     "match": "exact",
     "since": "22.0",
-    "summary": "Creates one implicit surface operation.",
     "title": "Implicit Surface Core"
    },
    "is_generator": true,
@@ -223561,7 +223301,6 @@
     "cache": "nodes/sop/iso.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Generates an isometric surface from an implicit function.",
     "title": "IsoSurface"
    },
    "is_generator": true,
@@ -224377,7 +224116,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Adapts a character’s skeleton to conform to terrain.",
     "title": "Adapt to Terrain"
    },
    "is_generator": false,
@@ -225920,7 +225658,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Adapts a character’s skeleton to conform to terrain.",
     "title": "Adapt to Terrain"
    },
    "is_generator": false,
@@ -228983,7 +228720,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Creates control geometry for SOP-based KineFX rigs.",
     "title": "Attach Control Geometry"
    },
    "is_generator": false,
@@ -233512,7 +233248,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Packs Character mesh, capture pose and animation, saves them to disk, and loads them back again.",
     "title": "Character I/O"
    },
    "is_generator": true,
@@ -234590,7 +234325,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Packs Character mesh, capture pose and animation, saves them to disk, and loads them back again.",
     "title": "Character I/O"
    },
    "is_generator": true,
@@ -234953,7 +234687,6 @@
      "folder": [
       "Caching"
      ],
-     "help": "None",
      "label": "Save to Disk in Background",
      "name": "cookoutputnode",
      "num_components": 1,
@@ -234964,7 +234697,6 @@
      "folder": [
       "Caching"
      ],
-     "help": "None",
      "label": "Cancel Cook",
      "name": "dirtyall",
      "num_components": 1,
@@ -235656,9 +235388,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -241855,7 +241584,6 @@
      "folder": [
       "Settings"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "ogl_light",
      "num_components": 1,
@@ -244117,9 +243845,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n\t\"flags\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":27\n\t},\n\t\"icon\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"SOP_capture\"\n\t},\n\t\"label\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"Capture Weights 1\"\n\t},\n\t\"name\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight_1\"\n\t},\n\t\"parameters\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"{\\\\nversion 0.8\\\\nupstream\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\ncaptposeinput\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t1\\\\t)\\\\nbonemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"multibone\\\\\"\\\\t)\\\\ncregion\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\tfoot_l\\\\t)\\\\nvisualizemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"false\\\\\"\\\\t)\\\\nnormalized\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\nuserandomcolors\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"on\\\\\"\\\\t)\\\\n}\\\\n\"\n\t},\n\t\"scope\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":0\n\t},\n\t\"type\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight\"\n\t}\n}\n"
-     ],
      "folder": [
       "Visualizers"
      ],
@@ -245798,9 +245523,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n\t\"flags\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":27\n\t},\n\t\"icon\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"SOP_capture\"\n\t},\n\t\"label\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"Capture Weights 1\"\n\t},\n\t\"name\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight_1\"\n\t},\n\t\"parameters\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"{\\\\nversion 0.8\\\\nupstream\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\ncaptposeinput\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t1\\\\t)\\\\nbonemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"multibone\\\\\"\\\\t)\\\\ncregion\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\tfoot_l\\\\t)\\\\nvisualizemode\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"false\\\\\"\\\\t)\\\\nnormalized\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"off\\\\\"\\\\t)\\\\nuserandomcolors\\\\t[ 0\\\\tlocks=0 ]\\\\t(\\\\t\\\\\"on\\\\\"\\\\t)\\\\n}\\\\n\"\n\t},\n\t\"scope\":{\n\t\t\"type\":\"int\",\n\t\t\"value\":0\n\t},\n\t\"type\":{\n\t\t\"type\":\"string\",\n\t\t\"value\":\"vis_captureweight\"\n\t}\n}\n"
-     ],
      "folder": [
       "Visualizers"
      ],
@@ -247478,7 +247200,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Blends the animation of one MotionClip on top of another",
     "title": "MotionClip Blend"
    },
    "is_generator": false,
@@ -247909,7 +247630,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Blends the animation of one MotionClip on top of another",
     "title": "MotionClip Blend"
    },
    "is_generator": false,
@@ -249749,7 +249469,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Smoothly loops a section of a MotionClip",
     "title": "MotionClip Cycle"
    },
    "is_generator": false,
@@ -250539,7 +250258,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Smoothly loops a section of a MotionClip",
     "title": "MotionClip Cycle"
    },
    "is_generator": false,
@@ -252874,7 +252592,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Removes the specified samples from the MotionClip",
     "title": "MotionClip Pose Delete"
    },
    "is_generator": false,
@@ -252978,7 +252695,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Removes the specified samples from the MotionClip",
     "title": "MotionClip Pose Delete"
    },
    "is_generator": true,
@@ -253916,7 +253632,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Concatenates two MotionClips",
     "title": "MotionClip Sequence"
    },
    "is_generator": false,
@@ -254670,7 +254385,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Concatenates two MotionClips",
     "title": "MotionClip Sequence"
    },
    "is_generator": false,
@@ -255574,7 +255288,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Evaluates a MotionClip at one or more frames.",
     "title": "MotionClip Unpack"
    },
    "is_generator": true,
@@ -258322,7 +258035,6 @@
     ],
     "match": "exact",
     "since": "21.0",
-    "summary": "Defines a retime effect for the motion mixer.",
     "title": "Motion Mixer Retime"
    },
    "is_generator": false,
@@ -258626,7 +258338,6 @@
     ],
     "match": "exact",
     "since": "21.0",
-    "summary": "Defines a smooth effect for the motion mixer.",
     "title": "Motion Mixer Smooth"
    },
    "is_generator": false,
@@ -258797,7 +258508,6 @@
     ],
     "match": "exact",
     "since": "21.0",
-    "summary": "Defines a transform effect for the motion mixer.",
     "title": "Motion Mixer Transform"
    },
    "is_generator": false,
@@ -258997,7 +258707,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Orients joints on a target skeleton.",
     "title": "Orient Joints"
    },
    "is_generator": false,
@@ -259118,7 +258827,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Orients joints on a target skeleton.",
     "title": "Orient Joints"
    },
    "is_generator": false,
@@ -259130,9 +258838,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "node = hou.pwd()\ngroup    = node.evalParm(\"group\")\nif group:\n    group = f\"group: {group}\\n\"\nconf     = node.evalParm(\"configmode\").capitalize() + \"\\n\" if node.evalParm(\"doconfig\") else \"\" \ninvoke   = \"Invoke\" if node.evalParm(\"doinvoke\") else \"\"\n\ntext = f'{group}{conf}{invoke}'\nreturn text"
-     ],
      "label": "Descriptive Parm",
      "name": "_descriptive_parm_",
      "num_components": 1,
@@ -261333,7 +261038,6 @@
     "context": "sop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Shifts a geometry along physically accurate trajectory for a pendulum.",
     "title": "Pendulum Motion Core"
    },
    "is_generator": true,
@@ -263806,7 +263510,6 @@
     "context": "sop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Shifts a collection of projectiles along physically accurate projectile paths.",
     "title": "Projectile Motion Core"
    },
    "is_generator": true,
@@ -265232,7 +264935,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Creates collision shapes for a KineFX skeleton to be used in a ragdoll RBD simulation.",
     "title": "Ragdoll Collision Shapes"
    },
    "is_generator": false,
@@ -265677,7 +265379,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "19.0",
-    "summary": "Creates collision shapes for a KineFX skeleton to be used in a ragdoll RBD simulation.",
     "title": "Ragdoll Collision Shapes"
    },
    "is_generator": false,
@@ -265910,7 +265611,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Builds a constraint network to hold a KineFX skeleton together during a ragdoll RBD simulation.",
     "title": "Ragdoll Constraints"
    },
    "is_generator": false,
@@ -266688,7 +266388,6 @@
     ],
     "match": "exact",
     "since": "19.0",
-    "summary": "Runs a ragdoll RBD simulation on the target skeleton.",
     "title": "Ragdoll Solver"
    },
    "is_generator": false,
@@ -268826,7 +268525,6 @@
     ],
     "match": "version_relaxed",
     "since": "19.0",
-    "summary": "Runs a ragdoll RBD simulation on the target skeleton.",
     "title": "Ragdoll Solver"
    },
    "is_generator": false,
@@ -269931,7 +269629,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "High-level 1 sentence description that comes before the page’s TOC.",
     "title": "Resample Spline Transforms"
    },
    "is_generator": true,
@@ -274416,7 +274113,6 @@
      "default": [
       "kinefx__rigpython"
      ],
-     "help": "None",
      "label": "Viewer State",
      "name": "viewerstate",
      "num_components": 1,
@@ -274432,9 +274128,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "from kinefx import rigapi\npwd = hou.pwd()\nnode = pwd.parent()\nctx = rigapi.RigContext(pwd.geometry(),pwd) \nr = ctx.rig # Rig to write to, Copy of input0 if connected\n#r0 = ctx.inputRig(0) # Input0 readonly rigapi.GeoSkeleton\n#r1 = ctx.inputRig(1) # Input1 readonly rigapi.GeoSkeleton\n#r2 = ctx.inputRig(2) # Input2 readonly rigapi.GeoSkeleton\n#r3 = ctx.inputRig(3) # Input3 readonly rigapi.GeoSkeleton"
-     ],
      "label": "Python Code",
      "name": "python",
      "num_components": 1,
@@ -274453,9 +274146,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "n = hou.pwd()\nmode = n.parm(\"mode\").evalAsString()\nattr = n.parm(\"attrib_name\").evalAsString()\nmethod = \"input\" if n.input(1) else n.parm(\"method\").evalAsString()\n\nif mode == \"restore\":\n    return f\"Restore: {attr}\"\nelse:\n    return f\"Store: {attr} \\n{method}\""
-     ],
      "label": "Label",
      "name": "descriptiveparm",
      "num_components": 1,
@@ -278474,7 +278164,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Blends two skeletons",
     "title": "Skeleton Blend"
    },
    "is_generator": false,
@@ -278593,7 +278282,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.5",
-    "summary": "Blends two skeletons",
     "title": "Skeleton Blend"
    },
    "is_generator": false,
@@ -278740,7 +278428,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.5",
-    "summary": "Blends two skeletons",
     "title": "Skeleton Blend"
    },
    "is_generator": false,
@@ -282399,7 +282086,6 @@
      "folder": [
       "Color"
      ],
-     "help": "None",
      "label": "Use Lighting",
      "name": "uselighting",
      "num_components": 1,
@@ -282414,7 +282100,6 @@
     "context": "sop",
     "match": "exact",
     "since": "10.0",
-    "summary": "Divides, deletes, or groups geometry based on an interactively drawn line.",
     "title": "Knife"
    },
    "is_generator": false,
@@ -479127,7 +478812,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Brush assets to orient along your stroke",
     "title": "Comb (Paint Instances brush)"
    },
    "is_generator": true,
@@ -479250,7 +478934,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Deletes instances you brush over.",
     "title": "Delete (Paint Instances brush)"
    },
    "is_generator": true,
@@ -479347,7 +479030,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Lets you draw shapes and fill them with scattered assets.",
     "title": "Fill (Paint Instances brush)"
    },
    "is_generator": true,
@@ -479392,7 +479074,6 @@
      "folder": [
       "Brush"
      ],
-     "help": "When enabled once the stroke is finished the assets will be snapped to the surface in the opposite direction of the up vector.",
      "label": "Snap To Input",
      "name": "snaptoinput",
      "num_components": 1,
@@ -481671,7 +481352,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Pack assets along a line.",
     "title": "Line (Paint Instances brush)"
    },
    "is_generator": true,
@@ -482169,7 +481849,6 @@
      "folder": [
       "Alignment"
      ],
-     "help": "Represents the strength of the normal alignment.",
      "label": "Align to Normal Blend",
      "max": 1.0,
      "max_strict": true,
@@ -482281,7 +481960,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Translates assets as you brush over them.",
     "title": "Nudge (Paint Instances brush)"
    },
    "is_generator": true,
@@ -482417,7 +482095,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Turns the assets you brush over toward a certain direction.",
     "title": "Orient (Paint Instances brush)"
    },
    "is_generator": true,
@@ -482578,7 +482255,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Quickly paint assets onto surfaces.",
     "title": "Paint (Paint Instances brush)"
    },
    "is_generator": true,
@@ -483133,7 +482809,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Place assets one at time, optionally setting the scale and orientation.",
     "title": "Place (Paint Instances brush)"
    },
    "is_generator": true,
@@ -483157,7 +482832,6 @@
      "folder": [
       "Alignment"
      ],
-     "help": "Aligns up direction with intersected normal.",
      "label": "Align To Normal",
      "name": "alignnormal",
      "num_components": 1,
@@ -483171,7 +482845,6 @@
      "folder": [
       "Alignment"
      ],
-     "help": "Represents the strength of the normal alignment.",
      "label": "Align to Normal Blend",
      "max": 1.0,
      "max_strict": true,
@@ -483254,7 +482927,6 @@
      "folder": [
       "Rotation"
      ],
-     "help": "When enabled placing an asset will align the up vector with the intersected normal before orienting.",
      "label": "Use Random Rotate",
      "name": "userandomr",
      "num_components": 1,
@@ -483410,7 +483082,6 @@
      "folder": [
       "Scale"
      ],
-     "help": "When enabled the minimum scale value for the object is its original size.",
      "label": "Scale From Original Size",
      "name": "scalefromorigsize",
      "num_components": 1,
@@ -483451,7 +483122,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "Amount in degrees between each tick.",
      "label": "Tick Separation",
      "max": 10,
      "max_strict": false,
@@ -483469,7 +483139,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "Number of ticks between major ticks.",
      "label": "Major Tick Interval",
      "max": 10,
      "max_strict": false,
@@ -483485,7 +483154,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "When enabled rotation will snap to the tick guides.",
      "label": "Snap To Ticks",
      "name": "snaptoticks",
      "num_components": 1,
@@ -483497,7 +483165,6 @@
      "folder": [
       "Advanced"
      ],
-     "help": "When enabled the brush will remember the last scale and orientation.",
      "label": "Save Rotation And Scale",
      "name": "saverotandscale",
      "num_components": 1,
@@ -483517,7 +483184,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Replaces the instances you brush over with the selected assets from the prototype gallery.",
     "title": "Replace (Paint Instances brush)"
    },
    "is_generator": true,
@@ -483585,7 +483251,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies a scale to the assets you brush over.",
     "title": "Scale (Paint Instances brush)"
    },
    "is_generator": true,
@@ -483776,7 +483441,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Stack assets along the surface normal.",
     "title": "Stack (Paint Instances brush)"
    },
    "is_generator": true,
@@ -486122,7 +485786,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates fractal geometry from the recursive application of simple rules.",
     "title": "L-System"
    },
    "is_generator": true,
@@ -488971,7 +488634,6 @@
     "cache": "nodes/sop/measure-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Measures volume, area, and perimeter of polygons\nand puts the results in attributes.",
     "title": "Measure"
    },
    "is_generator": false,
@@ -489086,7 +488748,6 @@
     "cache": "nodes/sop/measure-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Measures volume, area, and perimeter of polygons\nand puts the results in attributes.",
     "title": "Measure"
    },
    "is_generator": false,
@@ -490290,7 +489951,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates metaballs and meta-superquadric surfaces.",
     "title": "Metaball"
    },
    "is_generator": true,
@@ -491566,7 +491226,6 @@
     "cache": "nodes/sop/ml_exampleoutput.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Output examples to a raw file",
     "title": "ML Example Output"
    },
    "is_generator": false,
@@ -495687,7 +495346,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Displaces points along their normals based on fractal noise.",
     "title": "Mountain"
    },
    "is_generator": false,
@@ -495874,7 +495532,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Displaces points along their normals based on fractal noise.",
     "title": "Mountain"
    },
    "is_generator": false,
@@ -498406,7 +498063,6 @@
     ],
     "match": "exact",
     "since": "20.5",
-    "summary": "Solves the MPM simulation described by its inputs and parameters.",
     "title": "MPM Solver"
    },
    "is_generator": false,
@@ -502304,7 +501960,6 @@
     "cache": "nodes/sop/muscle.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Support node for the Muscle object.",
     "title": "Muscle"
    },
    "is_generator": false,
@@ -503286,7 +502941,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Supports Muscle Deform by assigning capture weights to points based on distance away from given primitives",
     "title": "Muscle Capture"
    },
    "is_generator": false,
@@ -508079,7 +507733,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Deforms a surface mesh representing skin to envelop or drape over geometry representing muscles",
     "title": "Muscle Deform"
    },
    "is_generator": false,
@@ -508533,7 +508186,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "16.0",
-    "summary": "Deforms a surface mesh representing skin to envelop or drape over geometry representing muscles",
     "title": "Muscle Deform"
    },
    "is_generator": false,
@@ -508804,7 +508456,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Activates and animates the contraction and relaxation of input solid muscle geometry.",
     "title": "Muscle Flex"
    },
    "is_generator": false,
@@ -509513,7 +509164,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "19.0",
-    "summary": "Activates and animates the contraction and relaxation of input solid muscle geometry.",
     "title": "Muscle Flex"
    },
    "is_generator": false,
@@ -518643,7 +518293,6 @@
       "Activation",
       "Number of Groups"
      ],
-     "help": "Set Max From Current Length",
      "label": "Set Max From Current Length",
      "name": "setmax#",
      "num_components": 1,
@@ -518977,7 +518626,6 @@
     "cache": "nodes/sop/muscletpose.json",
     "context": "sop",
     "match": "exact",
-    "summary": "This node can be used to either store a tpose position attribute, or extract an existing tpose position to the current point positions.",
     "title": "Muscle T-Pose"
    },
    "is_generator": false,
@@ -520130,7 +519778,6 @@
     "context": "sop",
     "match": "exact",
     "since": "13.5",
-    "summary": "Computes surface normal attribute.",
     "title": "Normal"
    },
    "is_generator": false,
@@ -521252,7 +520899,6 @@
     "context": "sop",
     "match": "exact",
     "since": "12.5",
-    "summary": "Deforms input geometry based on ocean  {'type': 'q', 'text': ['spectrum']}  volumes.",
     "title": "Ocean Evaluate"
    },
    "is_generator": false,
@@ -522241,7 +521887,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "12.5",
-    "summary": "Deforms input geometry based on ocean  {'type': 'q', 'text': ['spectrum']}  volumes.",
     "title": "Ocean Evaluate"
    },
    "is_generator": false,
@@ -523861,7 +523506,6 @@
     "context": "sop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Generates particles and volumes from ocean  {'type': 'q', 'text': ['spectrum']}  volumes for use in simulations",
     "title": "Ocean Source"
    },
    "is_generator": true,
@@ -524675,7 +524319,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "13.0",
-    "summary": "Generates particles and volumes from ocean  {'type': 'q', 'text': ['spectrum']}  volumes for use in simulations",
     "title": "Ocean Source"
    },
    "is_generator": true,
@@ -527210,7 +526853,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Executes an OpenCL kernel on geometry.",
     "title": "OpenCL"
    },
    "is_generator": false,
@@ -530614,7 +530256,6 @@
     ],
     "match": "exact",
     "since": "13.0",
-    "summary": "Packs geometry into an embedded primitive.",
     "title": "Pack"
    },
    "is_generator": false,
@@ -531624,7 +531265,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Lets you paint color or other attributes on geometry.",
     "title": "Paint"
    },
    "is_generator": false,
@@ -533840,7 +533480,6 @@
     "cache": "nodes/sop/particle.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates simple particle simulations\nwithout requiring an entire particle network.",
     "title": "Particle"
    },
    "is_generator": false,
@@ -534492,7 +534131,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Generates a Volume mask from a particle fluid simulation.",
     "title": "Particle Fluid Mask"
    },
    "is_generator": true,
@@ -535240,7 +534878,6 @@
     "cache": "nodes/sop/particlefluidsurface-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Generates a polygonal surface around the particles from a particle fluid simulation.",
     "title": "Particle Fluid Surface"
    },
    "is_generator": false,
@@ -535711,7 +535348,6 @@
     "cache": "nodes/sop/particlefluidsurface-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Generates a polygonal surface around the particles from a particle fluid simulation.",
     "title": "Particle Fluid Surface"
    },
    "is_generator": false,
@@ -537202,7 +536838,6 @@
     "cache": "nodes/sop/particlefluidsurface-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Generates a polygonal surface around the particles from a particle fluid simulation.",
     "title": "Particle Fluid Surface"
    },
    "is_generator": false,
@@ -541744,7 +541379,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Places points and primitives into groups based on a user-supplied\nrule.",
     "title": "Partition"
    },
    "is_generator": false,
@@ -545527,9 +545161,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Pattern Syntax: Rows and Columns repeat until the image is fully tiled.\n// Each row is definied in a new line using the following format:\n// [row_offset] [row_height] | [col_width1] [col_width2] ...\n//\n// Use the additional flags followed by a value for advanced pattern creation:\n// [row_offset] [row_height] -s #.# | [col_width1 -h #.# -o #.# -v # -r #.#] [col_width2] ... -r #\n// -s (or --slide): Continuous offset for each row that is multiplied by the row number.\n// -h (or --height): This will overwrite the height of the column in the row, ignoring row height.\n// -o (or --offset): The vertical offset of a column in the row.\n// -v (or --visible): Whenever the column in the row is visible or not.\n// -r (or --rotate): The rotation of the column in the row.\n// -r (or --reflect): When columns need to repeat, start always from the first entry or from the last.\n\n[0.0] [0.2] | [0.2]"
-     ],
      "folder": [
       "Pattern"
      ],
@@ -545975,7 +545606,6 @@
     "cache": "nodes/sop/point.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Manually adds or edits point attributes.",
     "title": "Point"
    },
    "is_generator": false,
@@ -546996,7 +546626,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.5",
-    "summary": "Low-level implementation node for the Point Capture SOP.",
     "title": "Point Capture Core"
    },
    "is_generator": false,
@@ -548418,7 +548047,6 @@
     "cache": "nodes/sop/pointmap.json",
     "context": "sop",
     "match": "exact",
-    "summary": "A VEX node that generates points based on the luminance of a texture map.",
     "title": "Point Map"
    },
    "is_generator": false,
@@ -550242,7 +549870,6 @@
     ],
     "match": "exact",
     "since": "12.5",
-    "summary": "Runs a VEX snippet to modify point attributes, including position.",
     "title": "Point Wrangle"
    },
    "is_generator": true,
@@ -550290,7 +549917,6 @@
     "cache": "nodes/sop/polybevel-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Bevels points and edges.",
     "title": "PolyBevel"
    },
    "is_generator": false,
@@ -550427,7 +550053,6 @@
     "context": "sop",
     "match": "exact",
     "since": "15.5",
-    "summary": "Creates straight, rounded, or custom fillets along edges and corners.",
     "title": "PolyBevel"
    },
    "is_generator": false,
@@ -550867,7 +550492,6 @@
     "cache": "nodes/sop/polybevel-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Bevels points and edges.",
     "title": "PolyBevel"
    },
    "is_generator": false,
@@ -552941,7 +552565,6 @@
     "cache": "nodes/sop/polycap.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Fills in polygons between boundary edges.",
     "title": "PolyCap"
    },
    "is_generator": false,
@@ -554277,7 +553900,6 @@
     "cache": "nodes/sop/polyextrude-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Extrudes polygonal faces and edges.",
     "title": "PolyExtrude"
    },
    "is_generator": false,
@@ -554820,7 +554442,6 @@
     "cache": "nodes/sop/polyextrude-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Extrudes polygonal faces and edges.",
     "title": "PolyExtrude"
    },
    "is_generator": false,
@@ -557294,7 +556915,6 @@
     "cache": "nodes/sop/polyknit.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates new polygons to join existing polygons.",
     "title": "PolyKnit"
    },
    "is_generator": false,
@@ -557858,7 +557478,6 @@
     "cache": "nodes/sop/polyreduce-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Reduces the number of polygons in a model\nwhile attempting to preserve its shape.",
     "title": "PolyReduce"
    },
    "is_generator": false,
@@ -558196,7 +557815,6 @@
     "cache": "nodes/sop/polyreduce-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Reduces the number of polygons in a model\nwhile attempting to preserve its shape.",
     "title": "PolyReduce"
    },
    "is_generator": false,
@@ -559041,7 +558659,6 @@
     "cache": "nodes/sop/polysplit-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Divides an existing polygon into multiple new polygons.",
     "title": "PolySplit"
    },
    "is_generator": false,
@@ -559137,7 +558754,6 @@
     "cache": "nodes/sop/polysplit-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Divides an existing polygon into multiple new polygons.",
     "title": "PolySplit"
    },
    "is_generator": false,
@@ -559347,7 +558963,6 @@
     "cache": "nodes/sop/polystitch.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Stitches polygonal surfaces together, attempting to remove cracks.",
     "title": "PolyStitch"
    },
    "is_generator": false,
@@ -559429,7 +559044,6 @@
     "cache": "nodes/sop/polywire.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Constructs polygonal tubes around polylines, creating\nrenderable geometry with smooth bends and intersections.",
     "title": "PolyWire"
    },
    "is_generator": false,
@@ -561452,7 +561066,6 @@
     "cache": "nodes/sop/primitivesplit.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Takes a primitive attribute and splits any points whose primitives\ndiffer by more than a specified tolerance at that attribute.",
     "title": "Primitive Split"
    },
    "is_generator": false,
@@ -567894,7 +567507,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.0",
-    "summary": "Applies common post-processing effects to the results of Pyro solves.",
     "title": "Pyro Post-Process"
    },
    "is_generator": false,
@@ -568454,7 +568066,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.0",
-    "summary": "Applies common post-processing effects to the results of Pyro solves.",
     "title": "Pyro Post-Process"
    },
    "is_generator": false,
@@ -585591,9 +585202,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "node = hou.pwd()\ngeo = node.geometry()\n\n# Add code to modify contents of geo.\n# Use drop down menu to select examples.\n"
-     ],
      "label": "Python Code",
      "name": "python",
      "num_components": 1,
@@ -585906,7 +585514,6 @@
     "cache": "nodes/sop/quadremesh.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Converts an arbitrary mesh into structured quadrilaterals.",
     "title": "Quad Remesh"
    },
    "is_generator": false,
@@ -590474,9 +590081,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Second Input: Bullet Packed Geo\n// Third Input: SOP Geometry \n// Fourth Input: SOP Constraint Geometry \n//    use i@__primid for finding SOP constraint primitive number"
-     ],
      "folder": [
       "Constraints",
       "Break Thresholds",
@@ -600169,7 +599773,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Combines fractured pieces or constraints into larger clusters.",
     "title": "RBD Cluster"
    },
    "is_generator": false,
@@ -600413,7 +600016,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "17.0",
-    "summary": "Combines fractured pieces or constraints into larger clusters.",
     "title": "RBD Cluster"
    },
    "is_generator": false,
@@ -604111,7 +603713,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Packs and creates attributes describing rigid body objects.",
     "title": "RBD Configure"
    },
    "is_generator": false,
@@ -606448,7 +606049,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Creates attributes describing rigid body constraints.",
     "title": "RBD Constraint Properties"
    },
    "is_generator": true,
@@ -609003,7 +608603,6 @@
     ],
     "match": "version_relaxed",
     "since": "17.0",
-    "summary": "Creates attributes describing rigid body constraints.",
     "title": "RBD Constraint Properties"
    },
    "is_generator": true,
@@ -619041,7 +618640,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Creates additional detail on the interior surfaces of fractured geometry.",
     "title": "RBD Interior Detail"
    },
    "is_generator": false,
@@ -619607,7 +619205,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.0",
-    "summary": "Packs RBD fractured geometry, saves them to disk, and loads them back again.",
     "title": "RBD I/O"
    },
    "is_generator": true,
@@ -620583,7 +620180,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "18.0",
-    "summary": "Packs RBD fractured geometry, saves them to disk, and loads them back again.",
     "title": "RBD I/O"
    },
    "is_generator": true,
@@ -622146,9 +621742,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -622306,7 +621899,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Fractures the input geometry based on a material type.",
     "title": "RBD Material Fracture"
    },
    "is_generator": false,
@@ -624854,7 +624446,6 @@
     ],
     "match": "exact",
     "since": "17.5",
-    "summary": "Fractures the input geometry based on a material type.",
     "title": "RBD Material Fracture"
    },
    "is_generator": false,
@@ -627647,7 +627238,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Fractures the input geometry based on a material type.",
     "title": "RBD Material Fracture"
    },
    "is_generator": false,
@@ -632926,7 +632516,6 @@
     ],
     "match": "version_relaxed",
     "since": "17.0",
-    "summary": "Fractures the input geometry based on a material type.",
     "title": "RBD Material Fracture"
    },
    "is_generator": false,
@@ -645481,7 +645070,6 @@
     "cache": "nodes/sop/resample.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Resamples one or more curves or surfaces into even length segments.",
     "title": "Resample"
    },
    "is_generator": false,
@@ -646584,7 +646172,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Revolves a curve around a center axis to sweep out a surface.",
     "title": "Revolve"
    },
    "is_generator": false,
@@ -646807,7 +646394,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Revolves a curve around a center axis to sweep out a surface.",
     "title": "Revolve"
    },
    "is_generator": false,
@@ -647456,7 +647042,6 @@
     ],
     "match": "exact",
     "since": "16.0",
-    "summary": "Generates ripples by displacing points along the up direction\nspecified.",
     "title": "Ripple"
    },
    "is_generator": false,
@@ -653400,7 +652985,6 @@
     "cache": "nodes/sop/sblend-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Sequence Blend lets you do 3D Metamorphosis between shapes and\nInterpolate point position, colors…",
     "title": "Sequence Blend"
    },
    "is_generator": false,
@@ -653500,7 +653084,6 @@
     "cache": "nodes/sop/sblend-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Sequence Blend lets you do 3D Metamorphosis between shapes and\nInterpolate point position, colors…",
     "title": "Sequence Blend"
    },
    "is_generator": false,
@@ -653688,7 +653271,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Scatters new points randomly across a surface or through a volume.",
     "title": "Scatter"
    },
    "is_generator": false,
@@ -653952,7 +653534,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Scatters new points randomly across a surface or through a volume.",
     "title": "Scatter"
    },
    "is_generator": false,
@@ -654543,7 +654124,6 @@
     "context": "sop",
     "match": "exact",
     "since": "18.0",
-    "summary": "Scatters points across a surface with randomized scale and orientation attributes for use with Copy to Points.",
     "title": "Scatter and Align"
    },
    "is_generator": false,
@@ -658419,7 +657999,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Lets you interactively reshape a surface by brushing.",
     "title": "Sculpt"
    },
    "is_generator": false,
@@ -659280,7 +658859,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Lets you interactively reshape a surface by brushing.",
     "title": "Sculpt"
    },
    "is_generator": false,
@@ -670294,7 +669872,6 @@
     "context": "sop",
     "match": "exact",
     "since": "12.0",
-    "summary": "Takes the convex hull of input geometry and moves its polygons inwards along their normals.",
     "title": "Shrinkwrap"
    },
    "is_generator": false,
@@ -670355,7 +669932,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "12.0",
-    "summary": "Takes the convex hull of input geometry and moves its polygons inwards along their normals.",
     "title": "Shrinkwrap"
    },
    "is_generator": false,
@@ -671091,7 +670667,6 @@
     "cache": "nodes/sop/skin.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Builds a skin surface between any number of shape curves.",
     "title": "Skin"
    },
    "is_generator": false,
@@ -673440,7 +673015,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Converts surface geometry to a solid (tetrahedrons) and prepares the output geometry for solving with a skin solver.",
     "title": "Skin Solidify"
    },
    "is_generator": false,
@@ -673631,7 +673205,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "19.0",
-    "summary": "Converts surface geometry to a solid (tetrahedrons) and prepares the output geometry for solving with a skin solver.",
     "title": "Skin Solidify"
    },
    "is_generator": false,
@@ -675048,7 +674621,6 @@
     "context": "sop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Creates a sky filled with volumentric clouds",
     "title": "Sky"
    },
    "is_generator": true,
@@ -680268,9 +679840,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -684088,7 +683657,6 @@
     "cache": "nodes/sop/smooth-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Smooths out (or  {'type': 'q', 'text': ['relaxes']} ) polygons, meshes and\ncurves without increasing the number of points.",
     "title": "Smooth"
    },
    "is_generator": false,
@@ -684174,7 +683742,6 @@
     "cache": "nodes/sop/smooth-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Smooths out (or  {'type': 'q', 'text': ['relaxes']} ) polygons, meshes and\ncurves without increasing the number of points.",
     "title": "Smooth"
    },
    "is_generator": false,
@@ -684967,7 +684534,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Converts a polygonal mesh into a self-intersection free and watertight polygonal surface mesh.",
     "title": "Solidify"
    },
    "is_generator": false,
@@ -685202,7 +684768,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Converts a polygonal mesh into a self-intersection free and watertight polygonal surface mesh.",
     "title": "Solidify"
    },
    "is_generator": false,
@@ -686399,7 +685964,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Creates a sphere or ovoid surface.",
     "title": "Sphere"
    },
    "is_generator": true,
@@ -688686,7 +688250,6 @@
     "cache": "nodes/sop/spring.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Simulates the behavior of points as if the edges connecting them were\nsprings.",
     "title": "Spring"
    },
    "is_generator": false,
@@ -689431,7 +688994,6 @@
     "cache": "nodes/sop/sssscatter.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Generates a point cloud based on the input geometry that is suitable for the sub-surface scattering VOPs.",
     "title": "SSS Scatter"
    },
    "is_generator": false,
@@ -689455,7 +689017,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "The pointcloud is built on a polygonal version of the incoming geometry.\\nToggling this on allows you to view the result of the conversion to polygons.\\nThe quality of the conversion can be adjusted with the \"Poly LOD\" parameters below.",
      "label": "Visualize Polygonal Conversion",
      "name": "t_vizpoly",
      "num_components": 1,
@@ -689469,7 +689030,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Increase this number if the polygonal conversion is too coarse.\\nToggle \"Visualize Polygonal Conversion\" to view the conversion.",
      "label": "Poly LOD in U",
      "max": 5.0,
      "max_strict": false,
@@ -689487,7 +689047,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Increase this number if the polygonal conversion is too coarse.\\nToggle \"Visualize Polygonal Conversion\" to view the conversion.",
      "label": "Poly LOD in V",
      "max": 5.0,
      "max_strict": false,
@@ -689526,7 +689085,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Manually set the number of points in the cloud",
      "label": "Number of Points",
      "max": 10000,
      "max_strict": false,
@@ -689544,7 +689102,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Dial this up to take into account the surface curvature when scattering the points",
      "label": "Curvature Bias",
      "max": 1.0,
      "max_strict": false,
@@ -689562,7 +689119,6 @@
      "folder": [
       "Cloud Generation"
      ],
-     "help": "Changes the seed of the random number generator used to scatter the points",
      "label": "Random seed",
      "max": 10,
      "max_strict": false,
@@ -689588,7 +689144,6 @@
      "folder": [
       "Density Estimate"
      ],
-     "help": "The maximum distance that light is expected to scatter.\\nThis parameter should match the parameter by the same name in the SHOP/VOP",
      "label": "Scattering Distance",
      "max": 1.0,
      "max_strict": false,
@@ -690311,7 +689866,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Simplifies the building of tools that incrementally modify geometry based on strokes.",
     "title": "Stroke Cache"
    },
    "is_generator": false,
@@ -690328,7 +689882,6 @@
     "cache": "nodes/sop/subdivide.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Subdivides polygons into smoother, higher-resolution polygons.",
     "title": "Subdivide"
    },
    "is_generator": false,
@@ -690673,7 +690226,6 @@
     "cache": "nodes/sop/superquad.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Generates an isoquadric surface.",
     "title": "Super Quad"
    },
    "is_generator": true,
@@ -691346,7 +690898,6 @@
     "cache": "nodes/sop/surfacesplat.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Builds a mask of surface-distance splats on geometry from strokes.",
     "title": "Surface Splat"
    },
    "is_generator": false,
@@ -691731,7 +691282,6 @@
     "cache": "nodes/sop/sweep-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates a surface by sweeping cross-sections along a backbone\ncurve.",
     "title": "Sweep"
    },
    "is_generator": false,
@@ -692043,7 +691593,6 @@
     "cache": "nodes/sop/sweep-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Creates a surface by sweeping cross-sections along a backbone\ncurve.",
     "title": "Sweep"
    },
    "is_generator": false,
@@ -695402,7 +694951,6 @@
     "context": "sop",
     "match": "exact",
     "since": "20.0",
-    "summary": "Creates Electra, the test KineFX character.",
     "title": "Test Geometry: Electra"
    },
    "is_generator": true,
@@ -695566,7 +695114,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "20.0",
-    "summary": "Creates Electra, the test KineFX character.",
     "title": "Test Geometry: Electra"
    },
    "is_generator": true,
@@ -696970,7 +696517,6 @@
       0.0,
       0.0
      ],
-     "help": "Position of the center.",
      "label": "Translate",
      "max": 1.0,
      "max_strict": false,
@@ -696987,7 +696533,6 @@
       0.0,
       0.0
      ],
-     "help": "Rotation of the geometry about its center.",
      "label": "Rotate",
      "max": 360.0,
      "max_strict": false,
@@ -697002,7 +696547,6 @@
      "default": [
       1.0
      ],
-     "help": "Uniform scaling.",
      "label": "Uniform Scale",
      "max": 10.0,
      "max_strict": false,
@@ -697030,7 +696574,6 @@
       0.0,
       0.0
      ],
-     "help": "Position of the center.",
      "label": "Translate",
      "max": 1.0,
      "max_strict": false,
@@ -697047,7 +696590,6 @@
       0.0,
       0.0
      ],
-     "help": "Rotation of the geometry about its center.",
      "label": "Rotate",
      "max": 360.0,
      "max_strict": false,
@@ -697062,7 +696604,6 @@
      "default": [
       1.0
      ],
-     "help": "Uniform scaling.",
      "label": "Uniform Scale",
      "max": 10.0,
      "max_strict": false,
@@ -697990,7 +697531,6 @@
     ],
     "match": "exact",
     "since": "14.5",
-    "summary": "Provides a simple Bullet simulation for testing the behavior of a ragdoll.",
     "title": "Test Simulation: Ragdoll"
    },
    "is_generator": false,
@@ -698898,7 +698438,6 @@
     ],
     "match": "version_relaxed",
     "since": "14.5",
-    "summary": "Provides a simple Bullet simulation for testing the behavior of a ragdoll.",
     "title": "Test Simulation: Ragdoll"
    },
    "is_generator": false,
@@ -700423,7 +699962,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Creates layer of tetrahedra adjacent to a polygon mesh.",
     "title": "Tet Layer"
    },
    "is_generator": false,
@@ -701100,7 +700638,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.0",
-    "summary": "Performs variations of a Delaunay Tetrahedralization.",
     "title": "Tetrahedralize"
    },
    "is_generator": false,
@@ -701765,7 +701302,6 @@
     "context": "sop",
     "match": "exact",
     "since": "19.0",
-    "summary": "Creates strata of tetrahedra adjacent to a polygon mesh.",
     "title": "Tet Strata"
    },
    "is_generator": false,
@@ -703666,7 +703202,6 @@
     "cache": "nodes/sop/timeblend-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Blends intraframe values for geometry.",
     "title": "TimeBlend"
    },
    "is_generator": false,
@@ -703757,7 +703292,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.5",
-    "summary": "Blends intraframe values for geometry.",
     "title": "Time Blend"
    },
    "is_generator": false,
@@ -703994,7 +703528,6 @@
     "cache": "nodes/sop/timewarp.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Retimes the input to a different time range.",
     "title": "Time Warp"
    },
    "is_generator": false,
@@ -714250,7 +713783,6 @@
     "context": "sop",
     "match": "exact",
     "since": "15.0",
-    "summary": "Lets you interactively draw a reduced quad mesh automatically snapped to existing geometry.",
     "title": "TopoBuild"
    },
    "is_generator": false,
@@ -714669,7 +714201,6 @@
     "cache": "nodes/sop/topoflowbake.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Transfers texture information from a source mesh to a target mesh.",
     "title": "Topo Flow Bake"
    },
    "is_generator": false,
@@ -716028,7 +715559,6 @@
     "cache": "nodes/sop/torus.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates a torus (doughnut) shaped surface.",
     "title": "Torus"
    },
    "is_generator": true,
@@ -717052,7 +716582,6 @@
     "cache": "nodes/sop/triangulate2d-.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Connects points to form well-shaped triangles.",
     "title": "Triangulate 2D"
    },
    "is_generator": false,
@@ -717199,7 +716728,6 @@
     "context": "sop",
     "match": "exact",
     "since": "14.0",
-    "summary": "Connects points to form well-shaped triangles.",
     "title": "Triangulate 2D"
    },
    "is_generator": false,
@@ -717596,7 +717124,6 @@
     "cache": "nodes/sop/triangulate2d-.json",
     "context": "sop",
     "match": "version_relaxed",
-    "summary": "Connects points to form well-shaped triangles.",
     "title": "Triangulate 2D"
    },
    "is_generator": false,
@@ -718500,7 +718027,6 @@
     "cache": "nodes/sop/tristrip.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Converts polygons to triangle strips.",
     "title": "TriStrip"
    },
    "is_generator": false,
@@ -718814,7 +718340,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Applies deformations such as bend, linear taper, shear,\nsquash/stretch, taper, and twist.",
     "title": "Twist"
    },
    "is_generator": false,
@@ -719311,7 +718836,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Converts  {'type': 'q', 'text': ['packed USD']}  primitives into normal Houdini geometry.",
     "title": "Unpack USD"
    },
    "is_generator": false,
@@ -719509,7 +719033,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "17.0",
-    "summary": "Converts  {'type': 'q', 'text': ['packed USD']}  primitives into normal Houdini geometry.",
     "title": "Unpack USD"
    },
    "is_generator": false,
@@ -727456,7 +726979,6 @@
     ],
     "match": "exact",
     "since": "14.0",
-    "summary": "Creates flattened pieces in texture space from 3D geometry.",
     "title": "UV Flatten"
    },
    "is_generator": false,
@@ -727645,7 +727167,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.5",
-    "summary": "Creates flattened pieces in texture space from 3D geometry.",
     "title": "UV Flatten"
    },
    "is_generator": false,
@@ -728355,7 +727876,6 @@
     ],
     "match": "version_relaxed",
     "since": "14.0",
-    "summary": "Creates flattened pieces in texture space from 3D geometry.",
     "title": "UV Flatten"
    },
    "is_generator": false,
@@ -730031,7 +729551,6 @@
     "context": "sop",
     "match": "exact",
     "since": "16.5",
-    "summary": "Tries to pack UV islands efficiently into a limited area.",
     "title": "UV Layout"
    },
    "is_generator": false,
@@ -731545,7 +731064,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Relaxes UVs by pulling them out toward the edges of the texture area.",
     "title": "UV Pelt"
    },
    "is_generator": false,
@@ -731837,7 +731355,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Relaxes UVs by pulling them out toward the edges of the texture area.",
     "title": "UV Pelt"
    },
    "is_generator": false,
@@ -732772,7 +732289,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Transforms UV texture coordinates on the source geometry.",
     "title": "UV Transform"
    },
    "is_generator": false,
@@ -733109,7 +732625,6 @@
      }
     ],
     "match": "version_relaxed",
-    "summary": "Transforms UV texture coordinates on the source geometry.",
     "title": "UV Transform"
    },
    "is_generator": false,
@@ -737430,7 +736945,6 @@
     ],
     "match": "exact",
     "since": "12.5",
-    "summary": "Converts polygonal surfaces and/or surface attributes into VDB volume primitives.",
     "title": "VDB from Polygons"
    },
    "is_generator": false,
@@ -740707,7 +740221,6 @@
     "context": "sop",
     "match": "exact",
     "since": "13.0",
-    "summary": "Fills a VDB volume with adaptively-sized spheres.",
     "title": "VDB to Spheres"
    },
    "is_generator": false,
@@ -751238,7 +750751,6 @@
     "context": "sop",
     "match": "exact",
     "since": "17.0",
-    "summary": "Packs Vellum simulations, saves them to disk, and loads them back again.",
     "title": "Vellum I/O"
    },
    "is_generator": true,
@@ -752217,7 +751729,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "17.0",
-    "summary": "Packs Vellum simulations, saves them to disk, and loads them back again.",
     "title": "Vellum I/O"
    },
    "is_generator": true,
@@ -753704,9 +753215,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "{\n    if(ch('filemethod'))\n    {\n        return chs('file');\n    }\n    else\n    {\n        return chs('cachedir') + '/' + chs('cachename');\n    }\n}"
-     ],
      "folder": [
       "Advanced",
       "Path"
@@ -755256,7 +754764,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Runs a dynamic Vellum simulation.",
     "title": "Vellum Solver"
    },
    "is_generator": false,
@@ -757824,7 +757331,6 @@
     "cache": "nodes/sop/vertex.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Manually adds or edits attributes on vertices (rather than on points).",
     "title": "Vertex"
    },
    "is_generator": false,
@@ -758034,7 +757540,6 @@
     "cache": "nodes/sop/vertexsplit.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Takes a vertex attribute and splits any point whose vertices differ\nby more than a specified tolerance at that attribute.",
     "title": "Vertex Split"
    },
    "is_generator": false,
@@ -759902,9 +759407,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -760767,7 +760269,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Builds histogram geometry out of voxel values.",
     "title": "Volume Bin"
    },
    "is_generator": false,
@@ -763725,9 +763226,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -765018,9 +764516,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -765999,9 +765494,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Parameters to modify:\n// Location Attribute - pos\n// Element Size - elementsize\n// Offset - offset\n\n"
-     ],
      "folder": [
       "Noise Pattern"
      ],
@@ -772588,7 +772080,6 @@
     "cache": "nodes/sop/volumewranglecore.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Provides snippet functionality of Volume VOP SOP.",
     "title": "Volume Wrangle Core"
    },
    "is_generator": false,
@@ -772934,7 +772425,6 @@
     "cache": "nodes/sop/vopsop.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Contains a VOP network that can manipulate point attributes.",
     "title": "VOP SOP"
    },
    "is_generator": false,
@@ -773065,7 +772555,6 @@
     "context": "sop",
     "match": "exact",
     "since": "11.0",
-    "summary": "Fractures the input geometry by performing a Voronoi decomposition\nof space around the input cell points",
     "title": "Voronoi Fracture"
    },
    "is_generator": false,
@@ -774010,7 +773499,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Fractures the input geometry by performing a Voronoi decomposition of space around the input cell points",
     "title": "Voronoi Fracture"
    },
    "is_generator": false,
@@ -774476,7 +773964,6 @@
     ],
     "match": "exact",
     "since": "22.0",
-    "summary": "Fractures the input geometry by performing a Voronoi decomposition of space around the input cell points.",
     "title": "Voronoi Fracture"
    },
    "is_generator": false,
@@ -775274,7 +774761,6 @@
     "context": "sop",
     "match": "exact",
     "since": "11.0",
-    "summary": "Cuts the geometry into small pieces according to a set of cuts\ndefined by polylines.",
     "title": "Voronoi Split"
    },
    "is_generator": false,
@@ -775405,7 +774891,6 @@
     "context": "sop",
     "match": "exact",
     "since": "21.5",
-    "summary": "Cuts the geometry into small pieces according to a set of cuts defined by polylines.",
     "title": "Voronoi Split"
    },
    "is_generator": false,
@@ -776127,7 +775612,6 @@
     "cache": "nodes/sop/waveform.json",
     "context": "sop",
     "match": "exact",
-    "summary": "Creates a waveform shape out of surface geometry",
     "title": "Waveform"
    },
    "is_generator": false,
@@ -779894,7 +779378,6 @@
     "context": "sop",
     "match": "exact",
     "since": "12.5",
-    "summary": "Generates emission particles and volumes to be used as sources in a Whitewater simulation.",
     "title": "Whitewater Source"
    },
    "is_generator": false,
@@ -781070,7 +780553,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "12.5",
-    "summary": "Generates emission particles and volumes to be used as sources in a Whitewater simulation.",
     "title": "Whitewater Source"
    },
    "is_generator": true,
@@ -781871,7 +781353,6 @@
     "context": "sop",
     "match": "version_relaxed",
     "since": "12.5",
-    "summary": "Generates emission particles and volumes to be used as sources in a Whitewater simulation.",
     "title": "Whitewater Source"
    },
    "is_generator": false,
@@ -785204,7 +784685,6 @@
     "cache": "nodes/sop/xform.json",
     "context": "sop",
     "match": "exact",
-    "summary": "The Transform operation transforms the source geometry in  {'type': 'q', 'text': ['object space']}  using a transformation matrix.",
     "title": "Transform"
    },
    "is_generator": false,

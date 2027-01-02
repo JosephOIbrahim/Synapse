@@ -1,5 +1,5 @@
 {
- "blake2b": "a50a44379212a177416c4ee95d9d7d88",
+ "blake2b": "1f2944bda3d2bcc5ea5eddc3b3645bdc",
  "build": "22.0.429",
  "category": "Object",
  "count": 182,
@@ -1286,7 +1286,6 @@
      "folder": [
       "Alembic Loading Parameters"
      ],
-     "help": "If turned off, object inheritance will be used instead of subnetworks.  This can result in better performance in some cases, though it may result in very large networks for large scenes.",
      "label": "Build Hierarchy Using Subnetworks",
      "name": "buildSubnet",
      "num_components": 1,
@@ -1298,7 +1297,6 @@
      "folder": [
       "Alembic Loading Parameters"
      ],
-     "help": "If enabled, child objects will have channel references to the main archive.",
      "label": "Build Hierarchy With Channel References",
      "name": "channelRef",
      "num_components": 1,
@@ -1310,7 +1308,6 @@
      "folder": [
       "Alembic Loading Parameters"
      ],
-     "help": "If enabled, the hierarchical geometries from an Alembic scene archive will be loaded as a single geometry node. However, the hierarchy for the camera will be preserved.",
      "label": "Load Hierarchy As One Single Geometry Node",
      "name": "buildSingleGeoNode",
      "num_components": 1,
@@ -1322,7 +1319,6 @@
      "folder": [
       "Alembic Loading Parameters"
      ],
-     "help": "For correct visibility computations, Houdini needs to evaluate visibility in the innermost geometry nodes since children of a subnet inherit visibility (which isn't always true in Alembic).  You should turn this off if you need to export Alembic maintaining the original visibility.",
      "label": "Flatten Visibilty Evaluation",
      "name": "flattenVisibility",
      "num_components": 1,
@@ -74254,7 +74250,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -74449,7 +74444,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -74464,7 +74458,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -74479,7 +74472,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -74494,7 +74486,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -75984,7 +75975,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -76179,7 +76169,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -76194,7 +76183,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -76209,7 +76197,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -76224,7 +76211,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -78337,7 +78323,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -78532,7 +78517,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -78547,7 +78531,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -78562,7 +78545,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -78577,7 +78559,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -80690,7 +80671,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -80885,7 +80865,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -80900,7 +80879,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -80915,7 +80893,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -80930,7 +80907,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -82266,7 +82242,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -82461,7 +82436,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -82476,7 +82450,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -82491,7 +82464,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -82506,7 +82478,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -83996,7 +83967,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -84191,7 +84161,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -84206,7 +84175,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -84221,7 +84189,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -84236,7 +84203,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -85563,7 +85529,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -85758,7 +85723,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -85773,7 +85737,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -85788,7 +85751,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -85803,7 +85765,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -100392,7 +100353,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -100510,7 +100470,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -100525,7 +100484,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -100540,7 +100498,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -100555,7 +100512,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -127428,7 +127384,6 @@
      "default": [
       ""
      ],
-     "help": "None",
      "label": "Rendering Properties",
      "name": "shop_propertiespath",
      "num_components": 1,
@@ -127439,7 +127394,6 @@
      "default": [
       "*"
      ],
-     "help": "None",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -175477,7 +175431,6 @@
       "Index",
       "Index Palm"
      ],
-     "help": "1",
      "label": "Scale",
      "max": 1.0,
      "max_strict": false,
@@ -182324,7 +182277,6 @@
       "Index",
       "Index Palm"
      ],
-     "help": "1",
      "label": "Scale",
      "max": 1.0,
      "max_strict": false,
@@ -189451,7 +189403,6 @@
       "Index",
       "Index Palm"
      ],
-     "help": "1",
      "label": "Scale",
      "max": 1.0,
      "max_strict": false,
@@ -212540,7 +212491,6 @@
       "Index",
       "Index Palm"
      ],
-     "help": "1",
      "label": "Scale",
      "max": 1.0,
      "max_strict": false,
@@ -219270,7 +219220,6 @@
       "Index",
       "Index Palm"
      ],
-     "help": "1",
      "label": "Scale",
      "max": 1.0,
      "max_strict": false,
@@ -226780,7 +226729,6 @@
      "folder": [
       "Light"
      ],
-     "help": "None",
      "label": "LPE Tag",
      "name": "vm_lpetag",
      "num_components": 1,
@@ -233544,7 +233492,6 @@
       "Capture/Deform",
       "Biharmonic Capture Mesh"
      ],
-     "help": "edge length of capture cage triangles",
      "label": "Capture Triangle Size",
      "max": 1.0,
      "max_strict": false,
@@ -234288,7 +234235,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "targetstiffness lookup along the wires.",
      "label": "Soft Constraints",
      "name": "targetstiffnessvramp",
      "num_components": 1,
@@ -234300,7 +234246,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "pintoanimation lookup along the wires.",
      "label": "Pinned Constraints",
      "name": "pintoanimvramp",
      "num_components": 1,
@@ -234312,7 +234257,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "targetstiffness remapped coming from the incoming rigs.",
      "label": "Rig Targetstrength Remapping",
      "name": "targetstiffnessvramp2",
      "num_components": 1,
@@ -234324,7 +234268,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "targetstiffness lookup perpendicular to the radial axis of the inner core.",
      "label": "Targetstrength Radial Falloff",
      "name": "innercorefalloff",
      "num_components": 1,
@@ -234366,7 +234309,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "Multiply targetstiffness by this amount",
      "label": "Target Strength",
      "max": 300000.0,
      "max_strict": false,
@@ -236606,7 +236548,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -236645,7 +236586,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Shade every sample rather than shading micropolygon vertices.  This setting enables the raytrace rendering engine on a per-object basis.",
      "label": "Raytrace Shading",
      "name": "vm_rayshade",
      "num_components": 1,
@@ -236748,7 +236688,6 @@
       "Render",
       "Dicing"
      ],
-     "help": "This property controls the tesselation levels for nearly flat primitives. By increasing the value, more primitives will be considered flat and will be sub-divided less.",
      "label": "Dicing Flatness",
      "max": 1.0,
      "max_strict": false,
@@ -236767,7 +236706,6 @@
       "Render",
       "Dicing"
      ],
-     "help": "This property will cause this object to generate all the micro-polygons before the render begins. Ray tracing can be significantly faster at the cost of potentially huge memory requirements.",
      "label": "Ray Predicing",
      "max": 10,
      "max_strict": false,
@@ -236794,7 +236732,6 @@
       "Render",
       "Dicing"
      ],
-     "help": "When rendering a curve, turns the curve into a surface and dices the surface, running the surface shader on multiple points across the surface. This may be useful when the curves become curved surfaces, but is less efficient. The default is to simply run the shader on the points of the curve and duplicate those shaded points across the created surface.",
      "label": "Shade Curves As Surfaces",
      "name": "vm_curvesurface",
      "num_components": 1,
@@ -237950,7 +237887,6 @@
       "Guides",
       "Creation"
      ],
-     "help": "Resamples all curves so they have as many segments as defined on the Basic tab's Segments parameter. It is usually a good idea to leave this on, in order to groom at the resolution the fur uses for interpolation at rendering. ",
      "label": "Resample To Match Fur Segments",
      "name": "guideresample",
      "num_components": 1,
@@ -237963,7 +237899,6 @@
       "Guides",
       "Creation"
      ],
-     "help": "Reverse all curves. For Fur generation and grooming to work, the root of each guide has to be it's first vertex. If this is reversed in the external geometry, you can use this option to fix it. ",
      "label": "Reverse Curves",
      "name": "guidereverse",
      "num_components": 1,
@@ -237976,7 +237911,6 @@
       "Guides",
       "Creation"
      ],
-     "help": "Move guides so that the root sits exactly on the skin.",
      "label": "Snap To Skin",
      "name": "guidemovetoskin",
      "num_components": 1,
@@ -240123,7 +240057,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -240162,7 +240095,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Shade every sample rather than shading micropolygon vertices.  This setting enables the raytrace rendering engine on a per-object basis.",
      "label": "Raytrace Shading",
      "name": "vm_rayshade",
      "num_components": 1,
@@ -240265,7 +240197,6 @@
       "Render",
       "Dicing"
      ],
-     "help": "This property controls the tesselation levels for nearly flat primitives. By increasing the value, more primitives will be considered flat and will be sub-divided less.",
      "label": "Dicing Flatness",
      "max": 1.0,
      "max_strict": false,
@@ -240284,7 +240215,6 @@
       "Render",
       "Dicing"
      ],
-     "help": "This property will cause this object to generate all the micro-polygons before the render begins. Ray tracing can be significantly faster at the cost of potentially huge memory requirements.",
      "label": "Ray Predicing",
      "max": 10,
      "max_strict": false,
@@ -240311,7 +240241,6 @@
       "Render",
       "Dicing"
      ],
-     "help": "When rendering a curve, turns the curve into a surface and dices the surface, running the surface shader on multiple points across the surface. This may be useful when the curves become curved surfaces, but is less efficient. The default is to simply run the shader on the points of the curve and duplicate those shaded points across the created surface.",
      "label": "Shade Curves As Surfaces",
      "name": "vm_curvesurface",
      "num_components": 1,
@@ -244220,7 +244149,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -244338,7 +244266,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -244353,7 +244280,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -244368,7 +244294,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -244383,7 +244308,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -244838,7 +244762,6 @@
      "folder": [
       "Render"
      ],
-     "help": "If this option is turned off, then the instance will not be rendered. The object's properties can still be queried from within VEX, but no geometry will be rendered. This is roughly equivalent to turning the object into a transform space object. (object:renderable)",
      "label": "Renderable",
      "name": "vm_renderable",
      "num_components": 1,
@@ -245459,7 +245382,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -245563,7 +245485,6 @@
      "folder": [
       "Render"
      ],
-     "help": "None",
      "label": "Renderable",
      "name": "vm_renderable",
      "num_components": 1,
@@ -245589,7 +245510,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -245604,7 +245524,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -245619,7 +245538,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -245634,7 +245552,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -247141,9 +247058,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "import os\n\ndesc = []\n\ngroup_parm = hou.parm('group')\nif not group_parm.isDisabled():\n    group = group_parm.eval()\n    if group != \"\":\n        desc.append(\"Group: %s\" % group_parm.eval())\ndensityoverride_parm = hou.parm('densityoverride')\n\nif densityoverride_parm.evalAsString() == 'skinattrib':\n    desc.append('Density Attribute: %s' % hou.parm('densityattrib').eval())\n\nif densityoverride_parm.evalAsString() == 'texture':\n    tex = hou.parm('densitytexture').eval()\n    tex = os.path.split(tex)[1]\n    desc.append('Density Texture: %s' % tex)\n\nreturn '\\n'.join(desc)"
-     ],
      "label": "Description",
      "name": "description",
      "num_components": 1,
@@ -249237,7 +249151,6 @@
     {
      "data_type": "Int",
      "default": 0,
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -249262,7 +249175,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "None",
      "label": "Renderable",
      "name": "vm_renderable",
      "num_components": 1,
@@ -249769,7 +249681,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -249873,7 +249784,6 @@
      "folder": [
       "Render"
      ],
-     "help": "None",
      "label": "Renderable",
      "name": "vm_renderable",
      "num_components": 1,
@@ -249899,7 +249809,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -249914,7 +249823,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -249929,7 +249837,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -249944,7 +249851,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -256256,9 +256162,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "import os\n\ndesc = []\n\ngroup_parm = hou.parm('group')\nif not group_parm.isDisabled():\n    group = group_parm.eval()\n    if group != \"\":\n        desc.append(\"Group: %s\" % group_parm.eval())\ndensityoverride_parm = hou.parm('densityoverride')\n\nif densityoverride_parm.evalAsString() == 'skinattrib':\n    desc.append('Density Attribute: %s' % hou.parm('densityattrib').eval())\n\nif densityoverride_parm.evalAsString() == 'texture':\n    tex = hou.parm('densitytexture').eval()\n    tex = os.path.split(tex)[1]\n    desc.append('Density Texture: %s' % tex)\n\nreturn '\\n'.join(desc)"
-     ],
      "label": "Description",
      "name": "description",
      "num_components": 1,
@@ -258279,9 +258182,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "node = pwd()\nmodule = node.hdaModule()\nshader = module.getDisplaceRefShader(node)\nif shader is None:\n    return ''\nreturn shader.path()"
-     ],
      "folder": [
       "Skin",
       "Referenced Displacement Values"
@@ -258293,9 +258193,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "node = pwd()\nmodule = node.hdaModule()\nshader = module.getDisplaceRefShader(node)\nif shader is None:\n    return ''\nif not module.getDisplaceEnabled(shader):\n    return ''\nreturn module.getDisplaceParmValue(shader, 'dispTex_texture')"
-     ],
      "folder": [
       "Skin",
       "Referenced Displacement Values"
@@ -258378,7 +258275,6 @@
      "folder": [
       "Render"
      ],
-     "help": "None",
      "label": "Procedural Bounding Box SOP",
      "name": "vm_auto_engine_boundsop",
      "num_components": 1,
@@ -258446,7 +258342,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -258461,7 +258356,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -258476,7 +258370,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -258491,7 +258384,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -259515,7 +259407,6 @@
     {
      "data_type": "Int",
      "default": 0,
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -259620,9 +259511,6 @@
    "parms": [
     {
      "data_type": "String",
-     "default": [
-      "import os\n\ndesc = []\n\ngroup_parm = hou.parm('group')\nif not group_parm.isDisabled():\n    group = group_parm.eval()\n    if group != \"\":\n        desc.append(\"Group: %s\" % group_parm.eval())\ndensityoverride_parm = hou.parm('densityoverride')\n\nif densityoverride_parm.evalAsString() == 'skinattrib':\n    desc.append('Density Attribute: %s' % hou.parm('densityattrib').eval())\n\nif densityoverride_parm.evalAsString() == 'texture':\n    tex = hou.parm('densitytexture').eval()\n    tex = os.path.split(tex)[1]\n    desc.append('Density Texture: %s' % tex)\n\nreturn '\\n'.join(desc)"
-     ],
      "label": "Description",
      "name": "description",
      "num_components": 1,
@@ -261834,9 +261722,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "node = pwd()\nmodule = node.hdaModule()\nshader = module.getDisplaceRefShader(node)\nif shader is None:\n    return ''\nreturn shader.path()"
-     ],
      "folder": [
       "Skin",
       "Referenced Displacement Values"
@@ -261848,9 +261733,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "node = pwd()\nmodule = node.hdaModule()\nshader = module.getDisplaceRefShader(node)\nif shader is None:\n    return ''\nif not module.getDisplaceEnabled(shader):\n    return ''\nreturn module.getDisplaceParmValue(shader, 'dispTex_texture')"
-     ],
      "folder": [
       "Skin",
       "Referenced Displacement Values"
@@ -261933,7 +261815,6 @@
      "folder": [
       "Render"
      ],
-     "help": "None",
      "label": "Procedural Bounding Box SOP",
      "name": "vm_auto_engine_boundsop",
      "num_components": 1,
@@ -262001,7 +261882,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -262016,7 +261896,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -262031,7 +261910,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -262046,7 +261924,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -263070,7 +262947,6 @@
     {
      "data_type": "Int",
      "default": 0,
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -265232,7 +265108,6 @@
       "Light",
       "Attenuation Options"
      ],
-     "help": "Radius of effect for the light, if different from Attenuation End.  Objects farther than this distance will not receive illumination",
      "label": "Active Radius",
      "max": 100.0,
      "max_strict": false,
@@ -266786,7 +266661,6 @@
      "folder": [
       "Light"
      ],
-     "help": "None",
      "label": "LPE Tag",
      "name": "vm_lpetag",
      "num_components": 1,
@@ -267529,7 +267403,6 @@
       "Light",
       "Attenuation Options"
      ],
-     "help": "Radius of effect for the light, if different from Attenuation End.  Objects farther than this distance will not receive illumination",
      "label": "Active Radius",
      "max": 100.0,
      "max_strict": false,
@@ -267649,7 +267522,6 @@
      "folder": [
       "Shadow"
      ],
-     "help": "None",
      "label": "Shadow Selection",
      "name": "shadowcategories",
      "num_components": 1,
@@ -268686,7 +268558,6 @@
      "folder": [
       "Photon Map Options"
      ],
-     "help": "Lights that will contribute photons",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -269965,7 +269836,6 @@
      "folder": [
       "Instance"
      ],
-     "help": "Object to instance",
      "label": "Instance Object",
      "name": "instancepath",
      "num_components": 1,
@@ -269977,7 +269847,6 @@
      "folder": [
       "Instance"
      ],
-     "help": "Instance an object at each point in this object's geometry",
      "label": "Point Instancing",
      "menu_labels": [
       "Off",
@@ -270001,7 +269870,6 @@
      "folder": [
       "Instance"
      ],
-     "help": "This determines how the point position will be evaluated when transformation blur is enabled on the objects.  It does not turn motion blur on for the points.",
      "label": "Point Motion Blur",
      "menu_labels": [
       "No motion blur",
@@ -280830,7 +280698,6 @@
       "Controls",
       "Animation"
      ],
-     "help": "For Locomotion clips, extend the last frame and match the pose of the first frame.",
      "label": "Extend Match",
      "name": "extendMatch",
      "num_components": 1,
@@ -282927,7 +282794,6 @@
      "folder": [
       "Capture"
      ],
-     "help": "Apply the current Capture Pose handle locations to the CVs.",
      "label": "Copy Capture Pose to Current Pose ",
      "name": "exportcapturepose",
      "num_components": 1,
@@ -284073,7 +283939,6 @@
       "Flex",
       "Concentric Scale"
      ],
-     "help": "The length at which max compression scale is applied.",
      "label": "Compressed Scale",
      "max": 10.0,
      "max_strict": false,
@@ -284183,7 +284048,6 @@
       "Concentric Scale",
       "Length"
      ],
-     "help": "The length at which max compression scale is applied.",
      "label": "Compressed Length",
      "max": 10.0,
      "max_strict": false,
@@ -284775,7 +284639,6 @@
      "folder": [
       "Capture/Deform"
      ],
-     "help": "Apply the current Capture Pose handle locations to the CVs.",
      "label": "Copy Capture Pose to Current Pose ",
      "name": "exportcapturepose",
      "num_components": 1,
@@ -284814,7 +284677,6 @@
       "Inner Core",
       "Rows and Columns"
      ],
-     "help": "Number of segmengs along the length of the inner core.",
      "label": "Rows",
      "max": 30,
      "max_strict": false,
@@ -284834,7 +284696,6 @@
       "Inner Core",
       "Rows and Columns"
      ],
-     "help": "Number of sections around the circumference of the inner core.",
      "label": "Columns",
      "max": 12,
      "max_strict": false,
@@ -285253,7 +285114,6 @@
       "Capture/Deform",
       "Capture State"
      ],
-     "help": "Capture Radius of inner core points.",
      "label": "Capture Core Radius",
      "max": 1.0,
      "max_strict": false,
@@ -285667,7 +285527,6 @@
      "folder": [
       "Compatibility Parameters"
      ],
-     "help": "targetstiffness lookup along the wires.",
      "label": "Core Soft Constraints",
      "name": "targetstiffnessvramp",
      "num_components": 1,
@@ -289111,7 +288970,6 @@
      "folder": [
       "Light"
      ],
-     "help": "The name of the AOV to write to.",
      "label": "AOV Name",
      "name": "aovName",
      "num_components": 1,
@@ -289135,7 +288993,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, it outputs a RGB color image instead of a float image for the AOV.",
      "label": "Use Color",
      "name": "useColor",
      "num_components": 1,
@@ -289148,7 +289005,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, it inverts the signal for the AOV.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -289161,7 +289017,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, the usual mask of the illuminated objects is generated. If this is off, you can get a mask of only in the refraction or reflection.",
      "label": "In Primvary Hit",
      "name": "inPrimaryHit",
      "num_components": 1,
@@ -289174,7 +289029,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, the rays are traced through the glass refractions to get the masking signal. Warning: this will require some amount of samples to get a clean mask.",
      "label": "In Refraction",
      "name": "inRefraction",
      "num_components": 1,
@@ -289187,7 +289041,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, the rays are traced through the specular reflections to get the masking signal. Warning: this will require some amount of samples to get a clean mask.",
      "label": "In Reflection",
      "name": "inReflection",
      "num_components": 1,
@@ -289200,7 +289053,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, the bounding box or shape of volumes will appear in the mask. Since this is not always desirable, this can be turned off.",
      "label": "On Volume Boundaries",
      "name": "onVolumeBoundaries",
      "num_components": 1,
@@ -289213,7 +289065,6 @@
       "Light",
       "Refine"
      ],
-     "help": "If this is on, the values in the mask for the reflected or refracted rays will be affected by the strength of the reflection or refraction. This can lead to values below and above 1.0. Turn this off if you want a more solid mask.",
      "label": "Use Throughput",
      "name": "useThroughput",
      "num_components": 1,
@@ -289303,7 +289154,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -289343,7 +289193,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -289358,7 +289207,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -290044,7 +289892,6 @@
      "folder": [
       "Light Filter"
      ],
-     "help": "barnMode: In 'physical' mode the barn behaves like an open window through which light falls. The falloff and blur are determined by the size of the light, the distance to the light and distance from the barn. In 'analytic' mode, the barn has a fixed projection and manual falloff controls.",
      "label": "Barn Mode",
      "menu_labels": [
       "physical",
@@ -290076,7 +289923,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "directional: Whether or not the light projects along a direction or out from a point.",
      "label": "Directional",
      "name": "directional",
      "num_components": 1,
@@ -290091,7 +289937,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "shearX: Shear the projection along the x-axis.",
      "label": "Shear X",
      "max": 10.0,
      "max_strict": false,
@@ -290110,7 +289955,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "shearY: Shear the projection along the y-axis.",
      "label": "Shear Y",
      "max": 10.0,
      "max_strict": false,
@@ -290129,7 +289973,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "apex: Distance between center of barn and center of projection.",
      "label": "Apex",
      "max": 10.0,
      "max_strict": false,
@@ -290146,7 +289989,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "useLightDirection: If checked the projection direction is determined by the position of the center of the light source. Otherwise it only follows the orientation of the cookie. WARNING: this does not work with dome and geometric area lights.",
      "label": "Use Light Direction",
      "name": "useLightDirection",
      "num_components": 1,
@@ -290172,7 +290014,6 @@
       "Light Filter",
       "Barn Shape"
      ],
-     "help": "width: Width of the inner region of the barn (x axis).",
      "label": "Width",
      "max": 10.0,
      "max_strict": false,
@@ -290191,7 +290032,6 @@
       "Light Filter",
       "Barn Shape"
      ],
-     "help": "height: Height of the inner region of the barn (y axis).",
      "label": "Height",
      "max": 10.0,
      "max_strict": false,
@@ -290210,7 +290050,6 @@
       "Light Filter",
       "Barn Shape"
      ],
-     "help": "radius: Radius of the corners of the inner barn square.",
      "label": "Radius",
      "max": 10.0,
      "max_strict": false,
@@ -290229,7 +290068,6 @@
       "Light Filter",
       "Barn Shape"
      ],
-     "help": "edge: Thickness of the edge region. Greater value will add more softness to the edges of the barn shape.",
      "label": "Edge",
      "max": 10.0,
      "max_strict": false,
@@ -290246,7 +290084,6 @@
       "Light Filter",
       "Barn Shape"
      ],
-     "help": "preBarn: The effect on the light before it reaches the barn.",
      "label": "Pre Barn",
      "menu_labels": [
       "no effect",
@@ -290284,7 +290121,6 @@
       "Barn Shape",
       "Scale"
      ],
-     "help": "scaleWidth: Scale the width of the inner barn shape (x axis). This includes scaling the radius.",
      "label": "Scale Width",
      "max": 10.0,
      "max_strict": false,
@@ -290304,7 +290140,6 @@
       "Barn Shape",
       "Scale"
      ],
-     "help": "scaleHeight: Scale the height of the inner barn shape (y axis). This includes scaling the radius.",
      "label": "Scale Height",
      "max": 10.0,
      "max_strict": false,
@@ -290336,7 +290171,6 @@
       "Barn Shape",
       "Refine Shape"
      ],
-     "help": "left: Additional offset of the left region (-x axis).",
      "label": "Left",
      "max": 10.0,
      "max_strict": false,
@@ -290356,7 +290190,6 @@
       "Barn Shape",
       "Refine Shape"
      ],
-     "help": "right: Additional offset of the right region (+x axis).",
      "label": "Right",
      "max": 10.0,
      "max_strict": false,
@@ -290376,7 +290209,6 @@
       "Barn Shape",
       "Refine Shape"
      ],
-     "help": "bottom: Additional offset of the bottom region (-y axis).",
      "label": "Bottom",
      "max": 10.0,
      "max_strict": false,
@@ -290396,7 +290228,6 @@
       "Barn Shape",
       "Refine Shape"
      ],
-     "help": "top: Additional offset of the top region (+y axis).",
      "label": "Top",
      "max": 10.0,
      "max_strict": false,
@@ -290428,7 +290259,6 @@
       "Barn Shape",
       "Scale Edges"
      ],
-     "help": "leftEdge: When edge is > 0, this scales the edge of the left region (-x axis).",
      "label": "Left Edge",
      "max": 10.0,
      "max_strict": false,
@@ -290448,7 +290278,6 @@
       "Barn Shape",
       "Scale Edges"
      ],
-     "help": "rightEdge: When edge is > 0, this scales the edge of the right region (+x axis).",
      "label": "Right Edge",
      "max": 10.0,
      "max_strict": false,
@@ -290468,7 +290297,6 @@
       "Barn Shape",
       "Scale Edges"
      ],
-     "help": "bottomEdge: When edge is > 0, this scales the edge of the bottom region (-y axis).",
      "label": "Bottom Edge",
      "max": 10.0,
      "max_strict": false,
@@ -290488,7 +290316,6 @@
       "Barn Shape",
       "Scale Edges"
      ],
-     "help": "topEdge: When edge is > 0, this scales the edge of the top region (+y axis).",
      "label": "Top Edge",
      "max": 10.0,
      "max_strict": false,
@@ -290518,7 +290345,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "density: How much effect the component has (0-1).",
      "label": "Density",
      "max": 1.0,
      "max_strict": false,
@@ -290535,7 +290361,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: When this is on, invert the entire effect of the light filter.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -290550,7 +290375,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for both the diffuse and specular result.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -290569,7 +290393,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -290588,7 +290411,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -290618,7 +290440,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityNear: Distance from the barn where the density interpolation starts.",
      "label": "Density Near",
      "max": 10.0,
      "max_strict": false,
@@ -290637,7 +290458,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityFar: Distance from the barn where the density interpolation ends.",
      "label": "Density Far",
      "max": 10.0,
      "max_strict": false,
@@ -290656,7 +290476,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityNearVal: Density multiplier where the blur interpolation starts.",
      "label": "Density Near Val",
      "max": 1.0,
      "max_strict": false,
@@ -290675,7 +290494,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityFarVal: Density multiplier where the blur interpolation ends.",
      "label": "Density Far Val",
      "max": 1.0,
      "max_strict": false,
@@ -290694,7 +290512,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityPow: Exponent of the density interpolation.",
      "label": "Density Exponent",
      "max": 10.0,
      "max_strict": false,
@@ -291344,7 +291161,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "width: Width of inner region of the rod (x axis).",
      "label": "Width",
      "max": 10.0,
      "max_strict": false,
@@ -291363,7 +291179,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "height: Height of inner region of the rod (y axis).",
      "label": "Height",
      "max": 10.0,
      "max_strict": false,
@@ -291382,7 +291197,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "depth: Depth of inner region of the rod (z axis).",
      "label": "Depth",
      "max": 10.0,
      "max_strict": false,
@@ -291401,7 +291215,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "radius: Radius of corners of inner rod box.",
      "label": "Radius",
      "max": 10.0,
      "max_strict": false,
@@ -291420,7 +291233,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "edge: Thickness of edge region.",
      "label": "Edge",
      "max": 10.0,
      "max_strict": false,
@@ -291450,7 +291262,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "density: How much effect the filter has (0-1).",
      "label": "Density",
      "max": 10.0,
      "max_strict": false,
@@ -291467,7 +291278,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: Inverts the entire effect of the filter.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -291482,7 +291292,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for both the diffuse and specular result.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -291501,7 +291310,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -291520,7 +291328,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -291539,7 +291346,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "saturation: Saturation of the light before hitting the surface (0=greyscale,1=normal,>1=boosted colors).",
      "label": "Saturation",
      "max": 10.0,
      "max_strict": false,
@@ -291567,7 +291373,6 @@
       "Light Filter",
       "Falloff"
      ],
-     "help": "falloff: Controls the transition from the core to the edge.",
      "label": "Falloff",
      "name": "falloff",
      "num_components": 1,
@@ -291591,7 +291396,6 @@
       "Light Filter",
       "Color Ramp"
      ],
-     "help": "colorRamp: This is Optional. It sets the color gradient for the transition.",
      "label": "Color Ramp",
      "name": "colorRamp",
      "num_components": 1,
@@ -292223,7 +292027,6 @@
      "folder": [
       "Light Filter"
      ],
-     "help": "cookieMode: In 'physical' mode the cookie behaves like a stained glass window through which light falls. The falloff and blur are determined by the size of the light, the distance to the light and distance from the cookie. In 'analytic' mode, the cookie has a fixed projection and manual blur and falloff controls.",
      "label": "Cookie Mode",
      "menu_labels": [
       "physical",
@@ -292257,7 +292060,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "map: Filename of the projected texture.",
      "label": "Map",
      "name": "map",
      "num_components": 1,
@@ -292274,7 +292076,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "fillColor: If the texture is not repeating, this specifies the color for the region outside of and behind the projected rectangle.",
      "label": "Fill Color",
      "max": 1.0,
      "max_strict": false,
@@ -292293,7 +292094,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "width: Width of the rect the light is shining through.",
      "label": "Width",
      "max": 10.0,
      "max_strict": false,
@@ -292312,7 +292112,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "height: Height of the rect the light is shining through.",
      "label": "Height",
      "max": 10.0,
      "max_strict": false,
@@ -292342,7 +292141,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "density: Controls the strength of the projected effect.",
      "label": "Density",
      "max": 1.0,
      "max_strict": false,
@@ -292359,7 +292157,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: When this is on, the texture will be inverted before it is applied.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -292374,7 +292171,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for both the diffuse and specular result.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -292393,7 +292189,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -292412,7 +292207,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -292440,7 +292234,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "directional: When this is on, the texture projects along a direction using the orthographic projection. When it is off, the texture projects using a focal point specified by the Apex.",
      "label": "Directional",
      "name": "directional",
      "num_components": 1,
@@ -292455,7 +292248,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "shearX: Shear the projection along the x-axis.",
      "label": "Shear X",
      "max": 10.0,
      "max_strict": false,
@@ -292474,7 +292266,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "shearY: Shear the projection along the y-axis.",
      "label": "Shear Y",
      "max": 10.0,
      "max_strict": false,
@@ -292493,7 +292284,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "apex: Distance between the center of cookie and the center of projection.",
      "label": "Apex",
      "max": 10.0,
      "max_strict": false,
@@ -292510,7 +292300,6 @@
       "Light Filter",
       "Projection"
      ],
-     "help": "useLightDirection: When this is on, the projection direction is determined by the position of the center of the light source. Otherwise, it only follows the orientation of the cookie. WARNING: This does not work with lights that have no direction such as PxrDomeLight and PxrMeshLight.",
      "label": "Use Light Direction",
      "name": "useLightDirection",
      "num_components": 1,
@@ -292534,7 +292323,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "tileMode: 'No Repeat' - texture does not repeat. 'Edge Extent' - extends the color of the edge to infinity. 'Tile' - texture repeats (tileable texture).",
      "label": "Tile Mode",
      "menu_labels": [
       "No Repeat",
@@ -292557,7 +292345,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "invertU: flip the texture from left to right.",
      "label": "Invert U",
      "name": "invertU",
      "num_components": 1,
@@ -292570,7 +292357,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "invertV: flip the texture from bottom to top.",
      "label": "Invert V",
      "name": "invertV",
      "num_components": 1,
@@ -292585,7 +292371,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "scaleU: Scale of the texture in the U direction",
      "label": "Scale U",
      "max": 10.0,
      "max_strict": false,
@@ -292604,7 +292389,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "scaleV: Scale of the texture in the V direction",
      "label": "Scale V",
      "max": 10.0,
      "max_strict": false,
@@ -292623,7 +292407,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "offsetU: Offset of the texture in the U direction",
      "label": "Offset U",
      "max": 10.0,
      "max_strict": false,
@@ -292642,7 +292425,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "offsetV: Offset of the texture in the V direction",
      "label": "Offset V",
      "max": 10.0,
      "max_strict": false,
@@ -292672,7 +292454,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blur: Blurriness of texture (0-1, multiplied by blurNear/blurFar interp).",
      "label": "Blur",
      "max": 1.0,
      "max_strict": false,
@@ -292691,7 +292472,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "sBlurMult: Blur multiplier in S direction.",
      "label": "S Blur Mult",
      "max": 10.0,
      "max_strict": false,
@@ -292710,7 +292490,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "tBlurMult: Blur multiplier in T direction.",
      "label": "T Blur Mult",
      "max": 10.0,
      "max_strict": false,
@@ -292729,7 +292508,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurNearDist: Distance from the cookie where the blur interpolation starts.",
      "label": "Blur Near Dist",
      "max": 10.0,
      "max_strict": false,
@@ -292748,7 +292526,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurMidpoint: Distance between near and far, where the midValue is located.",
      "label": "Blur Midpoint",
      "max": 1.0,
      "max_strict": false,
@@ -292767,7 +292544,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurFarDist: Distance from the cookie where the blur interpolation ends.",
      "label": "Blur Far Dist",
      "max": 10.0,
      "max_strict": false,
@@ -292786,7 +292562,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurNearVal: Blur multiplier where the blur interpolation starts.",
      "label": "Blur Near Value",
      "max": 1.0,
      "max_strict": false,
@@ -292805,7 +292580,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurMidVal: Blur multiplier in the middle of the blur interpolation.",
      "label": "Blur Mid Value",
      "max": 1.0,
      "max_strict": false,
@@ -292824,7 +292598,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurFarVal: Blur multiplier where the blur interpolation ends.",
      "label": "Blur Far Value",
      "max": 1.0,
      "max_strict": false,
@@ -292843,7 +292616,6 @@
       "Light Filter",
       "Blur"
      ],
-     "help": "blurPow: Exponent of the blur interpolation.",
      "label": "Blur Exponent",
      "max": 10.0,
      "max_strict": false,
@@ -292873,7 +292645,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityNearDist: Distance from the cookie where the density interpolation starts.",
      "label": "Density Near Dist",
      "max": 10.0,
      "max_strict": false,
@@ -292892,7 +292663,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityMidpoint: Distance between near and far, where the midValue is located.",
      "label": "Density Midpoint",
      "max": 1.0,
      "max_strict": false,
@@ -292911,7 +292681,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityFarDist: Distance from the cookie where the density interpolation ends.",
      "label": "Density Far Dist",
      "max": 10.0,
      "max_strict": false,
@@ -292930,7 +292699,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityNearVal: Density multiplier where the blur interpolation starts.",
      "label": "Density Near Value",
      "max": 1.0,
      "max_strict": false,
@@ -292949,7 +292717,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityMidVal: Density multiplier in the middle of the density interpolation.",
      "label": "Density Mid Value",
      "max": 1.0,
      "max_strict": false,
@@ -292968,7 +292735,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityFarVal: Density multiplier where the blur interpolation ends.",
      "label": "Density Far Value",
      "max": 1.0,
      "max_strict": false,
@@ -292987,7 +292753,6 @@
       "Light Filter",
       "Density Falloff"
      ],
-     "help": "densityPow: Exponent of the density interpolation.",
      "label": "Density Exponent",
      "max": 10.0,
      "max_strict": false,
@@ -293017,7 +292782,6 @@
       "Light Filter",
       "Saturation/Contrast/Tint"
      ],
-     "help": "saturation: Saturation of the result (0=greyscale,1=normal,>1=boosted colors).",
      "label": "Saturation",
      "max": 10.0,
      "max_strict": false,
@@ -293036,7 +292800,6 @@
       "Light Filter",
       "Saturation/Contrast/Tint"
      ],
-     "help": "midpoint: Midpoint for the contrast control.",
      "label": "Midpoint",
      "max": 1.0,
      "max_strict": false,
@@ -293055,7 +292818,6 @@
       "Light Filter",
       "Saturation/Contrast/Tint"
      ],
-     "help": "contrast: Contrast control (less than 1 = contrast reduction, larger than 1 = contrast increase).",
      "label": "Contrast",
      "max": 10.0,
      "max_strict": false,
@@ -293074,7 +292836,6 @@
       "Light Filter",
       "Saturation/Contrast/Tint"
      ],
-     "help": "whitepoint: White point for the contrast control if (contrast > 1.0).",
      "label": "White Point",
      "max": 10.0,
      "max_strict": false,
@@ -293095,7 +292856,6 @@
       "Light Filter",
       "Saturation/Contrast/Tint"
      ],
-     "help": "tint: Tint of the resulting color after saturation, contrast and clamp.",
      "label": "Tint",
      "max": 1.0,
      "max_strict": false,
@@ -293372,7 +293132,6 @@
      "folder": [
       "Transform"
      ],
-     "help": "Remove camera scaling when calculating the view transform. This is on by default.",
      "label": "Remove Camera Scale",
      "name": "vm_removecamerascale",
      "num_components": 1,
@@ -293613,7 +293372,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensity: Specify the intensity of the light source linearly. The light intensity is computed using physical units",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -293632,7 +293390,6 @@
       "Light",
       "Basic"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. Real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -293653,7 +293410,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColor: The color of the emitted light.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -293670,7 +293426,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -293685,7 +293440,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -293715,7 +293469,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocus: Off-axis cosine power exponent to shape the emission. This controls the spread of the light. Higher number will start focusing the light towards the center and thus narrowing the light spread.",
      "label": "Emission Focus",
      "max": 10.0,
      "max_strict": false,
@@ -293736,7 +293489,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocusTint: Off-axis light color tint. This tints the emission in the falloff region starting from the off-angle direction of the light towards the center. By default, the tint color is black (none). In addition to tinting, value greater than white will also increase the intensity of the falloff region. When using White the emission focus nearly appears to be off.",
      "label": "Emission Focus Tint",
      "max": 1.0,
      "max_strict": false,
@@ -293755,7 +293507,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -293774,7 +293525,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects.",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -293793,7 +293543,6 @@
       "Light",
       "Refine"
      ],
-     "help": "intensityNearDist: Near distance between the point being illuminated and the light at which the sample doesn't get brighter. This may help you avoid hot spots and sampling issues where a light is near a surface.",
      "label": "Intensity Near Dist",
      "max": 10.0,
      "max_strict": false,
@@ -293812,7 +293561,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneAngle: Angle of the virtual flaps on the light to turn it into a spot light. This does not affect IES Profiles (should you be using one).",
      "label": "Cone Angle",
      "max": 90.0,
      "max_strict": false,
@@ -293831,7 +293579,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneSoftness: Softness of the cut-off of the cone angle. The regular range is from 0 (hard cut-off) to 1 (full smooth transition), but it can be set higher than 1 for additional gradation.",
      "label": "Cone Softness",
      "max": 1.0,
      "max_strict": false,
@@ -293861,7 +293608,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "iesProfile: Name of the IES light profile.",
      "label": "IES Profile",
      "name": "iesProfile",
      "num_components": 1,
@@ -293876,7 +293622,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "Rescales the angular distribution of the ies profiles. Values larger than 0 scale the profile to the front of the light, values less than 0 scale the profile to the back.",
      "label": "Profile Scale",
      "max": 1.0,
      "max_strict": false,
@@ -293904,7 +293649,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -293921,7 +293665,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -293940,7 +293683,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: The maximum distance of the shadow starting from the position of the point being shaded. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -293959,7 +293701,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -293978,7 +293719,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -293997,7 +293737,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -294012,7 +293751,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -294036,7 +293774,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "When normalize is enabled, the amount of light contributed to the scene will not change as you scale the light source. This makes it easier to adjust highlight size without changing scene lighting.",
      "label": "Normalize",
      "name": "areaNormalize",
      "num_components": 1,
@@ -294049,7 +293786,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -294062,7 +293798,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -294077,7 +293812,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. It's recommended to leave this at the default unless you experience unsolvable noise from the light.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -294096,7 +293830,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -294111,7 +293844,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -294205,7 +293937,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -294245,7 +293976,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -294260,7 +293990,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -294284,7 +294013,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -294297,7 +294025,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -294310,7 +294037,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -294866,7 +294592,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensity: Specify the intensity of the light source linearly. The light intensity is computed using physical units. The default light begins at a high value of 50000.0.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -294885,7 +294610,6 @@
       "Light",
       "Basic"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. Real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -294904,7 +294628,6 @@
       "Light",
       "Basic"
      ],
-     "help": "angleExtent: Opening angle of the light source in degrees (Sun=0.53). Higher values soften the shadow edges (light rays become less parallel) while lower values make it sharper. Note that increasing this parameter also increases the amount of light in the scene and you may need to significantly reduce the light intensity/exposure to compensate or you may use Area Normalize to prevent changes in illumination.",
      "label": "Angle Extent",
      "max": 10.0,
      "max_strict": false,
@@ -294925,7 +294648,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColor: The color of the emitted light.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -294942,7 +294664,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns the color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -294957,7 +294678,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -294987,7 +294707,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocus: Off-axis cosine power exponent to shape the emission. This controls the spread of the light. Higher number will start focusing the light towards the center and thus narrowing the light spread. For the PxrDistantLight it will appear to dim the lighting as you increase the parameter. To alter the shadowing to appear larger/softer you should use Angle Extent.",
      "label": "Emission Focus",
      "max": 10.0,
      "max_strict": false,
@@ -295008,7 +294727,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocusTint: Off-axis light color tint. This tints the emission in the falloff region starting from the off-angle direction of the light towards the center. By default, the tint color is black (none). In addition to tinting, value greater than white will also increase the intensity of the falloff region. For the PxrDistantLight this will tint the color of the light. Higher Emission Focus settings will increase the saturation of the chosen color.",
      "label": "Emission Focus Tint",
      "max": 1.0,
      "max_strict": false,
@@ -295027,7 +294745,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -295046,7 +294763,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects.",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -295074,7 +294790,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -295091,7 +294806,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -295110,7 +294824,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: The maximum distance of the shadow starting from the position of the point being shaded. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -295129,7 +294842,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -295148,7 +294860,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -295167,7 +294878,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -295182,7 +294892,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -295206,7 +294915,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "When normalize is enabled, the amount of light contributed to the scene will not change as you change the angleExtent of the light source. This makes it easier to adjust highlight size without changing scene lighting.",
      "label": "Normalize",
      "name": "areaNormalize",
      "num_components": 1,
@@ -295219,7 +294927,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -295232,7 +294939,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -295247,7 +294953,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. You might find need for this if you have unsolvable noise from this light and need more samples.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -295266,7 +294971,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -295281,7 +294985,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -295375,7 +295078,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -295415,7 +295117,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -295430,7 +295131,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -295454,7 +295154,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -295467,7 +295166,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -295480,7 +295178,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -296066,7 +295763,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensity: Specify the intensity of the light source linearly.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -296085,7 +295781,6 @@
       "Light",
       "Basic"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. You may wonder why you might use Exposure, and the answer is that real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -296106,7 +295801,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColor: The color of the emitted light. If a color map is specified, this tints the color map.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -296125,7 +295819,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColorMap: Filename of the dome texture.",
      "label": "Color Map",
      "name": "lightColorMap",
      "num_components": 1,
@@ -296142,7 +295835,6 @@
       "Light",
       "Basic"
      ],
-     "help": "colorMapGamma: Gamma-correct the texture.",
      "label": "Map Gamma",
      "max": 1.0,
      "max_strict": false,
@@ -296161,7 +295853,6 @@
       "Light",
       "Basic"
      ],
-     "help": "colorMapSaturation: Adjust the texture's saturation.",
      "label": "Map Saturation",
      "max": 2.0,
      "max_strict": false,
@@ -296178,7 +295869,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -296193,7 +295883,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -296223,7 +295912,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -296242,7 +295930,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -296270,7 +295957,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -296287,7 +295973,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -296306,7 +295991,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: The maximum distance of the shadow starting from the position of the point being shaded. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -296325,7 +296009,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -296344,7 +296027,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff. The falloff is more obvious as the value decreases.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -296363,7 +296045,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -296378,7 +296059,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -296402,7 +296082,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -296415,7 +296094,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -296430,7 +296108,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. It's recommended to leave this at the default unless you experience unsolvable noise from the light.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -296449,7 +296126,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -296464,7 +296140,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -296558,7 +296233,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -296598,7 +296272,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -296613,7 +296286,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -296637,7 +296309,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -296650,7 +296321,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -296663,7 +296333,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -297207,7 +296876,6 @@
      "folder": [
       "Light"
      ],
-     "help": "intensity: Scales the contribution of this light linearly.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -297225,7 +296893,6 @@
      "folder": [
       "Light"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. You may wonder why you might use Exposure, and the answer is that real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -297245,7 +296912,6 @@
      "folder": [
       "Light"
      ],
-     "help": "sunDirection: The *apparent* direction towards the center of the sun. The zenith is at +Y (for noon light) and the horizon is in the XZ plane (for sunrise/set). Note that the Y component must non-negative. Ignored if a month is given.",
      "label": "Direction",
      "max": 1.0,
      "max_strict": false,
@@ -297263,7 +296929,6 @@
      "folder": [
       "Light"
      ],
-     "help": "haziness: The turbidity of the sky. The lower limit of the model is 1.7 for an exceptionally clear sky, and 10, for an inversion, is the upper limit.",
      "label": "Haziness",
      "max": 10.0,
      "max_strict": false,
@@ -297283,7 +296948,6 @@
      "folder": [
       "Light"
      ],
-     "help": "skyTint: Tweak the sky's contribution and color. The default, white (1,1,1), gives results based on measured physical values.",
      "label": "Sky Tint",
      "max": 1.0,
      "max_strict": false,
@@ -297303,7 +296967,6 @@
      "folder": [
       "Light"
      ],
-     "help": "sunTint: Tweak the sun's contribution and color. The default, white (1,1,1), gives results based on measured physical values. Setting this to black removes the sun contribution.",
      "label": "Sun Tint",
      "max": 1.0,
      "max_strict": false,
@@ -297321,7 +296984,6 @@
      "folder": [
       "Light"
      ],
-     "help": "sunSize: Scale the apparent size of the sun in the sky. Leave at 1 for a realistic sun size with an 0.55 degree angular diameter.",
      "label": "Sun Size",
      "max": 10.0,
      "max_strict": false,
@@ -297337,7 +296999,6 @@
      "folder": [
       "Light"
      ],
-     "help": "month: Month of the year, 1 through 12. The default, 0, means to use the explicitly given sun direction instead of automatically computing it.",
      "label": "Month",
      "menu_labels": [
       "Use Direction",
@@ -297381,7 +297042,6 @@
      "folder": [
       "Light"
      ],
-     "help": "day: Day of the month, 1 through 31. This is ignored if month is 0.",
      "label": "Day",
      "max": 31,
      "max_strict": false,
@@ -297399,7 +297059,6 @@
      "folder": [
       "Light"
      ],
-     "help": "year: Four-digit year. This is ignored if month is 0.",
      "label": "Year",
      "max": 10,
      "max_strict": false,
@@ -297417,7 +297076,6 @@
      "folder": [
       "Light"
      ],
-     "help": "hour: Hours since midnight, local standard time. May be fractional to include minutes and seconds. If daylight saving time is in effect, subtract 1 to correct to standard time. This is ignored if month is 0.",
      "label": "Hour",
      "max": 24.0,
      "max_strict": false,
@@ -297435,7 +297093,6 @@
      "folder": [
       "Light"
      ],
-     "help": "zone: Standard time zone offset from GMT/UTC in hours. Positive for east, negative for west. For example, this would be -8 for Pacific time. This is ignored if month is 0.",
      "label": "Time Zone",
      "max": 10.0,
      "max_strict": false,
@@ -297453,7 +297110,6 @@
      "folder": [
       "Light"
      ],
-     "help": "latitude: Latitude in degrees. Positive for north, negative for south. Ranges frmo -90 to +90 degrees. This is ignored if month is 0.",
      "label": "Latitude",
      "max": 90.0,
      "max_strict": false,
@@ -297471,7 +297127,6 @@
      "folder": [
       "Light"
      ],
-     "help": "longitude: Longitude in degrees. Positive for east, negative for west. Ranges frmo -180 to +180 degrees. This is ignored if month is 0.",
      "label": "Longitude",
      "max": 180.0,
      "max_strict": false,
@@ -297501,7 +297156,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -297520,7 +297174,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects.",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -297548,7 +297201,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -297565,7 +297217,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -297584,7 +297235,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: The maximum distance of the shadow starting from the position of the point being shaded. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -297603,7 +297253,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -297622,7 +297271,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -297641,7 +297289,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -297656,7 +297303,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -297680,7 +297326,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -297693,7 +297338,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -297708,7 +297352,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. You might find need for this if you have unsolvable noise from this light and need more samples.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -297727,7 +297370,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -297742,7 +297384,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -297836,7 +297477,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -297876,7 +297516,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -297891,7 +297530,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -297915,7 +297553,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -297928,7 +297565,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -297941,7 +297577,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -298641,7 +298276,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "map: Filename of the projected texture.",
      "label": "Map",
      "name": "map",
      "num_components": 1,
@@ -298658,7 +298292,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "fillColor: If the texture is not repeating, this specifies the color for the region outside of and behind the projected rectangle.",
      "label": "Fill Color",
      "max": 1.0,
      "max_strict": false,
@@ -298677,7 +298310,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "width: Width of the rect the light is shining through.",
      "label": "Width",
      "max": 10.0,
      "max_strict": false,
@@ -298696,7 +298328,6 @@
       "Light Filter",
       "Map"
      ],
-     "help": "height: Height of the rect the light is shining through.",
      "label": "Height",
      "max": 10.0,
      "max_strict": false,
@@ -298726,7 +298357,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "density: Controls the strength of the projected effect.",
      "label": "Density",
      "max": 10.0,
      "max_strict": false,
@@ -298743,7 +298373,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: When this is on, the texture will be inverted before it is applied.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -298758,7 +298387,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for both the diffuse and specular result.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -298777,7 +298405,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -298796,7 +298423,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -298824,7 +298450,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "tileMode: 'No Repeat' - texture does not repeat. 'Edge Extent' - extends the color of the edge to infinity. 'Tile' - texture repeats (tileable texture).",
      "label": "Tile Mode",
      "menu_labels": [
       "No Repeat",
@@ -298849,7 +298474,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "scaleU: Scale of the texture in the U direction",
      "label": "Scale U",
      "max": 10.0,
      "max_strict": false,
@@ -298868,7 +298492,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "scaleV: Scale of the texture in the V direction",
      "label": "Scale V",
      "max": 10.0,
      "max_strict": false,
@@ -298887,7 +298510,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "offsetU: Offset of the texture in the U direction",
      "label": "Offset U",
      "max": 10.0,
      "max_strict": false,
@@ -298906,7 +298528,6 @@
       "Light Filter",
       "Texture Mapping"
      ],
-     "help": "offsetV: Offset of the texture in the V direction",
      "label": "Offset V",
      "max": 10.0,
      "max_strict": false,
@@ -299556,7 +299177,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for the light intensity.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -299575,7 +299195,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "exposure: Exposure control for the multiplier.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -299592,7 +299211,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: When this is on, invert the multiplier. For instance, if we set the light filter's intensity to 2, the final light's intensity will be divided by (instead of multiplied by) the light filter's intensity.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -299607,7 +299225,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -299626,7 +299243,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -299890,7 +299506,6 @@
      "folder": [
       "Transform"
      ],
-     "help": "Remove camera scaling when calculating the view transform. This is on by default.",
      "label": "Remove Camera Scale",
      "name": "vm_removecamerascale",
      "num_components": 1,
@@ -300144,7 +299759,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensity: Specify the intensity of the light source linearly. The light intensity is computed using physical units.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -300163,7 +299777,6 @@
       "Light",
       "Basic"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. Real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -300184,7 +299797,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColor: The color of the emitted light. If a color map is specified, this tints the color map.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -300201,7 +299813,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -300216,7 +299827,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -300246,7 +299856,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocus: Off-axis cosine power exponent to shape the emission. This controls the spread of the light. Higher number will start focusing the light towards the center and thus narrowing the light spread.",
      "label": "Emission Focus",
      "max": 10.0,
      "max_strict": false,
@@ -300267,7 +299876,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocusTint: Off-axis light color tint. This tints the emission in the falloff region starting from the off-angle direction of the light towards the center. By default, the tint color is black (none). In addition to tinting, value greater than white will also increase the intensity of the falloff region.",
      "label": "Emission Focus Tint",
      "max": 1.0,
      "max_strict": false,
@@ -300286,7 +299894,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -300305,7 +299912,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects.",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -300324,7 +299930,6 @@
       "Light",
       "Refine"
      ],
-     "help": "intensityNearDist: Near distance between the point being illuminated and the light at which the sample doesn't get brighter. This may help you avoid hot spots and sampling issues where a light is near a surface.",
      "label": "Intensity Near Dist",
      "max": 10.0,
      "max_strict": false,
@@ -300343,7 +299948,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneAngle: Angle of the virtual flaps on the light to turn it into a spot light. This does not affect IES Profiles (should you be using one).",
      "label": "Cone Angle",
      "max": 90.0,
      "max_strict": false,
@@ -300362,7 +299966,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneSoftness: Softness of the cut-off of the cone angle. The regular range is from 0 (hard cut-off) to 1 (full smooth transition), but it can be set higher than 1 for additional gradation.",
      "label": "Cone Softness",
      "max": 1.0,
      "max_strict": false,
@@ -300392,7 +299995,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "iesProfile: Name of the IES light profile.",
      "label": "IES Profile",
      "name": "iesProfile",
      "num_components": 1,
@@ -300407,7 +300009,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "Rescales the angular distribution of the ies profiles. Values larger than 0 scale the profile to the front of the light, values less than 0 scale the profile to the back.",
      "label": "Profile Scale",
      "max": 1.0,
      "max_strict": false,
@@ -300435,7 +300036,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -300452,7 +300052,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -300471,7 +300070,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: Limits the shadow distance. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -300490,7 +300088,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -300509,7 +300106,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -300528,7 +300124,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -300543,7 +300138,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -300567,7 +300161,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "When normalize is enabled, the amount of light contributed to the scene will not change as you scale the light source. This makes it easier to adjust highlight size without changing scene lighting.",
      "label": "Normalize",
      "name": "areaNormalize",
      "num_components": 1,
@@ -300580,7 +300173,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -300593,7 +300185,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -300608,7 +300199,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. It's recommended to leave this at the default unless you experience unsolvable noise from the light.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -300627,7 +300217,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -300642,7 +300231,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -300736,7 +300324,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -300776,7 +300363,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -300791,7 +300377,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -300815,7 +300400,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -300828,7 +300412,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -300841,7 +300424,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -301168,7 +300750,6 @@
      "folder": [
       "Transform"
      ],
-     "help": "Remove camera scaling when calculating the view transform. This is on by default.",
      "label": "Remove Camera Scale",
      "name": "vm_removecamerascale",
      "num_components": 1,
@@ -301409,7 +300990,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensityMult: Intensity adjustment relative to the dome intensity. This gets multiplied by the parent dome light's intensity and power. Note that this parameter is for UI only. It is not a light plugin parameter.",
      "label": "Intensity Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -301430,7 +301010,6 @@
       "Light",
       "Basic"
      ],
-     "help": "tint: This parameter tints the color from the dome texture. Note that this parameter is for UI only. It is not a light plugin parameter.",
      "label": "Color Tint",
      "max": 1.0,
      "max_strict": false,
@@ -301521,7 +301100,6 @@
       "Light",
       "Basic"
      ],
-     "help": "colorMapGamma: Gamma-correct the texture.",
      "label": "Map Gamma",
      "max": 1.0,
      "max_strict": false,
@@ -301540,7 +301118,6 @@
       "Light",
       "Basic"
      ],
-     "help": "colorMapSaturation: Adjust the texture's saturation.",
      "label": "Map Saturation",
      "max": 2.0,
      "max_strict": false,
@@ -301557,7 +301134,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -301572,7 +301148,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -301602,7 +301177,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -301621,7 +301195,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects.",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -301649,7 +301222,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -301666,7 +301238,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -301685,7 +301256,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: The maximum distance of the shadow starting from the position of the point being shaded. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -301704,7 +301274,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter. Note this parameter may impact performance on complex lighting setups.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -301723,7 +301292,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -301742,7 +301310,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -301757,7 +301324,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -301781,7 +301347,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -301794,7 +301359,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -301809,7 +301373,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. You might find need for this if you have unsolvable noise from this light and need more samples.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -301828,7 +301391,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -301871,7 +301433,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -301965,7 +301526,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -302005,7 +301565,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -302020,7 +301579,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -302044,7 +301602,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -302057,7 +301614,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -302070,7 +301626,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -302768,7 +302323,6 @@
       "Light Filter",
       "Ramp Direction"
      ],
-     "help": "rampType: In which direction the ramp is applied.",
      "label": "Ramp Type",
      "menu_labels": [
       "distToLight",
@@ -302795,7 +302349,6 @@
       "Light Filter",
       "Ramp Direction"
      ],
-     "help": "beginDist: Distance where the ramp starts.",
      "label": "Begin Distance",
      "max": 10.0,
      "max_strict": false,
@@ -302814,7 +302367,6 @@
       "Light Filter",
       "Ramp Direction"
      ],
-     "help": "endDist: Distance where the ramp ends.",
      "label": "End Distance",
      "max": 10.0,
      "max_strict": false,
@@ -302855,7 +302407,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "density: How much effect the filter has (0-1).",
      "label": "Density",
      "max": 10.0,
      "max_strict": false,
@@ -302872,7 +302423,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: If the multipliers should be inverted",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -302887,7 +302437,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for both the diffuse and specular result.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -302906,7 +302455,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -302925,7 +302473,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -302941,7 +302488,6 @@
      "folder": [
       "Light Filter"
      ],
-     "help": "colorRamp: This is Optional. It sets the color gradient for the transition.",
      "label": "Color Ramp",
      "name": "colorRamp",
      "num_components": 1,
@@ -303214,7 +302760,6 @@
      "folder": [
       "Transform"
      ],
-     "help": "Remove camera scaling when calculating the view transform. This is on by default.",
      "label": "Remove Camera Scale",
      "name": "vm_removecamerascale",
      "num_components": 1,
@@ -303455,7 +303000,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensity: Scales the contribution of this light linearly. The light intensity is computed using physical units.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -303474,7 +303018,6 @@
       "Light",
       "Basic"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. Real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -303495,7 +303038,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColor: The color of the emitted light. If a color map is specified, this tints the color map.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -303514,7 +303056,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColorMap: Filename of a texture for light color. If the lightColor parameter is specified, it will tint the color of the map.",
      "label": "Color Map",
      "name": "lightColorMap",
      "num_components": 1,
@@ -303531,7 +303072,6 @@
       "Light",
       "Basic"
      ],
-     "help": "colorMapGamma: Gamma-correct the texture.",
      "label": "Map Gamma",
      "max": 1.0,
      "max_strict": false,
@@ -303550,7 +303090,6 @@
       "Light",
       "Basic"
      ],
-     "help": "colorMapSaturation: Adjust the texture's saturation.",
      "label": "Map Saturation",
      "max": 2.0,
      "max_strict": false,
@@ -303567,7 +303106,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -303582,7 +303120,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -303612,7 +303149,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocus: Off-axis cosine power exponent to shape the emission. This controls the spread of the light. Higher number will start focusing the light towards the center and thus narrowing the light spread.",
      "label": "Emission Focus",
      "max": 10.0,
      "max_strict": false,
@@ -303633,7 +303169,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocusTint: Off-axis light color tint. This tints the emission in the falloff region starting from the off-angle direction of the light towards the center. By default, the tint color is black (none). In addition to tinting, value greater than white will also increase the intensity of the falloff region. Notice when using White the emission focus nearly appears to be off.",
      "label": "Emission Focus Tint",
      "max": 1.0,
      "max_strict": false,
@@ -303652,7 +303187,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -303671,7 +303205,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -303690,7 +303223,6 @@
       "Light",
       "Refine"
      ],
-     "help": "intensityNearDist: Near distance between the point being illuminated and the light at which the sample doesn't get brighter. This may help you avoid hot spots and sampling issues where a light is near a surface.",
      "label": "Intensity Near Dist",
      "max": 10.0,
      "max_strict": false,
@@ -303709,7 +303241,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneAngle: Angle of the virtual flaps on the light to turn it into a spot light. This does not affect IES Profiles (should you be using one).",
      "label": "Cone Angle",
      "max": 90.0,
      "max_strict": false,
@@ -303728,7 +303259,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneSoftness: Softness of the cut-off of the cone angle. The regular range is from 0 (hard cut-off) to 1 (full smooth transition), but it can be set higher than 1 for additional gradation.",
      "label": "Cone Softness",
      "max": 1.0,
      "max_strict": false,
@@ -303758,7 +303288,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "iesProfile: Name of the IES light profile.",
      "label": "IES Profile",
      "name": "iesProfile",
      "num_components": 1,
@@ -303773,7 +303302,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "Rescales the angular distribution of the ies profiles. Values larger than 0 scale the profile to the front of the light, values less than 0 scale the profile to the back.",
      "label": "Profile Scale",
      "max": 1.0,
      "max_strict": false,
@@ -303801,7 +303329,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -303818,7 +303345,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -303837,7 +303363,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: The maximum distance of the shadow starting from the position of the point being shaded. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -303856,7 +303381,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -303875,7 +303399,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -303894,7 +303417,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -303909,7 +303431,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -303933,7 +303454,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "When normalize is enabled, the amount of light contributed to the scene will not change as you scale the light source. This makes it easier to adjust highlight size without changing scene lighting.",
      "label": "Normalize",
      "name": "areaNormalize",
      "num_components": 1,
@@ -303946,7 +303466,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -303959,7 +303478,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -303974,7 +303492,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator and can result in a performance impact. For scenes that have lots of lights, resulting in some lights that are under-sampled, you may want to set it to non-zero.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -303993,7 +303510,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -304008,7 +303524,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -304102,7 +303617,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -304142,7 +303656,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -304157,7 +303670,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -304181,7 +303693,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -304194,7 +303705,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -304207,7 +303717,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -304907,7 +304416,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "width: Width of the inner region of the rod (X-axis).",
      "label": "Width",
      "max": 10.0,
      "max_strict": false,
@@ -304926,7 +304434,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "height: Height of the inner region of the rod (Y-axis).",
      "label": "Height",
      "max": 10.0,
      "max_strict": false,
@@ -304945,7 +304452,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "depth: Depth of the inner region of the rod (Z-axis).",
      "label": "Depth",
      "max": 10.0,
      "max_strict": false,
@@ -304964,7 +304470,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "radius: Radius of the corners of the inner rod box.",
      "label": "Radius",
      "max": 10.0,
      "max_strict": false,
@@ -304983,7 +304488,6 @@
       "Light Filter",
       "Rod Shape"
      ],
-     "help": "edge: Thickness of the edge region.",
      "label": "Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305015,7 +304519,6 @@
       "Rod Shape",
       "Scale"
      ],
-     "help": "scaleWidth: Scale the width of the inner rod shape (X axis).",
      "label": "Scale Width",
      "max": 10.0,
      "max_strict": false,
@@ -305035,7 +304538,6 @@
       "Rod Shape",
       "Scale"
      ],
-     "help": "scaleHeight: Scale the height of the inner rod shape (Y axis).",
      "label": "Scale Height",
      "max": 10.0,
      "max_strict": false,
@@ -305055,7 +304557,6 @@
       "Rod Shape",
       "Scale"
      ],
-     "help": "scaleDepth: Scale the depth of the inner rod shape (Z axis).",
      "label": "Scale Depth",
      "max": 10.0,
      "max_strict": false,
@@ -305087,7 +304588,6 @@
       "Rod Shape",
       "Refine Shape"
      ],
-     "help": "left: Additional size of the left region (-X axis).",
      "label": "Left",
      "max": 10.0,
      "max_strict": false,
@@ -305107,7 +304607,6 @@
       "Rod Shape",
       "Refine Shape"
      ],
-     "help": "right: Additional size of the right region (+X axis).",
      "label": "Right",
      "max": 10.0,
      "max_strict": false,
@@ -305127,7 +304626,6 @@
       "Rod Shape",
       "Refine Shape"
      ],
-     "help": "bottom: Additional size of the bottom region (-Y axis).",
      "label": "Bottom",
      "max": 10.0,
      "max_strict": false,
@@ -305147,7 +304645,6 @@
       "Rod Shape",
       "Refine Shape"
      ],
-     "help": "top: Additional size of the top region (+Y axis).",
      "label": "Top",
      "max": 10.0,
      "max_strict": false,
@@ -305167,7 +304664,6 @@
       "Rod Shape",
       "Refine Shape"
      ],
-     "help": "back: Additional size of the back region (-Z axis).",
      "label": "Back",
      "max": 10.0,
      "max_strict": false,
@@ -305187,7 +304683,6 @@
       "Rod Shape",
       "Refine Shape"
      ],
-     "help": "front: Additional size of the frontal region (+Z axis).",
      "label": "Front",
      "max": 10.0,
      "max_strict": false,
@@ -305219,7 +304714,6 @@
       "Rod Shape",
       "Scale Edges"
      ],
-     "help": "leftEdge: When edge is > 0, this scales the left edge up or down (-x axis).",
      "label": "Left Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305239,7 +304733,6 @@
       "Rod Shape",
       "Scale Edges"
      ],
-     "help": "rightEdge: When edge is > 0, this scales the right edge up or down (+x axis).",
      "label": "Right Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305259,7 +304752,6 @@
       "Rod Shape",
       "Scale Edges"
      ],
-     "help": "bottomEdge: When edge is > 0, this scales the bottom edge up or down (-y axis).",
      "label": "Bottom Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305279,7 +304771,6 @@
       "Rod Shape",
       "Scale Edges"
      ],
-     "help": "topEdge: When edge is > 0, this scales the top edge up or down (+y axis).",
      "label": "Top Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305299,7 +304790,6 @@
       "Rod Shape",
       "Scale Edges"
      ],
-     "help": "backEdge: When edge is > 0, this scales the back edge up or down (-z axis).",
      "label": "Back Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305319,7 +304809,6 @@
       "Rod Shape",
       "Scale Edges"
      ],
-     "help": "frontEdge: When edge is > 0, this scales the frontal edge up or down (+z axis).",
      "label": "Front Edge",
      "max": 10.0,
      "max_strict": false,
@@ -305349,7 +304838,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "density: How much effect the filter has (0-1).",
      "label": "Density",
      "max": 1.0,
      "max_strict": false,
@@ -305366,7 +304854,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "invert: Inverts the entire effect of the filter.",
      "label": "Invert",
      "name": "invert",
      "num_components": 1,
@@ -305381,7 +304868,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "intensity: Multiplier for both the diffuse and specular result.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -305400,7 +304886,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "diffuse: How much this light filter affects diffuse lighting.",
      "label": "Diffuse",
      "max": 10.0,
      "max_strict": false,
@@ -305419,7 +304904,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "specular: How much this light filter affects specular lighting.",
      "label": "Specular",
      "max": 10.0,
      "max_strict": false,
@@ -305438,7 +304922,6 @@
       "Light Filter",
       "Multiplier"
      ],
-     "help": "saturation: Saturation of the light before hitting the surface (0=greyscale,1=normal,>1=boosted colors).",
      "label": "Saturation",
      "max": 10.0,
      "max_strict": false,
@@ -305466,7 +304949,6 @@
       "Light Filter",
       "Falloff"
      ],
-     "help": "falloff: Controls the transition from the core to the edge.",
      "label": "Falloff",
      "name": "falloff",
      "num_components": 1,
@@ -305490,7 +304972,6 @@
       "Light Filter",
       "ColorRamp"
      ],
-     "help": "colorRamp: This is Optional. It sets the color gradient for the transition.",
      "label": "Color Ramp",
      "name": "colorRamp",
      "num_components": 1,
@@ -305763,7 +305244,6 @@
      "folder": [
       "Transform"
      ],
-     "help": "Remove camera scaling when calculating the view transform. This is on by default.",
      "label": "Remove Camera Scale",
      "name": "vm_removecamerascale",
      "num_components": 1,
@@ -306004,7 +305484,6 @@
       "Light",
       "Basic"
      ],
-     "help": "intensity: Specify the intensity of the light source linearly. The light intensity is computed using physical units.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -306023,7 +305502,6 @@
       "Light",
       "Basic"
      ],
-     "help": "exposure: Specify the intensity of the light source as a power of 2 (in stops). Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1, -1 produces .5. Real world lighting has high energies and typical exposures are low values while you may have to type a really large number for equivalent Intensity. This is also comfortable to artists familiar with photographic measurements.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -306044,7 +305522,6 @@
       "Light",
       "Basic"
      ],
-     "help": "lightColor: The color of the emitted light. If a color map is specified, this tints the color map.",
      "label": "Color",
      "max": 1.0,
      "max_strict": false,
@@ -306061,7 +305538,6 @@
       "Light",
       "Basic"
      ],
-     "help": "enableTemperature: Turns color temperature on or off.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -306076,7 +305552,6 @@
       "Light",
       "Basic"
      ],
-     "help": "temperature: Allow the user to choose the color temperature of the light in Kelvins. This control will act like a filter (a tinted transparent surface) in front of your light. If your light is white, you will get the chosen color temperature. If your light is colored, the color temperature will make it cooler (over 6500K) or warmer (below 6500K). NOTE: The effect will be less pronounced on fully saturated mono-chromatic lights. Defaults to 6500 K, the D65 illuminant (white point) used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -306106,7 +305581,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocus: Off-axis cosine power exponent to shape the emission. This controls the spread of the light. Higher number will start focusing the light towards the center and thus narrowing the light spread.",
      "label": "Emission Focus",
      "max": 10.0,
      "max_strict": false,
@@ -306127,7 +305601,6 @@
       "Light",
       "Refine"
      ],
-     "help": "emissionFocusTint: Off-axis light color tint. This tints the emission in the falloff region starting from the off-angle direction of the light towards the center. By default, the tint color is black (none). In addition to tinting, value greater than white will also increase the intensity of the falloff region.",
      "label": "Emission Focus Tint",
      "max": 1.0,
      "max_strict": false,
@@ -306146,7 +305619,6 @@
       "Light",
       "Refine"
      ],
-     "help": "specular: Amount of specular light that is emitted. This is a non-physical control. You could use a light with Specular Amount 0.0 to act purely as a source of diffuse light for your scene objects and avoid adding highlights.",
      "label": "Specular Amount",
      "max": 1.0,
      "max_strict": false,
@@ -306165,7 +305637,6 @@
       "Light",
       "Refine"
      ],
-     "help": "diffuse: Amount of diffuse light that is emitted. This is a non-physical control. You could use a light with Diffuse Amount 0.0 to act purely as a source of highlights for your scene objects.",
      "label": "Diffuse Amount",
      "max": 1.0,
      "max_strict": false,
@@ -306184,7 +305655,6 @@
       "Light",
       "Refine"
      ],
-     "help": "intensityNearDist: Near distance between the point being illuminated and the light at which the sample doesn't get brighter. This may help you avoid hot spots and sampling issues where a light is near a surface.",
      "label": "Intensity Near Dist",
      "max": 10.0,
      "max_strict": false,
@@ -306203,7 +305673,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneAngle: Angle of the virtual flaps on the light to turn it into a spot light. This does not affect IES Profiles (should you be using one).",
      "label": "Cone Angle",
      "max": 90.0,
      "max_strict": false,
@@ -306222,7 +305691,6 @@
       "Light",
       "Refine"
      ],
-     "help": "coneSoftness: Softness of the cut-off of the cone angle. The regular range is from 0 (hard cut-off) to 1 (full smooth transition), but it can be set higher than 1 for additional gradation.",
      "label": "Cone Softness",
      "max": 1.0,
      "max_strict": false,
@@ -306252,7 +305720,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "iesProfile: Name of the IES light profile.",
      "label": "IES Profile",
      "name": "iesProfile",
      "num_components": 1,
@@ -306267,7 +305734,6 @@
       "Light",
       "Light Profile"
      ],
-     "help": "Rescales the angular distribution of the ies profiles. Values larger than 0 scale the profile to the front of the light, values less than 0 scale the profile to the back.",
      "label": "Profile Scale",
      "max": 1.0,
      "max_strict": false,
@@ -306295,7 +305761,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "enableShadows: Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -306312,7 +305777,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowColor: The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -306331,7 +305795,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowDistance: Limits the shadow distance. -1.0 is unset which will use the distance between the point being shaded and the point on the light. You may use this control to artificially reduce the distance shadows are cast. This may also increase render speed by not calculating shadows outside this distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -306350,7 +305813,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloff: the distance from the light at which shadow falloff begins. -1.0 turns off shadow falloff. This is used along with Shadow Max Distance to create a false fade for shadows that are reduced or cut off by the Shadow Max Distance parameter.",
      "label": "Shadow Falloff",
      "max": 10.0,
      "max_strict": false,
@@ -306369,7 +305831,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowFalloffGamma: The gamma of the shadow strength in the falloff zone. This requires the use of Shadow Max Distance and Shadow Falloff.",
      "label": "Shadow Falloff Gamma",
      "max": 10.0,
      "max_strict": false,
@@ -306388,7 +305849,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowSubset: Set of geometry to consider for traced shadow intersection. If this is not specified, all geometry are considered for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -306403,7 +305863,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "shadowExcludeSubset: Set of geometry to ignore for traced shadow intersection. If this is not specified, all geometry is used for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -306427,7 +305886,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "When normalize is enabled, the amount of light contributed to the scene will not change as you scale the light source. This makes it easier to adjust highlight size without changing scene lighting.",
      "label": "Normalize",
      "name": "areaNormalize",
      "num_components": 1,
@@ -306440,7 +305898,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "traceLightPaths: Enable light and photon tracing from this light. This value enforces a physically-based light and as a side-effect disables the above Shadows controls. Users may use this feature to selectively decide which lights emit photons when using the PxrVCM or PxrUPBP Integrators.",
      "label": "Trace Light Paths",
      "name": "traceLightPaths",
      "num_components": 1,
@@ -306453,7 +305910,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "thinShadow: Enable thin shadow and disable refraction caustics for this light. This parameter will ignored if Trace Light Paths is enabled. This is a non-physical control that creates 'fake' colored shadows for transmissive objects without needing to generate photons for caustics.",
      "label": "Thin Shadow",
      "name": "thinShadow",
      "num_components": 1,
@@ -306468,7 +305924,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "fixedSampleCount: Specifies an override of the number of light samples to be taken for this light source. If set to something other than zero, it will override the sampling performed by the integrator. It's recommended to leave this at the default unless you experience unsolvable noise from the light.",
      "label": "Light Samples",
      "max": 10,
      "max_strict": false,
@@ -306487,7 +305942,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "lightGroup: Specify the light group name used for light group LPEs. This is useful to generate per-light AOVs for later adjustment in compositing.",
      "label": "Light Group",
      "name": "lightGroup",
      "num_components": 1,
@@ -306502,7 +305956,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Importance of this light for noise control.",
      "label": "Importance Multiplier",
      "max": 10.0,
      "max_strict": false,
@@ -306596,7 +306049,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -306636,7 +306088,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -306651,7 +306102,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -306675,7 +306125,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -306688,7 +306137,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -306701,7 +306149,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -308142,7 +307589,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -308182,7 +307628,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -308197,7 +307642,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -308221,7 +307665,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -308234,7 +307677,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -308247,7 +307689,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -308817,7 +308258,6 @@
      "folder": [
       "Light"
      ],
-     "help": "Alternative scale on the contribution of this light. Increasing by 1 doubles the intensity, decreasing by 1 halves it. Leave at 0 to use the intensity parameter as-is.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -308849,7 +308289,6 @@
       "Light",
       "Sun"
      ],
-     "help": "Tweak the sun's contribution and color. The default, white (1,1,1), gives results based on measured physical values.",
      "label": "Sun Tint",
      "max": 1.0,
      "max_strict": false,
@@ -308868,7 +308307,6 @@
       "Light",
       "Sun"
      ],
-     "help": "Scale the apparent size of the sun in the sky. Leave at 1 for a realistic sun size with an 0.55 degree angular diameter.",
      "label": "Sun Size",
      "max": 10.0,
      "max_strict": false,
@@ -308887,7 +308325,6 @@
       "Light",
       "Sun"
      ],
-     "help": "The sun direction can either be specified as a vector or using the heliodon.",
      "label": "Method",
      "max": 10.0,
      "max_strict": false,
@@ -308908,7 +308345,6 @@
       "Light",
       "Sun"
      ],
-     "help": "The *apparent* direction towards the center of the sun. The zenith is at +Y (for noon light) and the horizon is in the XZ plane (for sunrise/set). Note that the Y component must non-negative.",
      "label": "Direction",
      "max": 1.0,
      "max_strict": false,
@@ -308940,7 +308376,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Month of the year, 1 through 12.",
      "label": "Month",
      "max": 10.0,
      "max_strict": false,
@@ -308960,7 +308395,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Day of the month, 1 through 31.",
      "label": "Day",
      "max": 10.0,
      "max_strict": false,
@@ -308980,7 +308414,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Four-digit year.",
      "label": "Year",
      "max": 10.0,
      "max_strict": false,
@@ -309000,7 +308433,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Hours since midnight, local standard time. May be fractional to include minutes and seconds. If daylight saving time is in effect, subtract 1 to correct to standard time.",
      "label": "Hour",
      "max": 10.0,
      "max_strict": false,
@@ -309020,7 +308452,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Standard time zone offset from GMT/UTC in hours. Positive for east, negative for west. For example, this would be -8 for Pacific time.",
      "label": "Time Zone",
      "max": 10.0,
      "max_strict": false,
@@ -309040,7 +308471,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Latitude in degrees. Positive for north, negative for south.",
      "label": "Latitude",
      "max": 10.0,
      "max_strict": false,
@@ -309060,7 +308490,6 @@
       "Sun",
       "Heliodon"
      ],
-     "help": "Longitude in degrees. Positive for east, negative for west.",
      "label": "Longitude",
      "max": 10.0,
      "max_strict": false,
@@ -309090,7 +308519,6 @@
       "Light",
       "Sky"
      ],
-     "help": "The turbidity of the sky. The lower limit of the model is 1.7 for an exceptionally clear sky, and 10, for an inversion, is the upper limit.",
      "label": "Haziness",
      "max": 10.0,
      "max_strict": false,
@@ -309111,7 +308539,6 @@
       "Light",
       "Sky"
      ],
-     "help": "Tweak the sky's contribution and color. The default, white (1,1,1), gives results based on measured physical values.",
      "label": "Sky Tint",
      "max": 1.0,
      "max_strict": false,
@@ -309143,7 +308570,6 @@
       "Light",
       "Component Weights"
      ],
-     "help": "Scale the specular contribution of this light.",
      "label": "Specular Contribution",
      "max": 1.0,
      "max_strict": false,
@@ -309164,7 +308590,6 @@
       "Light",
       "Component Weights"
      ],
-     "help": "Scale the diffuse contribution of this light.",
      "label": "Diffuse Contribution",
      "max": 1.0,
      "max_strict": false,
@@ -309194,7 +308619,6 @@
       "Light",
       "Sampling"
      ],
-     "help": "Overide the automatic sample allocation and use a fixed number instead. Values smaller than 1 disable this feature.",
      "label": "Fixed Sample Count",
      "max": 10.0,
      "max_strict": false,
@@ -309213,7 +308637,6 @@
       "Light",
       "Sampling"
      ],
-     "help": "Overide the automatic sample allocation. An importance of 2 will allocate twice the regular sample budget to this light.",
      "label": "Importance",
      "max": 10.0,
      "max_strict": false,
@@ -309241,7 +308664,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -309258,7 +308680,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -309277,7 +308698,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Limits the shadow distance. Any value smaller or equal to 0.0 will be ignored and the shadow distance will be unlimited. Defaults to -1 : unlimited shadow distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -309296,7 +308716,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Raytracing bias for shadow computations. -1 uses automatically computed value value.",
      "label": "Shadow Trace Bias",
      "max": 10.0,
      "max_strict": false,
@@ -309315,7 +308734,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Set of geometry to consider for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -309330,7 +308748,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Set of geometry to ignore for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -309356,7 +308773,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Scales the contribution of this light. With an intensity of 1e+5, the model computes physically plausible results in cd/m^2 units. This makes it about 100k too bright for typically displayed RGB values, so we internaly scale by default by 1e-5.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -309375,7 +308791,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "The group is a special type of attribute which allows you to provide light category support for geometric area lights, as well as per group AOVs for the lighting on the surface.",
      "label": "Light Group",
      "name": "__group",
      "num_components": 1,
@@ -309437,7 +308852,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -309477,7 +308891,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -309492,7 +308905,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -309516,7 +308928,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -309529,7 +308940,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -309542,7 +308952,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -310112,7 +309521,6 @@
      "folder": [
       "Light"
      ],
-     "help": "Specifies the intensity of the area light as a power of 2. Increasing the exposure by 1 will double the energy emitted by the light source. A value of 0 produces an intensity of 1 at the source.",
      "label": "Exposure",
      "max": 10.0,
      "max_strict": false,
@@ -310130,7 +309538,6 @@
      "folder": [
       "Light"
      ],
-     "help": "Environment map to be used for IBL",
      "label": "Environment Map",
      "name": "rman__EnvMap",
      "num_components": 1,
@@ -310146,7 +309553,6 @@
      "folder": [
       "Light"
      ],
-     "help": "Tint the environment color by this color.",
      "label": "Tint",
      "max": 1.0,
      "max_strict": false,
@@ -310216,7 +309622,6 @@
       "Light",
       "Color Temperature"
      ],
-     "help": "Enable plausible color temperature.",
      "label": "Enable Temperature",
      "name": "enableTemperature",
      "num_components": 1,
@@ -310231,7 +309636,6 @@
       "Light",
       "Color Temperature"
      ],
-     "help": "Allow the user to choose the color temperature of the light. Unlike the basic light color this allows the user to easily pick plausible light colors based on standard temperature measurements in Kelvins. Defaults to 6500 K, the D65 illuminant used by sRGB and Rec. 709.",
      "label": "Temperature",
      "max": 10.0,
      "max_strict": false,
@@ -310263,7 +309667,6 @@
       "Light",
       "Component Weights"
      ],
-     "help": "Scale the specular contribution of this light.",
      "label": "Specular Contribution",
      "max": 1.0,
      "max_strict": false,
@@ -310284,7 +309687,6 @@
       "Light",
       "Component Weights"
      ],
-     "help": "Scale the diffuse contribution of this light.",
      "label": "Diffuse Contribution",
      "max": 1.0,
      "max_strict": false,
@@ -310314,7 +309716,6 @@
       "Light",
       "Sampling"
      ],
-     "help": "Overide the automatic sample allocation and use a fixed number instead. Values smaller than 1 disable this feature.",
      "label": "Fixed Sample Count",
      "max": 10.0,
      "max_strict": false,
@@ -310333,7 +309734,6 @@
       "Light",
       "Sampling"
      ],
-     "help": "Overide the automatic sample allocation. An importance of 2 will allocate twice the regular sample budget to this light.",
      "label": "Importance",
      "max": 10.0,
      "max_strict": false,
@@ -310361,7 +309761,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Enable raytraced shadows.",
      "label": "Enable Shadows",
      "name": "enableShadows",
      "num_components": 1,
@@ -310378,7 +309777,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "The color of the shadows cast by emitted light.",
      "label": "Shadow Color",
      "max": 1.0,
      "max_strict": false,
@@ -310397,7 +309795,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Limits the shadow distance. Any value smaller or equal to 0.0 will be ignored and the shadow distance will be unlimited. Defaults to -1 : unlimited shadow distance.",
      "label": "Shadow Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -310416,7 +309813,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Raytracing bias for shadow computations. -1 uses automatically computed value value.",
      "label": "Shadow Trace Bias",
      "max": 10.0,
      "max_strict": false,
@@ -310435,7 +309831,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Set of geometry to consider for traced shadow intersection.",
      "label": "Trace Subset",
      "name": "shadowSubset",
      "num_components": 1,
@@ -310450,7 +309845,6 @@
       "Light",
       "Shadows"
      ],
-     "help": "Set of geometry to ignore for traced shadow intersection.",
      "label": "Don't Trace Subset",
      "name": "shadowExcludeSubset",
      "num_components": 1,
@@ -310476,7 +309870,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "The group is a special type of attribute which allows you to provide light category support for geometric area lights, as well as per group AOVs for the lighting on the surface.",
      "label": "Light Group",
      "name": "__group",
      "num_components": 1,
@@ -310491,7 +309884,6 @@
       "Light",
       "Advanced"
      ],
-     "help": "Specifies the intensity of the area light. Always leave at 1.",
      "label": "Intensity",
      "max": 10.0,
      "max_strict": false,
@@ -310557,7 +309949,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -310597,7 +309988,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiLightFilter",
      "label": "Light Filter",
      "name": "shop_lightfilterpath",
      "num_components": 1,
@@ -310612,7 +310002,6 @@
       "Render",
       "Shaders"
      ],
-     "help": "RiBxdf",
      "label": "BxDF Shader",
      "name": "shop_bsdfshaderpath",
      "num_components": 1,
@@ -310636,7 +310025,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/camera",
      "label": "Camera Visibility",
      "name": "ri_visiblecamera",
      "num_components": 1,
@@ -310649,7 +310037,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/transmission",
      "label": "Transmission Visibility",
      "name": "ri_visibletransmission",
      "num_components": 1,
@@ -310662,7 +310049,6 @@
       "Render",
       "PRMan Attributes"
      ],
-     "help": "Attribute: visibility/indirect",
      "label": "Indirect Visibility",
      "name": "ri_indirect",
      "num_components": 1,
@@ -310818,9 +310204,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "node = hou.pwd()\n\n# Add code to modify contained geometries.\n# Use drop down menu to select examples.\n"
-     ],
      "folder": [
       "Python"
      ],
@@ -344646,7 +344029,6 @@
      "folder": [
       "Render"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -344764,7 +344146,6 @@
       "Render",
       "Shading"
      ],
-     "help": "A list of tags which can be used to select the object",
      "label": "Categories",
      "name": "categories",
      "num_components": 1,
@@ -344779,7 +344160,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be reflected on this object.",
      "label": "Reflection Mask",
      "name": "reflectmask",
      "num_components": 1,
@@ -344794,7 +344174,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Objects that will be refracted on this object.",
      "label": "Refraction Mask",
      "name": "refractmask",
      "num_components": 1,
@@ -344809,7 +344188,6 @@
       "Render",
       "Shading"
      ],
-     "help": "Lights that illuminate this object.",
      "label": "Light Mask",
      "name": "lightmask",
      "num_components": 1,
@@ -346192,7 +345570,6 @@
       "Flex",
       "Concentric Scale"
      ],
-     "help": "The length at which max compression scale is applied.",
      "label": "Compressed Scale",
      "max": 10.0,
      "max_strict": false,
@@ -346302,7 +345679,6 @@
       "Concentric Scale",
       "Length"
      ],
-     "help": "The length at which max compression scale is applied.",
      "label": "Compressed Length",
      "max": 10.0,
      "max_strict": false,
@@ -347035,7 +346411,6 @@
       "Geometry",
       "Built-in Tet Mesh"
      ],
-     "help": "Tet Size is expressed as the minimum edge length.",
      "label": "Surface Triangle Size",
      "max": 1.0,
      "max_strict": false,
@@ -347249,7 +346624,6 @@
      "folder": [
       "Capture/Deform"
      ],
-     "help": "Apply the current Capture Pose handle locations to the CVs.",
      "label": "Copy Capture Pose to Current Pose ",
      "name": "exportcapturepose",
      "num_components": 1,
@@ -347288,7 +346662,6 @@
       "Inner Core",
       "Rows and Columns"
      ],
-     "help": "Number of segmengs along the length of the inner core.",
      "label": "Rows",
      "max": 50,
      "max_strict": false,
@@ -347308,7 +346681,6 @@
       "Inner Core",
       "Rows and Columns"
      ],
-     "help": "Number of sections around the circumference of the inner core.",
      "label": "Columns",
      "max": 24,
      "max_strict": false,
@@ -347391,7 +346763,6 @@
       "Inner Core",
       "Biharmonic Capture Mesh"
      ],
-     "help": "edge length of capture cage triangles",
      "label": "Mesh Triangle Size",
      "max": 1.0,
      "max_strict": false,
@@ -347791,7 +347162,6 @@
       "Capture/Deform",
       "Capture State"
      ],
-     "help": "Capture Radius of inner core points.",
      "label": "Capture Core Radius",
      "max": 1.0,
      "max_strict": false,
@@ -348802,7 +348172,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "Multiply targetstiffness by this amount",
      "label": "Target Strength",
      "max": 300000.0,
      "max_strict": false,
@@ -348835,7 +348204,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "targetstiffness lookup along the length of the inner core.",
      "label": "Core Soft Constraints",
      "name": "targetstiffnessvramp",
      "num_components": 1,
@@ -348875,7 +348243,6 @@
      "folder": [
       "Deprecated"
      ],
-     "help": "targetstiffness lookup perpendicular to the radial axis of the inner core.",
      "label": "Core Constraint Radial Falloff",
      "name": "innercorefalloff",
      "num_components": 1,
@@ -351796,7 +351163,6 @@
      "folder": [
       "Display"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -355410,7 +354776,6 @@
      "folder": [
       "Display"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",
@@ -356205,7 +355570,6 @@
    "parms": [
     {
      "data_type": "String",
-     "help": "Key all channels to default values.",
      "label": "Set To Defaults",
      "name": "set_to_default",
      "num_components": 1,
@@ -356408,7 +355772,6 @@
      "folder": [
       "Master"
      ],
-     "help": "Create channels on all parameters.\\nKey all channels.",
      "label": "Set Initial Channels",
      "name": "set_initial_channels",
      "num_components": 1,
@@ -358924,7 +358287,6 @@
      "folder": [
       "Display"
      ],
-     "help": "Choose how the object's geometry should be rendered in the viewport",
      "label": "Display As",
      "menu_labels": [
       "Full Geometry",

@@ -47,6 +47,12 @@ def _entry_id(context, ntype, seen):
     return "%s#%d" % (base, seen[base])
 
 
+def _facts(parm):
+    """A parameter without SideFX's sentence about it, which isn't ours to ship
+    (scripts/strip_sidefx_text.py)."""
+    return {k: v for k, v in parm.items() if k != "description"}
+
+
 def _searchable_text(entry):
     """Lexical body for scout's FTS index - the node's IDENTITY, deliberately
     terse.
@@ -55,7 +61,7 @@ def _searchable_text(entry):
     each node a long document, and BM25 length-normalization then buried the
     exact-type node under the verbose H21 prose corpus for a bare-type query
     (type-name P@1 fell to 0.71). An identity-only body - the type (boosted),
-    label, context and summary - restores lexical P@1 to ~0.95. Internal parm
+    label and context - restores lexical P@1 to ~0.95. Internal parm
     names + channels are NOT indexed here; they are SERVED by knowledge.py's node
     datasheet (Target 5), which reads the `parameters` array directly, so nothing
     is lost - the searchable body is a findability index, not a copy of the
@@ -64,11 +70,9 @@ def _searchable_text(entry):
     t = str(entry.get("live_type") or "")
     label = str(entry.get("runtime_label") or "")
     ctx = str(entry.get("context") or "")
-    summary = str(entry.get("summary") or "")
     return "\n".join(s for s in (
         "%s (%s)" % (label, t),
         "%s node - %s context" % (t, ctx),
-        summary,
     ) if s and s.strip())
 
 
@@ -87,9 +91,8 @@ def promote(src):
                 "type": ntype,
                 "context": context,
                 "label": e.get("runtime_label"),
-                "summary": e.get("summary"),
                 "searchable_text": _searchable_text(e),
-                "parameters": e.get("parameters"),
+                "parameters": [_facts(p) for p in e.get("parameters") or ()],
                 "help_key": e.get("help_key"),
                 "source": e.get("source"),
             })
@@ -111,7 +114,7 @@ def promote(src):
                  "written here. INGEST-01 required a gate before wiring; this is it."),
         "entry_contract": ("Every served entry carries id + searchable_text (scout "
                            "visibility, W4-KNOW Target 1), type + context (the "
-                           "(context, type) index key, Target 2), label, summary, and "
+                           "(context, type) index key, Target 2), label, and "
                            "a parameters array whose items carry internal ids + "
                            "channels uncapped (Target 5). Guarded downstream of "
                            "promote by tests/test_rag_promote_contract.py (Target 8)."),

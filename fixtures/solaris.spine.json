@@ -104,7 +104,7 @@
     }
   ],
   "canonicalizer": "recipes-graph-v1+c3",
-  "catalog_digest": "0f3cd467a5702d8e72a5b78b599fa7bc4c530fd9b7dcd7bc35c6782d99e08f78",
+  "catalog_digest": "1a2148df34922d0d1f15a89507dd2484f21bdb13615de722a58f4fba0d2d0727",
   "connections": [
     {
       "dst_id": "ground",
@@ -1190,7 +1190,7 @@
       "version": "recipes-stage-v1+c3"
     },
     "title": "Solaris spine",
-    "vop_catalog_digest": "d0ae1dd0ae233a35fe2d7bfce68b2a03b54414dead1de755796669401a2594fb"
+    "vop_catalog_digest": "956528fa444d9fe4e81145d090c3051e0d24d5eb5901684dd26a8dd4b5f4a05d"
   },
   "recipe_id": "solaris.spine",
   "schema_version": "2",

@@ -1,5 +1,5 @@
 {
- "blake2b": "b7f60c8ebcd764d16efcdb7ac81f8368",
+ "blake2b": "bf957e196ee64fcc182d357da7b0cd8f",
  "build": "22.0.400",
  "category": "Driver",
  "count": 90,
@@ -1964,7 +1964,6 @@
      "folder": [
       "Control"
      ],
-     "help": "When enabled, a script file will be written and alfred will not be invoked",
      "label": "Generate disk file only",
      "name": "alf_noexec",
      "num_components": 1,
@@ -2749,7 +2748,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "If special characters (e.g. '*', '?') exists, shell-style pattern matching will be automatically enabled. The same patterns must exist in the High Res Object, the Output Picture and optionally the Output UV Object paths.",
      "label": "UV Object #",
      "name": "vm_uvobject#",
      "num_components": 1,
@@ -2763,7 +2761,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Optionally, a high-resolution version of the geometry can be sampled instead of a low resolution cage.",
      "label": "High Res Object #",
      "name": "vm_uvhires#",
      "num_components": 1,
@@ -2777,7 +2774,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Output path for baked textures. The character '*' can be used for pattern substitution.",
      "label": "Output Picture #",
      "name": "vm_uvoutputpicture#",
      "num_components": 1,
@@ -2791,7 +2787,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Output path for UV Object geometry. The character '*' can be used for pattern substitution.",
      "label": "Output UV Object #",
      "name": "vm_uvoutputobject#",
      "num_components": 1,
@@ -2845,7 +2840,6 @@
       "Rendering",
       "Unwrapping"
      ],
-     "help": "When this option is enabled, if the .ptex file has subfaces, their face_ids will be ordered in a clockwise manner in the resultant .ptex file. If disabled, it will use a counterclockwise ordering.",
      "label": "Orient PTEX Subfaces Clockwise",
      "name": "vm_ptexwraporient",
      "num_components": 1,
@@ -2904,7 +2898,6 @@
       "Rendering",
       "Unwrapping"
      ],
-     "help": "Post-process baked textures to address seams at UV boundaries. NOTE: Post-processing is only supported when rendering to disk.",
      "label": "UDIM Post Process",
      "menu_labels": [
       "No Post Processing",
@@ -2929,7 +2922,6 @@
       "Rendering",
       "Unwrapping"
      ],
-     "help": "Number of pixels to fill outward from the edge of UV boundaries.",
      "label": "Additional Pixels at Border",
      "max": 10,
      "max_strict": false,
@@ -3115,7 +3107,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Toggles the use of a shader designed for common baking workflows. For example, baking tangent-space normal maps from high-res to low-res objects. The bake output is controlled by toggling planes in the 'Image Planes' tab. The 'C' plane is solely for diagnostic purposes; all bake ouutputs are found in image planes.",
      "label": "Use Bake Shader",
      "name": "vm_bakeshaderenable",
      "num_components": 1,
@@ -3130,7 +3121,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Controls the maximum distance that rays traced against the high-res object will be considered. Useful for limiting the areas of the scene that will be baked onto the low-res object.",
      "label": "Max Distance",
      "max": 10.0,
      "max_strict": false,
@@ -3149,7 +3139,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Number of samples to use when sampling raytraced output types (eg. Occlusion, Cavity, Thickness). Increasing the number of samples will reduce noise in the shading.",
      "label": "Samples",
      "max": 10,
      "max_strict": false,
@@ -3168,7 +3157,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Specifies the space that normals are output in. `0 to 1` unitizes the normal, which is useful for engines that require normalized textures. `-1 to 1` leaves the normals in their natural coordinate space.",
      "label": "Normal Space",
      "max": 10,
      "max_strict": false,
@@ -3193,7 +3181,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Toggles flipping of the normal's X axis. Various packages may expect normal maps in different spaces. The flip parameters allow you to match these various spaces.",
      "label": "Tangent Normal Flip X",
      "name": "vm_bakeshadertangentnormalflipx",
      "num_components": 1,
@@ -3206,7 +3193,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Toggles flipping of the normal's Y axis. Various packages may expect normal maps in different spaces. The flip parameters allow you to match these various spaces.",
      "label": "Tangent Normal Flip Y",
      "name": "vm_bakeshadertangentnormalflipy",
      "num_components": 1,
@@ -3221,7 +3207,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "This acts as a contrast control over the occlusion shading, with values higher and lower than `0.5` resulting in more and less contrast.",
      "label": "Occlusion Bias",
      "max": 10.0,
      "max_strict": false,
@@ -3240,7 +3225,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "Controls the distance within which features will influence the shading.",
      "label": "Cavity Distance",
      "max": 10.0,
      "max_strict": false,
@@ -3259,7 +3243,6 @@
       "Images",
       "Bake Shader"
      ],
-     "help": "This acts as a contrast control over the cavity occlusion shading, with values higher and lower than `0.5` resulting in more and less contrast.",
      "label": "Cavity Bias",
      "max": 10.0,
      "max_strict": false,
@@ -3289,7 +3272,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Alpha channel, with white in areas where rays hit the high-res object.",
      "label": "Bake Alpha (Ab)",
      "name": "vm_quickplane_Ab",
      "num_components": 1,
@@ -3303,7 +3285,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Shading position on high-res object.",
      "label": "Bake Shading Position (Pb)",
      "name": "vm_quickplane_Pb",
      "num_components": 1,
@@ -3317,7 +3298,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Shading normal on high-res object.",
      "label": "Bake Shading Normal (Nb)",
      "name": "vm_quickplane_Nb",
      "num_components": 1,
@@ -3331,7 +3311,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "High-res objects's normal projected into low-res objects's tangent-space.",
      "label": "Tangent-Space Normal (Nt)",
      "name": "vm_quickplane_Nt",
      "num_components": 1,
@@ -3345,7 +3324,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Displacement magnitude between high-res and low-res objects.",
      "label": "Displacement (Ds)",
      "name": "vm_quickplane_Ds",
      "num_components": 1,
@@ -3359,7 +3337,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Occlusion at shading position.",
      "label": "Occlusion (Oc)",
      "name": "vm_quickplane_Oc",
      "num_components": 1,
@@ -3373,7 +3350,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Occlusion along inverted normal at shading position. Produces 'relief' shading.",
      "label": "Cavity (Cv)",
      "name": "vm_quickplane_Cv",
      "num_components": 1,
@@ -3387,7 +3363,6 @@
       "Bake Shader",
       "Image Planes"
      ],
-     "help": "Thickness at shading position.",
      "label": "Thickness (Th)",
      "name": "vm_quickplane_Th",
      "num_components": 1,
@@ -3431,7 +3406,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -3445,7 +3419,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -3459,7 +3432,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -3473,7 +3445,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as phantom objects",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -3487,7 +3458,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -3511,7 +3481,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -3525,7 +3494,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -3539,7 +3507,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -3553,7 +3520,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -3565,7 +3531,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -3589,7 +3554,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -3856,7 +3820,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "Determines the file compression used when writing to a disk file (or if soho_force_compression is enabled).",
      "label": "File Compression",
      "menu_labels": [
       "Use Filename Extension",
@@ -3902,7 +3865,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -4197,7 +4159,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "If special characters (e.g. '*', '?') exists, shell-style pattern matching will be automatically enabled. The same patterns must exist in the High Res Object, the Output Picture and optionally the Output UV Object paths.",
      "label": "UV Object #",
      "name": "vm_uvobject#",
      "num_components": 1,
@@ -4211,7 +4172,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Optionally, a high-resolution version of the geometry can be sampled instead of a low resolution cage.",
      "label": "High Res Object #",
      "name": "vm_uvhires#",
      "num_components": 1,
@@ -4225,7 +4185,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Output path for baked textures. The character '*' can be used for pattern substitution.",
      "label": "Output Picture #",
      "name": "vm_uvoutputpicture#",
      "num_components": 1,
@@ -4239,7 +4198,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Output path for UV Object geometry. The character '*' can be used for pattern substitution.",
      "label": "Output UV Object #",
      "name": "vm_uvoutputobject#",
      "num_components": 1,
@@ -4443,7 +4401,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -4457,7 +4414,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -4471,7 +4427,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -4485,7 +4440,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as phantom objects",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -4499,7 +4453,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -4523,7 +4476,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -4537,7 +4489,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -4551,7 +4502,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -4565,7 +4515,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -4577,7 +4526,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -4601,7 +4549,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -4868,7 +4815,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "Determines the file compression used when writing to a disk file (or if soho_force_compression is enabled).",
      "label": "File Compression",
      "menu_labels": [
       "Use Filename Extension",
@@ -4914,7 +4860,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -5179,7 +5124,6 @@
      "default": [
       1.0
      ],
-     "help": "Controls the sharpness of baked textures. Higher values produce sharper results.",
      "label": "Shading Quality",
      "max": 10.0,
      "max_strict": false,
@@ -5232,7 +5176,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "If special characters (e.g. '*', '?') exists, shell-style pattern matching will be automatically enabled. The same patterns must exist in the High Res Object, the Output Picture and optionally the Output UV Object paths.",
      "label": "UV Object #",
      "name": "vm_uvobject#",
      "num_components": 1,
@@ -5246,7 +5189,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Optional cage mesh. Must have the same topology and UVs as the UV Object. Typically a dupicate of UV Object whose vertices are slightly pushed outward. Used to determine the projection direction.",
      "label": "UV Cage Object #",
      "name": "vm_uvcageobject#",
      "num_components": 1,
@@ -5260,7 +5202,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Optionally, a high-resolution version of the geometry can be sampled instead of a low resolution cage.",
      "label": "High Res Object #",
      "name": "vm_uvhires#",
      "num_components": 1,
@@ -5274,7 +5215,6 @@
      "folder": [
       "UV Render Objects"
      ],
-     "help": "Output path for baked textures. The character '*' can be used for pattern substitution.",
      "label": "Output Picture #",
      "name": "vm_uvoutputpicture#",
      "num_components": 1,
@@ -5475,7 +5415,6 @@
      "folder": [
       "Unwrapping"
      ],
-     "help": "Post-process baked textures to address seams at UV boundaries. NOTE: Post-processing is only supported when rendering to disk.",
      "label": "UDIM Post Process",
      "menu_labels": [
       "No Post Processing",
@@ -5501,7 +5440,6 @@
      "folder": [
       "Unwrapping"
      ],
-     "help": "Number of pixels to fill outward from the edge of UV boundaries.",
      "label": "Additional Pixels at Border",
      "max": 10,
      "max_strict": false,
@@ -5541,7 +5479,6 @@
      "folder": [
       "Unwrapping"
      ],
-     "help": "When this option is enabled, if the .ptex file has subfaces, their face_ids will be ordered in a clockwise manner in the resultant .ptex file. If disabled, it will use a counterclockwise ordering.",
      "label": "Orient PTEX Subfaces Clockwise",
      "name": "vm_ptexwraporient",
      "num_components": 1,
@@ -5607,7 +5544,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -5622,7 +5558,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -5637,7 +5572,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -5652,7 +5586,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Objects forced to be output as phantom objects",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -5667,7 +5600,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -5693,7 +5625,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -5708,7 +5639,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -5723,7 +5653,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -5738,7 +5667,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -5751,7 +5679,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -5777,7 +5704,6 @@
       "Advanced",
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -6066,7 +5992,6 @@
       "Advanced",
       "Driver"
      ],
-     "help": "Determines the file compression used when writing to a disk file (or if soho_force_compression is enabled).",
      "label": "File Compression",
      "menu_labels": [
       "Use Filename Extension",
@@ -6115,7 +6040,6 @@
       "Advanced",
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -6260,7 +6184,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "If enabled, this will cause intermediate directories of output files to be created.",
      "label": "Create Intermediate Directories",
      "name": "soho_mkpath",
      "num_components": 1,
@@ -6326,7 +6249,6 @@
      "default": [
       ""
      ],
-     "help": "Save the intermediate point cloud file to this location.",
      "label": "Point Cloud File",
      "name": "ptcfile",
      "num_components": 1,
@@ -6337,7 +6259,6 @@
      "default": [
       "box"
      ],
-     "help": "Filter used for i3d file evaluation",
      "label": "Volume Filter",
      "menu_labels": [
       "Box Filter",
@@ -6378,7 +6299,6 @@
     {
      "data_type": "Int",
      "default": true,
-     "help": "It may be useful to disable this conversion if the brickmap is not used for volume rendering.",
      "label": "Create Os from density",
      "name": "createOs",
      "num_components": 1,
@@ -9959,7 +9879,6 @@
      "folder": [
       "Main"
      ],
-     "help": "Stop merging when this opacity value is reached.",
      "label": "Opacity Limit",
      "max": 10.0,
      "max_strict": false,
@@ -14020,7 +13939,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Converts .bgeo and .geo volumes into .i3d",
     "title": "Geo to I3D"
    },
    "is_generator": true,
@@ -14188,7 +14106,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates geometry files from a SOP or DOP network.",
     "title": "Geometry"
    },
    "is_generator": true,
@@ -16420,7 +16337,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Hair Objects",
      "name": "hairobjects",
      "num_components": 1,
@@ -17218,7 +17134,6 @@
       "General",
       "Cloud"
      ],
-     "help": "Check the progress of an active render in the cloud.",
      "label": "Check Progress",
      "name": "hq_cloud_check_progress",
      "num_components": 1,
@@ -17230,7 +17145,6 @@
       "General",
       "Cloud"
      ],
-     "help": "Use the Amazon web console to check for active machine instances.",
      "label": "Check Amazon",
      "name": "hq_cloud_amazon_web_console",
      "num_components": 1,
@@ -17270,7 +17184,6 @@
       "General",
       "Cloud"
      ],
-     "help": "The class of machine to launch in the cloud.",
      "label": "Machine Type",
      "name": "hq_cloud_machine_type",
      "num_components": 1,
@@ -17285,7 +17198,6 @@
       "General",
       "Cloud"
      ],
-     "help": "The total number of machine instances to start in the cloud.",
      "label": "Num. Machines",
      "max": 20,
      "max_strict": false,
@@ -19619,7 +19531,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -19633,7 +19544,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -19647,7 +19557,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -19661,7 +19570,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as phantom objects",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -19675,7 +19583,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -19699,7 +19606,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -19713,7 +19619,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -19727,7 +19632,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -19741,7 +19645,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -19753,7 +19656,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -19777,7 +19679,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -20040,7 +19941,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "Determines the file compression used when writing to a disk file (or if soho_force_compression is enabled).",
      "label": "File Compression",
      "menu_labels": [
       "Use Filename Extension",
@@ -20086,7 +19986,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -21575,7 +21474,6 @@
      }
     ],
     "match": "exact",
-    "summary": "This output operator is used to drive the image3d program which\ngenerates 3D texture maps.",
     "title": "3D Texture Generator"
    },
    "is_generator": true,
@@ -60260,7 +60158,6 @@
     ],
     "match": "exact",
     "since": "11.0",
-    "summary": "Render an image using the hardware-accelerated 3D viewport renderer.",
     "title": "OpenGL"
    },
    "is_generator": true,
@@ -62690,7 +62587,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "RiFormat",
      "label": "Override Camera Resolution",
      "name": "override_camerares",
      "num_components": 1,
@@ -62701,7 +62597,6 @@
      "default": [
       "0.5"
      ],
-     "help": "RiFormat",
      "label": "Resolution Scale",
      "menu_labels": [
       "1/10 (One Tenth Resolution)",
@@ -62733,7 +62628,6 @@
       1280,
       720
      ],
-     "help": "RiFormat",
      "label": "Resolution",
      "max": 10,
      "max_strict": false,
@@ -62745,7 +62639,6 @@
     },
     {
      "data_type": "String",
-     "help": "RiFormat",
      "label": "Choose Resolution",
      "name": "res_overrideMenu",
      "num_components": 1,
@@ -62756,7 +62649,6 @@
      "default": [
       1.0
      ],
-     "help": "RiScreenWindow",
      "label": "Pixel Aspect Ratio",
      "max": 2.0,
      "max_strict": false,
@@ -62816,7 +62708,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -62830,7 +62721,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -62844,7 +62734,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -62858,7 +62747,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as having no camera visibility",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -62872,7 +62760,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -62896,7 +62783,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -62910,7 +62796,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -62924,7 +62809,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -62938,7 +62822,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -62950,7 +62833,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -62974,7 +62856,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -63334,7 +63215,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -63378,7 +63258,6 @@
      }
     ],
     "match": "exact",
-    "summary": "Generates disk-based archives which can be used by RenderMan .",
     "title": "RenderMan Archive"
    },
    "is_generator": true,
@@ -63925,7 +63804,6 @@
     {
      "data_type": "Int",
      "default": false,
-     "help": "RiFormat",
      "label": "Override Camera Resolution",
      "name": "override_camerares",
      "num_components": 1,
@@ -63936,7 +63814,6 @@
      "default": [
       "0.5"
      ],
-     "help": "RiFormat",
      "label": "Resolution Scale",
      "menu_labels": [
       "1/10 (One Tenth Resolution)",
@@ -63968,7 +63845,6 @@
       1280,
       720
      ],
-     "help": "RiFormat",
      "label": "Resolution",
      "max": 10,
      "max_strict": false,
@@ -63980,7 +63856,6 @@
     },
     {
      "data_type": "String",
-     "help": "RiFormat",
      "label": "Choose Resolution",
      "name": "res_overrideMenu",
      "num_components": 1,
@@ -63991,7 +63866,6 @@
      "default": [
       1.0
      ],
-     "help": "RiScreenWindow",
      "label": "Pixel Aspect Ratio",
      "max": 2.0,
      "max_strict": false,
@@ -64051,7 +63925,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -64065,7 +63938,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -64079,7 +63951,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as matte objects",
      "label": "Forced Matte",
      "name": "matte_objects",
      "num_components": 1,
@@ -64093,7 +63964,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects forced to be output as having no camera visibility",
      "label": "Forced Phantom",
      "name": "phantom_objects",
      "num_components": 1,
@@ -64107,7 +63977,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,
@@ -64131,7 +64000,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Solo Lights",
      "label": "Solo Light",
      "name": "sololight",
      "num_components": 1,
@@ -64145,7 +64013,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output if their dimmer channel is 0.",
      "label": "Candidate Lights",
      "name": "alights",
      "num_components": 1,
@@ -64159,7 +64026,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will be output regardless of the value of their dimmer channel",
      "label": "Force Lights",
      "name": "forcelights",
      "num_components": 1,
@@ -64173,7 +64039,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Lights will not be output under any circumstances.",
      "label": "Exclude Lights",
      "name": "excludelights",
      "num_components": 1,
@@ -64185,7 +64050,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "By default, if there are no lights in the scene, a headlight will automatically be created.  To disable this, turn this toggle off.",
      "label": "Headlight Creation",
      "name": "soho_autoheadlight",
      "num_components": 1,
@@ -64209,7 +64073,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Visible Fog",
      "name": "vfog",
      "num_components": 1,
@@ -64569,7 +64432,6 @@
      "folder": [
       "Driver"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -65822,7 +65684,6 @@
     ],
     "match": "exact",
     "since": "17.0",
-    "summary": "Renders a LOP network out to one or more USD files. This node is available as render node or as a LOP.",
     "title": "USD"
    },
    "is_generator": true,
@@ -66519,7 +66380,6 @@
     ],
     "match": "exact",
     "since": "18.0",
-    "summary": "Renders an output image from the stage generated by a LOP network.",
     "title": "USD Render"
    },
    "is_generator": true,
@@ -70076,7 +69936,6 @@
      "folder": [
       "Main"
      ],
-     "help": "By default SOHO output drivers do not appear in the viewport menu.  Adding this property and turning it on will cause the driver to show up.",
      "label": "Show In Viewport Menu",
      "name": "soho_viewport_menu",
      "num_components": 1,
@@ -70098,7 +69957,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will not be output if their display flag is off",
      "label": "Candidate Objects",
      "name": "vobject",
      "num_components": 1,
@@ -70112,7 +69970,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects will be output regardless of the state of their display flag",
      "label": "Force Objects",
      "name": "forceobject",
      "num_components": 1,
@@ -70126,7 +69983,6 @@
      "folder": [
       "Objects"
      ],
-     "help": "Objects which are not output",
      "label": "Exclude Objects",
      "name": "excludeobject",
      "num_components": 1,

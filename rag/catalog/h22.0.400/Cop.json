@@ -1,5 +1,5 @@
 {
- "blake2b": "b17772e17908a1bb371d763ecbdf49d2",
+ "blake2b": "f57ff82c6ee311460d71c1382f7030c9",
  "build": "22.0.400",
  "category": "Cop",
  "count": 385,
@@ -1769,7 +1769,6 @@
     ],
     "match": "exact",
     "since": "21.0",
-    "summary": "Generates textures by baking between a low-resolution and high-resolution mesh at interactive speeds.",
     "title": "Bake Geometry Textures"
    },
    "is_generator": true,
@@ -3275,7 +3274,6 @@
     ],
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Generates textures by baking between a low-resolution and high-resolution mesh at interactive speeds.",
     "title": "Bake Geometry Textures"
    },
    "is_generator": true,
@@ -9199,7 +9197,6 @@
     "context": "cop",
     "match": "exact",
     "since": "22.0",
-    "summary": "Solves for intrinsic and extrinsic camera properties given a \nset of image-world correspondences.",
     "title": "Camera From Points"
    },
    "is_generator": false,
@@ -31458,7 +31455,6 @@
     "cache": "nodes/cop/geotolayer.json",
     "context": "cop",
     "match": "exact",
-    "summary": "Converts a 2D volume into a layer.",
     "title": "Geometry to Layer"
    },
    "is_generator": false,
@@ -31512,7 +31508,6 @@
     "cache": "nodes/cop/geotolayer.json",
     "context": "cop",
     "match": "version_relaxed",
-    "summary": "Converts a 2D volume into a layer.",
     "title": "Geometry to Layer"
    },
    "is_generator": false,
@@ -44359,7 +44354,6 @@
      "default": [
       100.0
      ],
-     "help": "Total size of the image, if overscan not set. If not an integer, this sets the Display Window and rounded up to the next pixel for Data Window.",
      "label": "Buckets",
      "max": 1000.0,
      "max_strict": false,
@@ -44455,7 +44449,6 @@
       1024.0,
       1024.0
      ],
-     "help": "Total size of the image, if overscan not set. If not an integer, this sets the Display Window and rounded up to the next pixel for Data Window.",
      "label": "VDB Resolution",
      "max": 1.0,
      "max_strict": false,
@@ -48689,7 +48682,6 @@
       1920.0,
       1080.0
      ],
-     "help": "Total size of the image, if overscan not set. If not an integer, this sets the Display Window and rounded up to the next pixel for Data Window.",
      "label": "Resolution",
      "max": 10.0,
      "max_strict": false,
@@ -48720,7 +48712,6 @@
      "default": [
       1.0
      ],
-     "help": "Width/height of the pixels. Anamorphic is often 2, some old video formats used .9",
      "label": "Pixel Aspect Ratio",
      "max": 2.0,
      "max_strict": false,
@@ -49594,7 +49585,6 @@
     "cache": "nodes/cop/layertogeo.json",
     "context": "cop",
     "match": "exact",
-    "summary": "Converts a layer into a 2D volume.",
     "title": "Layer to Geometry"
    },
    "is_generator": false,
@@ -49630,7 +49620,6 @@
     "cache": "nodes/cop/layertogeo.json",
     "context": "cop",
     "match": "version_relaxed",
-    "summary": "Converts a layer into a 2D volume.",
     "title": "Layer to Geometry"
    },
    "is_generator": false,
@@ -53222,7 +53211,6 @@
     ],
     "match": "exact",
     "since": "22.0",
-    "summary": "Decodes a cell state from the Neural Cellular Automata Core into a visible pattern.",
     "title": "Neural Cellular Automata Decode"
    },
    "is_generator": true,
@@ -63969,7 +63957,6 @@
     "cache": "nodes/cop/prefixsumcore.json",
     "context": "cop",
     "match": "exact",
-    "summary": "Computes the prefix sum of a layer.",
     "title": "Prefix Sum Core"
    },
    "is_generator": false,
@@ -64903,7 +64890,6 @@
      "folder": [
       "USD"
      ],
-     "help": "None",
      "label": "Base Asset Path",
      "name": "shader_baseassetpath",
      "num_components": 1,
@@ -64917,7 +64903,6 @@
      "folder": [
       "USD"
      ],
-     "help": "None",
      "label": "Base Primitive Path",
      "name": "shader_baseprimpath",
      "num_components": 1,
@@ -65284,7 +65269,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Changes the activation of VDBs in a Pyro simulation.",
     "title": "Pyro Activate"
    },
    "is_generator": false,
@@ -65550,7 +65534,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Changes the activation of VDBs in a Pyro simulation.",
     "title": "Pyro Activate"
    },
    "is_generator": false,
@@ -65834,7 +65817,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Advects VDBs by Velocity.",
     "title": "Pyro Advect"
    },
    "is_generator": true,
@@ -66038,7 +66020,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Advects VDBs by Velocity.",
     "title": "Pyro Advect"
    },
    "is_generator": true,
@@ -66804,7 +66785,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Start of a Pyro simulation block.",
     "title": "Pyro Block Begin"
    },
    "is_generator": true,
@@ -67336,7 +67316,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Start of a Pyro simulation block.",
     "title": "Pyro Block Begin"
    },
    "is_generator": true,
@@ -67385,7 +67364,6 @@
     ],
     "match": "exact",
     "since": "21.0",
-    "summary": "End of a Pyro simulation block.",
     "title": "Pyro Block End"
    },
    "is_generator": true,
@@ -67753,7 +67731,6 @@
     ],
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "End of a Pyro simulation block.",
     "title": "Pyro Block End"
    },
    "is_generator": true,
@@ -73800,7 +73777,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Constructs a flow map from a velocity VDB.",
     "title": "Pyro Build Advection Map"
    },
    "is_generator": false,
@@ -73915,7 +73891,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Constructs a flow map from a velocity VDB.",
     "title": "Pyro Build Advection Map"
    },
    "is_generator": false,
@@ -74092,7 +74067,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Applies a Buoyancy force.",
     "title": "Pyro Buoyancy"
    },
    "is_generator": true,
@@ -74438,7 +74412,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Applies a Buoyancy force.",
     "title": "Pyro Buoyancy"
    },
    "is_generator": true,
@@ -75409,7 +75382,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Configures a Pyro simulation.",
     "title": "Pyro Configure"
    },
    "is_generator": true,
@@ -75516,7 +75488,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Configures a Pyro simulation.",
     "title": "Pyro Configure"
    },
    "is_generator": true,
@@ -78375,7 +78346,6 @@
     "context": "cop",
     "match": "exact",
     "since": "21.0",
-    "summary": "Sources from a layer’s envelope into a VDB.",
     "title": "Pyro Source from Layer"
    },
    "is_generator": false,
@@ -78746,7 +78716,6 @@
     "context": "cop",
     "match": "version_relaxed",
     "since": "21.0",
-    "summary": "Sources from a layer’s envelope into a VDB.",
     "title": "Pyro Source from Layer"
    },
    "is_generator": false,
@@ -88437,7 +88406,6 @@
      "folder": [
       "Time"
      ],
-     "help": "Simulation time scale, sometimes a value of 1.0 will be too high, so this will need to be played with.",
      "label": "Time Scale",
      "max": 1.0,
      "max_strict": false,
@@ -88455,7 +88423,6 @@
      "folder": [
       "Time"
      ],
-     "help": "Simulation time scale substeps. This may need to be tweaked if you are using larger resolutions",
      "label": "Substeps",
      "max": 10,
      "max_strict": false,
@@ -88568,7 +88535,6 @@
       "Reaction Parameters",
       "Gray-Scott"
      ],
-     "help": "Normalized Kill rate of B. In a safe 0-1 range.",
      "label": "Normalized Alpha (Kill)",
      "max": 1.0,
      "max_strict": false,
@@ -88587,7 +88553,6 @@
       "Reaction Parameters",
       "Gray-Scott"
      ],
-     "help": "Raw Kill rate of B.",
      "label": "Alpha Raw (Kill)",
      "max": 0.07,
      "max_strict": false,
@@ -88606,7 +88571,6 @@
       "Reaction Parameters",
       "Gray-Scott"
      ],
-     "help": "Normalized Feed rate of A. In a safe 0-1 range.",
      "label": "Normalized Beta (Feed)",
      "max": 1.0,
      "max_strict": false,
@@ -88625,7 +88589,6 @@
       "Reaction Parameters",
       "Gray-Scott"
      ],
-     "help": "Raw Feed rate of A.",
      "label": "Beta Raw (Feed)",
      "max": 0.1,
      "max_strict": false,
@@ -88655,7 +88618,6 @@
       "Reaction Parameters",
       "Kenjiro Maginu"
      ],
-     "help": "Normalized Kill rate of B. In a safe 0-1 range.",
      "label": "Normalized Alpha",
      "max": 1.0,
      "max_strict": false,
@@ -88674,7 +88636,6 @@
       "Reaction Parameters",
       "Kenjiro Maginu"
      ],
-     "help": "Raw Kill rate of B.",
      "label": "Alpha Raw",
      "max": 1.0,
      "max_strict": false,
@@ -88693,7 +88654,6 @@
       "Reaction Parameters",
       "Kenjiro Maginu"
      ],
-     "help": "Normalized Feed rate of A. In a safe 0-1 range.",
      "label": "Normalized Beta",
      "max": 1.0,
      "max_strict": false,
@@ -88712,7 +88672,6 @@
       "Reaction Parameters",
       "Kenjiro Maginu"
      ],
-     "help": "Raw Feed rate of A.",
      "label": "Beta Raw",
      "max": 0.7,
      "max_strict": false,
@@ -88749,7 +88708,6 @@
       "Reaction Parameters",
       "Kenjiro Maginu"
      ],
-     "help": "Raw Feed rate of A.",
      "label": "Gamma Raw",
      "max": 2.0,
      "max_strict": false,
@@ -88767,7 +88725,6 @@
      "folder": [
       "Reaction Parameters"
      ],
-     "help": "Scales the reaction rate and diffusion coefficients to make the reaction larger. You may have to start a reaction at a lower scale before moving it up to a higher one.",
      "label": "Scale Multiplier",
      "max": 15.0,
      "max_strict": false,
@@ -88793,7 +88750,6 @@
      "folder": [
       "Diffusion Coefficients"
      ],
-     "help": "Diffusion A and B have a ratio to each other. For Gray-Scott, values should generally be DiffA: 1.0, DiffB: 0.5f. For Kenjiro Maginu, values should generally be DiffA: 1.0, DiffB: 0.7f - 1.0f.",
      "label": "Diffusion A",
      "max": 1.0,
      "max_strict": false,
@@ -88811,7 +88767,6 @@
      "folder": [
       "Diffusion Coefficients"
      ],
-     "help": "Diffusion A and B have a ratio to each other. For Gray-Scott, values should generally be DiffA: 1.0, DiffB: 0.5f. For Kenjiro Maginu, values should generally be DiffA: 1.0, DiffB: 0.7f - 1.0f.",
      "label": "Diffusion B",
      "max": 1.0,
      "max_strict": false,
@@ -88829,7 +88784,6 @@
      "folder": [
       "Diffusion Coefficients"
      ],
-     "help": "Diffusion A and B have a ratio to each other. For Gray-Scott, values should generally be DiffA: 1.0, DiffB: 0.5f. For Kenjiro Maginu, values should generally be DiffA: 1.0, DiffB: 0.7f - 1.0f.",
      "label": "Diffusion A",
      "max": 1.0,
      "max_strict": false,
@@ -88847,7 +88801,6 @@
      "folder": [
       "Diffusion Coefficients"
      ],
-     "help": "Diffusion A and B have a ratio to each other. For Gray-Scott, values should generally be DiffA: 1.0, DiffB: 0.5f. For Kenjiro Maginu, values should generally be DiffA: 1.0, DiffB: 0.7f - 1.0f.",
      "label": "Diffusion B",
      "max": 1.0,
      "max_strict": false,
@@ -99260,7 +99213,6 @@
      "default": [
       128
      ],
-     "help": "Total size of the image, if overscan not set. If not an integer, this sets the Display Window and rounded up to the next pixel for Data Window.",
      "label": "Shape Resolution",
      "max": 256,
      "max_strict": false,
@@ -102452,9 +102404,6 @@
     },
     {
      "data_type": "String",
-     "default": [
-      "// Pattern Syntax: Rows and Columns repeat until the image is fully tiled.\n// Each row is definied in a new line using the following format:\n// [row_offset] [row_height] | [col_width1] [col_width2] ...\n//\n// Use the additional flags followed by a value for advanced pattern creation:\n// [row_offset] [row_height] -s #.# | [col_width1 -h #.# -o #.# -v # -r #.#] [col_width2] ... -r #\n// -s (or --slide): Continous offset for each row that is multiplied by the row number.\n// -h (or --height): This will overwrite the height of the column in the row, ignoring row height.\n// -o (or --offset): The vertical offset of a column in the row.\n// -v (or --visible): Whenever the column in the row is visible or not.\n// -r (or --rotate): The rotation of the column in the row.\n// -r (or --reflect): When columns need to repeat, start always from the first entry or from the last.\n\n[0.0] [0.2] | [0.2]"
-     ],
      "folder": [
       "Pattern",
       "Pattern"
