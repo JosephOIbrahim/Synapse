@@ -115,6 +115,7 @@ def test_the_question_names_what_goes_along_inside(live):  # noqa: F811
     assert "delete 3 nodes SYNAPSE made" in text or "Take back 3 nodes SYNAPSE made" in text
     assert "/obj/mine, which SYNAPSE made, is deleted, with what is in it: box1, xform1" in text
     lead = undo_all._by_itself(undo_all.record.reach(live.hou.undos))
-    assert "Move items" in lead and "It can stay" in lead and "doesn't undo past" not in lead
+    assert "Move items" in lead and "stay" not in lead and "doesn't undo past" not in lead
+    assert "What you did to it goes too:** you moved /obj/mine/box1." in text
     done = record_action._take_back(values, live.hou)
-    assert "3 nodes" in done and live.hou.node("/obj/mine") is None
+    assert "3 nodes" in done and "What you did to those nodes went with them" in done and live.hou.node("/obj/mine") is None

@@ -135,10 +135,10 @@ def _nothing(plan) -> str:
 
 
 def _by_itself(plan) -> str:
-    """Ahead of an offer that leaves the step in the way alone: Houdini's Undo can't pass it, and the offer needn't."""
+    """Ahead of an offer that goes around the step in the way. What of the artist's goes along is said in the offer."""
     if plan.how != record.NEWER or plan.stop == record.PUT_BACK:
         return ""
-    return "%s is newer than SYNAPSE's steps, and Houdini's Undo would take it back first. It can stay: what SYNAPSE did goes back by itself, as one new step." % (
+    return "%s is newer than SYNAPSE's steps, and Houdini's Undo would take it back first. So what SYNAPSE did goes back by itself, as one new step." % (
         "A cache that SYNAPSE started" if plan.stop == record.START_CACHE else "“%s”, which isn't a step of SYNAPSE's," % plan.stop)
 
 

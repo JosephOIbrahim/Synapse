@@ -130,6 +130,7 @@ class Plan:
     backs: List[Back] = field(default_factory=list)
     nodes: List[Tuple[str, int]] = field(default_factory=list)
     left: List[Tuple[str, str]] = field(default_factory=list)
+    along: List[Tuple[str, str]] = field(default_factory=list)  # (path, MOVED or DATA): the artist's, and it goes with the node
     missed: int = 0             # edits without a picture
     deleted: int = 0            # nodes it deleted
     made: set = field(default_factory=set)      # paths of all it made that are still there
@@ -146,6 +147,9 @@ class _Seen:
         self.heard: set = set()                 # made nodes that something happened to
         self.ears: Dict[int, set] = {}          # made node -> it and all in it that say so
         self.labels: Optional[tuple] = None     # the undo list after the last edit
+        # What a print leaves out. It doesn't keep a node from going, so it is said that it goes along.
+        self.small: Dict[int, tuple] = {}       # a made node, or one in it -> (where it lies, others' data on it)
+        self.along: Dict[int, set] = {}         # the same nodes -> what of that the artist changed
 
 
 _seen = _Seen()
@@ -290,6 +294,42 @@ def _prints(hou: Any, seen: _Seen, pic: Picture, again: bool = False) -> Dict[in
     return {id_: _print(hou, seen, id_, pic.rows[id_], again) for id_, made in seen.made.items() if made.prints and id_ in pic.rows}
 
 
+MOVED, DATA = "moved", "data"
+
+
+def _small(hou: Any, seen: _Seen) -> Dict[int, tuple]:
+    """Where SYNAPSE's nodes and those in them lie, and what others keep on them, such as a shape. Without Houdini's own
+    data and SYNAPSE's."""
+    out = {}
+    for id_ in seen.made:
+        node = hou.nodeBySessionId(id_)
+        inside = node.allSubChildren(True, False) if node is not None else ()
+        for one in (node, *inside) if node is not None else ():
+            data = _ask(one, "userDataDict", default={}) or {}
+            out[one.sessionId()] = (tuple(_ask(one, "position", default=()) or ()),
+                                    tuple(sorted((k, v) for k, v in data.items() if not k.lower().startswith(("synapse", "___")))))
+    return out
+
+
+def _differs(was: tuple, is_: tuple) -> set:
+    """Undo brings a place back with fewer digits, so a hair's breadth is no move."""
+    far = len(was[0]) != len(is_[0]) or any(abs(a - b) > 1e-3 for a, b in zip(was[0], is_[0]))
+    return {what for what, so in ((MOVED, far), (DATA, was[1] != is_[1])) if so}
+
+
+def _theirs(seen: _Seen, small: Dict[int, tuple]) -> Dict[int, set]:
+    """What the artist changed of it, up to now."""
+    return {id_: what for id_, is_ in small.items()
+            if (what := seen.along.get(id_, set()) | (_differs(seen.small[id_], is_) if id_ in seen.small else set()))}
+
+
+def _keep_small(hou: Any, seen: _Seen, first: Dict[int, tuple]) -> None:
+    """After an edit of SYNAPSE's: what it placed itself is its own again."""
+    along, seen.small = _theirs(seen, first), _small(hou, seen)
+    seen.along = {id_: left for id_, what in along.items() if id_ in seen.small
+                  and (left := what - (_differs(first[id_], seen.small[id_]) if id_ in first else set()))}
+
+
 def _at(pic: Picture, kind: str, id_: int) -> Any:
     if kind in FLAGS:
         return getattr(pic, kind).get(id_)
@@ -353,7 +393,7 @@ def _look(hou: Any) -> Optional[tuple]:
     if pic is None:
         return None
     # An edit of the artist's makes a step, also when none of its events came through.
-    return seen, pic, _prints(hou, seen, pic, again=pic.labels is None or pic.labels != seen.labels)
+    return seen, pic, _prints(hou, seen, pic, again=pic.labels is None or pic.labels != seen.labels), _small(hou, seen)
 
 
 def _new_labels(before: Optional[tuple], after: Optional[tuple]) -> Optional[Step]:
@@ -440,6 +480,7 @@ def _keep(hou: Any, first: Optional[tuple]) -> None:
             seen.made[id_].prints.add(text)
         if id_ in clean or id_ in made:
             seen.made[id_].rendered = bool(_ask(hou.nodeBySessionId(id_), "isRenderFlagSet"))
+    _keep_small(hou, seen, first[3])
     seen.labels = pic.labels
 
 
@@ -489,6 +530,8 @@ class _Planner:
                 break
         goes = self._goes()
         out.nodes = sorted((self.nodes[id_].path(), id_) for id_ in goes)
+        out.along = sorted((self.path(id_), what) for id_, those in _theirs(self.seen, _small(self.hou, self.seen)).items()
+                           if _inside(self.pic, id_, goes) is not None for what in those)
         for (kind, id_), (then, why, alone) in sorted(self.backs.items()):
             now = self._value(kind, id_)
             if then != now:

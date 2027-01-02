@@ -342,7 +342,7 @@ class _Unlike(Exception):
 
 
 def _same(a: wiring.Plan, b: wiring.Plan) -> bool:
-    return a.backs == b.backs and a.nodes == b.nodes
+    return a.backs == b.backs and a.nodes == b.nodes and a.along == b.along
 
 
 def _rest(rest: wiring.Plan, hou: Any) -> None:

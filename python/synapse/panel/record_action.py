@@ -53,7 +53,7 @@ def _plan_back(values, hou):
         said = "There is nothing SYNAPSE set%s that can be taken back." % where
         return "", {}, "\n\n".join(p for p in (said, _stays(got.left), _only_settings(got) if opened else _steps(got.steps)) if p)
     text = ["Take back %s%s? It is one undo step." % (_taken(got, _made(got.rest, hou)), where),
-            _nodes(got.rest, hou), _wires(got.rest, hou),
+            _nodes(got.rest, hou), _along(got.rest), _wires(got.rest, hou),
             _rows(["- %s: %s goes from %s back to %s" % (i.path, i.label, _value(i.now), _value(i.then)) for i in got.items]),
             got.rest.nodes and "I found nothing of yours that uses %s, but I can't see every kind of use." % (
                 "that node" if len(got.rest.nodes) == 1 else "those nodes"),
@@ -111,6 +111,19 @@ def _nodes(rest, hou) -> str:
         names = names[:_INSIDE] + (["%d more" % (len(names) - _INSIDE)] if len(names) > _INSIDE else [])
         rows.append("- %s, which SYNAPSE made, is deleted%s" % (safe(path, 200), names and ", with what is in it: %s" % ", ".join(names) or ""))
     return "\n".join(rows)
+
+
+def _along(rest) -> str:
+    """The artist's own, which a node that goes takes along."""
+    from synapse.touched import wiring
+    from synapse.touched.read import safe
+    moved, data = ([safe(path, 200) for path, kind in rest.along if kind == what] for what in (wiring.MOVED, wiring.DATA))
+
+    def names(paths):
+        return ", ".join(paths[:_INSIDE]) + (" and %d more" % (len(paths) - _INSIDE) if len(paths) > _INSIDE else "")
+    parts = [moved and "you moved %s" % names(moved), data and "you changed the node shape or other data on %s" % names(data)]
+    return " ".join(p for p in ("**What you did to %s goes too:** %s." % (
+        "it" if len({path for path, _ in rest.along}) == 1 else "them", ", and ".join(p for p in parts if p)),) if rest.along)
 
 
 def _wires(rest, hou) -> str:
@@ -195,7 +208,8 @@ def _take_back(values, hou) -> str:
         return str(exc)
     got = back.Plan(back.OPENED, items=done, rest=values["plan"].rest)
     said = ("Took back %s, as one undo step." % _taken(got, made).replace(", and delete", ", and deleted")) if done or got.any else "Nothing was taken back."
-    return "\n\n".join(p for p in (said, _stays(left, "Not taken back:")) if p)
+    went = "What you did to those nodes went with them." if got.rest.along and got.rest.nodes else ""
+    return "\n\n".join(p for p in (said, went, _stays(left, "Not taken back:")) if p)
 
 
 def _value(state) -> str:
