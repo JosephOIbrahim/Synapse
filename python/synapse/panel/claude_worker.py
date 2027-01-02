@@ -1652,6 +1652,13 @@ class ClaudeWorker(QThread):
             tool_input, left_out = exposure_hold.for_a_new_light(self, tool_input)
             if left_out is not None:
                 return exposure_hold.say_left_out(self, self._execute_tool_block({**block, "input": tool_input}), left_out)
+        # "Move shot_cam 2 units to the left" goes left, and 2 units.
+        from synapse.panel import camera_direction
+        other_way = camera_direction.wrong(self, tool_name, tool_input)
+        if other_way:
+            self.tool_status.emit(tool_name, "error", "That was another way than you asked for, so it wasn't done.")
+            return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True,
+                    "content": json.dumps(camera_direction.refused(other_way), sort_keys=True)}
         # "70mm on shot_cam" changes the lens, and no camera that was there moves for it.
         from synapse.panel import lens_hold
         sent, held = lens_hold.fit(self, tool_name, tool_input)
@@ -1676,6 +1683,14 @@ class ClaudeWorker(QThread):
             tool_input.clear()                  # as above: the record says what was sent
             tool_input.update(sent)
             return new_camera_hold.say_kept(self._execute_tool_block(block), kept)
+        # "On the rim of the vase" is about its rim, also when the model sends the vase.
+        from synapse.panel import camera_part
+        if tool_name == camera_part.TOOL and not getattr(self, "_camera_part_read", False):
+            named, self._camera_part_read = camera_part.fit(self, tool_name, tool_input), True
+            try:
+                return camera_part.say(self, tool_input, named, self._execute_tool_block(block))
+            finally:
+                self._camera_part_read = False
         # A decided value was stated when it was decided, so going back to it is no guess.
         if not decision_hold.brings_back(tool_name, tool_input, getattr(self, "_order_typed", "")) and (
                 exposure_hold.blocks(self, tool_name, tool_input)):
@@ -2293,10 +2308,11 @@ class ClaudeWorker(QThread):
             return ""
 
     def _say_camera_stayed(self):
-        """What the model tried to move on a request for a lens (panel/lens_hold.py), or ""."""
-        from synapse.panel.lens_hold import note
-        line = note(self)
-        self._lens_held, self._camera_moved = None, None     # said once
+        """What the model tried to move on a request for a lens (panel/lens_hold.py), and which part of a thing a camera
+        couldn't be aimed at (panel/camera_part.py), or ""."""
+        from synapse.panel import camera_part, lens_hold
+        line = lens_hold.note(self) + camera_part.note(self)
+        self._lens_held, self._camera_moved, self._camera_part = None, None, None     # said once
         return line
 
     def _tell_the_camera(self, emit):
