@@ -26,7 +26,7 @@ _LENS = (10.0, 400.0)       # mm, for a lens worked out from a given distance
 _OVER_GROUND = .06          # a low camera's height over the subject's foot, in subject heights
 
 KINDS = {                   # kind: (node type, lighttype, USD type, node name, starting exposure)
-    "sun": ("light", "UsdLuxDistantLight", "DistantLight", "sun", 0.0),
+    "sun": ("light", "UsdLuxDistantLight", "DistantLight", "sun", 2.5),      # normalized: what arrives is 2**2.5, over three times the sky's
     "sky": ("domelight", "", "", "sky", -1.0),
     "area": ("light", "UsdLuxRectLight", "RectLight", "area_light", 2.5),
     "disk": ("light", "UsdLuxDiskLight", "DiskLight", "disk_light", 2.5),

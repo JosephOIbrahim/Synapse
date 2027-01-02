@@ -172,7 +172,7 @@ _ONE = {
     "fill": ("fill_light", *_RECTS["fill_light"]),
     "rim": ("rim_light", *_RECTS["rim_light"]),
     "top": ("top_light", 0.0, 85.0, 2.5),
-    "sun": ("sun", -50.0, 40.0, 0.0),
+    "sun": ("sun", -50.0, 40.0, 2.5),
     "dome": (_DOME, 0.0, 0.0, 0.0),
     "light": ("light", *_RECTS["key_light"]),
 }
