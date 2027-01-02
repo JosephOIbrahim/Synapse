@@ -333,3 +333,10 @@ def test_a_build_says_what_the_picture_does_not_get(hou, place, nodes, wires, ou
     else:
         assert all(path in said for path in out) and "/stage/rock" in said and "not in the picture yet" in said
         assert hou.node("/stage").displayNode().path() == "/stage/rock"
+
+
+def test_a_thing_whose_name_starts_with_a_part_is_its_own_thing():
+    from synapse.server.handlers_place import _whole_of
+    held = {"/w/table", "/w/lamp", "/w/stool", "/w/light", "/w/vase"}
+    assert [_whole_of(n, held, ()) for n in ("side table", "head lamp", "foot stool", "tail light")] == [None] * 4
+    assert {_whole_of(n, held, ()) for n in ("vase rim", "rim of the vase", "vase_rim")} == {"/w/vase"}

@@ -3,6 +3,7 @@ import collections
 import json
 import time
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -109,3 +110,64 @@ def test_long_lines_are_quick():
         reads(one * 2000)
     assert time.time() - start < 3
     assert camera_stays.places("xformOp:translate") and not camera_stays.places("shutterOpen")
+
+
+@pytest.mark.parametrize("line", ["go ahead and move it", "move it too", "let it move", "yes do the move", "raise it", "I want it anyway"])
+def test_after_a_hold_the_artist_gets_the_move_they_ask_for(line):
+    held = "Done.\n\nYou asked for something else, so %s. SYNAPSE didn't let your model change tz. If you want a move too, say so." % camera_stays.HELD
+    assert reads(line, ["roughen the lamp"], held) == MOVE
+    for other in ("don't move it", "now move the lamp left", "thanks, and make the lamp red"):
+        assert reads(other, ["roughen the lamp"], held) == STAY, other
+
+
+@pytest.mark.parametrize("line", ["make her look taller from below", "I want the car from behind"])
+def test_a_thing_seen_from_somewhere_is_not_held(line):
+    assert reads(line) != STAY
+
+
+@pytest.mark.parametrize("given", [
+    {"node": "/stage/shot_cam", "prim_path": "/world/lamp", "attribute_name": "xformOp:translate"},
+    {"node": "/stage/edit", "prim_path": "/cameras/camera_light", "attribute_name": "xformOp:translate"},
+    {"node": "/stage/webcam", "parm": "tz"}])
+def test_a_light_or_a_prop_is_no_camera(given):
+    assert camera_stays._is_camera(given) is False
+
+
+def test_the_line_is_told_once_and_also_without_a_last_reply(h):  # noqa: F811
+    worker, said = _worker(h, "make him loom over us"), []
+    _call(worker, "houdini_set_parm", {"node": "/stage/shot_cam", "parm": "tz", "value": 3})
+    worker._tell_the_camera(said.append)
+    worker._tell_the_camera(said.append)
+    assert len(said) == 1 and "also moved /stage/shot_cam (tz)" in said[0]
+
+
+class _Model:
+    """A model that answers from a list, and repeats its last answer."""
+    id, last_timings = "stand-in", None
+
+    def __init__(self, *steps):
+        self.steps = list(steps)
+
+    def resolve_key(self):
+        return "k"
+
+    def stream(self, **_given):
+        step = self.steps.pop(0) if len(self.steps) > 1 else self.steps[0]
+        if step is None:
+            raise RuntimeError("model server down")
+        return step[0], json.loads(json.dumps(step[1]))
+
+    def __getattr__(self, name):
+        return MagicMock()
+
+
+@pytest.mark.parametrize("ends", [[("end_turn", [{"type": "text", "text": "Done."}])], [("max_tokens", [])], [None], []],
+                         ids=["a reply", "cut off", "an error", "repeats itself"])
+def test_a_move_is_named_however_the_turn_ends(h, ends):  # noqa: F811
+    worker, said = _worker(h, "make him loom over us"), []
+    worker._provider = _Model(("tool_use", [{"type": "tool_use", "id": "1", "name": SET, "input": {"node": CAM, "parm": "tz", "value": 5}}]), *ends)
+    for name in ("token_received", "stream_done", "stream_error", "activity_changed"):
+        setattr(worker, name, MagicMock())
+    worker.token_received.emit.side_effect = said.append
+    worker.run()
+    assert "".join(said).count("also moved /stage/shot_cam (tz)") == 1

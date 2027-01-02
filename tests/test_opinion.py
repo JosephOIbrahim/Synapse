@@ -132,3 +132,8 @@ def test_a_wish_without_its_i_is_no_question(line):
 def test_a_question_that_starts_like_one_stays_a_question(line):
     from synapse.panel.read_first import only_asks
     assert only_asks(line)
+
+
+@pytest.mark.parametrize("line", ["would love your thoughts on the key light", "would appreciate some feedback on the rim", "would like a second opinion on the lighting", "would love to check whether the key is clipping"])
+def test_a_wish_for_advice_changes_nothing(line):
+    assert opinion.asks(line)

@@ -70,7 +70,7 @@ _MOVE = re.compile("|".join((
     r"\bsame (?:size|width) (?:in|on)\b|\bhead[- ]on\b|\bstraight on\b",
     # a place given for "it", or for nobody
     r"\b(?:move|shift|nudge|slide|bring|pull|push|turn|rotate|tilt|swing|raise|lower|set|take|drop|lift|get|undo|reset|return|roll|spin) (?:it|us|me|that|this)\b(?! (?:last )?(?:\w*light|colou?r|material|texture|render|exposure)\w*)|\bput (?:it|us|me|that|this) (?!on (?:the|a|my)\b|in (?:the|a) (?!corner))|\b(?:do )?the same (?:with|for|on|to) (?:the |my )?\w*cam(?:era)?\b", r"\b(?:closer|nearer|tighter|wider|farther|further (?:back|away|out))\b(?! (?:gap|spread|falloff|beam|range|lens|to (?:each other|the (?:desk|wall|table|edge))))|\b(?:tighten|widen)\b(?! (?:the|that|those|his|her|its|this) (?!(?:\w+ )?(?:shot|frame|framing|view|comp\w*|top|sides?|bottom)\b))",
-    r"^(?:and |now |then |ok |okay |but |maybe |just |please |a |an |bit |little |touch |tad |hair |lot |slightly |way |much |even |more |still |to |the |go |go to |\d+(?:\.\d+)? |units? |cm |m |meters? |degrees? |deg )*(?:left|right|up|down|higher|lower|back|forward|in|out|around|behind|above|below)\b(?: (?:a |bit|little|more|please|again|now|too|touch|tad|then|and|the|side|slightly|by|\d+|units?|cm|m|meters?|degrees?) ?)*$",
+    r"^(?:and |now |then |ok |okay |but |maybe |just |please |a |an |bit |little |touch |tad |hair |lot |slightly |way |much |even |more |still |to |the |go |go to |\d+(?:\.\d+)? |units? |cm |m |meters? |degrees? |deg )*(?:left|right|up|down|higher|lower|back|forward|in|out|around|behind|above|below)\b(?: (?:a|bit|little|more|please|again|now|too|up|touch|tad|then|and|the|side|slightly|by|\d+(?:\.\d+)?|units?|cm|m|meters?|degrees?))* ?$",
     r"\b(?:back|return|revert|restore|reset|go) (?:\w+ )?to (?:the |its |our |that |where )?(?:\w+ )?(?:framing|shot|angle|view|position|spot|place|it was|we were|start|original)\b",
 )) % {"the": _THE, "c": _CAM, "t": _TURN, "w": _WHERE, "v": _VIEW})
 #: "Move the lamp left", "make the plant closer": the place is another thing's. Only the words for a picture count then.
@@ -84,6 +84,10 @@ _BY = re.compile(r"\s*(?:[,;:!?]|\.(?!\d)|\n|\b(?:and then|and|then|but|while|pl
 _LEANS = re.compile(r"\b(?:it|that|this|them|more|less|again|same|further|even|keep going|another|other|one|too|also|slower|faster|instead|still|before|previous|bit|touch|little|tad|hair|as well|now|yes|ok|okay|there|almost|nearly|half|twice|double|not|stop)\b")
 _YES = re.compile(r"\W*(?:(?:yes|yep|yeah|yup|sure|ok|okay|k|please|do it|do that|do so|go ahead|go for it|go|sounds good|perfect|correct|right|exactly|that's right|confirmed?|both|all of it|the (?:first|second|third|last)(?: one)?|option \w|[a-c1-5]|it|thanks|thank you|great|good|move it|continue|carry on|proceed|approved?)\W*)+\Z")
 _LENS = re.compile(r"\b(?:lens|focal|\d+ ?mm|go (?:to )?\d+)\b")
+#: What lens_hold writes under the reply, and what an artist answers to it.
+HELD = "the camera stays where it was"
+_AFTER_A_HOLD = re.compile(r"\b(?:mov(?:e|es|ing)|turn|rotate|tilt|raise|lower|bring|shift|nudge|slide|push|pull|swing|aim|point|reframe) (?:it|that|this|too|anyway|as well|also)\b"
+                           r"|\b(?:the|a|that|this) move\b|\blet (?:it|that|this) (?:move|go|through)\b|\b(?:do|allow|want|wanted) (?:it|that|this|both)\b")
 _KEEPS = re.compile(r"\b(?:keep|same|hold|match)\w* (?:\w+ )?(?:the )?(?:\w+ )?(?:framing|size|composition|frame)\b")
 
 
@@ -106,6 +110,7 @@ _ASKED_ABOUT = re.compile(r"^(?:has anyone|has (?:the|my|our|this) |have (?:you|
 _ELSEWHERE = re.compile(r"\b(?:viewport|viewer|network editor|network|playblast|flipbook|timeline)\b")
 _PICTURE = re.compile(r"\b(?:re-?frame|re-?compose|composition|framing|(?:can't|cant|cannot|don't|dont) (?:\w+ )?see|cut off|cropped|so (?:i|we) (?:can )?see(?! (?:it|them|that) (?:faster|better))|the whole|entire)\b|%s" % _CAM_MOVES)
 #: A camera's own verb with a light or a prop as its object: "orbit the rim light around her head".
+_SEEN_FROM = re.compile(r"\bfrom (?:the |a |right |way |down |up )*(?:front|side|back|behind|above|below|underneath|overhead|ground|floor)\b")
 _LIGHT_MOVED = re.compile(r"\b%s (?:%s)?(?:\w+ )?(?:\w*lights?\d*|lamps?|key|fill(?! (?:more|the|up|less|most|half|out))|rim|kicker|bounce|sun|softbox|soft box|practicals?|gobo|hdri|dome|prop|cart|props)\b" % (_TURN, _THE))
 _PLACED = re.compile(r"\b(?:add|put|place|create|make|build|give|set up|need|want) (?:\w+ ){0,4}?(?:\w*lights?|lamps?|key|fill(?! (?:more|the|up|less|most|half|out))|rim|kicker|bounce|backlight|softbox)\b|\b(?:rim|light|key|backlight) (?:her|him|it|them|the)\b")
 
@@ -133,6 +138,8 @@ def _alone(text: str) -> str:
         return UNCLEAR if told else MOVE
     if not told and _PERHAPS.search(text):
         return UNCLEAR
+    if not told and not _LIGHT_MOVED.search(text) and not _PLACED.search(text) and _SEEN_FROM.search(text):
+        return UNCLEAR                                  # "I want the car from behind"
     if told or _TOPIC.search(text) or _ASKS.match(text) or re.search(_THING, _ELSE.sub(" ~ ", text)):
         return STAY
     return UNCLEAR
@@ -147,6 +154,8 @@ def reads(line: Any, before: Iterable[str] = (), replied: str = "") -> str:
     if _YES.match(text):                                # a yes is to what SYNAPSE said, or to the line before
         said = [_alone(t) for t in (_plain(replied), *earlier[:2]) if t]
         return MOVE if MOVE in said else UNCLEAR
+    if HELD in _plain(replied) and len(text.split()) <= 12 and _AFTER_A_HOLD.search(text) and not _STAY.search(text) and not re.search(_THING, text):
+        return MOVE                                     # "go ahead and move it", to "if you want a move too, say so"
     about_it = re.search(r"\b(?:move|shift|nudge|slide|bring|pull|push|turn|rotate|tilt|swing|raise|lower|put|set|take|drop|lift|get|undo|reset|return|roll|spin) (?:it|that|this)\b", text)
     if re.match(r"(?:never ?mind|forget it|no|nah|nope|leave it|scratch that)\b", text) and not _evidence(re.sub(r"^\w+(?: ?mind| it| that)?", "", text)):
         return STAY
@@ -182,10 +191,21 @@ def places(name: Any) -> bool:
     return re.sub(r"[^a-z]", "", last) in _PLACES and not re.search(r"\d", last)
 
 
+#: "camera_light", "toy_camera" and "webcam": a light or a prop.
+_NO_CAMERA = re.compile(r"light|lamp|key(?!frame)|fill|rim|bounce|toy|security|cctv|prop|vintage|surveillance|dash_?cam|webcam|scam", re.I)
+
+
+def _named(path: str) -> bool:
+    last = path.rstrip("/").rsplit("/", 1)[-1]
+    return bool(_NAMED.search(last)) and not _NO_CAMERA.search(last)
+
+
 def _is_camera(given: dict) -> bool:
     """By its name, else by asking Houdini. False when nobody can tell: the call then goes as before."""
     node, prim = str(given.get("node") or ""), str(given.get("prim_path") or given.get("prim") or "")
-    if any(_NAMED.search(p.rstrip("/").rsplit("/", 1)[-1]) for p in (node, prim) if p):
+    if prim:                                            # the node beside a prim is only where the edit is wired in
+        return _named(prim)
+    if _named(node):
         return True
     if not node.startswith("/"):
         return False

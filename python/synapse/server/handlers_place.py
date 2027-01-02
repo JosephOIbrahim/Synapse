@@ -318,6 +318,8 @@ def _whole_of(name: str, held, shapes) -> Optional[str]:
     if name.startswith("/") and len(steps) > 1 and small and all(w in _PARTS for w in small):
         above = "/" + "/".join(steps[:-1])
         return above if above in held else None
+    if small and small[-1] not in _PARTS and "of" not in [w.lower() for w in words]:
+        return None                                       # "side table", "head lamp": a thing of its own
     rest = [w for w in small if w not in _PARTS]
     if not rest or len(rest) == len(small):
         return None

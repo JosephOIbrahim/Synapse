@@ -153,8 +153,8 @@ def note(worker) -> str:
     held, moved = getattr(worker, "_lens_held", None), getattr(worker, "_camera_moved", None)
     said = ""
     if held:
-        said = "\n\nYou asked for %s, so the camera stays where it was. SYNAPSE didn't let your model change %s. If you want a move too, say so." % (
-            "the lens" if getattr(worker, "_lens_line", True) else "something else", ", ".join(dict.fromkeys(held)))
+        said = "\n\nYou asked for %s, so %s. SYNAPSE didn't let your model change %s. If you want a move too, say so." % (
+            "the lens" if getattr(worker, "_lens_line", True) else "something else", camera_stays.HELD, ", ".join(dict.fromkeys(held)))
     for camera, names in (moved or {}).items():
         said += "\n\nYour model also moved %s (%s). If you didn't want that, say \u201cput the camera back\u201d." % (camera, ", ".join(names))
     return said

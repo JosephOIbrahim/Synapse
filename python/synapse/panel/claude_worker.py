@@ -1519,6 +1519,9 @@ class ClaudeWorker(QThread):
 
         try:
             ledger["outcome"] = _run_turns()
+            _tell_the_camera = getattr(self, "_tell_the_camera", None)
+            if callable(_tell_the_camera):
+                _tell_the_camera(_emit_token)
             _own_layer = getattr(self, "_own_layer", None)
             if callable(_own_layer):
                 _own_layer()
@@ -1554,6 +1557,11 @@ class ClaudeWorker(QThread):
                 from synapse.panel.history_view import keep_line as _keep_line
                 _keep_line(self._messages, _seen)
                 ledger["sight"] = True
+        except Exception:
+            _tell_the_camera = getattr(self, "_tell_the_camera", None)
+            if callable(_tell_the_camera):
+                _tell_the_camera(_emit_token)
+            raise
         finally:
             sight = getattr(self, "_sight", None)
             if sight is not None:
@@ -2287,7 +2295,17 @@ class ClaudeWorker(QThread):
     def _say_camera_stayed(self):
         """What the model tried to move on a request for a lens (panel/lens_hold.py), or ""."""
         from synapse.panel.lens_hold import note
-        return note(self)
+        line = note(self)
+        self._lens_held, self._camera_moved = None, None     # said once
+        return line
+
+    def _tell_the_camera(self, emit):
+        """The same line where a turn ended without a last reply: cut off, stuck, a recipe, an error."""
+        line = self._say_camera_stayed()
+        if line:
+            emit(line)
+            from synapse.panel.history_view import keep_line
+            keep_line(self._messages, line)
 
     def _record_turn_check(self, ledger):
         """Build the turn's self-check record from the ledger row as the turn
